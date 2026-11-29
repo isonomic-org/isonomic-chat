@@ -154,6 +154,18 @@ pub struct ConversationCopy {
     pub allowed_always: SharedString,
     /// Sends a picked time or period.
     pub send_answer: SharedString,
+    /// The row of a skill the model loaded.
+    pub skill_view: SharedString,
+    /// The row of a search of the skills.
+    pub skill_search: SharedString,
+    /// The row of a skill the model proposed to save.
+    pub skill_save: SharedString,
+    /// A skill that ships with the app.
+    pub skill_bundled: SharedString,
+    /// A skill of the app's own.
+    pub skill_app: SharedString,
+    /// A skill the person wrote or added.
+    pub skill_personal: SharedString,
     /// The status while a question waits for the person.
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
@@ -234,6 +246,12 @@ impl Default for ConversationCopy {
             allowed_chat: "Allowed for this chat".into(),
             allowed_always: "Allowed until you revoke it".into(),
             send_answer: "Send".into(),
+            skill_view: "Use skill".into(),
+            skill_search: "Search skills".into(),
+            skill_save: "Save skill".into(),
+            skill_bundled: "built in".into(),
+            skill_app: "this app's".into(),
+            skill_personal: "yours".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
