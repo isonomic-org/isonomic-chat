@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-11-29 · Skill rows (#59)
+
+- A skill the model loads (`skill_view`) shows a row naming the skill and where it came from: "Use skill · tidy-tables · built in", "this app's" or "yours". A root this build does not know shows the name alone. A search (`skill_search`) shows its query, and a proposed save (`skill_save`) the skill's name. A refused save opens its row so its reason shows. Bindings in `conversation-ui/src/bindings/skills.rs`, in `ToolRegistry::standard()`.
+- Built ahead of the harness skills loader (harness #51): the names follow Tool kits v0.3 (`skill_view`, `skill_search`, `skill_save`, with the skill's name, root, version and hash in the result's meta). Tested against a local stand-in for `skills-basic`. The gallery plays the real fixture once it lands.
+- Tests: `conversation-ui/tests/skills.rs`.
+
 ## 2026-11-28 · Built-in tools' rows: the files kit (#57)
 
 - **Tool bindings in the kit.** `ToolRegistry` maps a built-in tool's name to a `ToolBinding`, which names the call in the app's words and says what it touched. `ToolRegistry::standard()` binds the files kit's read tools: `list_dir` ("List folder", the folder or "Linked folders"), `read_file` ("Read file", the path, and the line it read from after the first page) and `search_files` ("Search files", the query in its folder). The view uses it by default; `ConversationView::set_tool_rows` swaps it. A tool it does not know keeps the generic row.
