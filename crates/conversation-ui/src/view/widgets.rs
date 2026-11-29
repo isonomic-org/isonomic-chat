@@ -27,6 +27,17 @@ impl ConversationView {
         self.rows_changed(cx);
     }
 
+    /// Draw built-in tools' rows with these bindings instead of the
+    /// standard kits'. An empty registry gives every call the generic row.
+    pub fn set_tool_rows(&mut self, rows: crate::ToolRegistry, cx: &mut Context<Self>) {
+        self.tool_rows = Rc::new(rows);
+        self.rows_changed(cx);
+    }
+
+    pub(super) fn tool_rows(&self) -> Rc<crate::ToolRegistry> {
+        self.tool_rows.clone()
+    }
+
     /// The sort the person chose for a display call's widget.
     pub fn widget_sort(&self, call: &CallId) -> Option<(usize, bool)> {
         self.sorts.get(call).copied()

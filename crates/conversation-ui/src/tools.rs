@@ -36,6 +36,7 @@ pub fn approval_card_id(approval: &ApprovalId) -> ElementId {
 /// its way.
 pub(crate) fn render_tools(
     turn: &Turn,
+    registry: Option<&crate::ToolRegistry>,
     copy: &ConversationCopy,
     on_decide: Option<&DecideHandler>,
     deciding: &[ApprovalId],
@@ -48,7 +49,7 @@ pub(crate) fn render_tools(
             .filter(|a| a.is_pending() && turn.state.is_open());
         let element = match turn.ask_for(&tool.call) {
             Some(ask) => asked(tool, ask, copy).into_any_element(),
-            None => row(tool, approval.is_some(), copy).into_any_element(),
+            None => row(tool, approval.is_some(), registry, copy).into_any_element(),
         };
         rows.push(element);
         if let Some(approval) = approval {
@@ -75,7 +76,13 @@ fn name(tool: &ToolUse) -> String {
     tool.target().operation.unwrap_or_else(|| tool.tool.clone())
 }
 
-fn row(tool: &ToolUse, waiting: bool, copy: &ConversationCopy) -> impl IntoElement {
+fn row(
+    tool: &ToolUse,
+    waiting: bool,
+    registry: Option<&crate::ToolRegistry>,
+    copy: &ConversationCopy,
+) -> impl IntoElement {
+    let bound = registry.and_then(|registry| registry.row(tool, copy));
     let target = tool.target();
     let status = match &tool.outcome {
         None => ToolCallStatus::Running,
@@ -86,13 +93,18 @@ fn row(tool: &ToolUse, waiting: bool, copy: &ConversationCopy) -> impl IntoEleme
         (None, _) if waiting => Some(copy.tool_waiting.clone()),
         (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
         (Some(ToolOutcome::Cancelled), _) => Some(copy.tool_stopped.clone()),
+        _ if bound.is_some() => bound.as_ref().and_then(|row| row.target.clone()),
         (_, Some(connection)) => Some(SharedString::from(connection)),
         _ => None,
     };
-    let mut card = ToolCallCard::new(tool_row_id(&tool.call), name(tool), status)
+    let label = match &bound {
+        Some(row) => row.label.clone(),
+        None => SharedString::from(name(tool)),
+    };
+    let mut card = ToolCallCard::new(tool_row_id(&tool.call), label, status)
         // Arguments and results stay folded until the person opens them,
-        // a failed call too.
-        .open_on_error(false)
+        // a failed call too, unless its binding shows a refusal at once.
+        .open_on_error(bound.as_ref().is_some_and(|row| row.open_on_error))
         .arguments(match tool.input_raw.clone() {
             Some(raw) => raw,
             None => pretty(&target.arguments),

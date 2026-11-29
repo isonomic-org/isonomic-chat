@@ -19,6 +19,7 @@ fn call(tool: &str, input: &str) -> ToolUse {
         started_at: 0,
         duration_ms: None,
         display: None,
+        meta: None,
     }
 }
 

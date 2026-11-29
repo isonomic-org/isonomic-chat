@@ -22,7 +22,7 @@ impl isonomic_app::App for Probe {
             version: "0.1.0".into(),
             icon: "sparkle".into(),
             capabilities: isonomic_app::Capabilities {
-                agents: Some(AgentsAccess {}),
+                agents: Some(AgentsAccess::default()),
                 ..Default::default()
             },
             schemas: vec![],

@@ -52,6 +52,8 @@ pub(crate) struct ReplyControls {
     pub(crate) on_decide: Option<crate::tools::DecideHandler>,
     /// Approvals whose answer is on its way.
     pub(crate) deciding: Vec<conversation_model::schema::ApprovalId>,
+    /// The built-in tools' rows.
+    pub(crate) tool_rows: Option<std::rc::Rc<crate::ToolRegistry>>,
     /// The display widgets the view knows, and how the person sorted them.
     pub(crate) widgets: Option<crate::widgets::Shelf>,
 }
@@ -291,8 +293,13 @@ fn reply(
             ),
         );
     }
-    let tools =
-        crate::tools::render_tools(turn, copy, controls.on_decide.as_ref(), &controls.deciding);
+    let tools = crate::tools::render_tools(
+        turn,
+        controls.tool_rows.as_deref(),
+        copy,
+        controls.on_decide.as_ref(),
+        &controls.deciding,
+    );
     column = column.children(tools);
     if turn.state.is_open()
         && shown.is_none()

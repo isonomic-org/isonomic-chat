@@ -117,6 +117,10 @@ impl Inner {
             rule: ApprovalRule::ActsOutward,
             effects: tool.effects.clone(),
             expires_at: None,
+            scope: None,
+            preview: Vec::new(),
+            reversible: None,
+            remember: None,
         });
         self.emit(id, Some(&turn), Some(&step), request);
         if let Some(open) = self.sessions.get_mut(id).and_then(|s| s.open.as_mut()) {
@@ -175,6 +179,7 @@ impl Inner {
             },
             answer: None,
             reason: None,
+            remember: None,
         });
         self.emit(id, Some(&turn), Some(&step), decided);
         let outcome = (!allow).then_some((ToolOutcome::Denied, DENIED));
@@ -200,6 +205,7 @@ impl Inner {
                 },
                 answer: None,
                 reason: None,
+                remember: None,
             });
             self.emit(id, turn, step, decided);
         }
@@ -237,5 +243,6 @@ pub(super) fn result(
         truncated: None,
         duration_ms: Some(120),
         display: None,
+        meta: None,
     })
 }

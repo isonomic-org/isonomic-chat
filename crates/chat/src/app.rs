@@ -65,7 +65,7 @@ impl isonomic_app::App for Chat {
             // Chat's own sessions, presets and artifacts, and its own schema
             // for what only Chat stores (pins). Nothing else.
             capabilities: Capabilities {
-                agents: Some(AgentsAccess {}),
+                agents: Some(AgentsAccess::default()),
                 // Any local model the person has; remote ones stay off.
                 models: Some(ModelAccess {
                     any: true,
