@@ -6,24 +6,44 @@
 //! input; anything unclear is no answer.
 
 use super::ConversationView;
-use conversation_model::schema::QuestionId;
+use conversation_model::schema::{QuestionId, Value};
 use conversation_model::{Ask, Reply};
 use ui::extra::question_card::{
     Question, QuestionAnswer, QuestionCard, QuestionCardEvent, QuestionOption,
 };
 use ui::prelude::*;
-use ui::{Entity, Subscription, Window};
+use ui::{AnyElement, Entity, Subscription, Window};
 
 /// The card showing an open question.
 pub(super) struct AskCard {
     pub(super) id: QuestionId,
-    pub(super) card: Entity<QuestionCard>,
-    _events: Subscription,
+    pub(super) card: Card,
+    _events: Option<Subscription>,
+}
+
+/// What shows an open ask.
+#[derive(Clone)]
+pub(super) enum Card {
+    /// A question, or an ask tool this build cannot draw: the question card.
+    Question(Entity<QuestionCard>),
+    /// A short form.
+    Form(Entity<ui::extra::form_card::FormCard>),
+    /// A card drawn on each render from the view's picks.
+    Picks,
 }
 
 /// The person's reply for what the card reports; `None` when it is not a
 /// clear answer, which is never sent.
 pub(crate) fn reply_for(ask: &Ask, answer: &QuestionAnswer) -> Option<Reply> {
+    if ask.tool.is_some() {
+        // An ask tool this build cannot draw: the person's words, as text.
+        return match answer {
+            QuestionAnswer::Text(text) if !text.trim().is_empty() => Some(Reply::Given(
+                Value::object([("text", Value::String(text.trim().to_owned()))]),
+            )),
+            _ => None,
+        };
+    }
     match answer {
         QuestionAnswer::Option(id) => ask
             .choices
@@ -62,9 +82,16 @@ impl ConversationView {
         if self.answering.contains(&ask.id) {
             return;
         }
+        // An ask tool's answer is its call's result; a question's goes
+        // through `questions.answer`.
+        let request = match (&ask.tool, &ask.call, reply.envelope()) {
+            (Some(_), Some(call), Some(answer)) => self.host.answer_call(&session, call, answer),
+            (Some(_), _, _) => return,
+            (None, _, _) => self.host.answer(&session, &ask.id, reply),
+        };
         self.answering.push(ask.id.clone());
+        self.picks = Default::default();
         self.rows_changed(cx);
-        let request = self.host.answer(&session, &ask.id, reply);
         let id = ask.id.clone();
         let task = cx.spawn(async move |this, cx| {
             let result = request.await;
@@ -98,13 +125,13 @@ impl ConversationView {
         }
     }
 
-    /// The card for the open question: made when a question opens, gone
-    /// when it is answered.
+    /// The card for the open ask: made when it opens, gone when it is
+    /// answered.
     pub(super) fn ask_card(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Entity<QuestionCard>> {
+    ) -> Option<AnyElement> {
         let ask = self
             .open_ask()
             .filter(|ask| !self.answering.contains(&ask.id));
@@ -112,9 +139,31 @@ impl ConversationView {
             self.ask_card = None;
             return None;
         };
-        if self.ask_card.as_ref().is_some_and(|card| card.id == ask.id) {
-            return self.ask_card.as_ref().map(|card| card.card.clone());
+        if self.ask_card.as_ref().is_none_or(|card| card.id != ask.id) {
+            self.picks = Default::default();
+            self.ask_card = Some(match super::ask_tools::form(&ask, window, cx) {
+                Some((form, events)) => AskCard {
+                    id: ask.id.clone(),
+                    card: Card::Form(form),
+                    _events: Some(events),
+                },
+                None if super::ask_tools::drawn_inline(&ask) => AskCard {
+                    id: ask.id.clone(),
+                    card: Card::Picks,
+                    _events: None,
+                },
+                None => self.question_card(&ask, window, cx),
+            });
         }
+        let card = self.ask_card.as_ref()?.card.clone();
+        Some(match card {
+            Card::Question(card) => card.into_any_element(),
+            Card::Form(form) => form.into_any_element(),
+            Card::Picks => self.picks_card(&ask, cx),
+        })
+    }
+
+    fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {
         let mut question = Question::new(ask.id.as_str().to_owned(), ask.prompt.clone());
         for choice in &ask.choices {
             question =
@@ -135,12 +184,11 @@ impl ConversationView {
             }
             // "Not now" folds the card and sends nothing.
         });
-        self.ask_card = Some(AskCard {
-            id: ask.id,
-            card: card.clone(),
-            _events: events,
-        });
-        Some(card)
+        AskCard {
+            id: ask.id.clone(),
+            card: Card::Question(card),
+            _events: Some(events),
+        }
     }
 }
 
@@ -155,6 +203,8 @@ mod tests {
         Ask {
             id: QuestionId::new("q1"),
             call: None,
+            tool: None,
+            input: conversation_model::schema::Value::Null,
             prompt: "Which room?".into(),
             choices: vec![AskChoice {
                 id: "a".into(),

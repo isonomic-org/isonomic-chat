@@ -130,7 +130,7 @@ fn row(
 fn asked(tool: &ToolUse, ask: &Ask, copy: &ConversationCopy) -> impl IntoElement {
     let (status, summary) = match &ask.state {
         AskState::Open => (ToolCallStatus::Running, copy.waiting_answer.clone()),
-        AskState::Answered { .. } => (
+        AskState::Answered { .. } | AskState::Given(_) => (
             ToolCallStatus::Success,
             SharedString::from(ask.answer_text().unwrap_or_default()),
         ),

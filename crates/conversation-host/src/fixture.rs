@@ -17,8 +17,8 @@ use crate::{
     UpdateStream,
 };
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, DeltaKind, Event, ForkReason, LiveDelta, QuestionId, Seq,
-    SessionEvent, SessionId,
+    ApprovalId, Block, CallId, Decision, DeltaKind, Event, ForkReason, LiveDelta, QuestionId, Seq,
+    SessionEvent, SessionId, Value,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -242,6 +242,10 @@ impl ConversationHost for FixtureHost {
     }
 
     fn decide(&self, _: &SessionId, _: &ApprovalId, _: Decision) -> HostFuture<()> {
+        Self::refuse()
+    }
+
+    fn answer_call(&self, _: &SessionId, _: &CallId, _: Value) -> HostFuture<()> {
         Self::refuse()
     }
 

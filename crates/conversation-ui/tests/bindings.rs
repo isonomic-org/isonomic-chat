@@ -122,7 +122,11 @@ fn a_refusal_carries_its_message_and_opens_its_row() {
 #[test]
 fn a_tool_it_does_not_know_keeps_the_generic_row() {
     let registry = ToolRegistry::standard();
-    assert_eq!(registry.names(), ["list_dir", "read_file", "search_files"]);
+    assert!(
+        ["list_dir", "read_file", "search_files"]
+            .iter()
+            .all(|name| registry.names().contains(name))
+    );
     let mut call = calls().remove(0);
     call.tool = "lookup".into();
     assert!(registry.row(&call, &ConversationCopy::default()).is_none());

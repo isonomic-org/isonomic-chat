@@ -17,6 +17,7 @@ use ui::{App, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Task, 
 use crate::ConversationCopy;
 
 mod approvals;
+mod ask_tools;
 mod asks;
 mod edit;
 mod render;
@@ -82,6 +83,10 @@ pub struct ConversationView {
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<String>,
+    /// What the person picked on an open ask tool, before sending.
+    picks: ask_tools::Picks,
+    /// The app's ask tools, offered to every session this view follows.
+    ask_tools: Vec<conversation_model::schema::ToolSpec>,
     /// The built-in tools' rows.
     tool_rows: Rc<crate::ToolRegistry>,
     /// The display widgets this view draws.
@@ -156,6 +161,8 @@ impl ConversationView {
             ask_card: None,
             answering: Vec::new(),
             queued: None,
+            picks: Default::default(),
+            ask_tools: Vec::new(),
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             sorts: Rc::default(),
@@ -394,6 +401,9 @@ impl ConversationView {
     /// stream ends, follow again from there after a short wait that grows
     /// with each try, so nothing is missed and nothing is shown twice.
     fn follow(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        // Offer the app's ask tools first, so an ask left open when the
+        // app went away can be answered again.
+        self.register_ask_tools(&session, cx);
         let from = self.thread.borrow().last_seq();
         let subscribe = self.host.subscribe(&session, from);
         let wait = crate::metrics::reconnect_wait(self.reconnects);

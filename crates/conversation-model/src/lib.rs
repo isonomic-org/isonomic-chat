@@ -21,7 +21,7 @@ mod tools;
 mod turn;
 mod versions;
 
-pub use asks::{Ask, AskChoice, AskState, Reply};
+pub use asks::{ASK_TOOLS, Ask, AskChoice, AskState, Reply};
 pub use harness_core as schema;
 pub use input::InputState;
 pub use models::{Availability, ModelCatalog, ModelOption, display_name};

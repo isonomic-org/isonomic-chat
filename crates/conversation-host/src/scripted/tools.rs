@@ -31,6 +31,8 @@ pub struct ScriptedTool {
     pub approval: Option<String>,
     /// Put this question to the person, and return their answer.
     pub question: Option<super::ask::ScriptedQuestion>,
+    /// It is one of the app's own tools: it waits for the app's result.
+    pub client: bool,
 }
 
 impl ScriptedTool {
@@ -91,7 +93,11 @@ impl Inner {
         let event = Event::ToolCall(ToolCall {
             call: call.clone(),
             tool: tool.tool.clone(),
-            kind: ToolKind::Engine,
+            kind: if tool.client {
+                ToolKind::Client
+            } else {
+                ToolKind::Engine
+            },
             input: tool.input.clone(),
             input_raw: None,
             effects: tool.effects.clone(),
@@ -101,6 +107,10 @@ impl Inner {
         self.emit(id, Some(&turn), Some(&step), event);
         if tool.question.is_some() {
             self.ask(id, call, tool);
+            return true;
+        }
+        if tool.client {
+            self.wait_for_app(id, call, tool);
             return true;
         }
         let Some(summary) = tool.approval.clone() else {
