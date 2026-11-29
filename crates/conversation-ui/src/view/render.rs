@@ -287,9 +287,13 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
             }
         });
     let decide = view.clone();
-    let on_decide = Rc::new(move |approval, decision, _: &mut Window, cx: &mut App| {
-        let _ = decide.update(cx, |view, cx| view.decide(approval, decision, cx));
-    }) as crate::tools::DecideHandler;
+    let on_decide = Rc::new(
+        move |approval, decision, remember, _: &mut Window, cx: &mut App| {
+            let _ = decide.update(cx, |view, cx| {
+                view.decide_remembering(approval, decision, remember, cx)
+            });
+        },
+    ) as crate::tools::DecideHandler;
     ReplyControls {
         on_regenerate,
         versions,

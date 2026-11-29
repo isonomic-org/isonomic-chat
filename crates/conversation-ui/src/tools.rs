@@ -6,7 +6,7 @@
 //! connection and the operation when the call's input carries them, and
 //! folds open to the arguments and the result.
 
-use conversation_model::schema::{ApprovalId, CallId, Decision, Effect, ToolOutcome};
+use conversation_model::schema::{ApprovalId, CallId, Decision, Effect, Remember, ToolOutcome};
 use conversation_model::{Approval, Ask, AskState, ToolUse, Turn, pretty, summary_lines};
 use std::rc::Rc;
 use std::time::Duration;
@@ -18,7 +18,8 @@ use ui::{AnyElement, App, ElementId, SharedString, Window, div};
 use crate::{ConversationCopy, metrics};
 
 /// A handler for the person's answer to an approval.
-pub(crate) type DecideHandler = Rc<dyn Fn(ApprovalId, Decision, &mut Window, &mut App)>;
+pub(crate) type DecideHandler =
+    Rc<dyn Fn(ApprovalId, Decision, Option<Remember>, &mut Window, &mut App)>;
 
 /// The element id of a call's row.
 pub fn tool_row_id(call: &CallId) -> ElementId {
@@ -49,12 +50,24 @@ pub(crate) fn render_tools(
             .filter(|a| a.is_pending() && turn.state.is_open());
         let element = match turn.ask_for(&tool.call) {
             Some(ask) => asked(tool, ask, copy).into_any_element(),
-            None => row(tool, approval.is_some(), registry, copy).into_any_element(),
+            None => row(
+                tool,
+                approval.is_some(),
+                turn.approval_for(&tool.call),
+                registry,
+                copy,
+            )
+            .into_any_element(),
         };
         rows.push(element);
         if let Some(approval) = approval {
             let busy = deciding.contains(&approval.id);
-            rows.push(card(tool, approval, copy, on_decide, busy).into_any_element());
+            let element = if crate::permission::is_kit(approval) {
+                crate::permission::prompt(Some(tool), approval, copy, on_decide).into_any_element()
+            } else {
+                card(tool, approval, copy, on_decide, busy).into_any_element()
+            };
+            rows.push(element);
         }
     }
     // An approval for no call of this turn, such as one the host asks
@@ -66,7 +79,12 @@ pub(crate) fn render_tools(
     });
     for approval in orphans {
         let busy = deciding.contains(&approval.id);
-        rows.push(lone_card(approval, copy, on_decide, busy).into_any_element());
+        let element = if crate::permission::is_kit(approval) {
+            crate::permission::prompt(None, approval, copy, on_decide).into_any_element()
+        } else {
+            lone_card(approval, copy, on_decide, busy).into_any_element()
+        };
+        rows.push(element);
     }
     rows
 }
@@ -79,10 +97,20 @@ fn name(tool: &ToolUse) -> String {
 fn row(
     tool: &ToolUse,
     waiting: bool,
+    decided: Option<&Approval>,
     registry: Option<&crate::ToolRegistry>,
     copy: &ConversationCopy,
 ) -> impl IntoElement {
     let bound = registry.and_then(|registry| registry.row(tool, copy));
+    // A kit call the person allowed says for how long.
+    let allowed = decided
+        .and_then(|approval| crate::permission::decided(approval, copy))
+        .map(
+            |how| match bound.as_ref().and_then(|row| row.target.clone()) {
+                Some(target) => SharedString::from(format!("{target} · {how}")),
+                None => how,
+            },
+        );
     let target = tool.target();
     let status = match &tool.outcome {
         None => ToolCallStatus::Running,
@@ -92,6 +120,7 @@ fn row(
     let summary = match (&tool.outcome, target.connection) {
         (None, _) if waiting => Some(copy.tool_waiting.clone()),
         (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
+        (Some(ToolOutcome::Ok), _) if allowed.is_some() => allowed.clone(),
         (Some(ToolOutcome::Cancelled), _) => Some(copy.tool_stopped.clone()),
         _ if bound.is_some() => bound.as_ref().and_then(|row| row.target.clone()),
         (_, Some(connection)) => Some(SharedString::from(connection)),
@@ -217,9 +246,9 @@ fn base(
         let (allow, deny) = (on_decide.clone(), on_decide.clone());
         let (a, d) = (approval.id.clone(), approval.id.clone());
         card = card
-            .on_approve(move |_, window, cx| allow(a.clone(), Decision::Allow, window, cx))
+            .on_approve(move |_, window, cx| allow(a.clone(), Decision::Allow, None, window, cx))
             // Deny, Escape and an expired request all deny.
-            .on_deny(move |_, window, cx| deny(d.clone(), Decision::Deny, window, cx));
+            .on_deny(move |_, window, cx| deny(d.clone(), Decision::Deny, None, window, cx));
     }
     card
 }

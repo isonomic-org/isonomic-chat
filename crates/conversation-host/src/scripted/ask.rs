@@ -135,6 +135,11 @@ impl Inner {
 }
 
 impl super::ScriptedHost {
+    /// How long each approval answer asked to be remembered, oldest first.
+    pub fn remembered(&self) -> Vec<Option<conversation_model::schema::Remember>> {
+        self.inner.borrow().remembered.clone()
+    }
+
     /// Every reply the person sent to a question, oldest first.
     pub fn answers(&self) -> Vec<(SessionId, QuestionId, Reply)> {
         self.inner.borrow().answers.clone()

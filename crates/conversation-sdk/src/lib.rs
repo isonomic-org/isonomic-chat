@@ -14,14 +14,14 @@ use conversation_host::{
     UpdateStream,
 };
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Seq, SessionId,
+    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
 };
 use conversation_model::{Availability, ModelCatalog, ModelOption, Reply, Update, display_name};
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _, stream};
 use isonomic_client::{Agents, ClientError, Models, SessionUpdate};
 use isonomic_proto::agents::{
-    AnswerQuestion, CreateSession, DecisionInput, ForkPoint, ListSessions, PresetId,
+    AnswerQuestion, CreateSession, DecideApproval, DecisionInput, ForkPoint, ListSessions, PresetId,
 };
 use isonomic_proto::models::ModelState;
 use std::rc::Rc;
@@ -259,12 +259,29 @@ impl ConversationHost for SdkHost {
         approval: &ApprovalId,
         decision: Decision,
     ) -> HostFuture<()> {
+        self.decide_remembering(session, approval, decision, None)
+    }
+
+    fn decide_remembering(
+        &self,
+        session: &SessionId,
+        approval: &ApprovalId,
+        decision: Decision,
+        remember: Option<Remember>,
+    ) -> HostFuture<()> {
         let (agents, session, approval) = (self.agents.clone(), session.clone(), approval.clone());
         let user_actions = self.user_actions.clone();
         // Deny-safe: only a clear allow allows.
         let decision = match decision {
             Decision::Allow => DecisionInput::Allow,
             _ => DecisionInput::Deny,
+        };
+        // Only an allow is remembered, and "once" is no memory at all.
+        let remember = match (&decision, remember) {
+            (DecisionInput::Allow, Some(kept @ (Remember::Session | Remember::Always))) => {
+                Some(kept)
+            }
+            _ => None,
         };
         // Ask for the token now, while the person's click or key press is
         // being handled: the window refuses a token asked for later.
@@ -275,7 +292,13 @@ impl ConversationHost for SdkHost {
                 None => None,
             };
             agents
-                .decide(&session, &approval, decision, token.as_deref())
+                .decide_with(DecideApproval {
+                    session,
+                    approval,
+                    decision,
+                    user_action: token,
+                    remember,
+                })
                 .await
                 .map_err(host_error)
         }

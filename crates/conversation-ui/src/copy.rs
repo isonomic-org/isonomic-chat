@@ -105,12 +105,30 @@ pub struct ConversationCopy {
     pub files_read: SharedString,
     /// The row of a search of names or text.
     pub files_search: SharedString,
+    /// The row of a file written.
+    pub files_write: SharedString,
+    /// The row of a file edited.
+    pub files_edit: SharedString,
+    /// The row of a file or folder moved.
+    pub files_move: SharedString,
+    /// The row of a file or folder moved to the Trash.
+    pub files_trash: SharedString,
+    /// A move's target: `{from}` and `{to}`.
+    pub files_moved: SharedString,
     /// The top of the linked folders, as a row's target.
     pub files_linked: SharedString,
     /// A file read from a later line: `{path}` and `{line}`.
     pub files_from_line: SharedString,
     /// A search's target: `{query}` and `{place}`.
     pub files_search_in: SharedString,
+    /// Who asks in a tool kit's permission prompt.
+    pub permission_who: SharedString,
+    /// A kit call's row once allowed for that call only.
+    pub allowed_once: SharedString,
+    /// A kit call's row once allowed for the rest of this conversation.
+    pub allowed_chat: SharedString,
+    /// A kit call's row once allowed until revoked.
+    pub allowed_always: SharedString,
     /// The status while a question waits for the person.
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
@@ -170,9 +188,18 @@ impl Default for ConversationCopy {
             files_list: "List folder".into(),
             files_read: "Read file".into(),
             files_search: "Search files".into(),
+            files_write: "Write file".into(),
+            files_edit: "Edit file".into(),
+            files_move: "Move".into(),
+            files_trash: "Move to Trash".into(),
+            files_moved: "{from} \u{2192} {to}".into(),
             files_linked: "Linked folders".into(),
             files_from_line: "{path}, from line {line}".into(),
             files_search_in: "\u{201c}{query}\u{201d} in {place}".into(),
+            permission_who: "The assistant".into(),
+            allowed_once: "Allowed once".into(),
+            allowed_chat: "Allowed for this chat".into(),
+            allowed_always: "Allowed until you revoke it".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
@@ -217,6 +244,11 @@ impl ConversationCopy {
         self.files_from_line
             .replace("{path}", path)
             .replace("{line}", &line.to_string())
+    }
+
+    /// A move's target.
+    pub fn moved(&self, from: &str, to: &str) -> String {
+        self.files_moved.replace("{from}", from).replace("{to}", to)
     }
 
     /// A search's target.

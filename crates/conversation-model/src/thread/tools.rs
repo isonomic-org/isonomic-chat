@@ -65,6 +65,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 reversible: request.reversible,
                 remember: request.remember.clone(),
                 decision: None,
+                remembered: None,
             });
             true
         }
@@ -77,6 +78,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 return false;
             };
             approval.decision = Some((decision.decision.clone(), decision.basis.clone()));
+            approval.remembered = decision.remember.clone();
             true
         }
         _ => false,

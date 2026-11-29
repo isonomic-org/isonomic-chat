@@ -4,7 +4,7 @@
 //! The person's answer to an approval a reply waits on.
 
 use super::ConversationView;
-use conversation_model::schema::{ApprovalId, Decision};
+use conversation_model::schema::{ApprovalId, Decision, Remember};
 use ui::prelude::*;
 
 impl ConversationView {
@@ -13,6 +13,18 @@ impl ConversationView {
     /// answer cannot be sent, the card asks again and the error is
     /// reported.
     pub fn decide(&mut self, approval: ApprovalId, decision: Decision, cx: &mut Context<Self>) {
+        self.decide_remembering(approval, decision, None, cx);
+    }
+
+    /// Answer an approval and say how long an allow may stand: this chat
+    /// (`Session`) or always. Only an allow is remembered.
+    pub fn decide_remembering(
+        &mut self,
+        approval: ApprovalId,
+        decision: Decision,
+        remember: Option<Remember>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(session) = self.session() else {
             return;
         };
@@ -25,7 +37,10 @@ impl ConversationView {
         };
         self.deciding.push(approval.clone());
         self.rows_changed(cx);
-        let request = self.host.decide(&session, &approval, decision);
+        let remember = remember.filter(|_| decision == Decision::Allow);
+        let request = self
+            .host
+            .decide_remembering(&session, &approval, decision, remember);
         let task = cx.spawn(async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {

@@ -15,10 +15,12 @@ mod scripted;
 
 pub use fixture::FixtureHost;
 
-pub use scripted::{Failure, ScriptedHost, ScriptedQuestion, ScriptedReply, ScriptedTool};
+pub use scripted::{
+    Failure, ScriptedHost, ScriptedKit, ScriptedQuestion, ScriptedReply, ScriptedTool,
+};
 
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Seq, SessionId, TurnId,
+    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId, TurnId,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
 use futures::future::LocalBoxFuture;
@@ -158,6 +160,21 @@ pub trait ConversationHost {
         approval: &ApprovalId,
         decision: Decision,
     ) -> HostFuture<()>;
+
+    /// Answer an approval and say how long an allow may be remembered:
+    /// for this session or always. The engine holds it to what the request
+    /// offered. A denial, or `None`, is remembered for nothing. Hosts that
+    /// cannot remember answer once, which only asks again later.
+    fn decide_remembering(
+        &self,
+        session: &SessionId,
+        approval: &ApprovalId,
+        decision: Decision,
+        remember: Option<Remember>,
+    ) -> HostFuture<()> {
+        let _ = remember;
+        self.decide(session, approval, decision)
+    }
 
     /// Reply to a question the model asked the person (`questions.answer`).
     /// Only ever with the person's input; a skip or a new message is sent

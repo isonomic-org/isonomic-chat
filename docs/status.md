@@ -2,6 +2,16 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-11-29 · Tool kits' approvals: the permission prompt, and how long an allow stands (#58, part 1)
+
+- **A tool kit's approval** (one that names a scope, shows a preview or offers to remember) asks with Isonomic UI's permission prompt instead of the plain approval card. It shows what the call touches, each preview value whole, and an edit's change as an inline diff. It offers only the choices the request's `remember` allows: once; once or this chat; once, this chat or always. A destructive call (`reversible: false`) is never offered "always", and no key allows by default (`deliberate_allow` on for every kit prompt).
+- **The answer:** `ConversationHost::decide_remembering` carries how long an allow stands (`Session` for this chat, `Always`), never longer than offered. A denial and "once" remember nothing, and a timed choice counts as once. `SdkHost` sends it on `approvals.decide` (`remember`). Hosts that cannot remember answer once.
+- **Decided:** the call's row says how it was allowed ("Design/brief.md · Allowed for this chat"). The model keeps the decision's `remember` (`Approval::remembered`).
+- **Write rows:** `write_file`, `edit_file`, `move_path` and `trash_path` get rows ("Write file", "Edit file", "Move" with from → to, "Move to Trash").
+- **Not yet:** command output waits on the harness shell kit. The diff inside a write row waits on isonomic-ui #474 (a detail slot on the tool call card). The entry point that asks the window to link a folder waits on the window's folder picker and `permissions.request`.
+- Pins: SDK `7206373` (isonomic-sdk #69), whose `UI_REF` `cf92803` has the permission prompt's changes (isonomic-ui #423).
+- Tests: `conversation-ui/tests/permissions.rs`: a kit approval shows the permission prompt and not the plain card; an allow for this chat is remembered and recorded; a denial remembers nothing; the write fixture's rows and approval fields. Unit tests in `permission.rs`: the choices offered equal the request's `remember`, and only a clear allow allows, never for longer than offered.
+
 ## 2026-11-28 · Built-in tools' rows: the files kit (#57)
 
 - **Tool bindings in the kit.** `ToolRegistry` maps a built-in tool's name to a `ToolBinding`, which names the call in the app's words and says what it touched. `ToolRegistry::standard()` binds the files kit's read tools: `list_dir` ("List folder", the folder or "Linked folders"), `read_file` ("Read file", the path, and the line it read from after the first page) and `search_files` ("Search files", the query in its folder). The view uses it by default; `ConversationView::set_tool_rows` swaps it. A tool it does not know keeps the generic row.

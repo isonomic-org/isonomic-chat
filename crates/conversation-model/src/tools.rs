@@ -162,6 +162,8 @@ pub struct Approval {
     pub remember: Option<Remember>,
     /// How it was decided; `None` while it waits.
     pub decision: Option<(Decision, Basis)>,
+    /// How long the person let an allow stand, once decided.
+    pub remembered: Option<Remember>,
 }
 
 impl Approval {

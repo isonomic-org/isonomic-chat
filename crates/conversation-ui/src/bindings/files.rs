@@ -13,7 +13,15 @@ use super::{ToolBinding, ToolRow};
 use crate::ConversationCopy;
 
 pub(super) fn bindings() -> Vec<Rc<dyn ToolBinding>> {
-    vec![Rc::new(ListDir), Rc::new(ReadFile), Rc::new(SearchFiles)]
+    vec![
+        Rc::new(ListDir),
+        Rc::new(ReadFile),
+        Rc::new(SearchFiles),
+        Rc::new(Change::WRITE),
+        Rc::new(Change::EDIT),
+        Rc::new(Change::MOVE),
+        Rc::new(Change::TRASH),
+    ]
 }
 
 /// The path a call touched: the host's, else the model's; `None` for the
@@ -90,5 +98,38 @@ impl ToolBinding for SearchFiles {
         let place = path(call).unwrap_or_else(|| copy.files_linked.to_string());
         let target = (!query.is_empty()).then(|| copy.search_in(query, &place));
         row(&copy.files_search, target.or(Some(place)))
+    }
+}
+
+/// A tool that changes a linked folder: its row names the path it changed,
+/// or where a move went.
+struct Change {
+    name: &'static str,
+}
+
+impl Change {
+    const WRITE: Change = Change { name: "write_file" };
+    const EDIT: Change = Change { name: "edit_file" };
+    const MOVE: Change = Change { name: "move_path" };
+    const TRASH: Change = Change { name: "trash_path" };
+}
+
+impl ToolBinding for Change {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn row(&self, call: &ToolUse, copy: &ConversationCopy) -> ToolRow {
+        let (label, target) = match self.name {
+            "write_file" => (&copy.files_write, path(call)),
+            "edit_file" => (&copy.files_edit, path(call)),
+            "trash_path" => (&copy.files_trash, path(call)),
+            _ => {
+                let from = call.input_text_field("from").unwrap_or_default();
+                let to = call.input_text_field("to").unwrap_or_default();
+                (&copy.files_move, Some(copy.moved(from, to)))
+            }
+        };
+        row(label, target)
     }
 }
