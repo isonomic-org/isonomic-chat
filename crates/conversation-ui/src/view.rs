@@ -82,6 +82,8 @@ pub struct ConversationView {
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<String>,
+    /// The built-in tools' rows.
+    tool_rows: Rc<crate::ToolRegistry>,
     /// The display widgets this view draws.
     widgets: Rc<crate::WidgetRegistry>,
     /// How the person sorted each display call's widget.
@@ -154,6 +156,7 @@ impl ConversationView {
             ask_card: None,
             answering: Vec::new(),
             queued: None,
+            tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             sorts: Rc::default(),
             _decisions: Vec::new(),

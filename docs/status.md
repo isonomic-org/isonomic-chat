@@ -2,6 +2,14 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-11-28 · Built-in tools' rows: the files kit (#57)
+
+- **Tool bindings in the kit.** `ToolRegistry` maps a built-in tool's name to a `ToolBinding`, which names the call in the app's words and says what it touched. `ToolRegistry::standard()` binds the files kit's read tools: `list_dir` ("List folder", the folder or "Linked folders"), `read_file` ("Read file", the path, and the line it read from after the first page) and `search_files` ("Search files", the query in its folder). The view uses it by default; `ConversationView::set_tool_rows` swaps it. A tool it does not know keeps the generic row.
+- A refused call opens its row, so its reason shows at once ("Paths cannot step out with `..`; ..."). Rows are the tool call card's: focusable, announcing the tool, the target and the outcome.
+- The model keeps a result's `meta` (`ToolUse::meta`, `meta_text`) and an approval's `scope`, `preview`, `reversible` and `remember`, ready for #58.
+- Pins: the harness moves to `67c2c14` (tool-kit frame, files kit; schema revision 1). `SDK_REF` is isonomic-sdk #69's head (`16d9ed6`), which moves the SDK to that harness; it re-pins to #69's merge before this merges. Chat's manifest declares no kits yet (`AgentsAccess::default()`): the window's folder picker comes first.
+- Tests: `conversation-ui/tests/bindings.rs` (each of `kits-files-read`'s ten calls: label, target and outcome; the four refusals carry their message and open; an unknown tool keeps the generic row; every row is in the window). The gallery plays `kits-files-read` in light and dark.
+
 ## 2026-11-28 · Questions the model asks the person (#65, part 1)
 
 - **`ask_user` on the question card.** A question the model asks (`question` event) shows Isonomic UI's question card above the composer, with its choices and a field for the person's own words; the status bar says "Waiting for your answer" with Stop. A pick or words go back through `ConversationHost::answer` (`questions.answer`); the card leaves, and the asked call's row in the thread shows the question and the answer (or "Not answered").

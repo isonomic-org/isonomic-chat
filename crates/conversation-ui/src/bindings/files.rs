@@ -1,0 +1,94 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The files kit's read tools: listing a folder, reading a file and
+//! searching names or text. Each row names the path it touched, from the
+//! host's meta when the host resolved it, else from the input.
+
+use conversation_model::ToolUse;
+use std::rc::Rc;
+use ui::SharedString;
+
+use super::{ToolBinding, ToolRow};
+use crate::ConversationCopy;
+
+pub(super) fn bindings() -> Vec<Rc<dyn ToolBinding>> {
+    vec![Rc::new(ListDir), Rc::new(ReadFile), Rc::new(SearchFiles)]
+}
+
+/// The path a call touched: the host's, else the model's; `None` for the
+/// top of the linked folders.
+fn path(call: &ToolUse) -> Option<String> {
+    // An empty path asks for the top of the linked folders, whatever
+    // folder the host names in its meta.
+    if call
+        .input_text_field("path")
+        .is_some_and(|p| p.trim().is_empty())
+    {
+        return None;
+    }
+    call.meta_text("path")
+        .or_else(|| call.input_text_field("path"))
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+}
+
+fn row(label: &SharedString, target: Option<String>) -> ToolRow {
+    ToolRow {
+        label: label.clone(),
+        target: target.map(SharedString::from),
+        // A refusal says what to do next: show it.
+        open_on_error: true,
+    }
+}
+
+struct ListDir;
+
+impl ToolBinding for ListDir {
+    fn name(&self) -> &'static str {
+        "list_dir"
+    }
+
+    fn row(&self, call: &ToolUse, copy: &ConversationCopy) -> ToolRow {
+        let target = path(call).unwrap_or_else(|| copy.files_linked.to_string());
+        row(&copy.files_list, Some(target))
+    }
+}
+
+struct ReadFile;
+
+impl ToolBinding for ReadFile {
+    fn name(&self) -> &'static str {
+        "read_file"
+    }
+
+    fn row(&self, call: &ToolUse, copy: &ConversationCopy) -> ToolRow {
+        let from = call
+            .input
+            .get("from_line")
+            .and_then(|line| serde_json::to_value(line).ok())
+            .and_then(|line| line.as_u64())
+            .filter(|line| *line > 1);
+        let target = path(call).map(|path| match from {
+            Some(line) => copy.from_line(&path, line),
+            None => path,
+        });
+        row(&copy.files_read, target)
+    }
+}
+
+struct SearchFiles;
+
+impl ToolBinding for SearchFiles {
+    fn name(&self) -> &'static str {
+        "search_files"
+    }
+
+    fn row(&self, call: &ToolUse, copy: &ConversationCopy) -> ToolRow {
+        let query = call.input_text_field("query").unwrap_or_default().trim();
+        let place = path(call).unwrap_or_else(|| copy.files_linked.to_string());
+        let target = (!query.is_empty()).then(|| copy.search_in(query, &place));
+        row(&copy.files_search, target.or(Some(place)))
+    }
+}

@@ -51,7 +51,7 @@ impl isonomic_app::App for Probe {
             version: "0.1.0".into(),
             icon: "sparkle".into(),
             capabilities: isonomic_app::Capabilities {
-                agents: Some(isonomic_proto::manifest::AgentsAccess {}),
+                agents: Some(isonomic_proto::manifest::AgentsAccess::default()),
                 ..Default::default()
             },
             schemas: vec![],
@@ -128,7 +128,7 @@ impl isonomic_app::App for Modeler {
             version: "0.1.0".into(),
             icon: "sparkle".into(),
             capabilities: isonomic_app::Capabilities {
-                agents: Some(isonomic_proto::manifest::AgentsAccess {}),
+                agents: Some(isonomic_proto::manifest::AgentsAccess::default()),
                 models: Some(isonomic_app::ModelAccess {
                     any: true,
                     ..Default::default()

@@ -15,6 +15,7 @@
 
 extern crate ui as gpui;
 
+mod bindings;
 mod copy;
 mod metrics;
 mod status;
@@ -23,6 +24,7 @@ mod turn;
 mod view;
 mod widgets;
 
+pub use bindings::{ToolBinding, ToolRegistry, ToolRow};
 pub use copy::ConversationCopy;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{approval_card_id, tool_row_id};

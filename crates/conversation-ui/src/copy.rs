@@ -99,6 +99,18 @@ pub struct ConversationCopy {
     pub model_unknown: SharedString,
     /// The picked model is not installed yet.
     pub model_unavailable: SharedString,
+    /// The row of a folder listing.
+    pub files_list: SharedString,
+    /// The row of a file read.
+    pub files_read: SharedString,
+    /// The row of a search of names or text.
+    pub files_search: SharedString,
+    /// The top of the linked folders, as a row's target.
+    pub files_linked: SharedString,
+    /// A file read from a later line: `{path}` and `{line}`.
+    pub files_from_line: SharedString,
+    /// A search's target: `{query}` and `{place}`.
+    pub files_search_in: SharedString,
     /// The status while a question waits for the person.
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
@@ -155,6 +167,12 @@ impl Default for ConversationCopy {
             model_denied: "This app isn't allowed to use that model.".into(),
             model_unknown: "That model isn't available any more. Pick another.".into(),
             empty_table: "Nothing to show.".into(),
+            files_list: "List folder".into(),
+            files_read: "Read file".into(),
+            files_search: "Search files".into(),
+            files_linked: "Linked folders".into(),
+            files_from_line: "{path}, from line {line}".into(),
+            files_search_in: "\u{201c}{query}\u{201d} in {place}".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
@@ -190,5 +208,21 @@ impl ConversationCopy {
         } else {
             many.replace("{n}", &n.to_string()).into()
         }
+    }
+}
+
+impl ConversationCopy {
+    /// A file read from a later line.
+    pub fn from_line(&self, path: &str, line: u64) -> String {
+        self.files_from_line
+            .replace("{path}", path)
+            .replace("{line}", &line.to_string())
+    }
+
+    /// A search's target.
+    pub fn search_in(&self, query: &str, place: &str) -> String {
+        self.files_search_in
+            .replace("{query}", query)
+            .replace("{place}", place)
     }
 }

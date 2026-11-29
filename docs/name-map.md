@@ -58,6 +58,14 @@ Verified 15 Nov 2026 against the Figma file and isonomic-ui `main` at `4cf5571` 
 | `show_chart` | `component::chart::{BarChart, LineChart, AreaChart}` | `widgets/chart.rs` | on main; the title is a plain label above the chart |
 | `show_sources` (next) | none yet | — | **missing**: isonomic-ui #414 (source list) |
 
+## Built-in tools (the kit's `ToolRegistry`)
+
+| Tool | Isonomic UI component | Binding | Status |
+| --- | --- | --- | --- |
+| `list_dir`, `read_file`, `search_files` | `extra::tool_call_card::ToolCallCard` | `bindings/files.rs` | on main |
+| File writes, commands (#58) | `ToolCallCard`, `extra::inline_diff_review`, `extra::terminal_output` | — | next |
+| Skill loads (#59) | `ToolCallCard` | — | after harness skills |
+
 ## Requests filed
 
 | Issue | For |

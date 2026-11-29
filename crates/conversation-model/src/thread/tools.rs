@@ -28,6 +28,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 started_at: event.at,
                 duration_ms: None,
                 display: None,
+                meta: None,
             });
             true
         }
@@ -37,6 +38,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             };
             tool.outcome = Some(result.outcome.clone());
             tool.display = result.display.clone();
+            tool.meta = result.meta.clone();
             let mut output = output_of(&result.content);
             if output.is_empty()
                 && let Some(error) = &result.error
@@ -58,6 +60,10 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 call: request.call.clone(),
                 summary: request.summary.clone(),
                 effects: request.effects.clone(),
+                scope: request.scope.clone(),
+                preview: request.preview.clone(),
+                reversible: request.reversible,
+                remember: request.remember.clone(),
                 decision: None,
             });
             true

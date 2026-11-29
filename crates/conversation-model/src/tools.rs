@@ -4,9 +4,10 @@
 //! The tools a reply used and the approvals they waited on, as a view shows
 //! them: generic over every tool, whatever its name.
 
+use crate::schema::access::{PreviewItem, Scope};
 use crate::schema::{
-    ApprovalId, Basis, Block, CallId, Decision, DisplayOutcome, Effect, ToolKind, ToolOutcome,
-    Value,
+    ApprovalId, Basis, Block, CallId, Decision, DisplayOutcome, Effect, Remember, ToolKind,
+    ToolOutcome, Value,
 };
 
 /// Input keys that name the connection a call goes through, best first.
@@ -42,6 +43,9 @@ pub struct ToolUse {
     /// For a display call: what the host made of it (shown, retry or
     /// fallback), once it ended.
     pub display: Option<DisplayOutcome>,
+    /// Structured facts the host gave with the result, for the view: the
+    /// scope, the backend, the path, an exit code. Never the model's.
+    pub meta: Option<Value>,
 }
 
 /// Where a call goes and what it asks, read from its input when the input
@@ -138,7 +142,7 @@ pub fn pretty(value: &Value) -> String {
 }
 
 /// An approval the host asked for.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Approval {
     /// The approval.
     pub id: ApprovalId,
@@ -148,6 +152,14 @@ pub struct Approval {
     pub summary: String,
     /// The effects at stake.
     pub effects: Vec<Effect>,
+    /// What the call would touch: a linked folder, a site, an app.
+    pub scope: Option<Scope>,
+    /// What the person should see before deciding: a command, a diff.
+    pub preview: Vec<PreviewItem>,
+    /// Whether what it does can be undone.
+    pub reversible: Option<bool>,
+    /// How long an allow may be remembered; `None` means once only.
+    pub remember: Option<Remember>,
     /// How it was decided; `None` while it waits.
     pub decision: Option<(Decision, Basis)>,
 }
@@ -176,4 +188,16 @@ pub(crate) fn output_of(content: &[Block]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+impl ToolUse {
+    /// A text field of the result's meta, such as `path` or `scope`.
+    pub fn meta_text(&self, key: &str) -> Option<&str> {
+        self.meta.as_ref()?.get(key)?.as_str()
+    }
+
+    /// A text field of the input, such as `path` or `query`.
+    pub fn input_text_field(&self, key: &str) -> Option<&str> {
+        self.input.get(key)?.as_str()
+    }
 }
