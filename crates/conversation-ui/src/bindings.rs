@@ -7,6 +7,7 @@
 //! keeps the generic row.
 
 mod files;
+mod skills;
 
 use conversation_model::ToolUse;
 use std::collections::HashMap;
@@ -46,10 +47,11 @@ impl ToolRegistry {
         Self::default()
     }
 
-    /// The built-in tool kits: the files kit's tools.
+    /// The built-in tool kits: the files kit's tools and skills.
     pub fn standard() -> Self {
         files::bindings()
             .into_iter()
+            .chain(skills::bindings())
             .fold(Self::empty(), |registry, binding| registry.with_rc(binding))
     }
 

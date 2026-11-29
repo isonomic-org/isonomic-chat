@@ -111,6 +111,18 @@ pub struct ConversationCopy {
     pub files_from_line: SharedString,
     /// A search's target: `{query}` and `{place}`.
     pub files_search_in: SharedString,
+    /// The row of a skill the model loaded.
+    pub skill_view: SharedString,
+    /// The row of a search of the skills.
+    pub skill_search: SharedString,
+    /// The row of a skill the model proposed to save.
+    pub skill_save: SharedString,
+    /// A skill that ships with the app.
+    pub skill_bundled: SharedString,
+    /// A skill of the app's own.
+    pub skill_app: SharedString,
+    /// A skill the person wrote or added.
+    pub skill_personal: SharedString,
     /// The status while a question waits for the person.
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
@@ -173,6 +185,12 @@ impl Default for ConversationCopy {
             files_linked: "Linked folders".into(),
             files_from_line: "{path}, from line {line}".into(),
             files_search_in: "\u{201c}{query}\u{201d} in {place}".into(),
+            skill_view: "Use skill".into(),
+            skill_search: "Search skills".into(),
+            skill_save: "Save skill".into(),
+            skill_bundled: "built in".into(),
+            skill_app: "this app's".into(),
+            skill_personal: "yours".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
