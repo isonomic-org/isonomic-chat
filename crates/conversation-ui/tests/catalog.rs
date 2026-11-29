@@ -1,0 +1,84 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The component catalog stays in step with what the kit draws: every
+//! registered widget, tool row and ask is listed with its kind, and every
+//! listed display, ask and tool row has a binding.
+
+use conversation_model::{CATALOG, ComponentKind, instructions};
+use conversation_ui::{ASKS_DRAWN, ToolRegistry, WidgetRegistry};
+
+fn listed(kind: ComponentKind) -> Vec<&'static str> {
+    CATALOG
+        .iter()
+        .filter(|e| e.kind == kind)
+        .map(|e| e.id)
+        .collect()
+}
+
+fn registered(kind: ComponentKind) -> Vec<&'static str> {
+    match kind {
+        ComponentKind::Display => WidgetRegistry::standard().names(),
+        ComponentKind::ToolRow => ToolRegistry::standard().names(),
+        ComponentKind::Ask => ASKS_DRAWN.to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+#[test]
+fn every_registered_component_is_listed_with_its_kind() {
+    for kind in [
+        ComponentKind::Display,
+        ComponentKind::Ask,
+        ComponentKind::ToolRow,
+    ] {
+        let listed = listed(kind);
+        for name in registered(kind) {
+            assert!(
+                listed.contains(&name),
+                "{name} is not in the catalog as {kind:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_listed_display_ask_and_tool_row_has_a_binding() {
+    for kind in [
+        ComponentKind::Display,
+        ComponentKind::Ask,
+        ComponentKind::ToolRow,
+    ] {
+        let registered = registered(kind);
+        for name in listed(kind) {
+            assert!(
+                registered.contains(&name),
+                "{name} ({kind:?}) has no binding"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_entry_says_when_to_use_it_and_what_shows_instead() {
+    let mut ids: Vec<_> = CATALOG.iter().map(|e| e.id).collect();
+    for e in CATALOG {
+        assert!(!e.use_when.trim().is_empty(), "{}: no use_when", e.id);
+        assert!(!e.fallback.trim().is_empty(), "{}: no fallback", e.id);
+    }
+    ids.sort_unstable();
+    let count = ids.len();
+    ids.dedup();
+    assert_eq!(ids.len(), count, "an id is listed twice");
+}
+
+#[test]
+fn the_instructions_list_every_entry_and_stay_short() {
+    let text = instructions();
+    assert!(text.starts_with("## Components you can use"));
+    for e in CATALOG {
+        assert!(text.contains(&format!("- {}:", e.id)), "{} missing", e.id);
+    }
+    // It goes into every turn's instructions: keep it small.
+    assert!(text.len() < 4096, "{} bytes", text.len());
+}

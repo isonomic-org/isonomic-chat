@@ -14,6 +14,7 @@
 //! SDK's agents interface ships, it re-exports the same crate.
 
 mod asks;
+mod catalog;
 mod input;
 mod models;
 mod thread;
@@ -22,6 +23,7 @@ mod turn;
 mod versions;
 
 pub use asks::{Ask, AskChoice, AskState, Reply};
+pub use catalog::{CATALOG, CatalogEntry, ComponentKind, instructions};
 pub use harness_core as schema;
 pub use input::InputState;
 pub use models::{Availability, ModelCatalog, ModelOption, display_name};

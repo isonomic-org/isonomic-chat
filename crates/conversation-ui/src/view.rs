@@ -24,6 +24,7 @@ mod replies;
 mod versions;
 mod widgets;
 
+pub use asks::ASKS_DRAWN;
 use edit::Editing;
 use replies::Replies;
 use versions::{SlotAt, Start};
