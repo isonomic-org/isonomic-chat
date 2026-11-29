@@ -30,7 +30,7 @@ pub use copy::ConversationCopy;
 pub use permission::permission_prompt_id;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{approval_card_id, tool_row_id};
-pub use view::{ConversationEvent, ConversationView};
+pub use view::{ASKS_DRAWN, ConversationEvent, ConversationView};
 pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,
     widget_id,

@@ -42,6 +42,9 @@ pub(crate) fn reply_for(ask: &Ask, answer: &QuestionAnswer) -> Option<Reply> {
     }
 }
 
+/// The asks the kit draws: the question card for `ask_user`.
+pub const ASKS_DRAWN: &[&str] = &["ask_user"];
+
 impl ConversationView {
     /// The question the last turn waits on, if any.
     pub fn open_ask(&self) -> Option<Ask> {

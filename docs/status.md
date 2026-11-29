@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-11-29 · The component catalog
+
+- `conversation-model` gains `CATALOG`: every agentic component the kit draws, as `CatalogEntry` (id, `ComponentKind`, when to use it, when to avoid it, what shows instead). It lists the four display widgets, `ask_user`, the files kit's seven tool rows, the approval card and the permission prompt, the event bindings (tool call, thought, run status, refusal, compaction, unknown content) and Markdown replies. `instructions()` renders it as a short "Components you can use" section for the model.
+- Nothing in Chat sends model instructions (the preset does, in the host), so the kit exposes `instructions()` and `docs/promotions.md` says where the host should append it.
+- `conversation-ui/tests/catalog.rs` fails when a registered widget, tool row or ask (`ASKS_DRAWN`) is missing from the catalog, when a listed display, ask or tool row has no binding, when an entry lacks a use or a fallback, or when the instructions grow past 4 KB.
+
 ## 2026-11-29 · Tool kits' approvals: the permission prompt, and how long an allow stands (#58, part 1)
 
 - **A tool kit's approval** (one that names a scope, shows a preview or offers to remember) asks with Isonomic UI's permission prompt instead of the plain approval card. It shows what the call touches, each preview value whole, and an edit's change as an inline diff. It offers only the choices the request's `remember` allows: once; once or this chat; once, this chat or always. A destructive call (`reversible: false`) is never offered "always", and no key allows by default (`deliberate_allow` on for every kit prompt).
