@@ -31,6 +31,22 @@ pub struct ScriptedTool {
     pub approval: Option<String>,
     /// Put this question to the person, and return their answer.
     pub question: Option<super::ask::ScriptedQuestion>,
+    /// A tool-kit approval: what it touches, what it shows, whether it can
+    /// be undone and the longest it may be remembered.
+    pub kit: Option<ScriptedKit>,
+}
+
+/// What a tool-kit approval carries besides its summary.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ScriptedKit {
+    /// The linked folder or site, as the person sees it.
+    pub scope: String,
+    /// Labelled values to show whole.
+    pub preview: Vec<(String, String)>,
+    /// Whether it can be undone.
+    pub reversible: bool,
+    /// The longest the answer may be remembered.
+    pub remember: Option<Remember>,
 }
 
 impl ScriptedTool {
@@ -52,6 +68,13 @@ impl ScriptedTool {
         self
     }
 
+    /// The call is a tool kit's: it asks with a scope, a preview, whether
+    /// it can be undone and how long the answer may be remembered.
+    pub fn kit(mut self, kit: ScriptedKit) -> Self {
+        self.kit = Some(kit);
+        self
+    }
+
     /// The call fails, with `output` as the reason.
     pub fn failing(mut self) -> Self {
         self.fails = true;
@@ -68,6 +91,9 @@ pub(super) struct Waiting {
     pub(super) call: CallId,
     pub(super) tool: ScriptedTool,
 }
+
+use conversation_model::schema::access::{PreviewItem, Scope};
+use conversation_model::schema::{Remember, ScopeKind};
 
 const DENIED: &str = "The person denied this action.";
 const STOPPED: &str = "The turn was stopped before this was approved.";
@@ -117,10 +143,22 @@ impl Inner {
             rule: ApprovalRule::ActsOutward,
             effects: tool.effects.clone(),
             expires_at: None,
-            scope: None,
-            preview: Vec::new(),
-            reversible: None,
-            remember: None,
+            scope: tool.kit.as_ref().map(|kit| Scope {
+                kind: ScopeKind::Folder,
+                id: kit.scope.clone(),
+                label: kit.scope.clone(),
+            }),
+            preview: tool
+                .kit
+                .iter()
+                .flat_map(|kit| kit.preview.iter())
+                .map(|(label, value)| PreviewItem {
+                    label: label.clone(),
+                    value: value.clone(),
+                })
+                .collect(),
+            reversible: tool.kit.as_ref().map(|kit| kit.reversible),
+            remember: tool.kit.as_ref().and_then(|kit| kit.remember.clone()),
         });
         self.emit(id, Some(&turn), Some(&step), request);
         if let Some(open) = self.sessions.get_mut(id).and_then(|s| s.open.as_mut()) {
@@ -148,6 +186,17 @@ impl Inner {
         id: &SessionId,
         approval: &ApprovalId,
         decision: Decision,
+    ) -> Result<(), HostError> {
+        self.decide_with(id, approval, decision, None)
+    }
+
+    /// The person answered, and said how long an allow may stand.
+    pub(super) fn decide_with(
+        &mut self,
+        id: &SessionId,
+        approval: &ApprovalId,
+        decision: Decision,
+        remember: Option<Remember>,
     ) -> Result<(), HostError> {
         let open = self.session(id)?.open.as_mut();
         let Some(open) = open.filter(|o| {
@@ -179,7 +228,7 @@ impl Inner {
             },
             answer: None,
             reason: None,
-            remember: None,
+            remember: remember.filter(|_| allow),
         });
         self.emit(id, Some(&turn), Some(&step), decided);
         let outcome = (!allow).then_some((ToolOutcome::Denied, DENIED));

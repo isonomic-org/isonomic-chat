@@ -22,7 +22,7 @@ mod tools;
 
 pub use ask::ScriptedQuestion;
 pub use reply::{Failure, ScriptedReply};
-pub use tools::ScriptedTool;
+pub use tools::{ScriptedKit, ScriptedTool};
 
 use crate::{
     ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionQuery,
@@ -31,8 +31,8 @@ use crate::{
 use conversation_model::schema::{
     AppId, ApprovalId, Attempt, AttemptOutcome, Block, Cause, Decision, DeltaKind, Event,
     ForkReason, LiveDelta, Params, PresetId, PresetRef, Principal, PrincipalKind, Purpose,
-    QuestionId, Reasoning, Seq, SessionClass, SessionEvent, SessionId, SessionStart, StepId,
-    StepOutcome, StepStart, StopReason, TitleSource, TurnId, TurnStart, TurnStop, User,
+    QuestionId, Reasoning, Remember, Seq, SessionClass, SessionEvent, SessionId, SessionStart,
+    StepId, StepOutcome, StepStart, StopReason, TitleSource, TurnId, TurnStart, TurnStop, User,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -105,6 +105,7 @@ struct Inner {
     next_call: u32,
     clock: u64,
     answers: Vec<(SessionId, QuestionId, conversation_model::Reply)>,
+    remembered: Vec<Option<Remember>>,
 }
 
 /// A host that plays scripted replies. Cheap to clone; clones share state.
@@ -441,6 +442,20 @@ impl ConversationHost for ScriptedHost {
     ) -> HostFuture<()> {
         let (session, approval) = (session.clone(), approval.clone());
         self.call(move |inner| inner.decide(&session, &approval, decision))
+    }
+
+    fn decide_remembering(
+        &self,
+        session: &SessionId,
+        approval: &ApprovalId,
+        decision: Decision,
+        remember: Option<Remember>,
+    ) -> HostFuture<()> {
+        let (session, approval) = (session.clone(), approval.clone());
+        self.call(move |inner| {
+            inner.remembered.push(remember.clone());
+            inner.decide_with(&session, &approval, decision, remember)
+        })
     }
 
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()> {

@@ -8,7 +8,8 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | --- | --- | --- |
 | Display widgets (#51) and approvals asking inside the click | #66 | merged |
 | Ask widgets (#65) part 1, `ask_user` | #67 | merged |
-| Tool bindings in the kit (#57) | `feat/tool-bindings` pull request | waiting on isonomic-sdk #69 |
+| Tool bindings in the kit (#57) | #68 | waiting on isonomic-sdk #69 |
+| Scoped approvals, write rows (#58, part 1) | `feat/scoped-approvals`, stacked on #68 | waiting on isonomic-sdk #69, #70 |
 | Ask widgets (#65) part 2 | after harness #57 and isonomic-ui #425, #426 | waiting |
 | Figma: display and ask widgets in-thread, Milestone 0 flows wired, Carbon icons | Figma file | done |
 

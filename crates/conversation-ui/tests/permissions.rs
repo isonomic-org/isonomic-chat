@@ -1,0 +1,212 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A tool kit's approval: the permission prompt in place of the plain
+//! approval card, the choices the request offers, what the decision
+//! remembers, and the decided call's row.
+
+extern crate ui as gpui;
+
+use conversation_host::{ConversationHost, ScriptedHost, ScriptedKit, ScriptedReply, ScriptedTool};
+use conversation_model::schema::{Decision, Remember, Value};
+use conversation_model::{Thread, Turn, TurnState};
+use conversation_ui::{
+    ConversationCopy, ConversationView, ToolRegistry, approval_card_id, permission_prompt_id,
+};
+use harness_testkit::fixtures;
+use std::rc::Rc;
+use ui::test::TestWindowExt as _;
+use ui::{
+    AppContext as _, Bounds, ElementId, Entity, TestAppContext, WindowBounds, WindowHandle,
+    WindowOptions, base::Root, px, size,
+};
+
+struct Harness {
+    window: WindowHandle<Root>,
+    view: Entity<ConversationView>,
+    host: ScriptedHost,
+}
+
+fn open(cx: &mut TestAppContext) -> Harness {
+    cx.update(ui::init);
+    let host = ScriptedHost::new();
+    let (window, view) = cx.update(|cx| {
+        let shared: Rc<dyn ConversationHost> = Rc::new(host.clone());
+        let (window, view) = ui::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Default::default(),
+                    size: size(px(900.), px(1200.)),
+                })),
+                ..Default::default()
+            },
+            cx,
+            move |window, cx| {
+                cx.new(|cx| {
+                    ConversationView::new(shared, "test", ConversationCopy::default(), window, cx)
+                })
+            },
+        )
+        .expect("open the test window");
+        (window.downcast::<Root>().expect("a root view"), view)
+    });
+    Harness { window, view, host }
+}
+
+fn edit(remember: Option<Remember>, reversible: bool) -> ScriptedTool {
+    let input: Value = serde_json::from_str(
+        r#"{"path":"Design/brief.md","find":"Owner: Sam","replace":"Owner: Alex"}"#,
+    )
+    .expect("json");
+    ScriptedTool::new(
+        "edit_file",
+        input,
+        "Edited Design/brief.md. Lines 4 to 4 now read:\nOwner: Alex\n",
+    )
+    .asking("Edit Design/brief.md")
+    .kit(ScriptedKit {
+        scope: "Design".into(),
+        preview: vec![
+            ("Path".into(), "Design/brief.md".into()),
+            ("Find".into(), "Owner: Sam".into()),
+            ("Replace with".into(), "Owner: Alex".into()),
+        ],
+        reversible,
+        remember,
+    })
+}
+
+impl Harness {
+    fn settle(&self, cx: &mut TestAppContext) {
+        cx.run_until_parked();
+        self.host.finish();
+        cx.run_until_parked();
+    }
+
+    fn send(&self, cx: &mut TestAppContext, prompt: &str) {
+        cx.update(|cx| {
+            self.view
+                .update(cx, |view, cx| view.send(prompt.into(), cx))
+        });
+        self.settle(cx);
+    }
+
+    fn last(&self, cx: &mut TestAppContext) -> Turn {
+        cx.update(|cx| self.view.read(cx).thread().turns().last().cloned())
+            .expect("a turn")
+    }
+
+    fn shows(&self, cx: &mut TestAppContext, id: ElementId) -> bool {
+        self.settle(cx);
+        cx.update_window(self.window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            window.try_find(id).is_some()
+        })
+        .expect("the window is open")
+    }
+
+    fn decide(&self, cx: &mut TestAppContext, decision: Decision, remember: Option<Remember>) {
+        let approval = self
+            .last(cx)
+            .pending_approval()
+            .expect("an approval")
+            .id
+            .clone();
+        cx.update(|cx| {
+            self.view.update(cx, |view, cx| {
+                view.decide_remembering(approval, decision, remember, cx)
+            })
+        });
+        self.settle(cx);
+    }
+}
+
+#[ui::test]
+fn a_kit_approval_asks_with_the_permission_prompt(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host.script(
+        ScriptedReply::text("Alex owns the brief now.")
+            .with_tool(edit(Some(Remember::Session), true)),
+    );
+    h.send(cx, "Make Alex the owner of the brief.");
+    let approval = h.last(cx).pending_approval().expect("it asks").clone();
+    assert_eq!(
+        approval.scope.as_ref().map(|s| s.label.as_str()),
+        Some("Design")
+    );
+    assert_eq!(approval.preview.len(), 3);
+    assert_eq!(approval.remember, Some(Remember::Session));
+    assert!(h.shows(cx, permission_prompt_id(&approval.id)));
+    assert!(
+        !h.shows(cx, approval_card_id(&approval.id)),
+        "not the plain approval card"
+    );
+}
+
+#[ui::test]
+fn an_allow_for_this_chat_is_remembered_and_the_row_says_so(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host.script(
+        ScriptedReply::text("Alex owns the brief now.")
+            .with_tool(edit(Some(Remember::Session), true)),
+    );
+    h.send(cx, "Make Alex the owner of the brief.");
+    h.decide(cx, Decision::Allow, Some(Remember::Session));
+    assert_eq!(h.host.remembered(), [Some(Remember::Session)]);
+    let turn = h.last(cx);
+    assert_eq!(turn.state, TurnState::Done);
+    assert_eq!(turn.approvals[0].remembered, Some(Remember::Session));
+}
+
+#[ui::test]
+fn a_denial_remembers_nothing(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host
+        .script(ScriptedReply::text("I left it.").with_tool(edit(Some(Remember::Session), true)));
+    h.send(cx, "Make Alex the owner of the brief.");
+    h.decide(cx, Decision::Deny, Some(Remember::Session));
+    assert_eq!(h.host.remembered(), [None]);
+    assert!(!h.last(cx).approvals[0].allowed());
+}
+
+#[test]
+fn the_write_fixture_names_each_change() {
+    let thread = Thread::from_events(&fixtures::kits_files_write().events);
+    let (registry, copy) = (ToolRegistry::standard(), ConversationCopy::default());
+    let labels: Vec<String> = thread
+        .turns()
+        .iter()
+        .flat_map(|turn| turn.tools.iter())
+        .map(|call| {
+            registry
+                .row(call, &copy)
+                .expect("a files-kit row")
+                .label
+                .to_string()
+        })
+        .collect();
+    for label in ["Edit file", "Write file", "Move", "Move to Trash"] {
+        assert!(
+            labels.iter().any(|l| l == label),
+            "no {label} row: {labels:?}"
+        );
+    }
+    // Its approvals carry what the prompt needs.
+    let asked: Vec<_> = thread
+        .turns()
+        .iter()
+        .flat_map(|t| t.approvals.clone())
+        .collect();
+    assert!(!asked.is_empty());
+    assert!(
+        asked
+            .iter()
+            .all(|a| a.scope.is_some() && !a.preview.is_empty())
+    );
+    assert!(
+        asked
+            .iter()
+            .any(|a| a.remembered == Some(Remember::Session))
+    );
+}
