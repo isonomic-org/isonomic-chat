@@ -14,14 +14,15 @@ use conversation_host::{
     UpdateStream,
 };
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Seq, SessionId,
+    ApprovalId, Block, CallId, Decision, ForkReason, QuestionId, Seq, SessionId, ToolSpec, Value,
 };
 use conversation_model::{Availability, ModelCatalog, ModelOption, Reply, Update, display_name};
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _, stream};
 use isonomic_client::{Agents, ClientError, Models, SessionUpdate};
 use isonomic_proto::agents::{
-    AnswerQuestion, CreateSession, DecisionInput, ForkPoint, ListSessions, PresetId,
+    AnswerQuestion, ClientToolResult, CreateSession, DecisionInput, ForkPoint, ListSessions,
+    PresetId,
 };
 use isonomic_proto::models::ModelState;
 use std::rc::Rc;
@@ -286,7 +287,7 @@ impl ConversationHost for SdkHost {
         let (selected, text, skipped) = match reply {
             Reply::Answered { selected, text } => (selected, text, false),
             // A skip and a new message are no answer, never a guess.
-            Reply::Skipped | Reply::MovedOn => (Vec::new(), None, true),
+            Reply::Skipped | Reply::MovedOn | Reply::Given(_) => (Vec::new(), None, true),
         };
         let answer = AnswerQuestion {
             session: session.clone(),
@@ -297,6 +298,28 @@ impl ConversationHost for SdkHost {
         };
         let agents = self.agents.clone();
         async move { agents.answer(answer).await.map_err(host_error) }.boxed_local()
+    }
+
+    fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
+        let (agents, session) = (self.agents.clone(), session.clone());
+        async move {
+            agents
+                .register_client_tools(&session, specs)
+                .await
+                .map_err(host_error)
+        }
+        .boxed_local()
+    }
+
+    fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
+        let result = ClientToolResult {
+            session: session.clone(),
+            call: call.clone(),
+            content: vec![Block::Json { value: answer }],
+            error: None,
+        };
+        let agents = self.agents.clone();
+        async move { agents.tool_result(result).await.map_err(host_error) }.boxed_local()
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {

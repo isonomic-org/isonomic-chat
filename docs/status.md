@@ -2,6 +2,16 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-11-29 · The app's ask tools: form, decisions, time slot, period (#65, part 2)
+
+- **A call to one of the app's ask tools** (`ask_form`, `ask_decisions`, `ask_time_slot`, `ask_period`) opens an ask on its turn, and its card shows above the composer. The cards are Isonomic UI's form card, quick decision list, time slot picker and period picker. The person's answer goes back as the call's result (`ConversationHost::answer_call`, `tools.result`) in the envelope every ask answer schema shares: `{"answered": true, "values": ...}`, or `{"answered": false, "reason": "skipped" | "moved_on"}`.
+- **Nothing is sent without the person's input.** Decisions go back once each is made. A time or a period goes back on Send. A new message while one waits goes back as moved on, then is sent. A form or an input the kit cannot read shows the plain question card, and the person's words go back as `{"text": ...}`.
+- **The app offers its ask tools** with `ConversationView::set_ask_tools`, and `ConversationHost::register_tools` (`tools.register_client`) runs on every session the view follows, so an ask left open when the app went away can be answered again. Chat offers them once the SDK re-exports the harness ask specs.
+- The model: `ASK_TOOLS`; `Ask::tool` and `Ask::input`; `AskState::Given`; `Reply::Given` and `Reply::envelope`. The scripted host runs ask tools (`ScriptedTool::ask_tool`) and records each answer; the fixture host refuses (`read_only`).
+- **Not yet:** Skip on these cards (isonomic-ui #426), the earliest and latest dates of a period (the picker has no bounds), and `ask_amount` (shown as the plain card).
+- Built ahead against harness `feat/ask-widgets` (`AskSpec`, harness #57) and Isonomic UI `3a667ba`. The gallery plays the harness `asks` fixture once it lands.
+- Tests: `conversation-ui/tests/ask_tools.rs` (a form waits and its values go back in the envelope; each tool's card shows and a skip goes back; a new message moves on; an unreadable input asks in words); a unit test for dates.
+
 ## 2026-11-28 · Built-in tools' rows: the files kit (#57)
 
 - **Tool bindings in the kit.** `ToolRegistry` maps a built-in tool's name to a `ToolBinding`, which names the call in the app's words and says what it touched. `ToolRegistry::standard()` binds the files kit's read tools: `list_dir` ("List folder", the folder or "Linked folders"), `read_file` ("Read file", the path, and the line it read from after the first page) and `search_files` ("Search files", the query in its folder). The view uses it by default; `ConversationView::set_tool_rows` swaps it. A tool it does not know keeps the generic row.

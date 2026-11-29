@@ -111,6 +111,8 @@ pub struct ConversationCopy {
     pub files_from_line: SharedString,
     /// A search's target: `{query}` and `{place}`.
     pub files_search_in: SharedString,
+    /// Sends a picked time or period.
+    pub send_answer: SharedString,
     /// The status while a question waits for the person.
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
@@ -173,6 +175,7 @@ impl Default for ConversationCopy {
             files_linked: "Linked folders".into(),
             files_from_line: "{path}, from line {line}".into(),
             files_search_in: "\u{201c}{query}\u{201d} in {place}".into(),
+            send_answer: "Send".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."

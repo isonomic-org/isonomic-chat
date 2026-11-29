@@ -308,10 +308,12 @@ impl Thread {
             | Event::ToolResult(_)
             | Event::ApprovalRequest(_)
             | Event::ApprovalDecision(_) => {
-                if let Some(index) = self.event_turn(event)
-                    && tools::fold(&mut self.turns[index], event)
-                {
-                    self.touch(index);
+                if let Some(index) = self.event_turn(event) {
+                    let tools = tools::fold(&mut self.turns[index], event);
+                    let asks = asks::fold(&mut self.turns[index], event);
+                    if tools || asks {
+                        self.touch(index);
+                    }
                 }
             }
             Event::Question(_) | Event::Answer(_) => {

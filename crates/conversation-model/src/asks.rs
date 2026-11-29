@@ -4,7 +4,17 @@
 //! What the model asked the person, and how they answered: generic over
 //! every ask, whatever component shows it.
 
-use crate::schema::{CallId, QuestionId};
+use crate::schema::{CallId, QuestionId, Value};
+
+/// The ask tools an app may register: the model asks through a component
+/// and the app returns the person's answer as the call's result.
+pub const ASK_TOOLS: [&str; 5] = [
+    "ask_form",
+    "ask_decisions",
+    "ask_time_slot",
+    "ask_period",
+    "ask_amount",
+];
 
 /// One choice a question offers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,10 +26,13 @@ pub struct AskChoice {
 }
 
 /// Where an ask stands.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum AskState {
     /// It waits for the person.
     Open,
+    /// The person answered an ask tool: its values, as the app returned
+    /// them.
+    Given(Value),
     /// The person answered.
     Answered {
         /// The choices picked, by id.
@@ -31,13 +44,18 @@ pub enum AskState {
     Unanswered,
 }
 
-/// A question the model asked the person.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A question the model asked the person: an `ask_user` question, or a
+/// call to an ask tool.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Ask {
-    /// The question.
+    /// The question; for an ask tool, its call's id.
     pub id: QuestionId,
     /// The tool call that asked it, if any.
     pub call: Option<CallId>,
+    /// For an ask tool, its name (`ask_form`, ...); `None` for a question.
+    pub tool: Option<String>,
+    /// For an ask tool, its input.
+    pub input: Value,
     /// What is asked.
     pub prompt: String,
     /// The choices, if any.
@@ -59,6 +77,9 @@ impl Ask {
     /// The answer as the person reads it: the picked choices' words, then
     /// their own words; `None` while open or unanswered.
     pub fn answer_text(&self) -> Option<String> {
+        if let AskState::Given(values) = &self.state {
+            return Some(given_text(values));
+        }
         let AskState::Answered { selected, text } = &self.state else {
             return None;
         };
@@ -80,8 +101,26 @@ impl Ask {
     }
 }
 
+/// An ask tool's values as the person reads them: `name: value`, joined.
+fn given_text(values: &Value) -> String {
+    let Value::Object(fields) = values else {
+        return String::new();
+    };
+    fields
+        .iter()
+        .map(|(key, value)| match value {
+            Value::String(text) => format!("{key}: {text}"),
+            other => format!(
+                "{key}: {}",
+                serde_json::to_string(other).unwrap_or_default()
+            ),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The person's reply to an ask. Nothing is ever sent without their input.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Reply {
     /// They answered: the choices picked, by id, and their own words.
     Answered {
@@ -94,4 +133,28 @@ pub enum Reply {
     Skipped,
     /// They sent a new message instead.
     MovedOn,
+    /// They answered an ask tool: its values by name.
+    Given(Value),
+}
+
+impl Reply {
+    /// The answer an ask tool returns, in the envelope every ask's answer
+    /// schema shares; `None` for a reply that only a question takes.
+    pub fn envelope(&self) -> Option<Value> {
+        let reason = |why: &str| {
+            Value::object([
+                ("answered", Value::Bool(false)),
+                ("reason", Value::String(why.to_owned())),
+            ])
+        };
+        match self {
+            Reply::Given(values) => Some(Value::object([
+                ("answered", Value::Bool(true)),
+                ("values", values.clone()),
+            ])),
+            Reply::Skipped => Some(reason("skipped")),
+            Reply::MovedOn => Some(reason("moved_on")),
+            Reply::Answered { .. } => None,
+        }
+    }
 }

@@ -1,0 +1,217 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The app's ask tools against the scripted host: the card for each, the
+//! answer as the call's result in the shared envelope, a new message while
+//! one waits, and an input the kit cannot read.
+
+extern crate ui as gpui;
+
+use conversation_host::{ConversationHost, ScriptedHost, ScriptedReply, ScriptedTool};
+use conversation_model::schema::Value;
+use conversation_model::{AskState, Reply, Turn, TurnState};
+use conversation_ui::{ConversationCopy, ConversationView};
+use std::rc::Rc;
+use ui::test::TestWindowExt as _;
+use ui::{
+    AppContext as _, Bounds, ElementId, Entity, TestAppContext, WindowBounds, WindowHandle,
+    WindowOptions, base::Root, px, size,
+};
+
+struct Harness {
+    window: WindowHandle<Root>,
+    view: Entity<ConversationView>,
+    host: ScriptedHost,
+}
+
+fn open(cx: &mut TestAppContext) -> Harness {
+    cx.update(ui::init);
+    let host = ScriptedHost::new();
+    let (window, view) = cx.update(|cx| {
+        let shared: Rc<dyn ConversationHost> = Rc::new(host.clone());
+        let (window, view) = ui::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Default::default(),
+                    size: size(px(900.), px(1400.)),
+                })),
+                ..Default::default()
+            },
+            cx,
+            move |window, cx| {
+                cx.new(|cx| {
+                    ConversationView::new(shared, "test", ConversationCopy::default(), window, cx)
+                })
+            },
+        )
+        .expect("open the test window");
+        (window.downcast::<Root>().expect("a root view"), view)
+    });
+    Harness { window, view, host }
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).expect("json")
+}
+
+impl Harness {
+    fn settle(&self, cx: &mut TestAppContext) {
+        cx.run_until_parked();
+        self.host.finish();
+        cx.run_until_parked();
+        cx.update_window(self.window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+        })
+        .expect("the window is open");
+        cx.run_until_parked();
+    }
+
+    fn send(&self, cx: &mut TestAppContext, prompt: &str) {
+        cx.update(|cx| {
+            self.view
+                .update(cx, |view, cx| view.send(prompt.into(), cx))
+        });
+        self.settle(cx);
+    }
+
+    fn answer(&self, cx: &mut TestAppContext, reply: Reply) {
+        cx.update(|cx| self.view.update(cx, |view, cx| view.answer(reply, cx)));
+        self.settle(cx);
+    }
+
+    fn turns(&self, cx: &mut TestAppContext) -> Vec<Turn> {
+        cx.update(|cx| self.view.read(cx).thread().turns().to_vec())
+    }
+
+    fn card_shows(&self, cx: &mut TestAppContext) -> bool {
+        self.settle(cx);
+        cx.update_window(self.window.into(), |_, window, _| {
+            window
+                .try_find(ElementId::Name("ask-card".into()))
+                .is_some()
+        })
+        .expect("the window is open")
+    }
+
+    /// The answers the app returned, as JSON.
+    fn returned(&self) -> Vec<Value> {
+        self.host
+            .answers()
+            .into_iter()
+            .filter_map(|(_, _, reply)| match reply {
+                Reply::Given(answer) => Some(answer),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+const FORM: &str = r#"{"title":"Your trip","fields":[
+  {"name":"city","label":"City","kind":"text","required":true},
+  {"name":"nights","label":"Nights","kind":"number"},
+  {"name":"pets","label":"Bringing pets","kind":"checkbox"}]}"#;
+
+#[ui::test]
+fn a_form_waits_and_its_values_go_back_in_the_envelope(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host.script(
+        ScriptedReply::text("Booked Lisbon.")
+            .with_tool(ScriptedTool::ask_tool("ask_form", json(FORM))),
+    );
+    h.send(cx, "Book me a trip");
+    let ask = cx
+        .update(|cx| h.view.read(cx).open_ask())
+        .expect("the form waits");
+    assert_eq!(ask.tool.as_deref(), Some("ask_form"));
+    assert_eq!(ask.prompt, "Your trip");
+    assert!(h.card_shows(cx));
+    assert!(h.returned().is_empty(), "nothing sent for the person");
+
+    h.answer(
+        cx,
+        Reply::Given(json(r#"{"city":"Lisbon","nights":"3","pets":false}"#)),
+    );
+    assert_eq!(
+        h.returned(),
+        [json(
+            r#"{"answered":true,"values":{"city":"Lisbon","nights":"3","pets":false}}"#
+        )]
+    );
+    let turn = h.turns(cx).pop().expect("a turn");
+    assert_eq!(turn.state, TurnState::Done);
+    assert!(matches!(turn.asks[0].state, AskState::Given(_)));
+    assert!(!h.card_shows(cx));
+}
+
+#[ui::test]
+fn each_ask_tool_shows_its_card(cx: &mut TestAppContext) {
+    let asks = [
+        (
+            "ask_decisions",
+            r#"{"decisions":[{"id":"d1","title":"Copy the notes?","primary":"Copy","secondary":"Leave them"}]}"#,
+        ),
+        (
+            "ask_time_slot",
+            r#"{"label":"Friday","first_hour":9,"last_hour":17,"step_minutes":30,"length_minutes":60,"booked":[600]}"#,
+        ),
+        (
+            "ask_period",
+            r#"{"label":"Your holiday","today":"2026-11-29"}"#,
+        ),
+    ];
+    for (tool, input) in asks {
+        let h = open(cx);
+        h.host.script(
+            ScriptedReply::text("Done.").with_tool(ScriptedTool::ask_tool(tool, json(input))),
+        );
+        h.send(cx, "Ask me");
+        assert!(h.card_shows(cx), "{tool}: no card");
+        h.answer(cx, Reply::Skipped);
+        assert_eq!(
+            h.returned(),
+            [json(r#"{"answered":false,"reason":"skipped"}"#)],
+            "{tool}"
+        );
+        assert_eq!(h.turns(cx)[0].asks[0].state, AskState::Unanswered);
+    }
+}
+
+#[ui::test]
+fn a_new_message_moves_on_from_an_ask_tool(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host
+        .script(
+            ScriptedReply::text("No trip, then.")
+                .with_tool(ScriptedTool::ask_tool("ask_form", json(FORM))),
+        )
+        .script(ScriptedReply::text("It is sunny."));
+    h.send(cx, "Book me a trip");
+    h.send(cx, "Actually, what's the weather?");
+    h.settle(cx);
+    assert_eq!(
+        h.returned(),
+        [json(r#"{"answered":false,"reason":"moved_on"}"#)]
+    );
+    let turns = h.turns(cx);
+    assert_eq!(turns.len(), 2);
+    assert_eq!(turns[1].reply(), "It is sunny.");
+}
+
+#[ui::test]
+fn an_input_it_cannot_read_still_asks_in_words(cx: &mut TestAppContext) {
+    let h = open(cx);
+    // A field kind this build does not know: the plain card takes words.
+    let odd =
+        r#"{"title":"Pick a colour","fields":[{"name":"c","label":"Colour","kind":"colour"}]}"#;
+    h.host.script(
+        ScriptedReply::text("Blue it is.").with_tool(ScriptedTool::ask_tool("ask_form", json(odd))),
+    );
+    h.send(cx, "Ask me a colour");
+    assert!(h.card_shows(cx));
+    h.answer(cx, Reply::Given(json(r#"{"text":"blue"}"#)));
+    assert_eq!(
+        h.returned(),
+        [json(r#"{"answered":true,"values":{"text":"blue"}}"#)]
+    );
+}

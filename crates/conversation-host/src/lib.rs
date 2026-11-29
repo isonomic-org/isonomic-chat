@@ -18,7 +18,8 @@ pub use fixture::FixtureHost;
 pub use scripted::{Failure, ScriptedHost, ScriptedQuestion, ScriptedReply, ScriptedTool};
 
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Seq, SessionId, TurnId,
+    ApprovalId, Block, CallId, Decision, ForkReason, QuestionId, Seq, SessionId, ToolSpec, TurnId,
+    Value,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
 use futures::future::LocalBoxFuture;
@@ -163,6 +164,23 @@ pub trait ConversationHost {
     /// Only ever with the person's input; a skip or a new message is sent
     /// as no answer, never as a guess.
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()>;
+
+    /// Offer the session the app's own tools, such as its ask tools
+    /// (`tools.register_client`). Replaces any offered before.
+    fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
+        let _ = (session, specs);
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Return the person's answer to a call of one of the app's ask tools
+    /// as its result (`tools.result`). Only ever with the person's input.
+    fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
+        let _ = (session, call, answer);
+        Box::pin(std::future::ready(Err(HostError::new(
+            "unsupported",
+            "This host cannot answer a tool call.",
+        ))))
+    }
 
     /// Follow a session from just after `from_seq` (0 for everything).
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream>;

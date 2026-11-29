@@ -29,10 +29,10 @@ use crate::{
     UpdateStream,
 };
 use conversation_model::schema::{
-    AppId, ApprovalId, Attempt, AttemptOutcome, Block, Cause, Decision, DeltaKind, Event,
+    AppId, ApprovalId, Attempt, AttemptOutcome, Block, CallId, Cause, Decision, DeltaKind, Event,
     ForkReason, LiveDelta, Params, PresetId, PresetRef, Principal, PrincipalKind, Purpose,
     QuestionId, Reasoning, Seq, SessionClass, SessionEvent, SessionId, SessionStart, StepId,
-    StepOutcome, StepStart, StopReason, TitleSource, TurnId, TurnStart, TurnStop, User,
+    StepOutcome, StepStart, StopReason, TitleSource, TurnId, TurnStart, TurnStop, User, Value,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -441,6 +441,11 @@ impl ConversationHost for ScriptedHost {
     ) -> HostFuture<()> {
         let (session, approval) = (session.clone(), approval.clone());
         self.call(move |inner| inner.decide(&session, &approval, decision))
+    }
+
+    fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
+        let (session, call) = (session.clone(), call.clone());
+        self.call(move |inner| inner.answer_call(&session, &call, answer))
     }
 
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()> {
