@@ -245,6 +245,19 @@ impl ConversationHost for ScriptedHost {
         })
     }
 
+    fn answer_call(
+        &self,
+        session: &SessionId,
+        call: &conversation_model::schema::CallId,
+        answer: conversation_model::schema::Value,
+    ) -> HostFuture<()> {
+        let answered = self.inner.borrow_mut().answer_call(session, call, answer);
+        if answered.is_ok() {
+            self.played_through(session);
+        }
+        future::ready(answered).boxed_local()
+    }
+
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()> {
         let answered = self.inner.borrow_mut().answer(session, question, reply);
         if answered.is_ok() {

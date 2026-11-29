@@ -15,6 +15,9 @@ impl ConversationView {
     /// stream ends, follow again from there after a short wait that grows
     /// with each try, so nothing is missed and nothing is shown twice.
     pub(super) fn follow(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        // Offer the app's ask tools first, so an ask left open when the
+        // app went away can be answered again.
+        self.register_ask_tools(&session, cx);
         let from = self.thread.borrow().last_seq();
         let subscribe = self.host.subscribe(&session, from);
         let wait = crate::metrics::reconnect_wait(self.reconnects);

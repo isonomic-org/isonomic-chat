@@ -152,6 +152,8 @@ pub struct ConversationCopy {
     pub allowed_chat: SharedString,
     /// A kit call's row once allowed until revoked.
     pub allowed_always: SharedString,
+    /// Sends a picked time or period.
+    pub send_answer: SharedString,
     /// The status while a question waits for the person.
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
@@ -231,6 +233,7 @@ impl Default for ConversationCopy {
             allowed_once: "Allowed once".into(),
             allowed_chat: "Allowed for this chat".into(),
             allowed_always: "Allowed until you revoke it".into(),
+            send_answer: "Send".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."

@@ -24,7 +24,7 @@ mod turn;
 mod versions;
 
 pub use artifacts::{ArtifactRef, VIEW_MEDIA_TYPE};
-pub use asks::{Ask, AskChoice, AskState, Reply};
+pub use asks::{ASK_TOOLS, Ask, AskChoice, AskState, Reply};
 pub use catalog::{CATALOG, CatalogEntry, ComponentKind, instructions};
 pub use harness_core as schema;
 pub use input::InputState;

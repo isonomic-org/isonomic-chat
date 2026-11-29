@@ -28,6 +28,17 @@ pub struct ScriptedQuestion {
 }
 
 impl ScriptedTool {
+    /// A call to one of the app's ask tools (`ask_form`, ...) with this
+    /// input, which waits for [`answer_call`](crate::ConversationHost::answer_call).
+    pub fn ask_tool(tool: impl Into<String>, input: Value) -> Self {
+        Self {
+            tool: tool.into(),
+            input,
+            client: true,
+            ..Self::default()
+        }
+    }
+
     /// A call to `ask_user` that puts `prompt` to the person, with these
     /// choices as (id, label), and returns their answer.
     pub fn question(prompt: impl Into<String>, choices: &[(&str, &str)]) -> Self {
@@ -50,6 +61,48 @@ impl ScriptedTool {
 }
 
 impl Inner {
+    /// Wait for the app to return an ask tool's answer.
+    pub(super) fn wait_for_app(&mut self, id: &SessionId, call: CallId, tool: ScriptedTool) {
+        if let Some(open) = self.sessions.get_mut(id).and_then(|s| s.open.as_mut()) {
+            open.waiting = Some(Waiting {
+                approval: None,
+                question: None,
+                call,
+                tool,
+            });
+        }
+    }
+
+    /// The app returned the person's answer to an ask tool's call.
+    pub(super) fn answer_call(
+        &mut self,
+        id: &SessionId,
+        call: &CallId,
+        answer: Value,
+    ) -> Result<(), HostError> {
+        let open = self.session(id)?.open.as_mut();
+        let Some(open) = open.filter(|o| {
+            o.waiting
+                .as_ref()
+                .is_some_and(|w| &w.call == call && w.tool.client)
+        }) else {
+            return Err(HostError::new("not_found", "No such call waits."));
+        };
+        let Some(waiting) = open.waiting.take() else {
+            return Ok(());
+        };
+        let (turn, step) = (open.turn.clone(), open.step.clone());
+        let key = QuestionId::new(call.as_str());
+        self.answers
+            .push((id.clone(), key, Reply::Given(answer.clone())));
+        let mut result = result(&waiting.call, &waiting.tool, None);
+        if let Event::ToolResult(result) = &mut result {
+            result.content = vec![conversation_model::schema::Block::Json { value: answer }];
+        }
+        self.emit(id, Some(&turn), Some(&step), result);
+        Ok(())
+    }
+
     /// Put a call's question to the person, and wait.
     pub(super) fn ask(&mut self, id: &SessionId, call: CallId, tool: ScriptedTool) {
         let Some(asked) = tool.question.clone() else {
@@ -108,7 +161,8 @@ impl Inner {
         let (turn, step) = (open.turn.clone(), open.step.clone());
         let (selected, text, skipped) = match reply {
             Reply::Answered { selected, text } => (selected, text, false),
-            Reply::Skipped | Reply::MovedOn => (Vec::new(), None, true),
+            // A question takes no ask tool's values: no answer.
+            Reply::Skipped | Reply::MovedOn | Reply::Given(_) => (Vec::new(), None, true),
         };
         waiting.tool.output = if skipped {
             "The person did not answer.".to_owned()

@@ -165,7 +165,7 @@ fn asked(tool: &ToolUse, ask: &Ask, open: bool, copy: &ConversationCopy) -> impl
     let (status, summary) = match &ask.state {
         AskState::Open if open => (ToolCallStatus::Running, copy.waiting_answer.clone()),
         AskState::Open => (ToolCallStatus::Success, copy.not_answered.clone()),
-        AskState::Answered { .. } => (
+        AskState::Answered { .. } | AskState::Given(_) => (
             ToolCallStatus::Success,
             SharedString::from(ask.answer_text().unwrap_or_default()),
         ),

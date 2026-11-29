@@ -37,6 +37,8 @@ pub struct ScriptedTool {
     /// A document the call writes, as a new artifact or a new version;
     /// only when it runs without asking.
     pub artifact: Option<super::artifacts::ScriptedArtifact>,
+    /// It is one of the app's own tools: it waits for the app's result.
+    pub client: bool,
 }
 
 /// What a tool-kit approval carries besides its summary.
@@ -127,7 +129,11 @@ impl Inner {
         let event = Event::ToolCall(ToolCall {
             call: call.clone(),
             tool: tool.tool.clone(),
-            kind: ToolKind::Engine,
+            kind: if tool.client {
+                ToolKind::Client
+            } else {
+                ToolKind::Engine
+            },
             input: tool.input.clone(),
             input_raw: None,
             effects: tool.effects.clone(),
@@ -137,6 +143,10 @@ impl Inner {
         self.emit(id, Some(&turn), Some(&step), event);
         if tool.question.is_some() {
             self.ask(id, call, tool);
+            return true;
+        }
+        if tool.client {
+            self.wait_for_app(id, call, tool);
             return true;
         }
         let Some(summary) = tool.approval.clone() else {
