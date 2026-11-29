@@ -9,7 +9,7 @@ Newest first. Every deviation from the brief is recorded here.
 - **Decided:** the call's row says how it was allowed ("Design/brief.md · Allowed for this chat"). The model keeps the decision's `remember` (`Approval::remembered`).
 - **Write rows:** `write_file`, `edit_file`, `move_path` and `trash_path` get rows ("Write file", "Edit file", "Move" with from → to, "Move to Trash").
 - **Not yet:** command output waits on the harness shell kit. The diff inside a write row waits on isonomic-ui #474 (a detail slot on the tool call card). The entry point that asks the window to link a folder waits on the window's folder picker and `permissions.request`.
-- Pins: built against isonomic-sdk #69 with Isonomic UI at `3a667ba` (#423), which the SDK takes in isonomic-sdk #70.
+- Pins: SDK `7206373` (isonomic-sdk #69), whose `UI_REF` `cf92803` has the permission prompt's changes (isonomic-ui #423).
 - Tests: `conversation-ui/tests/permissions.rs`: a kit approval shows the permission prompt and not the plain card; an allow for this chat is remembered and recorded; a denial remembers nothing; the write fixture's rows and approval fields. Unit tests in `permission.rs`: the choices offered equal the request's `remember`, and only a clear allow allows, never for longer than offered.
 
 ## 2026-11-28 · Built-in tools' rows: the files kit (#57)
