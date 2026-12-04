@@ -101,6 +101,8 @@ pub struct ConversationView {
     returned: Option<String>,
     notice: Option<SharedString>,
     read_only: bool,
+    /// Read-only, whether the model's questions are still the person's.
+    answers_questions: bool,
     _composer_events: ui::Subscription,
 }
 
@@ -175,6 +177,7 @@ impl ConversationView {
             returned: None,
             notice: None,
             read_only: false,
+            answers_questions: false,
             _composer_events: composer_events,
         };
         view.load_models(cx);

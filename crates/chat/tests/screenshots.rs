@@ -409,6 +409,13 @@ mod screenshots {
             setup: transcript,
         },
         State {
+            name: "projects-worker-question",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: worker_question,
+        },
+        State {
             name: "settings-not-offered",
             width: WIDE,
             live: true,

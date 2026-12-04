@@ -60,6 +60,8 @@ pub struct WorkersCopy {
     pub cancel: SharedString,
     /// The view follows the source's changes.
     pub live: SharedString,
+    /// A worker waits on the person; `{question}` is what it asks.
+    pub asks: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -88,6 +90,7 @@ impl Default for WorkersCopy {
             start: "Start worker".into(),
             cancel: "Cancel".into(),
             live: "Live".into(),
+            asks: "Asks: {question}".into(),
         }
     }
 }

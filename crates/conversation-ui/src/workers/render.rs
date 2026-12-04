@@ -7,7 +7,7 @@
 
 use super::start::{StartField, StartForm};
 use super::{WORKERS_ID, WorkersView, fleet_state};
-use conversation_host::workers::{Placement, Worker, WorkerControl, Workspace};
+use conversation_host::workers::{Placement, Worker, WorkerControl, WorkerState, Workspace};
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::Textarea;
@@ -17,7 +17,7 @@ use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::extra::card::{Card, CardFooter, CardHeader};
 use ui::extra::common::Tone;
 use ui::extra::labelled_field::LabelledField;
-use ui::extra::multi_agent_dashboard::{FleetAction, FleetAgent, MultiAgentDashboard};
+use ui::extra::multi_agent_dashboard::{FleetAction, FleetAgent, FleetState, MultiAgentDashboard};
 use ui::extra::status_badge::StatusBadge;
 use ui::prelude::*;
 use ui::{AnyElement, ElementId, SharedString, Window, div};
@@ -28,6 +28,17 @@ use crate::metrics;
 /// Element id of a part of the view.
 pub fn worker_part_id(part: &str) -> ElementId {
     (ElementId::from(WORKERS_ID), part.to_string()).into()
+}
+
+/// A tile's state: a worker at work, or waiting for a cell, that asks the
+/// person something waits on them.
+fn tile_state(worker: &Worker) -> FleetState {
+    match worker.state {
+        WorkerState::Running | WorkerState::Queued if worker.question.is_some() => {
+            FleetState::Waiting
+        }
+        state => fleet_state(state),
+    }
 }
 
 impl WorkersView {
@@ -44,8 +55,14 @@ impl WorkersView {
             self.cell_words(&worker.cell).to_string(),
         ];
         line.extend(worker.error.clone());
+        line.extend(
+            worker
+                .question
+                .as_ref()
+                .map(|question| fill(&self.copy.asks, "question", question).to_string()),
+        );
         let tile = FleetAgent::new(worker.id.clone(), worker.task.clone(), line.join(" · "))
-            .state(fleet_state(worker.state))
+            .state(tile_state(worker))
             .usage(
                 worker.steps,
                 worker.spent_cents,

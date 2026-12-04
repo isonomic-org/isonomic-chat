@@ -135,6 +135,19 @@ impl Inner {
 }
 
 impl super::ScriptedHost {
+    /// Play a reply to its end as soon as the person answers its question,
+    /// with no one to pump it: for a demo's recorded sessions.
+    pub fn play_through(&self, on: bool) {
+        self.inner.borrow_mut().play_through = on;
+    }
+
+    pub(super) fn played_through(&self) {
+        let on = self.inner.borrow().play_through;
+        if on {
+            self.finish();
+        }
+    }
+
     /// How long each approval answer asked to be remembered, oldest first.
     pub fn remembered(&self) -> Vec<Option<conversation_model::schema::Remember>> {
         self.inner.borrow().remembered.clone()

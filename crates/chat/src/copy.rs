@@ -216,6 +216,7 @@ pub fn workers() -> conversation_ui::WorkersCopy {
         new_worker_title: "New worker in {name}".into(),
         brief_hint: "What the worker should do for this project. Its first line names the task."
             .into(),
+        asks: "Asks you: {question}".into(),
         ..Default::default()
     }
 }

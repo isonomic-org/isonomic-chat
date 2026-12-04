@@ -3,7 +3,8 @@
 
 //! A conversation shown read-only: no composer and no question card, an
 //! approval card without its buttons, and nothing sent to the host for the
-//! person: no message, answer, decision, stop, continue or new version.
+//! person: no message, answer, decision, stop, continue or new version,
+//! unless the questions are left to the person.
 
 extern crate ui as gpui;
 
@@ -194,4 +195,46 @@ fn a_read_only_view_keeps_a_refused_message_on_try_again(cx: &mut TestAppContext
     h.act(cx, |view, cx| view.retry(cx));
     assert_eq!(state(cx), before, "the refused message stays where it was");
     assert!(h.host.sessions().is_empty(), "nothing was sent");
+}
+
+#[ui::test]
+fn a_read_only_view_can_leave_questions_to_the_person(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let question = ScriptedTool::question("Which room?", &[("small", "Small"), ("big", "Big")]);
+    h.host
+        .script(ScriptedReply::text("Booked.").with_tool(question));
+    h.act(cx, |view, cx| view.send("Book a room".into(), cx));
+    h.host.finish();
+    h.act(cx, |view, cx| {
+        view.set_read_only(true, cx);
+        view.set_answers_questions(true, cx);
+    });
+    assert!(cx.update(|cx| h.view.read(cx).may_answer()));
+    assert!(h.shows(cx, "ask-card"), "the question is the person's");
+    assert!(!h.shows(cx, "composer"), "still nothing to write in");
+    assert!(!h.button(cx, StatusButton::Stop));
+
+    // Only the answer goes: no message and no stop.
+    h.act(cx, |view, cx| {
+        view.send("Also lunch".into(), cx);
+        view.stop(cx);
+        view.answer(
+            Reply::Answered {
+                selected: vec!["big".into()],
+                text: None,
+            },
+            cx,
+        );
+    });
+    h.host.finish();
+    cx.run_until_parked();
+    assert_eq!(h.host.answers().len(), 1);
+    assert!(cx.update(|cx| h.view.read(cx).open_ask()).is_none());
+    assert!(!h.shows(cx, "ask-card"));
+    let turns = cx.update(|cx| h.view.read(cx).thread().turns().len());
+    assert_eq!(turns, 1, "no message was sent");
+
+    // Taken back, a read-only view answers nothing again.
+    h.act(cx, |view, cx| view.set_answers_questions(false, cx));
+    assert!(!cx.update(|cx| h.view.read(cx).may_answer()));
 }

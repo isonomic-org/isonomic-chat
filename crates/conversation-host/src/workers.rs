@@ -9,6 +9,11 @@
 //! A new worker starts from a [`WorkerBrief`]: the task's brief, the
 //! repository it works in and where it is placed, as the coordinator takes
 //! a task. While it runs, the source reports its state as it changes.
+//!
+//! A worker can wait on the person: [`Worker::question`] says what it
+//! asks, and the person answers in its transcript, on the question card.
+
+mod answers;
 
 use crate::{ConversationHost, HostError, HostFuture};
 use conversation_model::schema::SessionId;
@@ -129,6 +134,9 @@ pub struct Worker {
     pub spent_cents: u32,
     /// When it last reported, in milliseconds since the epoch.
     pub reported_at: Option<u64>,
+    /// A question it waits on the person for, in its words. The person
+    /// answers it in the worker's transcript; the source then clears it.
+    pub question: Option<String>,
 }
 
 impl Worker {
@@ -150,6 +158,7 @@ impl Worker {
             steps: 0,
             spent_cents: 0,
             reported_at: None,
+            question: None,
         }
     }
 }
@@ -279,10 +288,26 @@ impl MemoryWorkers {
         self.listeners.borrow().len()
     }
 
-    /// Open transcripts on `host`.
+    /// Open transcripts on `host`. An answer given there to a question in
+    /// a worker's session clears that worker's question, and is reported,
+    /// as a coordinator would once the worker has its answer.
     pub fn with_transcripts(mut self, host: Rc<dyn ConversationHost>) -> Self {
-        self.transcripts = Some(host);
+        let answers = answers::Answers::new(host, self.clone());
+        self.transcripts = Some(Rc::new(answers));
         self
+    }
+
+    /// The worker with `session` has its answer: its question is cleared
+    /// and reported. Answers whether a worker was waiting on one.
+    pub fn answered_in(&self, session: &SessionId) -> bool {
+        let asking = self
+            .workspaces
+            .borrow()
+            .iter()
+            .flat_map(|w| w.workers.iter())
+            .find(|w| w.session.as_ref() == Some(session) && w.question.is_some())
+            .map(|w| w.id.clone());
+        asking.is_some_and(|id| self.report(&id, |w| w.question = None))
     }
 
     /// Replace what the next read answers, and say the workspaces changed.

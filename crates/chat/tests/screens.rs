@@ -269,3 +269,46 @@ fn a_worker_starts_from_a_project_and_follows_live(cx: &mut TestAppContext) {
         assert_eq!(shell.read(cx).route(), &Route::Projects);
     });
 }
+
+#[ui::test]
+fn a_workers_question_is_answered_from_its_transcript(cx: &mut TestAppContext) {
+    use conversation_model::Reply;
+    use isonomic_chat::demo::{WORKER_ANSWERED, WORKER_QUESTION};
+    let (shell, vcx) = open(cx, None);
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_projects(cx)));
+    vcx.run_until_parked();
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
+    let question = |vcx: &mut VisualTestContext| {
+        vcx.update(|_, cx| {
+            let view = workers.read(cx);
+            let w2 = view.workspaces()[0].workers.iter().find(|w| w.id == "w2");
+            w2.and_then(|w| w.question.clone())
+        })
+    };
+    assert_eq!(question(vcx).as_deref(), Some(WORKER_QUESTION));
+
+    vcx.update(|_, cx| workers.update(cx, |view, cx| view.open("w2", cx)));
+    vcx.run_until_parked();
+    let transcript = vcx.update(|_, cx| shell.read(cx).transcript().unwrap().clone());
+    vcx.update(|_, cx| {
+        let view = transcript.read(cx);
+        assert!(view.is_read_only(), "nothing else is the person's");
+        assert!(view.may_answer());
+        let ask = view.open_ask().expect("the question waits");
+        assert_eq!(ask.prompt, WORKER_QUESTION);
+    });
+    let reply = Reply::Answered {
+        selected: vec!["release".into()],
+        text: None,
+    };
+    vcx.update(|_, cx| transcript.update(cx, |view, cx| view.answer(reply, cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let view = transcript.read(cx);
+        assert!(view.open_ask().is_none());
+        let thread = view.thread();
+        assert!(thread.turns()[0].reply().contains(WORKER_ANSWERED));
+    });
+    // The worker no longer waits on the person.
+    assert_eq!(question(vcx), None);
+}

@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · A worker's questions, answered from Chat
+
+- **The kit:** `Worker::question` is what a worker waits on the person for. Its tile shows Waiting (when running or queued) with "Asks you: …" in its line (`WorkersCopy::asks`). `ConversationView::set_answers_questions` lets a read-only view still show the question card and send the person's answer, and nothing else: no message, stop, decision or new version (`may_answer`).
+- **Chat:** a worker's transcript opens read-only and answers questions, so the person answers a worker from Projects › Open. The demo's "Update the wire docs" worker asks which version the docs describe; its transcript waits on the question, and once answered, the reply finishes (`ScriptedHost::play_through`) and the tile stops waiting: `MemoryWorkers::with_transcripts` wraps the host so an answer the host takes clears that worker's question and reports it, as a coordinator would.
+- **Not yet:** on a backend the source is still not offered (O22, which now asks for `question` on each worker). Approvals in a worker's transcript stay without buttons. The dashboard has no Answer action (O23); Open does it (design-diffs C8).
+- Tests: `conversation-ui/tests/read_only.rs` (a read-only view that answers sends only the answer), `conversation-host/tests/worker_questions.rs` (an answer clears and reports the question; a refused one leaves it), `chat/tests/screens.rs` (a worker's question answered from its transcript). Screenshots: `projects` (the asking tile), new `projects-worker-question`.
+
 ## 2026-12-04 · New worker flow: review fixes
 
 - **Try again, read-only:** `ConversationView::retry` does nothing in a read-only view; before, it took the refused message out of the thread before the send was turned away.
