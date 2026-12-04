@@ -20,7 +20,7 @@ use ui::prelude::*;
 use ui::{EventEmitter, SharedString, Task};
 
 /// The form's name field, for [`InferenceSettings::fill`].
-pub const NAME_FIELD: &str = "name";
+pub const NAME_FIELD: &str = conversation_host::inference::NAME;
 /// The form's model list field, for [`InferenceSettings::fill`].
 pub const MODELS_FIELD: &str = "models";
 

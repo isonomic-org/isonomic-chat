@@ -278,7 +278,7 @@ impl InferenceSettings {
         };
         let fields: Vec<CredentialField> = form.fields.iter().map(|f| f.field.clone()).collect();
         if let Some(problem) = inference::draft_problem(&draft, &fields, &form.stored) {
-            form.missing = Some(problem.message);
+            form.missing = Some(problem.field);
             cx.notify();
             return;
         }

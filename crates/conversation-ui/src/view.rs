@@ -19,6 +19,8 @@ use crate::ConversationCopy;
 mod approvals;
 mod asks;
 mod edit;
+mod notice;
+mod read_only;
 mod render;
 mod replies;
 mod requests;
@@ -95,6 +97,10 @@ pub struct ConversationView {
     widgets: Rc<crate::WidgetRegistry>,
     /// How the person sorted each display call's widget.
     sorts: Rc<std::collections::HashMap<conversation_model::schema::CallId, (usize, bool)>>,
+    /// Words given back unsent, for the composer, and why.
+    returned: Option<String>,
+    notice: Option<SharedString>,
+    read_only: bool,
     _composer_events: ui::Subscription,
 }
 
@@ -166,6 +172,9 @@ impl ConversationView {
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             sorts: Rc::default(),
+            returned: None,
+            notice: None,
+            read_only: false,
             _composer_events: composer_events,
         };
         view.load_models(cx);
@@ -271,9 +280,10 @@ impl ConversationView {
 
     /// Send a prompt: shown at once, then confirmed by the host.
     pub fn send(&mut self, text: String, cx: &mut Context<Self>) {
-        if text.trim().is_empty() {
+        if text.trim().is_empty() || self.read_only {
             return;
         }
+        self.notice = None;
         if !self.input_state().can_send() {
             if self.open_ask().is_some() {
                 self.move_on(text, cx);
@@ -311,10 +321,12 @@ impl ConversationView {
                                     true
                                 })
                                 .unwrap_or(false);
-                            // Nothing lists the session then, so the
-                            // message is not sent to it: no session the
-                            // app cannot show holds it.
+                            // The view shows another session now: the
+                            // message goes back to the person, unsent, and
+                            // the empty session is archived, out of sight.
                             if !current {
+                                let _ = host.archive(&session, true).await;
+                                let _ = this.update(cx, |this, cx| this.return_unsent(text, cx));
                                 return;
                             }
                             session
@@ -349,7 +361,7 @@ impl ConversationView {
 
     /// Stop the reply being written. The partial reply is kept.
     pub fn stop(&mut self, cx: &mut Context<Self>) {
-        let Some(session) = self.session() else {
+        let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
         let request = self.host.cancel(&session);
@@ -358,7 +370,7 @@ impl ConversationView {
 
     /// Continue the last reply from where it stopped.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
-        if !self.input_state().can_continue() {
+        if !self.input_state().can_continue() || self.read_only {
             return;
         }
         let Some(session) = self.session() else {

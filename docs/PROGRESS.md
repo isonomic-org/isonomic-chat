@@ -7,7 +7,9 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Task | Where | State |
 | --- | --- | --- |
 | Inference endpoints and the coordinator's view, in the kit; Chat's Settings and Projects | `feat/inference-settings-and-projects` | committed, not pushed |
-| Real sources (O22), dashboard words and actions (O23) | agents, SDK, isonomic-ui | to file |
+| Follow-ups: unsent message returned, field labels, read-only transcripts, workers redraw | `feat/agents-followups` (on the branch above) | committed, not pushed |
+| Real sources (O22): the engine has the coordinator and gateway settings in-process only; the SDK calls come first | agents, SDK | to file |
+| Dashboard words and actions (O23) | isonomic-ui | to file |
 
 ## 2026-11-28 · Display widgets and live approvals
 

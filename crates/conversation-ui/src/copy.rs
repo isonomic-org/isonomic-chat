@@ -99,6 +99,9 @@ pub struct ConversationCopy {
     pub model_unknown: SharedString,
     /// The picked model is not installed yet.
     pub model_unavailable: SharedString,
+    /// A message given back unsent: another conversation opened while its
+    /// own was being started.
+    pub send_returned: SharedString,
     /// The row of a folder listing.
     pub files_list: SharedString,
     /// The row of a file read.
@@ -203,6 +206,9 @@ impl Default for ConversationCopy {
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
+                .into(),
+            send_returned: "Your message wasn't sent because another conversation opened. \
+                It's back where you type."
                 .into(),
         }
     }

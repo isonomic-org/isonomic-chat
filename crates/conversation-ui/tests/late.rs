@@ -4,7 +4,8 @@
 //! Answers that come after the view loaded something else: a send, a fork,
 //! a continue, a decision or a reply refused once another load began is
 //! not shown on what it put up, just as a late success is not; and a
-//! session created once another load began is not sent to.
+//! session created once another load began is not sent to: it is archived
+//! and the message goes back to the composer, with a notice.
 
 extern crate ui as gpui;
 
@@ -265,6 +266,7 @@ fn a_fork_refused_after_another_version_was_picked_is_not_shown_on_it(cx: &mut T
 #[cfg(feature = "test-support")]
 #[ui::test]
 fn a_session_created_after_another_load_began_is_not_sent_to(cx: &mut TestAppContext) {
+    use conversation_ui::StatusButton;
     let (late, _) = two_versions(cx);
     let root = late.host.sessions()[0].clone();
     let fresh = view(cx, &late, None);
@@ -286,8 +288,19 @@ fn a_session_created_after_another_load_began_is_not_sent_to(cx: &mut TestAppCon
         .filter(|s| !before.contains(s))
         .collect();
     assert_eq!(made.len(), 1, "the create went through");
-    // Nothing lists it, so nothing is sent to it.
+    // Nothing is sent to it, and it is archived, out of the list.
     assert!(!late.sent.borrow().contains(&made[0]));
+    let listed = |archived| {
+        futures::executor::block_on(late.list(SessionQuery {
+            archived,
+            ..SessionQuery::default()
+        }))
+        .unwrap()
+        .iter()
+        .any(|entry| entry.id == made[0])
+    };
+    assert!(!listed(false), "the empty session is not listed");
+    assert!(listed(true), "it is archived");
     assert!(
         !events
             .borrow()
@@ -300,7 +313,19 @@ fn a_session_created_after_another_load_began_is_not_sent_to(cx: &mut TestAppCon
         let fresh = fresh.read(cx);
         assert_eq!(fresh.session(), shown);
         assert_eq!(fresh.pending_requests(), 0);
+        let copy = ConversationCopy::default();
+        assert_eq!(fresh.notice(), Some(&copy.send_returned));
+        assert_eq!(fresh.status_message(), Some(copy.send_returned));
     });
+    // The words are back in the composer once it is drawn.
+    cx.run_until_parked();
+    cx.update(|cx| assert_eq!(fresh.read(cx).composer_text(cx).as_ref(), "Hello?"));
+    // Dismiss takes the notice away; the loaded session's bar is back.
+    act(cx, &fresh, |view, cx| {
+        assert!(view.status_button(StatusButton::Dismiss).is_some());
+        view.dismiss_status(cx)
+    });
+    cx.update(|cx| assert_eq!(fresh.read(cx).notice(), None));
 }
 
 /// Ask with `f` while held, pick the first version, then let the refusal

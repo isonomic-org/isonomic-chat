@@ -113,6 +113,8 @@ fn a_workers_transcript_opens_on_the_sources_host(cx: &mut TestAppContext) {
         );
         let transcript = shell.transcript().expect("the transcript is open");
         assert_eq!(transcript.read(cx).session(), Some(session.clone()));
+        // The worker owns the session: the person reads it, nothing more.
+        assert!(transcript.read(cx).is_read_only());
     });
 }
 

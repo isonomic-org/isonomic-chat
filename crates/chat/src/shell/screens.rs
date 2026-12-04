@@ -3,8 +3,9 @@
 
 //! The screens beside the chats: Settings, whose Inference page mounts the
 //! kit's inference settings, and Projects, which mounts the kit's workers
-//! view; from it, a worker's transcript opens in the kit's conversation
-//! view. Chat supplies the words and the sources; the kit does the rest.
+//! view; from it, a worker's transcript opens, read-only, in the kit's
+//! conversation view. Chat supplies the words and the sources; the kit
+//! does the rest.
 //! In demo mode (no backend) both read the example sources in
 //! [`demo`](crate::demo), whose workers' transcripts open on their own
 //! scripted host. On a backend nothing is mounted until the platform's
@@ -150,6 +151,9 @@ impl ChatShell {
         let view = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::conversation(), window, cx);
             view.set_model_menu(false, cx);
+            // A worker's transcript is read, not written in: the worker
+            // owns its session, so the person neither sends nor decides.
+            view.set_read_only(true, cx);
             view
         });
         self.rename = None;

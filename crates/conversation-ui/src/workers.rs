@@ -195,6 +195,7 @@ impl WorkersView {
             let answer = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.controls.remove(&key);
+                cx.notify();
                 match answer {
                     Ok(()) => this.reload(cx),
                     Err(error) => {
@@ -206,6 +207,8 @@ impl WorkersView {
             });
         });
         self.controls.insert(key, task);
+        // What waits shows at once.
+        cx.notify();
     }
 
     /// Show `error`, set while read `since` was the newest started.

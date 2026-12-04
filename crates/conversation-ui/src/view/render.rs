@@ -24,9 +24,24 @@ impl ConversationView {
     /// written; else how the last turn ended, unless that was dismissed.
     pub(super) fn status_layout(&self) -> Option<(RunStatus, SharedString, Vec<StatusButton>)> {
         let copy = &self.copy;
+        let (status, message, buttons) = self.status_shown(copy)?;
+        let buttons = buttons.into_iter().filter(|b| self.offers(*b)).collect();
+        Some((status, message, buttons))
+    }
+
+    /// The status bar before read-only takes its buttons away; a notice
+    /// shows over everything but a failed load, until it is dismissed.
+    fn status_shown(
+        &self,
+        copy: &crate::ConversationCopy,
+    ) -> Option<(RunStatus, SharedString, Vec<StatusButton>)> {
         if self.load_failed.is_some() {
             let buttons = vec![StatusButton::Reload];
             return Some((RunStatus::Failed, copy.load_failed.clone(), buttons));
+        }
+        if let Some(notice) = &self.notice {
+            let buttons = vec![StatusButton::Dismiss];
+            return Some((RunStatus::Stopped, notice.clone(), buttons));
         }
         let thread = self.thread.borrow();
         if thread.input_state() == InputState::Closed {
@@ -106,6 +121,10 @@ impl ConversationView {
 
     /// Hide the status bar until the last turn changes.
     pub fn dismiss_status(&mut self, cx: &mut Context<Self>) {
+        if self.notice.take().is_some() {
+            cx.notify();
+            return;
+        }
         let thread = self.thread.borrow();
         if let Some(turn) = thread.turns().last() {
             self.dismissed = Some((thread.turns().len() - 1, turn.revision));
@@ -155,6 +174,7 @@ impl ConversationView {
 
 impl Render for ConversationView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.restore_returned(window, cx);
         let status = self.status(cx);
         let ask = self.ask_card(window, cx);
         let replies = Rc::new(self.replies.sync(&self.thread.borrow(), cx));
@@ -235,12 +255,18 @@ impl Render for ConversationView {
                             .child(card)
                             .test_support()
                     }))
-                    .child(
-                        div()
-                            .w_full()
-                            .max_w(metrics::column_width())
-                            .child(self.composer.clone()),
-                    ),
+                    // Read-only, there is nothing to write in.
+                    .when(!self.read_only, |dock| {
+                        dock.child(
+                            div()
+                                .id("composer")
+                                .w_full()
+                                .max_w(metrics::column_width())
+                                .child(self.composer.clone())
+                                .test_support(),
+                        )
+                    })
+                    .when(self.read_only, |dock| dock.pb_4()),
             )
     }
 }
@@ -300,7 +326,8 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
         on_edit,
         editing,
         prompt_focus: None,
-        on_decide: Some(on_decide),
+        // Read-only, an approval card shows without its buttons.
+        on_decide: (!this.is_read_only()).then_some(on_decide),
         deciding: this.deciding().to_vec(),
         tool_rows: Some(this.tool_rows()),
         widgets: Some(this.shelf(view)),

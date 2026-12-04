@@ -59,7 +59,9 @@ impl ConversationView {
     /// Reply to the open question, as the person chose. A reply to a
     /// question that is not open, or one already on its way, does nothing.
     pub fn answer(&mut self, reply: Reply, cx: &mut Context<Self>) {
-        let (Some(session), Some(ask)) = (self.session(), self.open_ask()) else {
+        let (Some(session), Some(ask)) =
+            (self.session().filter(|_| !self.read_only), self.open_ask())
+        else {
             return;
         };
         if self.answering.contains(&ask.id) {
@@ -113,7 +115,7 @@ impl ConversationView {
     ) -> Option<Entity<QuestionCard>> {
         let ask = self
             .open_ask()
-            .filter(|ask| !self.answering.contains(&ask.id));
+            .filter(|ask| !self.read_only && !self.answering.contains(&ask.id));
         let Some(ask) = ask else {
             self.ask_card = None;
             return None;

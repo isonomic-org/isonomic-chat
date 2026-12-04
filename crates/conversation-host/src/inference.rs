@@ -208,15 +208,38 @@ pub fn fields_for(kind: &EndpointKind, platforms: &[Platform]) -> Vec<Credential
     }
 }
 
+/// The field id of an endpoint's name, which every kind needs.
+pub const NAME: &str = "name";
+
+/// A field a save needs and the draft left empty.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingField {
+    /// Its id ([`NAME`] for the endpoint's name), to mark it in a form.
+    pub field: String,
+    /// Its label, as the person sees it.
+    pub label: String,
+}
+
+impl MissingField {
+    /// The refusal a source answers with: it names the field by its label,
+    /// never by its id.
+    pub fn error(&self) -> HostError {
+        HostError::new("missing", format!("{} is required.", self.label))
+    }
+}
+
 /// Why a draft cannot be saved, if it cannot: a missing name or required
 /// field. `stored` are the secrets already set for the endpoint it edits.
 pub fn draft_problem(
     draft: &EndpointDraft,
     fields: &[CredentialField],
     stored: &[String],
-) -> Option<HostError> {
+) -> Option<MissingField> {
     if draft.name.trim().is_empty() {
-        return Some(HostError::new("missing", "name"));
+        return Some(MissingField {
+            field: NAME.into(),
+            label: "Name".into(),
+        });
     }
     for field in fields.iter().filter(|f| f.required) {
         let present = if field.secret {
@@ -228,7 +251,10 @@ pub fn draft_problem(
                 .is_some_and(|v| !v.trim().is_empty())
         };
         if !present {
-            return Some(HostError::new("missing", field.id.clone()));
+            return Some(MissingField {
+                field: field.id.clone(),
+                label: field.label.clone(),
+            });
         }
     }
     None
@@ -297,7 +323,7 @@ impl MemoryInference {
             })
             .unwrap_or_default();
         if let Some(problem) = draft_problem(&draft, &fields, &stored) {
-            return Err(problem);
+            return Err(problem.error());
         }
         let id = match &draft.id {
             Some(id) if inner.endpoints.iter().any(|e| &e.id == id) => id.clone(),

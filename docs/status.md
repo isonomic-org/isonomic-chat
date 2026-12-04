@@ -2,6 +2,15 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · Follow-ups: unsent messages, field labels, read-only transcripts; the engine's interfaces
+
+- **A message whose new session lost the race:** when another load began while the first send's session was being made, the session is archived (the host has no delete, so archive is the clean-up), the words go back into the composer ahead of anything typed since, and the status bar says why ("Your message wasn't sent because another conversation opened. It's back where you type.") with Dismiss, until the next send or load (`ConversationView::notice`, `composer_text`).
+- **Field labels in refusals:** `draft_problem` answers a `MissingField` (id for the form, label for words); `MemoryInference` refuses with "Base URL is required.", never `base_url`.
+- **Read-only transcripts:** the kit's `ConversationView::set_read_only` hides the composer and the question card, draws approval cards without buttons, keeps only Dismiss and Try again (load) in the status bar, and sends nothing: no message, answer, decision, stop, continue, edit or new version. Versions can still be browsed. A worker's transcript opens read-only.
+- **Workers:** the view redraws when a pause, resume or stop starts waiting and when it is answered.
+- **The engine's interfaces (isonomic-agents `feat/initial-import`, `74604b8`), not wired:** the coordinator (`Coordinators`, `Coordinator::status`, `Project`, `Task`, `TaskState`) and the gateway's settings (`providers_remote::settings::InferenceSettingsService`) are in-process libraries the engine links; that repository says apps reach them only through the SDK, whose calls do not exist yet (its requests to isonomic-sdk 1 and 2, our O22). Linking them here would put the engine (tokio, a sibling checkout of isonomic-inference by path) inside the app and bypass the host. `MemoryInference` and `MemoryWorkers` stay demo-only; the gaps between the engine's types and the kit's traits are in O22.
+- Tests: `conversation-ui/tests/late.rs` (the session is archived, the words come back, the notice shows and is dismissed), `tests/read_only.rs` (three), `tests/workers.rs` (redraws), `conversation-host/tests/inference.rs` (labels, not ids), `chat/tests/screens.rs` (a transcript opens read-only).
+
 ## 2026-12-04 · Late answers, second pass: in-flight saves and stale refusals
 
 - **Inference settings:** a save while the form's own is on its way does nothing (Save shows loading; Enter goes through the same check); a save that lands after its endpoint was removed brings nothing back; removing the endpoint being edited drops the form's test with the form; a read that began before a save or a removal keeps both when it lands.
@@ -76,31 +85,3 @@ Newest first. Every deviation from the brief is recorded here.
 - `SDK_REF` moves to `24b945a` (`UI_REF` `6e0c4a5`, unchanged); the harness to `ba26c80` (schema revision 1: tool kind `display`, `tool.result.display`). `Cargo.lock` follows, and `serde` (already in it) is a direct dependency of `conversation-ui`, for the bindings' inputs.
 - The xtask boundary check keeps `WidgetBinding` and `DisplayOutcome` out of the chat crate.
 - Tests: `conversation-ui/tests/widgets.rs` (the display fixture: four widgets, a retry, a fallback, an unknown; bad data, blank text, an empty registry, the view drawing widgets and no rows for them, sorting). The gallery plays the new `display` fixture in light and dark.
-
-## 2026-11-27 · The kit's gallery
-
-- **The gallery** (`crates/conversation-ui/tests/gallery.rs`, opt-in like Chat's screenshots): every recorded harness fixture (chat-basic, tool-heavy, approval, autonomous-run, long-thread, client-gone), each session in it, through the kit's conversation view, light and dark: opened whole, and replayed word by word with a frame per update, stopped half way. 36 images under `target/gallery/<theme>/`. Run: `cargo test -p conversation-ui --features test-support --test gallery` (`GALLERY_FIXTURE=<name>` for one).
-- Replay prints the slowest frame per fixture. On the Linux software renderer it was at most 9 ms (tool-heavy) and 8 ms for the 10,000-event thread at 200 updates a frame; the Intel Mac timing is still the gate's number.
-- **The fixture player:** `FixtureHost` (`conversation-host`) serves a recorded log through the host trait: lists its sessions, replays each whole, or in replay mode releases updates on `advance`, with each reply's words as live deltas before its durable event. Writes are refused (`read_only`); the stream stays open as a live one does.
-- **Headless:** `conversation-ui/tests/fixtures.rs` opens every fixture whole (no turn left open), replays every fixture under 2,000 events word by word to the same thread as opened whole, finds every tool row of tool-heavy and approval by its id, and checks a recorded conversation keeps its log on a send.
-- **The boundary and product-term checks** are built (`xtask`; `cargo xtask check`, and as tests in `cargo test --workspace`): no kit crate depends on Chat; Chat's sources never match session events, fold them, render a tool call or decide an approval; no kit public name carries "chat", "agent" or "project".
-- Seen in the gallery, for later work: `ask_user` shows as a plain tool row (the ask-widgets spec covers it), and the approval fixture's denied call reads "Failed" with "Denied" beside it.
-
-## 2026-11-27 · Tool calls and approvals in a thread
-
-- A reply's tool calls show as Isonomic UI's tool call rows, one per call, above the reply's words: the operation (or the tool's name), the connection when the call's input names one, and running, done or failed with the time it took. Arguments and result stay folded until opened, a failed call too. Generic over every tool and name: the connection and operation are read from the input's `connection` / `operation` / `input` fields when present.
-- A call the host asks approval for shows Isonomic UI's approval card under its row: "Allow create_task?", the app, the action and each argument, Deny (Esc) and Allow, no "always allow". The status bar says "Waiting for your approval" with Stop; Stop denies the call as the engine does. Only a clear Allow allows.
-- The kit: `Turn::tools` carry input, effects, output and duration; `Turn::approvals` and `pending_approval()` (`conversation-model`); `ConversationHost::decide` over `approvals.decide`; `SdkHost::with_user_actions` supplies the window's user-action token; `ConversationView::decide`. The scripted host makes tool calls (`ScriptedTool`, `asking`, `failing`).
-- **Not live yet in the window:** `approvals.decide` needs a user-action token only the shell can mint (`approvals.user_action`), and no SDK call lets an app ask the window for one. Chat's `SdkHost` has none, so an answer is refused (`missing_user_action`) until the SDK adds that path (request to the SDK). Tested with the testkit standing in for the window.
-- Tests: `conversation-ui/tests/tools.rs` (a read, any tool name, allow, deny, stop while waiting), `conversation-sdk/tests/approvals.rs` (the same on the testkit, and the refusal without a token), `conversation-model/tests/tools.rs`. Screenshot states `thread-tools` and `thread-approval`.
-## 2026-11-27 · SDK at 91c8d2a, harness at 077909e
-
-- `SDK_REF` moves to `91c8d2a` (`UI_REF` `6e0c4a5`, unchanged). The SDK adds tool server connections and the model setup calls, both for the window; nothing in Chat calls them.
-- The harness moves to `077909e` with it, as the SDK asks of every app that pins it; no change to the event schema or the host API. `Cargo.lock` follows (harness crates only).
-- Builds, and every test passes, as before.
-## 2026-11-25 · The thought row and the stop glyph
-
-- Once a reply's words come, a reply with reasoning shows a light bulb row, "Thought for N seconds" (whole seconds, at least one; whole minutes from a minute), that opens to the reasoning. Closed by default; the open state is kept per reply. Words are the kit's copy (`ConversationCopy::thought_for`).
-- `Turn::thought_ms` comes from the durable log (the turn's start to the first reply with reasoning), so a reloaded chat shows the same time. It includes the time spent writing, since the log has no separate end of reasoning.
-- The status bar's Stopped icon is a filled stop glyph from Isonomic UI; no Chat change.
-- `SDK_REF` moves to `123d0b4` (`UI_REF` `6e0c4a5`); harness unchanged. `Cargo.lock` gains the SDK test engine's new dependencies (`isonomic-words`, from the SDK's recovery kit). Tested in `conversation-ui/tests/thought.rs`.
