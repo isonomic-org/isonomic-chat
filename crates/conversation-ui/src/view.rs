@@ -310,14 +310,15 @@ impl ConversationView {
                             session
                         }
                         Err(error) => {
-                            let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                            let _ =
+                                this.update(cx, |this, cx| this.refused_during(loads, error, cx));
                             return;
                         }
                     }
                 }
             };
             if let Err(error) = host.send(&session, vec![Block::text(text)]).await {
-                let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
         });
     }
@@ -354,9 +355,14 @@ impl ConversationView {
             return;
         };
         let request = self.host.resume(&session);
+        let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             if let Err(error) = request.await {
                 let _ = this.update(cx, |this, cx| {
+                    // Another load's turns are not this continue's.
+                    if this.loads != loads {
+                        return;
+                    }
                     // A refused continue is shown on the turn, never dropped.
                     this.thread
                         .borrow_mut()
@@ -369,9 +375,10 @@ impl ConversationView {
     }
 
     fn request(&mut self, request: conversation_host::HostFuture<()>, cx: &mut Context<Self>) {
+        let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             if let Err(error) = request.await {
-                let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
         });
     }

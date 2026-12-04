@@ -60,6 +60,9 @@ fn mount<'a>(
 #[path = "inference/races.rs"]
 mod races;
 
+#[path = "inference/late.rs"]
+mod late;
+
 fn act(
     vcx: &mut VisualTestContext,
     view: &Entity<InferenceSettings>,
@@ -199,6 +202,8 @@ struct Held {
     memory: MemoryInference,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
     refuse_saves: Rc<Cell<bool>>,
+    /// While set, reads of the endpoints wait in `gates` too.
+    hold_reads: Rc<Cell<bool>>,
 }
 
 impl Held {
@@ -237,6 +242,9 @@ impl InferenceSource for Held {
     }
 
     fn endpoints(&self) -> HostFuture<Vec<Endpoint>> {
+        if self.hold_reads.get() {
+            return after(self.gate(), self.memory.endpoints());
+        }
         self.memory.endpoints()
     }
 

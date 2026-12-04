@@ -34,6 +34,9 @@ pub(crate) struct Form {
     /// The field a save found missing.
     pub(crate) missing: Option<String>,
     pub(crate) error: Option<SharedString>,
+    /// Whether this form's save is on its way: a second one, by button or
+    /// Enter, waits for its answer.
+    pub(crate) saving: bool,
     /// The last test and the draft it ran on; both or neither are set.
     pub(crate) check: Option<Check>,
     tested: Option<EndpointDraft>,
@@ -126,6 +129,7 @@ impl InferenceSettings {
             stored,
             missing: None,
             error: None,
+            saving: false,
             check: None,
             tested: None,
             _events: events,
@@ -261,7 +265,11 @@ impl InferenceSettings {
 
     /// Save the form, once its name and required fields are filled in. A
     /// finished test of exactly this draft is kept for the saved endpoint.
+    /// While the form's save is on its way, asking again does nothing.
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_saving() {
+            return;
+        }
         let Some(draft) = self.draft(cx) else {
             return;
         };
@@ -283,6 +291,7 @@ impl InferenceSettings {
         };
         let generation = form.generation;
         form.error = None;
+        form.saving = true;
         let request = self.source.save(draft);
         let key = self.next_save;
         self.next_save += 1;
@@ -294,5 +303,11 @@ impl InferenceSettings {
             });
         });
         self.saves.insert(key, task);
+        cx.notify();
+    }
+
+    /// Whether the open form's save is on its way.
+    pub fn is_saving(&self) -> bool {
+        self.form.as_ref().is_some_and(|f| f.saving)
     }
 }

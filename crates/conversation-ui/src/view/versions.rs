@@ -217,7 +217,7 @@ impl ConversationView {
                 });
             }
             Err(error) => {
-                let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
         });
     }

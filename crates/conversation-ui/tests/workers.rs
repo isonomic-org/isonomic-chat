@@ -4,7 +4,8 @@
 //! The workers view against the memory source: workspaces and their
 //! workers as read, a worker's transcript asked for, one with none saying
 //! so, a stop, a pause and a resume going to the source, actions run side
-//! by side, filters kept per workspace, and how long ago a worker reported.
+//! by side, a refusal outliving a read already on its way, filters kept
+//! per workspace, and how long ago a worker reported.
 
 extern crate ui as gpui;
 
@@ -177,17 +178,29 @@ fn every_state_maps_to_a_dashboard_state() {
 }
 
 /// A memory source whose pause, resume and stop answer only when
-/// released, counting the answers that reach the view.
+/// released, counting the answers that reach the view; while `hold_reads`
+/// is set, reads wait in `reads` too.
 #[derive(Clone, Default)]
 struct Held {
     memory: MemoryWorkers,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
     answered: Rc<std::cell::Cell<usize>>,
+    hold_reads: Rc<std::cell::Cell<bool>>,
+    reads: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
 }
 
 impl WorkerSource for Held {
     fn workspaces(&self) -> HostFuture<Vec<Workspace>> {
-        self.memory.workspaces()
+        let answer = self.memory.workspaces();
+        if !self.hold_reads.get() {
+            return answer;
+        }
+        let (send, gate) = oneshot::channel();
+        self.reads.borrow_mut().push(send);
+        Box::pin(async move {
+            let _ = gate.await;
+            answer.await
+        })
     }
 
     fn control(&self, worker: &str, control: WorkerControl) -> HostFuture<()> {
@@ -288,4 +301,49 @@ fn a_report_is_told_in_seconds_minutes_or_hours_ago(cx: &mut TestAppContext) {
     assert_eq!(words(vcx, secs(3599)), "59m ago");
     assert_eq!(words(vcx, secs(3600)), "1h ago");
     assert_eq!(words(vcx, secs(26 * 3600)), "26h ago");
+}
+
+#[ui::test]
+fn a_refusal_during_a_read_is_kept_until_the_next_read(cx: &mut TestAppContext) {
+    let source = Held {
+        memory: MemoryWorkers::new(vec![workspace()]),
+        ..Default::default()
+    };
+    cx.update(ui::init);
+    let shared: Rc<dyn WorkerSource> = Rc::new(source.clone());
+    let (view, vcx) =
+        cx.add_window_view(|_, cx| WorkersView::new(shared, WorkersCopy::default(), cx));
+    vcx.run_until_parked();
+    source.hold_reads.set(true);
+    vcx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.control("w1", WorkerControl::Pause, cx);
+            view.control("nobody", WorkerControl::Pause, cx);
+        })
+    });
+    // The pause lands and starts a read; the refusal lands while it runs.
+    let _ = source.gates.borrow_mut().remove(0).send(());
+    vcx.run_until_parked();
+    assert_eq!(source.reads.borrow().len(), 1);
+    let _ = source.gates.borrow_mut().remove(0).send(());
+    vcx.run_until_parked();
+    let error = |vcx: &mut VisualTestContext| {
+        vcx.update(|_, cx| view.read(cx).error().map(|e| e.to_string()))
+    };
+    assert_eq!(error(vcx), Some("No such worker.".into()));
+    // The read that began before the refusal leaves it shown.
+    let _ = source.reads.borrow_mut().remove(0).send(());
+    vcx.run_until_parked();
+    assert_eq!(error(vcx), Some("No such worker.".into()));
+    vcx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).workspaces()[0].workers[0].state,
+            WorkerState::Paused
+        )
+    });
+    // The next read clears it.
+    source.hold_reads.set(false);
+    vcx.update(|_, cx| view.update(cx, |view, cx| view.reload(cx)));
+    vcx.run_until_parked();
+    assert_eq!(error(vcx), None);
 }

@@ -14,7 +14,7 @@ pub(crate) use form::Form;
 
 use conversation_host::inference::{CheckOutcome, Endpoint, EndpointDraft, EndpointKind, Platform};
 use conversation_host::{HostError, InferenceSource};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{EventEmitter, SharedString, Task};
@@ -129,6 +129,14 @@ pub struct InferenceSettings {
     /// form it belongs to.
     next_form: u64,
     checks: HashMap<String, Check>,
+    /// Endpoints removed, by id, so a late save or read cannot bring one
+    /// back. Ids are never reused, so the set only grows.
+    removed: HashSet<String>,
+    /// Saves answered while the read in flight was on its way: that read
+    /// may predate them, so they are laid over its list.
+    landed: Vec<Endpoint>,
+    /// Whether a read is on its way.
+    reading: bool,
     _load: Option<Task<()>>,
     /// Each request runs in its own task, so none cancels another, and
     /// leaves its map once answered. Saves are keyed by when they were
@@ -160,6 +168,9 @@ impl InferenceSettings {
             form: None,
             next_form: 0,
             checks: HashMap::new(),
+            removed: HashSet::new(),
+            landed: Vec::new(),
+            reading: false,
             _load: None,
             saves: HashMap::new(),
             next_save: 0,
@@ -171,17 +182,26 @@ impl InferenceSettings {
         this
     }
 
-    /// Read the endpoints and platforms again.
+    /// Read the endpoints and platforms again. A save or removal answered
+    /// while the read is on its way still stands once it lands.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         let platforms = self.source.platforms();
         let endpoints = self.source.endpoints();
+        self.landed.clear();
+        self.reading = true;
         self._load = Some(cx.spawn(async move |this, cx| {
             let platforms = platforms.await;
             let endpoints = endpoints.await;
             let _ = this.update(cx, |this, cx| {
                 this.loaded = true;
+                this.reading = false;
+                let landed = std::mem::take(&mut this.landed);
                 match (platforms, endpoints) {
-                    (Ok(platforms), Ok(endpoints)) => {
+                    (Ok(platforms), Ok(mut endpoints)) => {
+                        endpoints.retain(|e| !this.removed.contains(&e.id));
+                        for endpoint in landed {
+                            upsert(&mut endpoints, endpoint);
+                        }
                         this.platforms = platforms;
                         this.endpoints = endpoints;
                         this.error = None;
@@ -284,8 +304,9 @@ impl InferenceSettings {
         cx.notify();
     }
 
-    /// A save's answer. The endpoint list takes it whatever form is open;
-    /// only the form it came from (`form`) closes or shows its error.
+    /// A save's answer. The endpoint list takes it whatever form is open,
+    /// unless the endpoint was removed meanwhile; only the form it came
+    /// from (`form`) closes or shows its error.
     fn saved(
         &mut self,
         saved: Result<Endpoint, HostError>,
@@ -295,10 +316,16 @@ impl InferenceSettings {
     ) {
         let own = self.form.as_ref().is_some_and(|f| f.generation == form);
         match saved {
+            Ok(endpoint) if self.removed.contains(&endpoint.id) => {
+                if own {
+                    self.form = None;
+                    self._check = None;
+                }
+            }
             Ok(endpoint) => {
-                match self.endpoints.iter_mut().find(|e| e.id == endpoint.id) {
-                    Some(slot) => *slot = endpoint.clone(),
-                    None => self.endpoints.push(endpoint.clone()),
+                upsert(&mut self.endpoints, endpoint.clone());
+                if self.reading {
+                    self.landed.push(endpoint.clone());
                 }
                 if own {
                     self.form = None;
@@ -316,6 +343,7 @@ impl InferenceSettings {
             Err(error) => {
                 if let Some(form) = self.form.as_mut().filter(|_| own) {
                     form.error = Some(error.message.into());
+                    form.saving = false;
                 }
             }
         }
@@ -346,6 +374,8 @@ impl InferenceSettings {
                 this.removals.remove(&id);
                 match removed {
                     Ok(()) => {
+                        this.removed.insert(id.clone());
+                        this.landed.retain(|e| e.id != id);
                         this.endpoints.retain(|e| e.id != id);
                         this.checks.remove(&id);
                         this.tests.remove(&id);
@@ -355,7 +385,9 @@ impl InferenceSettings {
                             .as_ref()
                             .is_some_and(|f| f.editing.as_ref() == Some(&id))
                         {
+                            // Its test goes with it.
                             this.form = None;
+                            this._check = None;
                         }
                         cx.emit(InferenceEvent::Removed(id));
                     }
@@ -379,6 +411,14 @@ impl InferenceSettings {
                 .map(|p| SharedString::from(p.label.clone()))
                 .unwrap_or_else(|| id.clone().into()),
         }
+    }
+}
+
+/// Put `endpoint` in `list`, in place of the one with its id if any.
+fn upsert(list: &mut Vec<Endpoint>, endpoint: Endpoint) {
+    match list.iter_mut().find(|e| e.id == endpoint.id) {
+        Some(slot) => *slot = endpoint,
+        None => list.push(endpoint),
     }
 }
 

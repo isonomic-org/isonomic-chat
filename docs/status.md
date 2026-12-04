@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · Late answers, second pass: in-flight saves and stale refusals
+
+- **Inference settings:** a save while the form's own is on its way does nothing (Save shows loading; Enter goes through the same check); a save that lands after its endpoint was removed brings nothing back; removing the endpoint being edited drops the form's test with the form; a read that began before a save or a removal keeps both when it lands.
+- **Workers:** a refusal (or "no transcript") shown while a read is on its way stays; only a read started after it clears it.
+- **Conversation view:** a refused send, fork, stop, continue, reply or decision asked for before another load began is not shown on what that load put up, like a late success.
+- Tests: `conversation-ui/tests/inference/late.rs`, `tests/late.rs`, `tests/workers.rs` (each fails without its change).
+
 ## 2026-12-04 · Late and side-by-side answers
 
 - **Workers:** each pause, resume or stop runs in its own task, keyed by when it was asked for, so a later one (on the same worker or another) never drops an earlier one; each leaves once answered (`pending_controls`).
@@ -97,9 +104,3 @@ Newest first. Every deviation from the brief is recorded here.
 - `Turn::thought_ms` comes from the durable log (the turn's start to the first reply with reasoning), so a reloaded chat shows the same time. It includes the time spent writing, since the log has no separate end of reasoning.
 - The status bar's Stopped icon is a filled stop glyph from Isonomic UI; no Chat change.
 - `SDK_REF` moves to `123d0b4` (`UI_REF` `6e0c4a5`); harness unchanged. `Cargo.lock` gains the SDK test engine's new dependencies (`isonomic-words`, from the SDK's recovery kit). Tested in `conversation-ui/tests/thought.rs`.
-## 2026-11-25 · Engine errors part way through a reply
-
-- A reply the engine gives up on part way keeps the words it had written on show, above the error, with Try again (before, they vanished and only the error remained). The words are display only, as the session schema says of an errored attempt's content; they are not sent to the model. Fixed in `conversation-model` (the errored attempt's content is committed to the turn).
-- A passing error the engine tries again clears the first try's words and streams the answer from the start, once, with the "Trying again" note meanwhile; nothing is doubled.
-- The scripted host can now fail part way (`ScriptedReply::fail_after`, `retry_after`), writing what the engine writes: an errored attempt with what streamed, then a fresh try or a failed step and turn (`scripted/fail.rs`).
-- Tested in `conversation-ui/tests/failures.rs`; the keep-the-words test fails without the fix.

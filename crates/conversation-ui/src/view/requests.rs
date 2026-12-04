@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The view's requests to its host: each runs in its own task, so a stop
-//! never drops a send still on its way, and each leaves once answered.
+//! never drops a send still on its way, and each leaves once answered. An
+//! answer that comes after another load began, success or refusal, is not
+//! shown on what that load put up.
 
+use conversation_host::HostError;
 use std::collections::HashMap;
 use ui::prelude::*;
 use ui::{AsyncApp, Task, WeakEntity};
@@ -30,6 +33,14 @@ impl ConversationView {
             let _ = this.update(cx, |this, _| this.requests.tasks.remove(&key));
         });
         self.requests.tasks.insert(key, task);
+    }
+
+    /// A refusal of a request asked for during load `loads`, shown only
+    /// if no load began since.
+    pub(super) fn refused_during(&mut self, loads: u64, error: HostError, cx: &mut Context<Self>) {
+        if self.loads == loads {
+            self.refused(error, cx);
+        }
     }
 
     /// How many requests to the host are still waiting for an answer.

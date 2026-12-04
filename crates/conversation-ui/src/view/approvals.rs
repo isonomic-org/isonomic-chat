@@ -41,12 +41,13 @@ impl ConversationView {
         let request = self
             .host
             .decide_remembering(&session, &approval, decision, remember);
+        let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.deciding.retain(|id| id != &approval);
                 if let Err(error) = result {
-                    this.refused(error, cx);
+                    this.refused_during(loads, error, cx);
                 }
                 this.rows_changed(cx);
             });

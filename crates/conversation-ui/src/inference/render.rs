@@ -210,6 +210,7 @@ impl InferenceSettings {
                     Button::new(id("form-save"))
                         .primary()
                         .label(self.copy.save.clone())
+                        .loading(form.saving)
                         .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
                 ),
         );

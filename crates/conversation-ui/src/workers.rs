@@ -76,6 +76,11 @@ pub struct WorkersView {
     workspaces: Vec<Workspace>,
     loaded: bool,
     error: Option<SharedString>,
+    /// How many reads have started; each read is known by its count.
+    reads: u64,
+    /// The newest read started when `error` was set. Only a read started
+    /// after it, a later count, clears or replaces the error.
+    error_since: u64,
     filters: HashMap<String, Option<FleetState>>,
     clock: Clock,
     _load: Option<Task<()>>,
@@ -97,6 +102,8 @@ impl WorkersView {
             workspaces: Vec::new(),
             loaded: false,
             error: None,
+            reads: 0,
+            error_since: 0,
             filters: HashMap::new(),
             clock: Rc::new(system_now),
             _load: None,
@@ -113,19 +120,26 @@ impl WorkersView {
         cx.notify();
     }
 
-    /// Read the workspaces again.
+    /// Read the workspaces again. An error shown since the read began
+    /// stays: only a later read clears it.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         let request = self.source.workspaces();
+        self.reads += 1;
+        let read = self.reads;
         self._load = Some(cx.spawn(async move |this, cx| {
             let answer = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.loaded = true;
+                let fresh = read > this.error_since || this.error.is_none();
                 match answer {
                     Ok(workspaces) => {
                         this.workspaces = workspaces;
-                        this.error = None;
+                        if fresh {
+                            this.error = None;
+                        }
                     }
-                    Err(error) => this.error = Some(error.message.into()),
+                    Err(error) if fresh => this.show_error(error.message.into(), read),
+                    Err(_) => {}
                 }
                 cx.notify();
             });
@@ -164,7 +178,7 @@ impl WorkersView {
         match self.worker(worker).and_then(|w| w.session.clone()) {
             Some(session) => cx.emit(WorkersEvent::OpenTranscript(session)),
             None => {
-                self.error = Some(self.copy.no_transcript.clone());
+                self.show_error(self.copy.no_transcript.clone(), self.reads);
                 cx.notify();
             }
         }
@@ -184,13 +198,20 @@ impl WorkersView {
                 match answer {
                     Ok(()) => this.reload(cx),
                     Err(error) => {
-                        this.error = Some(error.message.into());
+                        let since = this.reads;
+                        this.show_error(error.message.into(), since);
                         cx.notify();
                     }
                 }
             });
         });
         self.controls.insert(key, task);
+    }
+
+    /// Show `error`, set while read `since` was the newest started.
+    fn show_error(&mut self, error: SharedString, since: u64) {
+        self.error = Some(error);
+        self.error_since = since;
     }
 
     /// How many pauses, resumes and stops are still waiting for an answer.

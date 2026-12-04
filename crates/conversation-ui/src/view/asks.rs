@@ -69,12 +69,16 @@ impl ConversationView {
         self.rows_changed(cx);
         let request = self.host.answer(&session, &ask.id, reply);
         let id = ask.id.clone();
+        let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.answering.retain(|a| a != &id);
-                if let Err(error) = result {
-                    // The card comes back to be answered again.
+                // The card comes back to be answered again, unless another
+                // load put up other turns since.
+                if let Err(error) = result
+                    && this.loads == loads
+                {
                     this.ask_card = None;
                     this.refused(error, cx);
                 }
