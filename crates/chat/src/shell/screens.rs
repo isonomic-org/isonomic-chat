@@ -65,6 +65,8 @@ fn workers_view(
     let view = cx.new(|cx| WorkersView::new(source, copy::workers(), cx));
     let subscription = cx.subscribe_in(&view, window, |shell, _, event, window, cx| match event {
         WorkersEvent::OpenTranscript(session) => shell.open_transcript(session.clone(), window, cx),
+        // The view shows the new worker itself, and follows it live.
+        WorkersEvent::Started(_) => {}
     });
     (view, subscription)
 }
@@ -81,7 +83,9 @@ impl ChatShell {
         cx.notify();
     }
 
-    /// Read projects and their workers from `source` from now on.
+    /// Read projects and their workers from `source` from now on. A
+    /// transcript opened from the old source closes with it: its session
+    /// and host were that source's, so the screen goes back to Projects.
     pub fn set_worker_source(
         &mut self,
         source: Rc<dyn WorkerSource>,
@@ -90,6 +94,10 @@ impl ChatShell {
     ) {
         self.screens.workers = Some(workers_view(source, window, cx));
         self.screens.demo_workers = false;
+        self.screens.transcript = None;
+        if matches!(self.route, Route::Transcript(_)) {
+            self.route = Route::Projects;
+        }
         cx.notify();
     }
 

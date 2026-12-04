@@ -171,4 +171,5 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |
 | C4 | Settings and Projects frames | None in the Figma file; laid out with Isonomic UI's settings page and cards on theme tokens | Recorded (for the design file) |
 | C5 | A worker's transcript | No frame; the conversation view read-only: no composer, approval cards without buttons, Back to projects above | Recorded (for the design file) |
+| C7 | Starting a worker | No frame; a card under the workspace's dashboard, opened from "New worker" beside its repositories: Repository and Runs on as radio groups, the brief as a textarea, Cancel and Start worker; a "Live" status badge above the workspaces while changes are followed | Recorded (for the design file) |
 | C6 | A message that could not go out | No frame; the status bar's Stopped look with the notice and Dismiss, the words back in the composer | Recorded (for the design file) |

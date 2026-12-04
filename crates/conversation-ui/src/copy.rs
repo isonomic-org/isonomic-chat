@@ -102,6 +102,9 @@ pub struct ConversationCopy {
     /// A message given back unsent: another conversation opened while its
     /// own was being started.
     pub send_returned: SharedString,
+    /// The same, in a read-only view, where there is nowhere to type:
+    /// `{text}` is the message, shown here instead.
+    pub send_returned_read_only: SharedString,
     /// The row of a folder listing.
     pub files_list: SharedString,
     /// The row of a file read.
@@ -209,6 +212,9 @@ impl Default for ConversationCopy {
                 .into(),
             send_returned: "Your message wasn't sent because another conversation opened. \
                 It's back where you type."
+                .into(),
+            send_returned_read_only: "Your message wasn't sent because another conversation \
+                opened: \u{201c}{text}\u{201d}"
                 .into(),
         }
     }

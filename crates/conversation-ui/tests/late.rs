@@ -214,6 +214,9 @@ fn last(cx: &mut TestAppContext, view: &Entity<ConversationView>) -> Option<(Str
     })
 }
 
+#[path = "late/returned.rs"]
+mod returned;
+
 #[ui::test]
 fn a_send_refused_after_another_load_began_is_not_shown_on_it(cx: &mut TestAppContext) {
     let (late, _) = two_versions(cx);

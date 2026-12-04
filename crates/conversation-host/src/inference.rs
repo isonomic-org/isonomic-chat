@@ -229,7 +229,7 @@ impl MissingField {
 }
 
 /// Why a draft cannot be saved, if it cannot: a missing name or required
-/// field. `stored` are the secrets already set for the endpoint it edits.
+/// field. A value or secret of spaces only counts as missing. `stored` are the secrets already set for the endpoint it edits.
 pub fn draft_problem(
     draft: &EndpointDraft,
     fields: &[CredentialField],
@@ -243,7 +243,11 @@ pub fn draft_problem(
     }
     for field in fields.iter().filter(|f| f.required) {
         let present = if field.secret {
-            draft.secrets.contains_key(&field.id) || stored.contains(&field.id)
+            draft
+                .secrets
+                .get(&field.id)
+                .is_some_and(|key| !key.reveal().trim().is_empty())
+                || stored.contains(&field.id)
         } else {
             draft
                 .values
@@ -338,9 +342,11 @@ impl MemoryInference {
         // A secret this kind has no field for (left from an earlier kind)
         // is forgotten, so it neither lingers nor counts as set.
         vault.retain(|field, _| secret(field));
+        // A blank key is no key: it never replaces the stored one.
         for (field, key) in draft.secrets {
-            if secret(&field) {
-                vault.insert(field, key);
+            let key = key.reveal().trim();
+            if secret(&field) && !key.is_empty() {
+                vault.insert(field, ApiKey::new(key));
             }
         }
         let secrets_set = vault.keys().cloned().collect();

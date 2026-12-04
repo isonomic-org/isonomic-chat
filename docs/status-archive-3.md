@@ -2,6 +2,18 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-2.md`.
 
+## 2026-11-28 · Display widgets in the kit; approvals ask for their token inside the click
+
+- **Display widgets (#51).** A reply's display calls (`show_table`, `show_steps`, `show_metrics`, `show_chart`) draw Isonomic UI's sortable table, step trail, stat grid and bar, line or area chart at full column width under the reply's words, in call order. `WidgetRegistry::standard()` maps each tool name to a `WidgetBinding` (input in, props out, one component); the view uses it by default, and `ConversationView::set_widgets` swaps it. Display calls never show as tool rows.
+- **Never broken:** a call being retried draws nothing; the host's fallback, anything but a clear `shown`, bad data the schema let through, or a name the registry does not know draw the input's `fallback_text` as Markdown; with no usable text, the generic "Content this version can't show (show_map)" block. `WidgetRegistry::resolve` says which without drawing.
+- **Sorting** a table is the view's own state (`sort_widget`, `widget_sort`): the same column flips, another sorts ascending. Nothing goes back to the host.
+- The model: `ToolUse` keeps the call's `kind` and its `display` outcome; `Turn::widgets()` lists what to draw. The scripted host's results carry `display: None`.
+- **Deviations.** Widgets sit under the whole reply, not under the words of their own step (the turn keeps one text). The sortable table still shows its selection column, doing nothing, until isonomic-ui #413 gives it a read-only mode. A step's detail shows as its first sub-step, because the step trail's status line needs a live timer (isonomic-ui #428). Chart titles are a medium 14 label above the chart (no chart card yet).
+- **Approvals live (O20 done, isonomic-sdk #65).** `SdkHost::decide` now asks for the user-action token at once, inside the person's click or key press, and awaits it after, as the window requires. Chat wires the window's token (`AppContext::user_action`); with no input in hand the window refuses, the card asks again, and the error reads "Allow again from this window." It is live once the window installs its token source and the desktop moves `SDK_REF` (its own work, after the launch).
+- `SDK_REF` moves to `24b945a` (`UI_REF` `6e0c4a5`, unchanged); the harness to `ba26c80` (schema revision 1: tool kind `display`, `tool.result.display`). `Cargo.lock` follows, and `serde` (already in it) is a direct dependency of `conversation-ui`, for the bindings' inputs.
+- The xtask boundary check keeps `WidgetBinding` and `DisplayOutcome` out of the chat crate.
+- Tests: `conversation-ui/tests/widgets.rs` (the display fixture: four widgets, a retry, a fallback, an unknown; bad data, blank text, an empty registry, the view drawing widgets and no rows for them, sorting). The gallery plays the new `display` fixture in light and dark.
+
 ## 2026-11-27 · The kit's gallery
 
 - **The gallery** (`crates/conversation-ui/tests/gallery.rs`, opt-in like Chat's screenshots): every recorded harness fixture (chat-basic, tool-heavy, approval, autonomous-run, long-thread, client-gone), each session in it, through the kit's conversation view, light and dark: opened whole, and replayed word by word with a frame per update, stopped half way. 36 images under `target/gallery/<theme>/`. Run: `cargo test -p conversation-ui --features test-support --test gallery` (`GALLERY_FIXTURE=<name>` for one).
