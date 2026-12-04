@@ -44,9 +44,9 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | Model picker | Isonomic UI | "Model: {name}"; rows are list box options named by model and note |
 | Install | `home.rs` | "Install {model}", then "Downloading" |
 | Models Try again | `home.rs` | "Try again" |
-| Prompt Copy, Edit | `conversation-ui/turn.rs` | "Copy prompt", "Edit" |
-| Edit field, Cancel, Save | `conversation-ui/turn.rs` | "Edit message", "Cancel", "Save" |
-| Code block Copy | `conversation-ui/turn.rs` | "Copy code" |
+| Prompt Copy, Edit | `conversation-ui/src/turn.rs` | "Copy prompt", "Edit" |
+| Edit field, Cancel, Save | `conversation-ui/src/turn.rs` | "Edit message", "Cancel", "Save" |
+| Code block Copy | `conversation-ui/src/turn.rs` | "Copy code" |
 | Reply Copy, Try again, pager | Isonomic UI's action bar | "Copy", "Try again", "Previous version", "Next version" |
 | Status bar | Isonomic UI's run status bar | Role status, named by its words; its action by its label |
 
