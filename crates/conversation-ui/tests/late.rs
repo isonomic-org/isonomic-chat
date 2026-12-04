@@ -1,15 +1,16 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Refusals that come after the view loaded something else: a send or a
-//! fork refused once another load began is not shown on what it put up,
-//! just as a late success is not.
+//! Answers that come after the view loaded something else: a send, a fork,
+//! a continue, a decision or a reply refused once another load began is
+//! not shown on what it put up, just as a late success is not; and a
+//! session created once another load began is not sent to.
 
 extern crate ui as gpui;
 
 use conversation_host::{
     ConversationHost, ForkAt, HostError, HostFuture, NewSession, ScriptedHost, ScriptedReply,
-    SessionEntry, SessionQuery, UpdateStream,
+    ScriptedTool, SessionEntry, SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
@@ -24,13 +25,17 @@ use ui::{Entity, TestAppContext};
 
 type Events = Rc<RefCell<Vec<ConversationEvent>>>;
 
-/// The scripted host, but while `hold` is set its sends and forks are
-/// refused, and the refusal arrives only at [`Late::release`].
+/// The scripted host, but while `hold` is set its sends, forks,
+/// continues, decisions and replies are refused, and while `hold_create`
+/// is set a new session is made; either answer arrives only at
+/// [`Late::release`]. The sessions sent to are kept in `sent`.
 #[derive(Clone, Default)]
 struct Late {
     host: ScriptedHost,
     hold: Rc<Cell<bool>>,
+    hold_create: Rc<Cell<bool>>,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
+    sent: Rc<RefCell<Vec<SessionId>>>,
 }
 
 impl Late {
@@ -43,6 +48,15 @@ impl Late {
         })
     }
 
+    fn after<T: 'static>(&self, answer: HostFuture<T>) -> HostFuture<T> {
+        let (send, receive) = oneshot::channel();
+        self.gates.borrow_mut().push(send);
+        Box::pin(async move {
+            let _ = receive.await;
+            answer.await
+        })
+    }
+
     fn release(&self) {
         for gate in self.gates.borrow_mut().drain(..) {
             let _ = gate.send(());
@@ -52,15 +66,23 @@ impl Late {
 
 impl ConversationHost for Late {
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
-        self.host.create(request)
+        let answer = self.host.create(request);
+        if self.hold_create.get() {
+            return self.after(answer);
+        }
+        answer
     }
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
+        self.sent.borrow_mut().push(session.clone());
         if self.hold.get() {
             return self.refused();
         }
         self.host.send(session, content)
     }
     fn resume(&self, session: &SessionId) -> HostFuture<()> {
+        if self.hold.get() {
+            return self.refused();
+        }
         self.host.resume(session)
     }
     fn cancel(&self, session: &SessionId) -> HostFuture<()> {
@@ -97,9 +119,15 @@ impl ConversationHost for Late {
         d: Decision,
         remember: Option<Remember>,
     ) -> HostFuture<()> {
+        if self.hold.get() {
+            return self.refused();
+        }
         self.host.decide_remembering(s, a, d, remember)
     }
     fn answer(&self, s: &SessionId, q: &QuestionId, reply: Reply) -> HostFuture<()> {
+        if self.hold.get() {
+            return self.refused();
+        }
         self.host.answer(s, q, reply)
     }
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
@@ -147,6 +175,15 @@ fn act(
 /// A view with "Name a fruit" answered "Apple." and then, as a second
 /// version, "Pear.", which shows.
 fn two_versions(cx: &mut TestAppContext) -> (Late, Entity<ConversationView>) {
+    versions_then(cx, ScriptedReply::text("Pear."))
+}
+
+/// A view with "Name a fruit" answered "Apple." and then, as a second
+/// version that shows, `second` as far as it goes without the person.
+fn versions_then(
+    cx: &mut TestAppContext,
+    second: ScriptedReply,
+) -> (Late, Entity<ConversationView>) {
     cx.update(ui::init);
     let late = Late::default();
     let view = view(cx, &late, None);
@@ -154,7 +191,7 @@ fn two_versions(cx: &mut TestAppContext) -> (Late, Entity<ConversationView>) {
     act(cx, &view, |view, cx| view.send("Name a fruit".into(), cx));
     late.host.finish();
     cx.run_until_parked();
-    late.host.script(ScriptedReply::text("Pear."));
+    late.host.script(second);
     act(cx, &view, |view, cx| view.regenerate(0, cx));
     late.host.finish();
     cx.run_until_parked();
@@ -223,4 +260,197 @@ fn a_fork_refused_after_another_version_was_picked_is_not_shown_on_it(cx: &mut T
         assert_eq!(view.versions(0), Some((2, 0)));
         assert_eq!(view.pending_requests(), 0);
     });
+}
+
+#[cfg(feature = "test-support")]
+#[ui::test]
+fn a_session_created_after_another_load_began_is_not_sent_to(cx: &mut TestAppContext) {
+    let (late, _) = two_versions(cx);
+    let root = late.host.sessions()[0].clone();
+    let fresh = view(cx, &late, None);
+    let events = listen(cx, &fresh);
+    let before = late.host.sessions();
+    // The send's new session is made only once another session has loaded.
+    late.hold_create.set(true);
+    act(cx, &fresh, |view, cx| view.send("Hello?".into(), cx));
+    act(cx, &fresh, |view, cx| view.load_now(root.clone(), cx));
+    let loaded = last(cx, &fresh);
+    assert!(matches!(&loaded, Some((reply, _)) if !reply.is_empty()));
+    let shown = cx.update(|cx| fresh.read(cx).session());
+    late.release();
+    cx.run_until_parked();
+    let made: Vec<SessionId> = late
+        .host
+        .sessions()
+        .into_iter()
+        .filter(|s| !before.contains(s))
+        .collect();
+    assert_eq!(made.len(), 1, "the create went through");
+    // Nothing lists it, so nothing is sent to it.
+    assert!(!late.sent.borrow().contains(&made[0]));
+    assert!(
+        !events
+            .borrow()
+            .iter()
+            .any(|e| matches!(e, ConversationEvent::SessionStarted(_)))
+    );
+    assert!(!reported(&events));
+    assert_eq!(last(cx, &fresh), loaded);
+    cx.update(|cx| {
+        let fresh = fresh.read(cx);
+        assert_eq!(fresh.session(), shown);
+        assert_eq!(fresh.pending_requests(), 0);
+    });
+}
+
+/// Ask with `f` while held, pick the first version, then let the refusal
+/// land: the first version shows as it was and nothing is reported.
+fn refused_after_the_first_was_picked(
+    cx: &mut TestAppContext,
+    late: &Late,
+    view: &Entity<ConversationView>,
+    f: impl FnOnce(&mut ConversationView, &mut ui::Context<ConversationView>),
+) {
+    let events = listen(cx, view);
+    late.hold.set(true);
+    act(cx, view, f);
+    cx.update(|cx| assert_eq!(view.read(cx).pending_requests(), 1));
+    act(cx, view, |view, cx| view.show_version(0, 0, cx));
+    let shown = last(cx, view);
+    assert_eq!(shown, Some(("Apple.".to_owned(), TurnState::Done)));
+    late.release();
+    cx.run_until_parked();
+    late.hold.set(false);
+    assert!(!reported(&events), "a late refusal reports nothing");
+    assert_eq!(last(cx, view), shown);
+    cx.update(|cx| assert_eq!(view.read(cx).pending_requests(), 0));
+}
+
+#[ui::test]
+fn a_continue_refused_after_another_version_was_picked_is_not_shown_on_it(cx: &mut TestAppContext) {
+    let (late, view) = versions_then(cx, ScriptedReply::text("Pear and plum.").cut_after(1));
+    assert!(cx.update(|cx| view.read(cx).input_state().can_continue()));
+    refused_after_the_first_was_picked(cx, &late, &view, |view, cx| view.resume(cx));
+    // The cut version still offers to continue, and continues.
+    act(cx, &view, |view, cx| view.show_version(0, 1, cx));
+    assert!(cx.update(|cx| view.read(cx).input_state().can_continue()));
+    act(cx, &view, |view, cx| view.resume(cx));
+    late.host.finish();
+    cx.run_until_parked();
+    assert_eq!(
+        last(cx, &view),
+        Some(("Pear and plum.".to_owned(), TurnState::Done))
+    );
+}
+
+/// One conversation answered "Apple.", then another whose reply to the
+/// same prompt is `second`, as far as it goes without the person; the
+/// second shows. Returns the first session too.
+#[cfg(feature = "test-support")]
+fn waiting_on(
+    cx: &mut TestAppContext,
+    second: ScriptedReply,
+) -> (Late, Entity<ConversationView>, SessionId) {
+    cx.update(ui::init);
+    let late = Late::default();
+    let first = view(cx, &late, None);
+    late.host.script(ScriptedReply::text("Apple."));
+    act(cx, &first, |view, cx| view.send("Name a fruit".into(), cx));
+    late.host.finish();
+    cx.run_until_parked();
+    let other = cx.update(|cx| first.read(cx).session()).expect("a session");
+    let view = view(cx, &late, None);
+    late.host.script(second);
+    act(cx, &view, |view, cx| view.send("Name a fruit".into(), cx));
+    late.host.finish();
+    cx.run_until_parked();
+    (late, view, other)
+}
+
+/// Ask with `f` while held, load `other`, then let the refusal land:
+/// `other` shows as it was and nothing is reported. Then the session
+/// asked about loads again.
+#[cfg(feature = "test-support")]
+fn refused_after_another_loaded(
+    cx: &mut TestAppContext,
+    late: &Late,
+    view: &Entity<ConversationView>,
+    other: SessionId,
+    f: impl FnOnce(&mut ConversationView, &mut ui::Context<ConversationView>),
+) {
+    let asked = cx.update(|cx| view.read(cx).session()).expect("a session");
+    let events = listen(cx, view);
+    late.hold.set(true);
+    act(cx, view, f);
+    cx.update(|cx| assert_eq!(view.read(cx).pending_requests(), 1));
+    act(cx, view, |view, cx| view.load_now(other, cx));
+    let shown = last(cx, view);
+    assert_eq!(shown, Some(("Apple.".to_owned(), TurnState::Done)));
+    late.release();
+    cx.run_until_parked();
+    late.hold.set(false);
+    assert!(!reported(&events), "a late refusal reports nothing");
+    assert_eq!(last(cx, view), shown);
+    cx.update(|cx| assert_eq!(view.read(cx).pending_requests(), 0));
+    act(cx, view, |view, cx| view.load_now(asked, cx));
+}
+
+#[cfg(feature = "test-support")]
+fn waiting_approval(cx: &mut TestAppContext, view: &Entity<ConversationView>) -> ApprovalId {
+    cx.update(|cx| {
+        let view = view.read(cx);
+        let thread = view.thread();
+        let approval = thread.turns().last()?.pending_approval()?;
+        Some(approval.id.clone())
+    })
+    .expect("an approval waits")
+}
+
+#[cfg(feature = "test-support")]
+#[ui::test]
+fn a_decision_refused_after_another_load_began_leaves_it_undecided(cx: &mut TestAppContext) {
+    let tool = ScriptedTool::new(
+        "edit_file",
+        serde_json::from_str(r#"{"path":"list.md"}"#).expect("json"),
+        "Edited.",
+    )
+    .asking("Edit list.md");
+    let (late, view, other) = waiting_on(cx, ScriptedReply::text("Pear.").with_tool(tool));
+    let approval = waiting_approval(cx, &view);
+    let asked = approval.clone();
+    refused_after_another_loaded(cx, &late, &view, other, move |view, cx| {
+        view.decide(asked, Decision::Allow, cx)
+    });
+    // Back on it, the approval still waits and can be answered again.
+    assert_eq!(waiting_approval(cx, &view), approval);
+    act(cx, &view, |view, cx| {
+        view.decide(approval, Decision::Allow, cx)
+    });
+    late.host.finish();
+    cx.run_until_parked();
+    assert_eq!(last(cx, &view), Some(("Pear.".to_owned(), TurnState::Done)));
+}
+
+#[cfg(feature = "test-support")]
+#[ui::test]
+fn a_reply_refused_after_another_load_began_leaves_the_question_open(cx: &mut TestAppContext) {
+    let question = ScriptedTool::question("Which fruit?", &[("pear", "Pear"), ("plum", "Plum")]);
+    let (late, view, other) = waiting_on(cx, ScriptedReply::text("Pear.").with_tool(question));
+    let ask = cx
+        .update(|cx| view.read(cx).open_ask())
+        .expect("a question");
+    let pear = || Reply::Answered {
+        selected: vec!["pear".into()],
+        text: None,
+    };
+    refused_after_another_loaded(cx, &late, &view, other, move |view, cx| {
+        view.answer(pear(), cx)
+    });
+    // Back on it, the question is still open and can be answered again.
+    let open = cx.update(|cx| view.read(cx).open_ask().map(|a| a.id));
+    assert_eq!(open, Some(ask.id));
+    act(cx, &view, |view, cx| view.answer(pear(), cx));
+    late.host.finish();
+    cx.run_until_parked();
+    assert_eq!(last(cx, &view), Some(("Pear.".to_owned(), TurnState::Done)));
 }

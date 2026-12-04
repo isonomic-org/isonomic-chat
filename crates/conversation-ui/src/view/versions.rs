@@ -122,6 +122,14 @@ impl ConversationView {
         }
     }
 
+    /// Load `session` into this view now, whatever it shows: for tests of
+    /// answers that land after a load began, from a view that has none.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn load_now(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.load(Start::root(session), cx);
+    }
+
     /// The versions of the turn at `index`, if it has more than one: how
     /// many, and which shows, counted from zero.
     pub fn versions(&self, index: usize) -> Option<(usize, usize)> {

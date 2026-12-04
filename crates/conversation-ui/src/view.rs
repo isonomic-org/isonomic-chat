@@ -299,14 +299,24 @@ impl ConversationView {
                     match host.create(request).await {
                         Ok(session) => {
                             let started = session.clone();
-                            let _ = this.update(cx, |this, cx| {
-                                // A view loaded on another session since
-                                // keeps showing that one.
-                                if this.loads == loads {
+                            let current = this
+                                .update(cx, |this, cx| {
+                                    // A view loaded on another session
+                                    // since keeps showing that one.
+                                    if this.loads != loads {
+                                        return false;
+                                    }
                                     this.follow(started.clone(), cx);
                                     cx.emit(ConversationEvent::SessionStarted(started));
-                                }
-                            });
+                                    true
+                                })
+                                .unwrap_or(false);
+                            // Nothing lists the session then, so the
+                            // message is not sent to it: no session the
+                            // app cannot show holds it.
+                            if !current {
+                                return;
+                            }
                             session
                         }
                         Err(error) => {

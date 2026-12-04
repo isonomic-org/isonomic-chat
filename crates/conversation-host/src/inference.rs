@@ -289,7 +289,12 @@ impl MemoryInference {
             .id
             .as_ref()
             .and_then(|id| inner.vault.get(id))
-            .map(|v| v.keys().cloned().collect())
+            .map(|v| {
+                v.keys()
+                    .filter(|k| fields.iter().any(|f| f.secret && &f.id == *k))
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default();
         if let Some(problem) = draft_problem(&draft, &fields, &stored) {
             return Err(problem);
@@ -302,9 +307,13 @@ impl MemoryInference {
                 format!("endpoint-{}", inner.next)
             }
         };
+        let secret = |field: &str| fields.iter().any(|f| f.secret && f.id == field);
         let vault = inner.vault.entry(id.clone()).or_default();
+        // A secret this kind has no field for (left from an earlier kind)
+        // is forgotten, so it neither lingers nor counts as set.
+        vault.retain(|field, _| secret(field));
         for (field, key) in draft.secrets {
-            if fields.iter().any(|f| f.secret && f.id == field) {
+            if secret(&field) {
                 vault.insert(field, key);
             }
         }

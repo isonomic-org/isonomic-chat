@@ -37,7 +37,7 @@ impl InferenceSettings {
             }
             Check::Done(CheckOutcome::Reachable { models }) => StatusBadge::new(
                 id(&format!("check-{key}")),
-                fill(&self.copy.reachable, "n", &models.len().to_string()),
+                self.copy.connected(models.len()),
             )
             .tone(Tone::Success),
             Check::Done(CheckOutcome::Failed(_)) => {
@@ -87,11 +87,7 @@ impl InferenceSettings {
         if let Some(url) = endpoint.values.get(BASE_URL) {
             summary.push(url.clone().into());
         }
-        summary.push(fill(
-            &self.copy.model_count,
-            "n",
-            &endpoint.models.len().to_string(),
-        ));
+        summary.push(self.copy.models_held(endpoint.models.len()));
         let summary = summary.join(" · ");
         let key_badge = if endpoint.secrets_set.is_empty() {
             StatusBadge::new(id(&format!("key-{key}")), self.copy.no_key.clone())

@@ -130,7 +130,7 @@ fn a_late_save_closes_only_its_own_form_and_no_save_drops_another(cx: &mut TestA
 }
 
 #[ui::test]
-fn a_late_refused_save_leaves_another_form_alone(cx: &mut TestAppContext) {
+fn a_late_refused_save_leaves_another_form_alone_and_is_a_notice(cx: &mut TestAppContext) {
     let source = Held::default();
     let (view, vcx) = mount_held(cx, &source);
     source.refuse_saves.set(true);
@@ -146,6 +146,11 @@ fn a_late_refused_save_leaves_another_form_alone(cx: &mut TestAppContext) {
         let view = view.read(cx);
         assert!(view.is_editing());
         assert_eq!(view.form_error(), None);
+        // The failure is still told, as the section's notice.
+        assert_eq!(
+            view.notice().map(|n| n.to_string()),
+            Some("Disk full.".into())
+        );
     });
     // Its own refused save says so on it.
     act(vcx, &view, |view, window, cx| view.save(window, cx));

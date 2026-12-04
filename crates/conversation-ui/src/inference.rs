@@ -50,13 +50,38 @@ pub struct InferenceCopy {
     pub edit: SharedString,
     pub remove: SharedString,
     pub testing: SharedString,
+    /// A test that answered with one model.
+    pub reachable_one: SharedString,
     /// A test that answered; `{n}` is how many models it listed.
     pub reachable: SharedString,
     pub unreachable: SharedString,
     pub key_set: SharedString,
     pub no_key: SharedString,
+    /// The model count on a saved endpoint holding one model.
+    pub model_count_one: SharedString,
     /// The model count on a saved endpoint; `{n}` is the count.
     pub model_count: SharedString,
+}
+
+impl InferenceCopy {
+    /// What a test that listed `n` models says.
+    pub fn connected(&self, n: usize) -> SharedString {
+        count(&self.reachable_one, &self.reachable, n)
+    }
+
+    /// The model count on a saved endpoint holding `n` models.
+    pub fn models_held(&self, n: usize) -> SharedString {
+        count(&self.model_count_one, &self.model_count, n)
+    }
+}
+
+/// `one` for a count of one, else `many` with `{n}` filled in.
+fn count(one: &SharedString, many: &str, n: usize) -> SharedString {
+    if n == 1 {
+        one.clone()
+    } else {
+        fill(many, "n", &n.to_string())
+    }
 }
 
 impl Default for InferenceCopy {
@@ -86,10 +111,12 @@ impl Default for InferenceCopy {
             edit: "Edit".into(),
             remove: "Remove".into(),
             testing: "Testing".into(),
+            reachable_one: "Connected: 1 model".into(),
             reachable: "Connected: {n} models".into(),
             unreachable: "Not connected".into(),
             key_set: "Key set".into(),
             no_key: "No key".into(),
+            model_count_one: "1 model".into(),
             model_count: "{n} models".into(),
         }
     }
@@ -122,7 +149,8 @@ pub struct InferenceSettings {
     loaded: bool,
     /// The last read's failure.
     error: Option<SharedString>,
-    /// The last removal's failure, until a removal or save succeeds.
+    /// The last failure of a removal, or of a save whose form is gone,
+    /// until a removal or save succeeds.
     notice: Option<SharedString>,
     form: Option<Form>,
     /// The number the next form opens with, so a late answer finds the
@@ -340,12 +368,15 @@ impl InferenceSettings {
                 self.notice = None;
                 cx.emit(InferenceEvent::Saved(endpoint));
             }
-            Err(error) => {
-                if let Some(form) = self.form.as_mut().filter(|_| own) {
+            Err(error) => match self.form.as_mut().filter(|_| own) {
+                Some(form) => {
                     form.error = Some(error.message.into());
                     form.saving = false;
                 }
-            }
+                // Its form was closed or replaced: the failure is still
+                // told, as the section's notice.
+                None => self.notice = Some(error.message.into()),
+            },
         }
         cx.notify();
     }

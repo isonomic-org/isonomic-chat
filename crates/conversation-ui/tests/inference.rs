@@ -10,8 +10,8 @@
 extern crate ui as gpui;
 
 use conversation_host::inference::{
-    API_KEY, BASE_URL, CheckOutcome, CredentialField, Endpoint, EndpointDraft, EndpointKind,
-    Platform,
+    API_KEY, ApiKey, BASE_URL, CheckOutcome, CredentialField, Endpoint, EndpointDraft,
+    EndpointKind, Platform,
 };
 use conversation_host::{HostError, HostFuture, InferenceSource, MemoryInference};
 use conversation_ui::{
@@ -381,4 +381,41 @@ fn a_field_changed_while_testing_drops_the_answer(cx: &mut TestAppContext) {
     source.release();
     vcx.run_until_parked();
     vcx.update(|_, cx| assert_eq!(view.read(cx).form_check(), None));
+}
+
+#[test]
+fn an_edit_to_another_kind_forgets_the_secrets_it_has_no_field_for() {
+    let source = MemoryInference::new(vec![platform()]);
+    let draft = EndpointDraft {
+        name: "Prod".into(),
+        kind: Some(EndpointKind::Platform("keys".into())),
+        values: [("key_id".to_string(), "AK1".to_string())].into(),
+        secrets: [("secret".to_string(), ApiKey::new("s3cret"))].into(),
+        ..Default::default()
+    };
+    let id = source.save_now(draft).unwrap().id;
+    assert!(source.has_secret(&id, "secret"));
+    // The same endpoint, now compatible and with no key typed: the
+    // platform's secret has no field there, so it is neither kept nor set.
+    let edited = source
+        .save_now(EndpointDraft {
+            id: Some(id.clone()),
+            name: "Prod".into(),
+            kind: Some(EndpointKind::Compatible),
+            values: [(BASE_URL.to_string(), "http://box/v1".to_string())].into(),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(edited.secrets_set.is_empty());
+    assert!(!source.has_secret(&id, "secret"));
+}
+
+#[test]
+fn model_counts_read_singular_for_one() {
+    let copy = InferenceCopy::default();
+    assert_eq!(copy.models_held(1), "1 model");
+    assert_eq!(copy.models_held(0), "0 models");
+    assert_eq!(copy.models_held(3), "3 models");
+    assert_eq!(copy.connected(1), "Connected: 1 model");
+    assert_eq!(copy.connected(2), "Connected: 2 models");
 }
