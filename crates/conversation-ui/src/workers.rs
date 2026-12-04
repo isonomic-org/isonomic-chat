@@ -79,7 +79,11 @@ pub struct WorkersView {
     filters: HashMap<String, Option<FleetState>>,
     clock: Clock,
     _load: Option<Task<()>>,
-    _control: Option<Task<()>>,
+    /// Each pause, resume or stop runs in its own task, keyed by when it
+    /// was asked for, so a later one never drops an earlier one; each
+    /// leaves the map once answered.
+    controls: HashMap<u64, Task<()>>,
+    next_control: u64,
 }
 
 impl EventEmitter<WorkersEvent> for WorkersView {}
@@ -96,7 +100,8 @@ impl WorkersView {
             filters: HashMap::new(),
             clock: Rc::new(system_now),
             _load: None,
-            _control: None,
+            controls: HashMap::new(),
+            next_control: 0,
         };
         this.reload(cx);
         this
@@ -167,18 +172,40 @@ impl WorkersView {
 
     /// Pause, resume or stop a worker, then read the workspaces again. A
     /// refusal changes nothing: it is shown, and kept, until the next read.
+    /// Actions run side by side, on one worker or several.
     pub fn control(&mut self, worker: &str, control: WorkerControl, cx: &mut Context<Self>) {
         let request = self.source.control(worker, control);
-        self._control = Some(cx.spawn(async move |this, cx| {
+        let key = self.next_control;
+        self.next_control += 1;
+        let task = cx.spawn(async move |this, cx| {
             let answer = request.await;
-            let _ = this.update(cx, |this, cx| match answer {
-                Ok(()) => this.reload(cx),
-                Err(error) => {
-                    this.error = Some(error.message.into());
-                    cx.notify();
+            let _ = this.update(cx, |this, cx| {
+                this.controls.remove(&key);
+                match answer {
+                    Ok(()) => this.reload(cx),
+                    Err(error) => {
+                        this.error = Some(error.message.into());
+                        cx.notify();
+                    }
                 }
             });
-        }));
+        });
+        self.controls.insert(key, task);
+    }
+
+    /// How many pauses, resumes and stops are still waiting for an answer.
+    pub fn pending_controls(&self) -> usize {
+        self.controls.len()
+    }
+
+    /// The filter on a workspace's workers; `None` shows them all.
+    pub fn filter(&self, workspace: &str) -> Option<FleetState> {
+        self.filters.get(workspace).copied().flatten()
+    }
+
+    /// When a worker last reported, in words.
+    pub fn reported_words(&self, at: Option<u64>) -> SharedString {
+        self.ago(at)
     }
 
     /// Show only a workspace's workers in `state`; `None` shows them all.

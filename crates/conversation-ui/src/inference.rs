@@ -120,15 +120,24 @@ pub struct InferenceSettings {
     platforms: Vec<Platform>,
     endpoints: Vec<Endpoint>,
     loaded: bool,
+    /// The last read's failure.
     error: Option<SharedString>,
+    /// The last removal's failure, until a removal or save succeeds.
+    notice: Option<SharedString>,
     form: Option<Form>,
+    /// The number the next form opens with, so a late answer finds the
+    /// form it belongs to.
+    next_form: u64,
     checks: HashMap<String, Check>,
     _load: Option<Task<()>>,
-    /// Each kind of request runs in its own task, so none cancels another.
-    _save: Option<Task<()>>,
+    /// Each request runs in its own task, so none cancels another, and
+    /// leaves its map once answered. Saves are keyed by when they were
+    /// asked for, removals and tests by endpoint.
+    saves: HashMap<u64, Task<()>>,
+    next_save: u64,
     _check: Option<Task<()>>,
-    _removals: HashMap<String, Task<()>>,
-    _tests: HashMap<String, Task<()>>,
+    removals: HashMap<String, Task<()>>,
+    tests: HashMap<String, Task<()>>,
 }
 
 impl EventEmitter<InferenceEvent> for InferenceSettings {}
@@ -147,13 +156,16 @@ impl InferenceSettings {
             endpoints: Vec::new(),
             loaded: false,
             error: None,
+            notice: None,
             form: None,
+            next_form: 0,
             checks: HashMap::new(),
             _load: None,
-            _save: None,
+            saves: HashMap::new(),
+            next_save: 0,
             _check: None,
-            _removals: HashMap::new(),
-            _tests: HashMap::new(),
+            removals: HashMap::new(),
+            tests: HashMap::new(),
         };
         this.reload(cx);
         this
@@ -196,6 +208,27 @@ impl InferenceSettings {
         &self.platforms
     }
 
+    /// What went wrong with the last read.
+    pub fn error(&self) -> Option<&SharedString> {
+        self.error.as_ref()
+    }
+
+    /// What went wrong with the last removal, until one or a save succeeds.
+    pub fn notice(&self) -> Option<&SharedString> {
+        self.notice.as_ref()
+    }
+
+    /// The form's own error: why its last save failed.
+    pub fn form_error(&self) -> Option<&SharedString> {
+        self.form.as_ref().and_then(|f| f.error.as_ref())
+    }
+
+    /// How many saves, removals and saved-endpoint tests are still waiting
+    /// for an answer.
+    pub fn pending(&self) -> usize {
+        self.saves.len() + self.removals.len() + self.tests.len()
+    }
+
     /// Whether the add or edit form is open.
     pub fn is_editing(&self) -> bool {
         self.form.is_some()
@@ -216,7 +249,8 @@ impl InferenceSettings {
         self.checks.get(id)
     }
 
-    /// Test a saved endpoint with what is stored for it.
+    /// Test a saved endpoint with what is stored for it. A second test of
+    /// the same endpoint replaces the first.
     pub fn test_saved(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(endpoint) = self.endpoints.iter().find(|e| e.id == id) else {
             return;
@@ -238,6 +272,7 @@ impl InferenceSettings {
                 .await
                 .unwrap_or_else(|error| CheckOutcome::Failed(error.message));
             let _ = this.update(cx, |this, cx| {
+                this.tests.remove(&id);
                 // An endpoint removed meanwhile keeps no result.
                 if this.endpoints.iter().any(|e| e.id == id) {
                     this.checks.insert(id, Check::Done(outcome));
@@ -245,32 +280,41 @@ impl InferenceSettings {
                 }
             });
         });
-        self._tests.insert(key, task);
+        self.tests.insert(key, task);
         cx.notify();
     }
 
+    /// A save's answer. The endpoint list takes it whatever form is open;
+    /// only the form it came from (`form`) closes or shows its error.
     fn saved(
         &mut self,
         saved: Result<Endpoint, HostError>,
+        form: u64,
         check: Option<Check>,
         cx: &mut Context<Self>,
     ) {
+        let own = self.form.as_ref().is_some_and(|f| f.generation == form);
         match saved {
             Ok(endpoint) => {
                 match self.endpoints.iter_mut().find(|e| e.id == endpoint.id) {
                     Some(slot) => *slot = endpoint.clone(),
                     None => self.endpoints.push(endpoint.clone()),
                 }
-                self.form = None;
-                self._check = None;
+                if own {
+                    self.form = None;
+                    self._check = None;
+                }
+                // A test of the settings this save replaced no longer holds.
+                self.tests.remove(&endpoint.id);
                 match check {
                     Some(check) => self.checks.insert(endpoint.id.clone(), check),
                     None => self.checks.remove(&endpoint.id),
                 };
+                self.notice = None;
                 cx.emit(InferenceEvent::Saved(endpoint));
             }
             Err(error) => {
-                if let Some(form) = &mut self.form {
+                if let Some(form) = self.form.as_mut().filter(|_| own) {
                     form.error = Some(error.message.into());
                 }
             }
@@ -286,19 +330,26 @@ impl InferenceSettings {
     }
 
     /// Forget a saved endpoint and its stored secrets. Runs beside a save,
-    /// a test and the removal of another endpoint.
+    /// a test and the removal of another endpoint; asking again while one
+    /// is on its way does nothing. A failure shows as the section's notice,
+    /// not as a failed read.
     pub fn remove(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.removals.contains_key(id) {
+            return;
+        }
         let request = self.source.remove(id);
         let id = id.to_string();
         let key = id.clone();
         let task = cx.spawn(async move |this, cx| {
             let removed = request.await;
             let _ = this.update(cx, |this, cx| {
+                this.removals.remove(&id);
                 match removed {
                     Ok(()) => {
                         this.endpoints.retain(|e| e.id != id);
                         this.checks.remove(&id);
-                        this._tests.remove(&id);
+                        this.tests.remove(&id);
+                        this.notice = None;
                         if this
                             .form
                             .as_ref()
@@ -308,12 +359,12 @@ impl InferenceSettings {
                         }
                         cx.emit(InferenceEvent::Removed(id));
                     }
-                    Err(error) => this.error = Some(error.message.into()),
+                    Err(error) => this.notice = Some(error.message.into()),
                 }
                 cx.notify();
             });
         });
-        self._removals.insert(key, task);
+        self.removals.insert(key, task);
     }
 
     /// A kind's name: the app's word for compatible, the gateway's for a

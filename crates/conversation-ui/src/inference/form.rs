@@ -23,6 +23,8 @@ pub(crate) struct FormField {
 
 /// The add or edit form.
 pub(crate) struct Form {
+    /// Which form this is: each one opened gets the next number.
+    pub(crate) generation: u64,
     pub(crate) editing: Option<String>,
     pub(crate) kind: EndpointKind,
     pub(crate) name: Entity<InputState>,
@@ -112,7 +114,10 @@ impl InferenceSettings {
         }
         name.update(cx, |name, cx| name.focus(window, cx));
         self._check = None;
+        let generation = self.next_form;
+        self.next_form += 1;
         self.form = Some(Form {
+            generation,
             editing: endpoint.map(|e| e.id),
             kind,
             name,
@@ -177,7 +182,7 @@ impl InferenceSettings {
 
     /// The form as a draft. Empty secret fields are left out, so an edit
     /// keeps what is stored.
-    pub(crate) fn draft(&self, cx: &App) -> Option<EndpointDraft> {
+    pub fn draft(&self, cx: &App) -> Option<EndpointDraft> {
         let form = self.form.as_ref()?;
         let mut values = BTreeMap::new();
         let mut secrets = BTreeMap::new();
@@ -217,10 +222,12 @@ impl InferenceSettings {
             return;
         };
         let request = self.source.test(draft.clone());
-        if let Some(form) = &mut self.form {
-            form.check = Some(Check::Testing);
-            form.tested = Some(draft.clone());
-        }
+        let Some(form) = &mut self.form else {
+            return;
+        };
+        form.check = Some(Check::Testing);
+        form.tested = Some(draft.clone());
+        let generation = form.generation;
         self._check = Some(cx.spawn_in(window, async move |this, cx| {
             let outcome = request
                 .await
@@ -229,7 +236,7 @@ impl InferenceSettings {
                 let Some(form) = &mut this.form else {
                     return;
                 };
-                if form.tested.as_ref() != Some(&draft) {
+                if form.generation != generation || form.tested.as_ref() != Some(&draft) {
                     return;
                 }
                 // An empty model list takes the one the endpoint gave; the
@@ -274,10 +281,18 @@ impl InferenceSettings {
             }
             _ => None,
         };
+        let generation = form.generation;
+        form.error = None;
         let request = self.source.save(draft);
-        self._save = Some(cx.spawn_in(window, async move |this, cx| {
+        let key = self.next_save;
+        self.next_save += 1;
+        let task = cx.spawn_in(window, async move |this, cx| {
             let saved = request.await;
-            let _ = this.update(cx, |this, cx| this.saved(saved, check, cx));
-        }));
+            let _ = this.update(cx, |this, cx| {
+                this.saves.remove(&key);
+                this.saved(saved, generation, check, cx);
+            });
+        });
+        self.saves.insert(key, task);
     }
 }

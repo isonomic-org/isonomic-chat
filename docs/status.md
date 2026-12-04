@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · Late and side-by-side answers
+
+- **Workers:** each pause, resume or stop runs in its own task, keyed by when it was asked for, so a later one (on the same worker or another) never drops an earlier one; each leaves once answered (`pending_controls`).
+- **Inference settings:** each form opened gets a number, and a save's answer closes or marks only the form it came from; the list still takes the saved endpoint. Saves run side by side. A removal's failure is the section's `notice`, kept apart from a failed read and cleared by the next successful removal or save; asking to remove an endpoint already being removed does nothing. Finished removals, saves and saved-endpoint tests leave their maps, and a save drops a test still running on the settings it replaced.
+- **Conversation view:** sends, stops, continues, forks, approval decisions and replies to questions each run in their own task and leave once answered (`pending_requests`); before, one handle was shared, so a stop could drop a send on its way, and decisions were kept forever. A new session created, or a fork made, for a view loaded on something else since is no longer shown on it.
+- Tests: `conversation-ui/tests/inference/races.rs` (the tested model list, late saves, removal notices, pruning, a test a save replaced), `workers.rs` (actions side by side, filters, how long ago), `permissions.rs` (a stop beside a send, requests leaving).
+
 ## 2026-12-04 · Settings › Inference and Projects: review fixes
 
 - **Inference settings:** a save, the form's test and each removal run in their own tasks, so starting one no longer cancels another. A test belongs to the draft it ran on: a field changed after it (or while it runs) clears it, and a save keeps it for the endpoint only when nothing changed since. A saved endpoint's test that lands after its removal is dropped.
@@ -96,11 +103,3 @@ Newest first. Every deviation from the brief is recorded here.
 - A passing error the engine tries again clears the first try's words and streams the answer from the start, once, with the "Trying again" note meanwhile; nothing is doubled.
 - The scripted host can now fail part way (`ScriptedReply::fail_after`, `retry_after`), writing what the engine writes: an errored attempt with what streamed, then a fresh try or a failed step and turn (`scripted/fail.rs`).
 - Tested in `conversation-ui/tests/failures.rs`; the keep-the-words test fails without the fix.
-## 2026-11-25 · Pins survive a store that cannot be read
-
-- When Chat's store cannot be read during a list load, the chats already shown as pinned stay pinned, in their order, instead of every pin being dropped. The store's next good answer wins. Tested in `crates/chat/tests/reload.rs` (it fails without the change); test hook `MemoryStore::refuse_reads` / `accept_reads`.
-## 2026-11-25 · Delete asks first
-
-- Deleting a chat from its row's menu or the title menu opens Isonomic UI's alert dialog (design 0.2 `SessionMenu/05_DeleteConfirm`, decided in issue #49): 440 wide, centred, "Delete chat?", the chat's title in the body, Cancel and a danger-tone Delete. Enter deletes; Escape, Cancel and the close button keep the chat. `ChatShell::confirm_delete` asks; `delete_session` still deletes at once for callers that already asked.
-- Tested in `crates/chat/tests/confirm.rs`; screenshot state `delete-confirm`. C6 in `docs/design-diffs.md` is Fixed.
-- "Delete all chats" asks the same way once Settings exists; there is no Settings screen yet.

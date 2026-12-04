@@ -269,6 +269,10 @@ impl Render for InferenceSettings {
             .error
             .clone()
             .map(|words| div().text_sm().text_color(theme.danger).child(words));
+        let notice = self
+            .notice
+            .clone()
+            .map(|words| div().text_sm().text_color(theme.danger).child(words));
         let form = self.form.as_ref().map(|form| self.render_form(form, cx));
         let editing = self.form.as_ref().and_then(|f| f.editing.clone());
         let endpoints: Vec<AnyElement> = self
@@ -291,6 +295,7 @@ impl Render for InferenceSettings {
             .gap_4()
             .child(description)
             .children(error)
+            .children(notice)
             .children(adders)
             .children(form)
             .children(empty)

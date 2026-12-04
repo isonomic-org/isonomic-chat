@@ -41,7 +41,7 @@ impl ConversationView {
         let request = self
             .host
             .decide_remembering(&session, &approval, decision, remember);
-        let task = cx.spawn(async move |this, cx| {
+        self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.deciding.retain(|id| id != &approval);
@@ -51,7 +51,6 @@ impl ConversationView {
                 this.rows_changed(cx);
             });
         });
-        self._decisions.push(task);
     }
 
     /// Approvals whose answer is on its way.

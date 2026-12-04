@@ -13,12 +13,12 @@ use conversation_host::inference::{
     API_KEY, BASE_URL, CheckOutcome, CredentialField, Endpoint, EndpointDraft, EndpointKind,
     Platform,
 };
-use conversation_host::{HostFuture, InferenceSource, MemoryInference};
+use conversation_host::{HostError, HostFuture, InferenceSource, MemoryInference};
 use conversation_ui::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
 };
 use futures::channel::oneshot;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use ui::{Entity, TestAppContext, VisualTestContext};
 
@@ -56,6 +56,9 @@ fn mount<'a>(
     vcx.run_until_parked();
     (view, vcx, events)
 }
+
+#[path = "inference/races.rs"]
+mod races;
 
 fn act(
     vcx: &mut VisualTestContext,
@@ -195,6 +198,7 @@ fn a_failed_test_says_why_and_a_removal_forgets_the_key(cx: &mut TestAppContext)
 struct Held {
     memory: MemoryInference,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
+    refuse_saves: Rc<Cell<bool>>,
 }
 
 impl Held {
@@ -206,6 +210,11 @@ impl Held {
 
     fn held(&self) -> usize {
         self.gates.borrow().len()
+    }
+
+    /// Let the `n`th request still held answer, counted from zero.
+    fn release_at(&self, n: usize) {
+        let _ = self.gates.borrow_mut().remove(n).send(());
     }
 
     fn release(&self) {
@@ -232,6 +241,10 @@ impl InferenceSource for Held {
     }
 
     fn save(&self, draft: EndpointDraft) -> HostFuture<Endpoint> {
+        if self.refuse_saves.get() {
+            let refused = Box::pin(async { Err(HostError::new("refused", "Disk full.")) });
+            return after(self.gate(), refused);
+        }
         after(self.gate(), self.memory.save(draft))
     }
 

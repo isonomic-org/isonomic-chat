@@ -69,7 +69,7 @@ impl ConversationView {
         self.rows_changed(cx);
         let request = self.host.answer(&session, &ask.id, reply);
         let id = ask.id.clone();
-        let task = cx.spawn(async move |this, cx| {
+        self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.answering.retain(|a| a != &id);
@@ -82,7 +82,6 @@ impl ConversationView {
                 this.rows_changed(cx);
             });
         });
-        self._decisions.push(task);
     }
 
     /// A message sent while a question is open: the question goes back as

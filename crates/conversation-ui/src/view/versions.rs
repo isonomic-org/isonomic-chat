@@ -58,6 +58,7 @@ impl ConversationView {
     pub(super) fn load(&mut self, start: Start, cx: &mut Context<Self>) {
         let host = self.host.clone();
         self.load_failed = None;
+        self.loads += 1;
         self._follow = None;
         *self.thread.borrow_mut() =
             Thread::with_turns(start.session.clone(), start.carried.clone())
@@ -196,9 +197,14 @@ impl ConversationView {
         let request = self
             .host
             .fork(&parent, ForkAt::Before(turn.clone()), reason);
-        self._request = Some(cx.spawn(async move |this, cx| match request.await {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| match request.await {
             Ok(child) => {
                 let _ = this.update(cx, |this, cx| {
+                    // A fork asked for before another load is not shown on it.
+                    if this.loads != loads {
+                        return;
+                    }
                     let seq = start_seq.saturating_sub(1);
                     this.add_version(index, parent, seq, turn, child.clone());
                     this.owners.retain(|(_, start)| *start < index);
@@ -213,7 +219,7 @@ impl ConversationView {
             Err(error) => {
                 let _ = this.update(cx, |this, cx| this.refused(error, cx));
             }
-        }));
+        });
     }
 
     /// Show another version of the turn at `index`, counted from zero.

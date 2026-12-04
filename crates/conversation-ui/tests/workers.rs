@@ -3,14 +3,16 @@
 
 //! The workers view against the memory source: workspaces and their
 //! workers as read, a worker's transcript asked for, one with none saying
-//! so, and a stop, a pause and a resume going to the source.
+//! so, a stop, a pause and a resume going to the source, actions run side
+//! by side, filters kept per workspace, and how long ago a worker reported.
 
 extern crate ui as gpui;
 
-use conversation_host::MemoryWorkers;
 use conversation_host::workers::{Cell, Repository, Worker, WorkerControl, WorkerState, Workspace};
+use conversation_host::{HostFuture, MemoryWorkers, WorkerSource};
 use conversation_model::schema::SessionId;
 use conversation_ui::{WorkersCopy, WorkersEvent, WorkersView, fleet_state};
+use futures::channel::oneshot;
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::extra::multi_agent_dashboard::FleetState;
@@ -146,7 +148,6 @@ fn a_pause_holds_a_worker_and_a_resume_queues_it_again(cx: &mut TestAppContext) 
 
 #[test]
 fn only_a_paused_or_failed_worker_resumes() {
-    use conversation_host::WorkerSource as _;
     use futures::FutureExt as _;
     for (from, resumes) in [
         (WorkerState::Queued, false),
@@ -173,4 +174,118 @@ fn every_state_maps_to_a_dashboard_state() {
     assert_eq!(fleet_state(WorkerState::Paused), FleetState::Paused);
     assert_eq!(fleet_state(WorkerState::Done), FleetState::Done);
     assert_eq!(fleet_state(WorkerState::Failed), FleetState::Failed);
+}
+
+/// A memory source whose pause, resume and stop answer only when
+/// released, counting the answers that reach the view.
+#[derive(Clone, Default)]
+struct Held {
+    memory: MemoryWorkers,
+    gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
+    answered: Rc<std::cell::Cell<usize>>,
+}
+
+impl WorkerSource for Held {
+    fn workspaces(&self) -> HostFuture<Vec<Workspace>> {
+        self.memory.workspaces()
+    }
+
+    fn control(&self, worker: &str, control: WorkerControl) -> HostFuture<()> {
+        let (send, gate) = oneshot::channel();
+        self.gates.borrow_mut().push(send);
+        let answer = self.memory.control(worker, control);
+        let answered = self.answered.clone();
+        Box::pin(async move {
+            let _ = gate.await;
+            let answer = answer.await;
+            answered.set(answered.get() + 1);
+            answer
+        })
+    }
+}
+
+#[ui::test]
+fn actions_started_together_are_all_answered(cx: &mut TestAppContext) {
+    let source = Held {
+        memory: MemoryWorkers::new(vec![workspace()]),
+        ..Default::default()
+    };
+    cx.update(ui::init);
+    let shared: Rc<dyn WorkerSource> = Rc::new(source.clone());
+    let (view, vcx) =
+        cx.add_window_view(|_, cx| WorkersView::new(shared, WorkersCopy::default(), cx));
+    vcx.run_until_parked();
+    // Two on one worker and one on another: no later one drops an earlier.
+    vcx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.control("w1", WorkerControl::Pause, cx);
+            view.control("w1", WorkerControl::Stop, cx);
+            view.control("w2", WorkerControl::Pause, cx);
+        })
+    });
+    vcx.update(|_, cx| assert_eq!(view.read(cx).pending_controls(), 3));
+    for gate in source.gates.borrow_mut().drain(..) {
+        let _ = gate.send(());
+    }
+    vcx.run_until_parked();
+    assert_eq!(source.answered.get(), 3);
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        // Each answered action leaves; the view read what they did.
+        assert_eq!(view.pending_controls(), 0);
+        let states: Vec<WorkerState> = view.workspaces()[0]
+            .workers
+            .iter()
+            .map(|w| w.state)
+            .collect();
+        assert_eq!(states, [WorkerState::Failed, WorkerState::Paused]);
+    });
+}
+
+#[ui::test]
+fn a_filter_is_kept_per_workspace(cx: &mut TestAppContext) {
+    let mut other = workspace();
+    other.id = "other".into();
+    let source = MemoryWorkers::new(vec![workspace(), other]);
+    let (view, vcx, _) = mount(cx, &source);
+    let set = |vcx: &mut VisualTestContext, ws: &str, state| {
+        vcx.update(|_, cx| view.update(cx, |view, cx| view.set_filter(ws, state, cx)))
+    };
+    vcx.update(|_, cx| assert_eq!(view.read(cx).filter("ws"), None));
+    set(vcx, "ws", Some(FleetState::Working));
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        assert_eq!(view.filter("ws"), Some(FleetState::Working));
+        assert_eq!(view.filter("other"), None);
+    });
+    set(vcx, "other", Some(FleetState::Paused));
+    set(vcx, "ws", None);
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        assert_eq!(view.filter("ws"), None);
+        assert_eq!(view.filter("other"), Some(FleetState::Paused));
+    });
+}
+
+#[ui::test]
+fn a_report_is_told_in_seconds_minutes_or_hours_ago(cx: &mut TestAppContext) {
+    let source = MemoryWorkers::new(vec![workspace()]);
+    let (view, vcx, _) = mount(cx, &source);
+    let now: u64 = 1_000_000_000;
+    vcx.update(|_, cx| view.update(cx, |view, cx| view.set_clock(Rc::new(move || now), cx)));
+    let words = |vcx: &mut VisualTestContext, at: Option<u64>| {
+        vcx.update(|_, cx| view.read(cx).reported_words(at).to_string())
+    };
+    let secs = |n: u64| Some(now - n * 1000);
+    assert_eq!(words(vcx, None), "not yet");
+    assert_eq!(words(vcx, secs(0)), "just now");
+    assert_eq!(words(vcx, secs(4)), "just now");
+    // A report from a clock running ahead is just now, not a negative age.
+    assert_eq!(words(vcx, Some(now + 60_000)), "just now");
+    assert_eq!(words(vcx, secs(5)), "5s ago");
+    assert_eq!(words(vcx, secs(59)), "59s ago");
+    assert_eq!(words(vcx, secs(60)), "1m ago");
+    assert_eq!(words(vcx, secs(3599)), "59m ago");
+    assert_eq!(words(vcx, secs(3600)), "1h ago");
+    assert_eq!(words(vcx, secs(26 * 3600)), "26h ago");
 }
