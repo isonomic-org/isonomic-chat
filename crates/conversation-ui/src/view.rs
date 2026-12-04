@@ -347,6 +347,10 @@ impl ConversationView {
 
     /// Send the last prompt again after a failure.
     pub fn retry(&mut self, cx: &mut Context<Self>) {
+        // A read-only view sends nothing, so the failed turn stays as it is.
+        if self.read_only {
+            return;
+        }
         let prompt = self.thread.borrow_mut().take_retry();
         if let Some(prompt) = prompt {
             self.rows_changed(cx);

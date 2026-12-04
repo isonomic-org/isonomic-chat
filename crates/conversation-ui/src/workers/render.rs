@@ -149,7 +149,9 @@ impl WorkersView {
         let view = cx.entity().downgrade();
         let repositories = RadioGroup::horizontal(worker_part_id("new-repository"))
             .children(names.iter().enumerate().map(|(i, name)| {
-                Radio::new(worker_part_id(&format!("new-repository-{i}"))).label(name.clone())
+                Radio::new(worker_part_id(&format!("new-repository-{i}")))
+                    .label(name.clone())
+                    .disabled(form.starting)
             }))
             .selected_index(chosen)
             .on_click(move |index, _, cx| {
@@ -166,6 +168,7 @@ impl WorkersView {
             .children(placements.iter().enumerate().map(|(i, placement)| {
                 Radio::new(worker_part_id(&format!("new-placement-{i}")))
                     .label(self.placement_words(*placement))
+                    .disabled(form.starting)
             }))
             .selected_index(chosen)
             .on_click(move |index, _, cx| {

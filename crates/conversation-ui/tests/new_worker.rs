@@ -4,17 +4,22 @@
 //! Starting a worker from a workspace, and following workers live: the
 //! form's choices and checks, a start asked twice, refusals for open and
 //! closed forms, changes the source reports without a read, and a change
-//! that lands while a read is on its way.
+//! that lands while a read is on its way (more in `reads`).
 
 extern crate ui as gpui;
 
+#[path = "new_worker/held.rs"]
+mod held;
+#[path = "new_worker/reads.rs"]
+mod reads;
+
 use conversation_host::workers::{
-    Cell, Placement, Repository, Worker, WorkerBrief, WorkerChanges, WorkerState, Workspace,
+    Cell, Placement, Repository, Worker, WorkerBrief, WorkerState, Workspace,
 };
-use conversation_host::{HostError, HostFuture, MemoryWorkers, WorkerSource};
+use conversation_host::{MemoryWorkers, WorkerSource};
 use conversation_ui::{StartField, WorkersCopy, WorkersEvent, WorkersView};
-use futures::channel::oneshot;
-use std::cell::{Cell as Flag, RefCell};
+use held::Held;
+use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{Entity, TestAppContext, VisualTestContext};
 
@@ -265,7 +270,7 @@ fn a_change_during_a_read_outlives_it(cx: &mut TestAppContext) {
         .memory
         .report("w1", |w| w.state = WorkerState::Paused);
     let stale = workspaces();
-    *source.answer.borrow_mut() = Some(stale);
+    source.answers.borrow_mut().push_back(stale);
     vcx.run_until_parked();
     assert_eq!(workers_of(vcx, &view, "one")[0].state, WorkerState::Paused);
     source.release();
@@ -273,75 +278,37 @@ fn a_change_during_a_read_outlives_it(cx: &mut TestAppContext) {
     assert_eq!(workers_of(vcx, &view, "one")[0].state, WorkerState::Paused);
 }
 
-/// A memory source whose starts (and, while set, reads) wait until
-/// released, offering the placements it is made with.
-#[derive(Clone)]
-struct Held {
-    memory: MemoryWorkers,
-    placements: Vec<Placement>,
-    gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
-    refuse: Rc<Flag<bool>>,
-    hold_reads: Rc<Flag<bool>>,
-    /// What a held read answers, if set: the source as it was.
-    answer: Rc<RefCell<Option<Vec<Workspace>>>>,
-}
-
-impl Held {
-    fn new(placements: Vec<Placement>) -> Self {
-        Self {
-            memory: MemoryWorkers::new(workspaces()),
-            placements,
-            gates: Rc::default(),
-            refuse: Rc::default(),
-            hold_reads: Rc::default(),
-            answer: Rc::default(),
-        }
-    }
-
-    fn gate(&self) -> oneshot::Receiver<()> {
-        let (send, receive) = oneshot::channel();
-        self.gates.borrow_mut().push(send);
-        receive
-    }
-
-    fn release(&self) {
-        for gate in self.gates.borrow_mut().drain(..) {
-            let _ = gate.send(());
-        }
-    }
-}
-
-impl WorkerSource for Held {
-    fn workspaces(&self) -> HostFuture<Vec<Workspace>> {
-        if !self.hold_reads.get() {
-            return self.memory.workspaces();
-        }
-        let gate = self.gate();
-        let answer = self.answer.clone();
-        Box::pin(async move {
-            let _ = gate.await;
-            Ok(answer.borrow_mut().take().unwrap_or_default())
-        })
-    }
-
-    fn placements(&self) -> Vec<Placement> {
-        self.placements.clone()
-    }
-
-    fn start(&self, brief: WorkerBrief) -> HostFuture<Worker> {
-        let gate = self.gate();
-        let answer = if self.refuse.get() {
-            Err(HostError::new("refused", "No cell is free."))
-        } else {
-            self.memory.start_now(brief)
-        };
-        Box::pin(async move {
-            let _ = gate.await;
-            answer
-        })
-    }
-
-    fn changes(&self) -> Option<WorkerChanges> {
-        self.memory.changes()
-    }
+#[ui::test]
+fn a_form_on_its_way_takes_no_edits_until_refused(cx: &mut TestAppContext) {
+    let source = Held::new(vec![Placement::Local, Placement::Remote]);
+    source.refuse.set(true);
+    let (view, vcx, _) = mount(cx, Rc::new(source.clone()));
+    act(vcx, &view, |view, window, cx| {
+        view.new_worker("two", window, cx);
+        view.pick_repository("sdk", cx);
+        view.fill_brief("Fix it", window, cx);
+        view.start_worker(cx);
+        view.pick_repository("site", cx);
+        view.pick_placement(Placement::Remote, cx);
+        view.fill_brief("Something else", window, cx);
+    });
+    let sent = WorkerBrief {
+        workspace: "two".into(),
+        repository: "sdk".into(),
+        placement: Placement::Local,
+        brief: "Fix it".into(),
+    };
+    vcx.update(|_, cx| assert_eq!(view.read(cx).worker_brief(cx), Ok(sent.clone())));
+    source.release();
+    vcx.run_until_parked();
+    // Refused, the form can be changed again.
+    act(vcx, &view, |view, window, cx| {
+        view.pick_placement(Placement::Remote, cx);
+        view.fill_brief("Try remotely", window, cx);
+    });
+    vcx.update(|_, cx| {
+        let brief = view.read(cx).worker_brief(cx).expect("a brief");
+        assert_eq!(brief.placement, Placement::Remote);
+        assert_eq!(brief.brief, "Try remotely");
+    });
 }

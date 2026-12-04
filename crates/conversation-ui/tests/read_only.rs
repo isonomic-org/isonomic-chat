@@ -7,9 +7,9 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{ConversationHost, ScriptedHost, ScriptedReply, ScriptedTool};
-use conversation_model::Reply;
+use conversation_host::{ConversationHost, HostError, ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::{Decision, Value};
+use conversation_model::{Reply, TurnState};
 use conversation_ui::{ConversationCopy, ConversationView, StatusButton};
 use std::rc::Rc;
 use ui::test::TestWindowExt as _;
@@ -165,4 +165,33 @@ fn a_read_only_view_never_decides_an_approval(cx: &mut TestAppContext) {
             .is_some()
     });
     assert!(waits, "the approval still waits for its owner");
+}
+
+#[ui::test]
+fn a_read_only_view_keeps_a_refused_message_on_try_again(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host
+        .refuse_create(HostError::new("unavailable", "No session today."));
+    h.act(cx, |view, cx| view.send("Start".into(), cx));
+    let state = |cx: &mut TestAppContext| {
+        cx.update(|cx| {
+            let view = h.view.read(cx);
+            let thread = view.thread();
+            thread
+                .turns()
+                .iter()
+                .map(|t| t.state.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    let before = state(cx);
+    assert!(
+        matches!(before.as_slice(), [TurnState::Rejected(_)]),
+        "the send was refused: {before:?}"
+    );
+
+    h.act(cx, |view, cx| view.set_read_only(true, cx));
+    h.act(cx, |view, cx| view.retry(cx));
+    assert_eq!(state(cx), before, "the refused message stays where it was");
+    assert!(h.host.sessions().is_empty(), "nothing was sent");
 }
