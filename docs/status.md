@@ -2,6 +2,10 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · The engine-side agent stack, as `agents/`
+
+- `agents/` is a separate Cargo workspace (AGPL-3.0-or-later, its own toolchain pin, lockfile and CI files), excluded from this one and movable to its own repository. Its `docs/status.md` says where it stands. Root CI does not build it; run its checks from `agents/`.
+
 ## 2026-11-29 · The component catalog
 
 - `conversation-model` gains `CATALOG`: every agentic component the kit draws, as `CatalogEntry` (id, `ComponentKind`, when to use it, when to avoid it, what shows instead). It lists the four display widgets, `ask_user`, the files kit's seven tool rows, the approval card and the permission prompt, the event bindings (tool call, thought, run status, refusal, compaction, unknown content) and Markdown replies. `instructions()` renders it as a short "Components you can use" section for the model.

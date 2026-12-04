@@ -1,0 +1,31 @@
+[package]
+name = "providers-remote"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+model-router.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+# The inference repo's frozen provider trait and chat types, at the commit
+# the engine pins (its INFERENCE_REF).
+isonomic-provider = { git = "ssh://git@github.com/isonomic-org/isonomic-inference.git", rev = "6f71866c29d2086e4a97df0040e80dbc395eb8ee" }
+isonomic-inference-core = { git = "ssh://git@github.com/isonomic-org/isonomic-inference.git", rev = "6f71866c29d2086e4a97df0040e80dbc395eb8ee" }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+async-stream = "0.3"
+bytes = "1"
+crc32fast = "1"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+
+[dev-dependencies]
+tokio.workspace = true

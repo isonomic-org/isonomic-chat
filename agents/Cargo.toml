@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cell",
+    "crates/cell-mac",
+    "crates/cell-microvm",
+    "crates/worker-acp",
+    "crates/model-router",
+    "crates/providers-remote",
+    "crates/coordinator",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+rust-version = "1.98"
+
+[workspace.dependencies]
+cell = { path = "crates/cell" }
+model-router = { path = "crates/model-router" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
+async-trait = "0.1"

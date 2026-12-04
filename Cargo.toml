@@ -11,6 +11,9 @@ members = [
     "xtask",
 ]
 default-members = ["examples/dev"]
+# The engine-side agent stack is its own workspace (AGPL-3.0-or-later),
+# built and tested from agents/ and movable to its own repository.
+exclude = ["agents"]
 
 [workspace.package]
 version = "0.0.1"
