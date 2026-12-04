@@ -298,6 +298,26 @@ pub(crate) fn transcript(scene: &mut Scene) {
     scene.settle();
 }
 
+/// Projects: a new worker's form, filled in, in the engine workspace.
+pub(crate) fn new_worker(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.open_projects(cx));
+    scene.settle();
+    scene.shell(|shell, window, cx| {
+        let workers = shell.workers().expect("demo mode").clone();
+        workers.update(cx, |view, cx| {
+            view.new_worker("engine", window, cx);
+            view.pick_repository("sdk", cx);
+            view.pick_placement(conversation_host::workers::Placement::Remote, cx);
+            view.fill_brief(
+                "Document the coordinator calls\nList each call, its fields and its refusals.",
+                window,
+                cx,
+            );
+        });
+    });
+    scene.settle();
+}
+
 /// Settings on a backend that offers no inference settings yet.
 pub(crate) fn settings_not_offered(scene: &mut Scene) {
     scene.shell(|shell, _, cx| shell.open_settings(cx));

@@ -5,9 +5,15 @@
 //! repositories in each, and the workers it spawned, with where each runs
 //! and how far it got. A worker's transcript is a session, opened with the
 //! [`ConversationHost`] its source names.
+//!
+//! A new worker starts from a [`WorkerBrief`]: the task's brief, the
+//! repository it works in and where it is placed, as the coordinator takes
+//! a task. While it runs, the source reports its state as it changes.
 
 use crate::{ConversationHost, HostError, HostFuture};
 use conversation_model::schema::SessionId;
+use futures::channel::mpsc;
+use futures::stream::LocalBoxStream;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -34,6 +40,60 @@ pub enum Cell {
     /// On a remote cell, by its name.
     Remote(String),
 }
+
+/// Where a new worker is placed, as the coordinator places a task: a cell
+/// on this machine or one on a remote host. Which remote cell it lands on
+/// is the coordinator's choice; the worker's [`Cell`] says which.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Placement {
+    /// A cell on this machine.
+    Local,
+    /// A cell on a remote host.
+    Remote,
+}
+
+/// A worker to start in a workspace.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkerBrief {
+    /// The workspace it is started in, by id.
+    pub workspace: String,
+    /// The repository it works in, by name.
+    pub repository: String,
+    /// Where it runs.
+    pub placement: Placement,
+    /// What it is asked to do, in the person's words.
+    pub brief: String,
+}
+
+impl WorkerBrief {
+    /// The brief's first line, as a worker's task.
+    pub fn task_line(&self) -> String {
+        self.brief
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or_default()
+            .to_string()
+    }
+}
+
+/// What a source reports as it happens.
+#[derive(Clone, Debug, PartialEq)]
+pub enum WorkerChange {
+    /// A worker of `workspace` is new or changed: its state, cell,
+    /// progress or anything else.
+    Updated {
+        /// Its workspace, by id.
+        workspace: String,
+        /// The worker as it is now.
+        worker: Box<Worker>,
+    },
+    /// Something else changed: read the workspaces again.
+    Stale,
+}
+
+/// The changes a source reports, in the order they happened.
+pub type WorkerChanges = LocalBoxStream<'static, WorkerChange>;
 
 /// One repository in a workspace.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,13 +201,35 @@ pub trait WorkerSource {
     fn transcripts(&self) -> Option<Rc<dyn ConversationHost>> {
         None
     }
+
+    /// Where new workers can be placed, first the one to offer first. A
+    /// source that cannot start workers offers none.
+    fn placements(&self) -> Vec<Placement> {
+        Vec::new()
+    }
+
+    /// Start a worker; the answer is the worker as queued. A source that
+    /// cannot refuses.
+    fn start(&self, brief: WorkerBrief) -> HostFuture<Worker> {
+        let _ = brief;
+        Box::pin(async { Err(HostError::new("unsupported", "This cannot be done here.")) })
+    }
+
+    /// Changes from now on, as they happen; `None` when the source reports
+    /// none, and its workers are read again only when asked.
+    fn changes(&self) -> Option<WorkerChanges> {
+        None
+    }
 }
 
-/// An in-memory [`WorkerSource`], for the demo, tests and screenshots.
+/// An in-memory [`WorkerSource`], for the demo, tests and screenshots. It
+/// places workers locally or remotely and reports every change it makes.
 #[derive(Clone, Default)]
 pub struct MemoryWorkers {
     workspaces: Rc<RefCell<Vec<Workspace>>>,
     transcripts: Option<Rc<dyn ConversationHost>>,
+    listeners: Rc<RefCell<Vec<mpsc::UnboundedSender<WorkerChange>>>>,
+    started: Rc<RefCell<u32>>,
 }
 
 impl MemoryWorkers {
@@ -155,8 +237,46 @@ impl MemoryWorkers {
     pub fn new(workspaces: Vec<Workspace>) -> Self {
         Self {
             workspaces: Rc::new(RefCell::new(workspaces)),
-            transcripts: None,
+            ..Self::default()
         }
+    }
+
+    /// Tell every listener of `change`; a listener gone is forgotten.
+    fn tell(&self, change: WorkerChange) {
+        self.listeners
+            .borrow_mut()
+            .retain(|listener| listener.unbounded_send(change.clone()).is_ok());
+    }
+
+    /// Change a worker as its coordinator would, and report it: `change`
+    /// gets the worker as it is. Answers whether the worker was found.
+    pub fn report(&self, worker: &str, change: impl FnOnce(&mut Worker)) -> bool {
+        let found = {
+            let mut workspaces = self.workspaces.borrow_mut();
+            workspaces
+                .iter_mut()
+                .find_map(|workspace| {
+                    let found = workspace.workers.iter_mut().find(|w| w.id == worker)?;
+                    Some((workspace.id.clone(), found))
+                })
+                .map(|(workspace, found)| {
+                    change(found);
+                    (workspace, found.clone())
+                })
+        };
+        let Some((workspace, worker)) = found else {
+            return false;
+        };
+        self.tell(WorkerChange::Updated {
+            workspace,
+            worker: Box::new(worker),
+        });
+        true
+    }
+
+    /// How many are listening for changes.
+    pub fn listeners(&self) -> usize {
+        self.listeners.borrow().len()
     }
 
     /// Open transcripts on `host`.
@@ -165,9 +285,51 @@ impl MemoryWorkers {
         self
     }
 
-    /// Replace what the next read answers.
+    /// Replace what the next read answers, and say the workspaces changed.
     pub fn set(&self, workspaces: Vec<Workspace>) {
         *self.workspaces.borrow_mut() = workspaces;
+        self.tell(WorkerChange::Stale);
+    }
+
+    /// Start a worker at once, as [`WorkerSource::start`] would.
+    pub fn start_now(&self, brief: WorkerBrief) -> Result<Worker, HostError> {
+        let task = brief.task_line();
+        if task.is_empty() {
+            return Err(HostError::new("missing", "A brief is required."));
+        }
+        let worker = {
+            let mut workspaces = self.workspaces.borrow_mut();
+            let Some(workspace) = workspaces.iter_mut().find(|w| w.id == brief.workspace) else {
+                return Err(HostError::new("not_found", "No such workspace."));
+            };
+            if !workspace
+                .repositories
+                .iter()
+                .any(|r| r.name == brief.repository)
+            {
+                return Err(HostError::new(
+                    "not_found",
+                    "That repository is not in this workspace.",
+                ));
+            }
+            let mut started = self.started.borrow_mut();
+            *started += 1;
+            let cell = match brief.placement {
+                Placement::Local => Cell::Local,
+                Placement::Remote => Cell::Remote(format!("remote-{}", *started)),
+            };
+            let worker = Worker {
+                cell,
+                ..Worker::new(format!("started-{}", *started), task, brief.repository)
+            };
+            workspace.workers.insert(0, worker.clone());
+            worker
+        };
+        self.tell(WorkerChange::Updated {
+            workspace: brief.workspace,
+            worker: Box::new(worker.clone()),
+        });
+        Ok(worker)
     }
 }
 
@@ -206,10 +368,29 @@ impl WorkerSource for MemoryWorkers {
                 _ => Err(HostError::new("refused", "Not in that state.")),
             },
         };
+        drop(workspaces);
+        if answer.is_ok() {
+            self.report(worker, |_| {});
+        }
         Box::pin(async move { answer })
     }
 
     fn transcripts(&self) -> Option<Rc<dyn ConversationHost>> {
         self.transcripts.clone()
+    }
+
+    fn placements(&self) -> Vec<Placement> {
+        vec![Placement::Local, Placement::Remote]
+    }
+
+    fn start(&self, brief: WorkerBrief) -> HostFuture<Worker> {
+        let started = self.start_now(brief);
+        Box::pin(async move { started })
+    }
+
+    fn changes(&self) -> Option<WorkerChanges> {
+        let (send, receive) = mpsc::unbounded();
+        self.listeners.borrow_mut().push(send);
+        Some(Box::pin(receive))
     }
 }

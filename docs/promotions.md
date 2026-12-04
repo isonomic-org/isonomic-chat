@@ -2,6 +2,15 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-04 · New worker and live status
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Placement`, `WorkerBrief`, `WorkerChange`, `WorkerChanges`; `WorkerSource::placements`, `start`, `changes` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab start and follow the same work; shaped on the engine coordinator's task, no product terms |
+| The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
+| Which remote cell a worker gets; dependencies between tasks | the coordinator | Host | Placement policy is the coordinator's; the kit asks only local or remote |
+| The project words and the `Started` event | `crates/chat` `copy.rs`, `shell/screens.rs` | Chat | Chat's words only |
+
 ## 2026-12-04 · Follow-ups
 
 | Piece | Where | Verdict | Why |

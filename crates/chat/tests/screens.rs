@@ -218,3 +218,54 @@ fn a_new_worker_source_closes_the_old_ones_transcript(cx: &mut TestAppContext) {
         assert!(shell.workers().unwrap().read(cx).workspaces().is_empty());
     });
 }
+
+#[ui::test]
+fn a_worker_starts_from_a_project_and_follows_live(cx: &mut TestAppContext) {
+    use conversation_host::workers::{Placement, Repository};
+    let source = MemoryWorkers::new(vec![Workspace {
+        id: "ws".into(),
+        name: "Release".into(),
+        repositories: vec![Repository {
+            name: "engine".into(),
+            branch: None,
+        }],
+        workers: Vec::new(),
+    }]);
+    let (shell, vcx) = open(cx, Some(ScriptedHost::new()));
+    let shared = source.clone();
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_worker_source(Rc::new(shared), window, cx);
+            shell.open_projects(cx);
+        })
+    });
+    vcx.run_until_parked();
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
+    vcx.update(|window, cx| {
+        workers.update(cx, |view, cx| {
+            view.new_worker("ws", window, cx);
+            view.pick_placement(Placement::Remote, cx);
+            view.fill_brief("Bump the harness pin", window, cx);
+            view.start_worker(cx);
+        })
+    });
+    vcx.run_until_parked();
+    let id = vcx.update(|_, cx| {
+        let view = workers.read(cx);
+        assert_eq!(view.new_worker_in(), None);
+        let started = &view.workspaces()[0].workers[0];
+        assert_eq!(started.task, "Bump the harness pin");
+        assert_eq!(started.state, WorkerState::Queued);
+        started.id.clone()
+    });
+    // The coordinator's report shows without a read.
+    assert!(source.report(&id, |w| w.state = WorkerState::Running));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        assert_eq!(
+            workers.read(cx).workspaces()[0].workers[0].state,
+            WorkerState::Running
+        );
+        assert_eq!(shell.read(cx).route(), &Route::Projects);
+    });
+}

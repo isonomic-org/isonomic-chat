@@ -45,4 +45,7 @@ pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,
     widget_id,
 };
-pub use workers::{Clock, WORKERS_ID, WorkersCopy, WorkersEvent, WorkersView, fleet_state};
+pub use workers::{
+    Clock, StartField, WORKERS_ID, WorkersCopy, WorkersEvent, WorkersView, fleet_state,
+    worker_part_id,
+};

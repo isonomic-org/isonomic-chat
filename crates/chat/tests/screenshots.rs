@@ -395,6 +395,13 @@ mod screenshots {
             setup: |scene| scene.shell(|shell, _, cx| shell.open_projects(cx)),
         },
         State {
+            name: "projects-new-worker",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: new_worker,
+        },
+        State {
             name: "projects-transcript",
             width: WIDE,
             live: false,
