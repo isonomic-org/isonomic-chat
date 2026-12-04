@@ -3,7 +3,7 @@
 
 //! The workers view against the memory source: workspaces and their
 //! workers as read, a worker's transcript asked for, one with none saying
-//! so, and a stop going to the source.
+//! so, and a stop, a pause and a resume going to the source.
 
 extern crate ui as gpui;
 
@@ -105,10 +105,72 @@ fn a_stop_goes_to_the_source_and_the_view_reads_again(cx: &mut TestAppContext) {
     });
 }
 
+#[ui::test]
+fn a_pause_holds_a_worker_and_a_resume_queues_it_again(cx: &mut TestAppContext) {
+    let source = MemoryWorkers::new(vec![workspace()]);
+    let (view, vcx, _) = mount(cx, &source);
+    let state = |vcx: &mut VisualTestContext| {
+        vcx.update(|_, cx| view.read(cx).workspaces()[0].workers[0].state)
+    };
+    let control = |vcx: &mut VisualTestContext, control| {
+        vcx.update(|_, cx| view.update(cx, |view, cx| view.control("w1", control, cx)));
+        vcx.run_until_parked();
+    };
+    control(vcx, WorkerControl::Pause);
+    assert_eq!(state(vcx), WorkerState::Paused);
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        assert_eq!(view.workspaces()[0].count(WorkerState::Paused), 1);
+        assert!(view.error().is_none());
+    });
+    // Pausing twice is refused and says so; the worker stays paused.
+    control(vcx, WorkerControl::Pause);
+    assert_eq!(state(vcx), WorkerState::Paused);
+    vcx.update(|_, cx| assert!(view.read(cx).error().is_some()));
+    control(vcx, WorkerControl::Resume);
+    assert_eq!(state(vcx), WorkerState::Queued);
+    // A stopped worker resumes too, its error cleared.
+    control(vcx, WorkerControl::Stop);
+    assert_eq!(state(vcx), WorkerState::Failed);
+    control(vcx, WorkerControl::Resume);
+    vcx.update(|_, cx| {
+        let worker = &view.read(cx).workspaces()[0].workers[0];
+        assert_eq!(worker.state, WorkerState::Queued);
+        assert_eq!(worker.error, None);
+    });
+    // A paused worker can be stopped.
+    control(vcx, WorkerControl::Pause);
+    control(vcx, WorkerControl::Stop);
+    assert_eq!(state(vcx), WorkerState::Failed);
+}
+
+#[test]
+fn only_a_paused_or_failed_worker_resumes() {
+    use conversation_host::WorkerSource as _;
+    use futures::FutureExt as _;
+    for (from, resumes) in [
+        (WorkerState::Queued, false),
+        (WorkerState::Running, false),
+        (WorkerState::Paused, true),
+        (WorkerState::Done, false),
+        (WorkerState::Failed, true),
+    ] {
+        let mut ws = workspace();
+        ws.workers[0].state = from;
+        let source = MemoryWorkers::new(vec![ws]);
+        let answer = source
+            .control("w1", WorkerControl::Resume)
+            .now_or_never()
+            .expect("the memory source answers at once");
+        assert_eq!(answer.is_ok(), resumes, "resume from {from:?}");
+    }
+}
+
 #[test]
 fn every_state_maps_to_a_dashboard_state() {
     assert_eq!(fleet_state(WorkerState::Queued), FleetState::Waiting);
     assert_eq!(fleet_state(WorkerState::Running), FleetState::Working);
+    assert_eq!(fleet_state(WorkerState::Paused), FleetState::Paused);
     assert_eq!(fleet_state(WorkerState::Done), FleetState::Done);
     assert_eq!(fleet_state(WorkerState::Failed), FleetState::Failed);
 }

@@ -2,6 +2,14 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · Settings › Inference and Projects: review fixes
+
+- **Inference settings:** a save, the form's test and each removal run in their own tasks, so starting one no longer cancels another. A test belongs to the draft it ran on: a field changed after it (or while it runs) clears it, and a save keeps it for the endpoint only when nothing changed since. A saved endpoint's test that lands after its removal is dropped.
+- **Workers:** a real `Paused` state. Pause holds a running or queued worker; Resume queues a paused or failed one; Stop ends a running, queued or paused one.
+- **Demo only in demo mode:** the example sources are mounted only without a backend; on a backend, Settings › Inference and Projects say the connection does not offer them yet until `set_inference_source` or `set_worker_source`. The example workers carry their own scripted transcript host (`demo::worker_transcripts`) and never open on a backend.
+- **Keys:** the copy no longer promises a secret store; where keys are stored is the host's to decide (O24).
+- Tests: `conversation-ui/tests/inference.rs` (side-by-side requests, stale tests), `workers.rs` (pause and resume); `chat/tests/screens.rs` (no example source on a backend, the demo's own transcript host). Screenshots: `projects-transcript` now on the demo's host, new `settings-not-offered`.
+
 ## 2026-12-04 · Settings › Inference and the projects' workers
 
 - **The kit:** `InferenceSource` and `WorkerSource` (`conversation-host`), with in-memory sources; `InferenceSettings` and `WorkersView` (`conversation-ui`), built only from Isonomic UI. Chat mounts them on new routes (`Settings`, `Projects`, `Transcript`) from two new sidebar entries, and supplies their words. Until the platform has these sources, Chat reads the example sources in `demo.rs`; `ChatShell::set_inference_source` and `set_worker_source` swap them. The interface asked of the agents repository and the SDK is O22.
@@ -96,14 +104,3 @@ Newest first. Every deviation from the brief is recorded here.
 - Deleting a chat from its row's menu or the title menu opens Isonomic UI's alert dialog (design 0.2 `SessionMenu/05_DeleteConfirm`, decided in issue #49): 440 wide, centred, "Delete chat?", the chat's title in the body, Cancel and a danger-tone Delete. Enter deletes; Escape, Cancel and the close button keep the chat. `ChatShell::confirm_delete` asks; `delete_session` still deletes at once for callers that already asked.
 - Tested in `crates/chat/tests/confirm.rs`; screenshot state `delete-confirm`. C6 in `docs/design-diffs.md` is Fixed.
 - "Delete all chats" asks the same way once Settings exists; there is no Settings screen yet.
-## 2026-11-16 · The window's header in Chat's sidebar
-
-- `SDK_REF` moves to `c849f9d` (`UI_REF` `fa70c9b`); harness unchanged. `Cargo.lock` needs no change.
-- Chat hosts the window's shell header (`hosts_shell_header`), so the window draws no rail beside it. Expanded, the toggle and then the header (the product wordmark) top the sidebar; collapsed, the header (the app's icon) and then the toggle. Chat tells the window on every fold and open (`set_sidebar`) and leaves the window's inset above the row. Chat draws its own wordmark only with no window around it (tests, the demo, the screenshot harness), the same one the window places. Tested with the SDK's test host.
-- Lists: bullets 4 in with their text 21 in; numbers 4 in with their text 28 in (`bullet_list_indent`, `ordered_list_indent`), measured in `thread-markdown` and `thread-mac`. The reply pager is quiet: arrows and numbers at 12 in the muted colour.
-## 2026-11-16 · Writes that fail (non-visual hardening)
-
-- A rename, delete or pin that the host or the store refuses says why (`save_error`), and the chat list loads again, so the sidebar shows what they hold rather than the change that did not land. A chat whose delete was refused comes back; one archived but not unpinned stays deleted (an archived chat is not listed). A later write that goes through clears the error.
-- Tested in `crates/chat/tests/reload.rs`: a refused delete, rename and pin, and a failed list that loads on Try again. The delete and pin tests fail without the reload.
-- A fork the host refuses, on try again or on an edited prompt, leaves the thread and its versions as they were and reports the error; the next attempt goes through (`conversation-ui/tests/refusals.rs`).
-- Test hooks: `ScriptedHost::refuse_next_write` (rename, archive, fork) and `MemoryStore::refuse_writes` / `accept_writes`.

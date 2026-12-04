@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Settings and Projects: the sidebar opens them, they mount the kit's
-//! views on the example sources until the platform's are set, and a
-//! worker's transcript opens in the kit's conversation view.
+//! views on the example sources in demo mode only, and a worker's
+//! transcript opens in the kit's conversation view, the demo's on its own
+//! host.
 
 extern crate ui as gpui;
 
 use conversation_host::workers::{Worker, WorkerState, Workspace};
-use conversation_host::{ConversationHost, MemoryWorkers, NewSession, ScriptedHost};
+use conversation_host::{
+    ConversationHost, MemoryInference, MemoryWorkers, NewSession, ScriptedHost,
+};
 use conversation_model::schema::SessionId;
 use isonomic_chat::{ChatShell, Route};
 use std::rc::Rc;
@@ -40,7 +43,7 @@ fn settings_and_projects_open_on_the_example_sources(cx: &mut TestAppContext) {
     vcx.update(|_, cx| {
         let shell = shell.read(cx);
         assert_eq!(shell.route(), &Route::Settings);
-        let inference = shell.inference().read(cx);
+        let inference = shell.inference().expect("demo mode mounts one").read(cx);
         assert!(inference.is_loaded());
         assert_eq!(inference.platforms().len(), 3);
         assert_eq!(inference.endpoints().len(), 1);
@@ -50,7 +53,7 @@ fn settings_and_projects_open_on_the_example_sources(cx: &mut TestAppContext) {
     vcx.update(|_, cx| {
         let shell = shell.read(cx);
         assert_eq!(shell.route(), &Route::Projects);
-        let workers = shell.workers().read(cx);
+        let workers = shell.workers().expect("demo mode mounts one").read(cx);
         assert_eq!(workers.workspaces().len(), 2);
         let states: Vec<WorkerState> = workers
             .workspaces()
@@ -60,6 +63,7 @@ fn settings_and_projects_open_on_the_example_sources(cx: &mut TestAppContext) {
         for state in [
             WorkerState::Queued,
             WorkerState::Running,
+            WorkerState::Paused,
             WorkerState::Done,
             WorkerState::Failed,
         ] {
@@ -98,7 +102,7 @@ fn a_workers_transcript_opens_on_the_sources_host(cx: &mut TestAppContext) {
         })
     });
     vcx.run_until_parked();
-    let workers = vcx.update(|_, cx| shell.read(cx).workers().clone());
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
     vcx.update(|_, cx| workers.update(cx, |view, cx| view.open("w1", cx)));
     vcx.run_until_parked();
     vcx.update(|_, cx| {
@@ -117,6 +121,7 @@ fn without_a_host_a_transcript_stays_closed(cx: &mut TestAppContext) {
     let (shell, vcx) = open(cx, None);
     vcx.update(|window, cx| {
         shell.update(cx, |shell, cx| {
+            shell.set_worker_source(Rc::new(MemoryWorkers::new(Vec::new())), window, cx);
             shell.open_projects(cx);
             shell.open_transcript(SessionId::new("ses_0001"), window, cx);
         })
@@ -141,5 +146,50 @@ fn on_a_backend_the_transcript_opens_on_chats_host(cx: &mut TestAppContext) {
     vcx.update(|_, cx| {
         assert!(matches!(shell.read(cx).route(), Route::Transcript(_)));
         assert!(shell.read(cx).transcript().is_some());
+    });
+}
+
+#[ui::test]
+fn a_demo_workers_transcript_opens_on_the_demos_own_host(cx: &mut TestAppContext) {
+    let (shell, vcx) = open(cx, None);
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_projects(cx)));
+    vcx.run_until_parked();
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
+    vcx.update(|_, cx| workers.update(cx, |view, cx| view.open("w1", cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert!(matches!(shell.route(), Route::Transcript(_)));
+        let transcript = shell.transcript().expect("the transcript is open").read(cx);
+        let thread = transcript.thread();
+        assert_eq!(thread.title(), Some("Fix the flaky gateway test"));
+        assert_eq!(thread.turns().len(), 1);
+    });
+}
+
+#[ui::test]
+fn on_a_backend_no_example_source_is_mounted(cx: &mut TestAppContext) {
+    let (shell, vcx) = open(cx, Some(ScriptedHost::new()));
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_settings(cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.route(), &Route::Settings);
+        assert!(shell.inference().is_none());
+        assert!(shell.workers().is_none());
+    });
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_projects(cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).route(), &Route::Projects));
+    // A source set later is mounted.
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_inference_source(Rc::new(MemoryInference::new(Vec::new())), cx);
+            shell.set_worker_source(Rc::new(MemoryWorkers::new(Vec::new())), window, cx);
+        })
+    });
+    vcx.update(|_, cx| {
+        assert!(shell.read(cx).inference().is_some());
+        assert!(shell.read(cx).workers().is_some());
     });
 }

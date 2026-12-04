@@ -397,9 +397,16 @@ mod screenshots {
         State {
             name: "projects-transcript",
             width: WIDE,
-            live: true,
+            live: false,
             before: nothing,
             setup: transcript,
+        },
+        State {
+            name: "settings-not-offered",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: settings_not_offered,
         },
         State {
             name: "home-install-model",

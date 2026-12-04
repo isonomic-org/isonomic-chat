@@ -18,6 +18,8 @@ pub enum WorkerState {
     Queued,
     /// At work.
     Running,
+    /// Held by the person where it stood; resumes on request.
+    Paused,
     /// Finished.
     Done,
     /// Stopped by a failure.
@@ -95,11 +97,11 @@ impl Worker {
 /// What the person can ask of a worker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorkerControl {
-    /// Put a running worker back in the queue.
+    /// Hold a running or queued worker where it stands.
     Pause,
-    /// Queue a failed or paused worker again.
+    /// Queue a paused or failed worker again.
     Resume,
-    /// End its run; it shows as failed.
+    /// End a running, queued or paused worker's run; it shows as failed.
     Stop,
 }
 
@@ -184,13 +186,19 @@ impl WorkerSource for MemoryWorkers {
         let answer = match found {
             None => Err(HostError::new("not_found", "No such worker.")),
             Some(worker) => match (control, worker.state) {
-                (WorkerControl::Pause, WorkerState::Running)
-                | (WorkerControl::Resume, WorkerState::Failed) => {
+                (WorkerControl::Pause, WorkerState::Running | WorkerState::Queued) => {
+                    worker.state = WorkerState::Paused;
+                    Ok(())
+                }
+                (WorkerControl::Resume, WorkerState::Paused | WorkerState::Failed) => {
                     worker.state = WorkerState::Queued;
                     worker.error = None;
                     Ok(())
                 }
-                (WorkerControl::Stop, WorkerState::Running | WorkerState::Queued) => {
+                (
+                    WorkerControl::Stop,
+                    WorkerState::Running | WorkerState::Queued | WorkerState::Paused,
+                ) => {
                     worker.state = WorkerState::Failed;
                     worker.error = Some("Stopped.".into());
                     Ok(())

@@ -110,7 +110,7 @@ impl ChatShell {
                     ComposerEvent::Submit(text) => this.start_session(text, window, cx),
                 },
             );
-        let screens = screens::Screens::new(window, cx);
+        let screens = screens::Screens::new(backend.is_none(), window, cx);
         let sessions = match backend {
             Some(_) => Vec::new(),
             None => demo::sessions(),

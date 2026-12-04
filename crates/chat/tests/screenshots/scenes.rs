@@ -249,7 +249,7 @@ pub(crate) fn inference_form(scene: &mut Scene) {
     use conversation_host::inference::{API_KEY, BASE_URL, EndpointKind};
     scene.shell(|shell, window, cx| {
         shell.open_settings(cx);
-        let inference = shell.inference().clone();
+        let inference = shell.inference().expect("demo mode").clone();
         inference.update(cx, |view, cx| {
             view.add(EndpointKind::Compatible, window, cx);
             view.fill(conversation_ui::NAME_FIELD, "Team server", window, cx);
@@ -273,7 +273,7 @@ pub(crate) fn inference_platform(scene: &mut Scene) {
     use conversation_host::inference::EndpointKind;
     scene.shell(|shell, window, cx| {
         shell.open_settings(cx);
-        let inference = shell.inference().clone();
+        let inference = shell.inference().expect("demo mode").clone();
         inference.update(cx, |view, cx| {
             view.add(EndpointKind::Platform("keys".into()), window, cx);
             view.fill(conversation_ui::NAME_FIELD, "Production", window, cx);
@@ -284,20 +284,22 @@ pub(crate) fn inference_platform(scene: &mut Scene) {
     scene.settle();
 }
 
-/// Projects: a worker's transcript, opened from its tile.
+/// Projects: a worker's transcript, opened from its tile on the demo's
+/// own transcript host.
 pub(crate) fn transcript(scene: &mut Scene) {
-    scene.host().script(ScriptedReply::text(
-        "The gateway test waited on a fixed port. It now asks the system for a free one, and the test passed 50 runs in a row.",
-    ));
-    scene.send("Fix the flaky gateway test in the engine.");
-    scene.host().finish();
-    scene.settle();
     scene.shell(|shell, _, cx| {
         shell.open_projects(cx);
         shell
             .workers()
+            .expect("demo mode")
             .clone()
             .update(cx, |view, cx| view.open("w1", cx));
     });
+    scene.settle();
+}
+
+/// Settings on a backend that offers no inference settings yet.
+pub(crate) fn settings_not_offered(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.open_settings(cx));
     scene.settle();
 }

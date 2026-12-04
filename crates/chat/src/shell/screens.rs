@@ -5,14 +5,17 @@
 //! kit's inference settings, and Projects, which mounts the kit's workers
 //! view; from it, a worker's transcript opens in the kit's conversation
 //! view. Chat supplies the words and the sources; the kit does the rest.
-//! Until the platform's sources exist, both read the example sources in
-//! [`demo`](crate::demo).
+//! In demo mode (no backend) both read the example sources in
+//! [`demo`](crate::demo), whose workers' transcripts open on their own
+//! scripted host. On a backend nothing is mounted until the platform's
+//! sources are set: each screen says it is not offered yet.
 
 use conversation_host::{InferenceSource, WorkerSource};
 use conversation_model::schema::SessionId;
 use conversation_ui::{ConversationView, InferenceSettings, WorkersEvent, WorkersView};
 use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::setting::{SettingGroup, SettingItem, SettingPage, Settings};
 use ui::component::{Sizable as _, v_flex};
 use ui::prelude::*;
@@ -23,23 +26,32 @@ use crate::{copy, demo};
 
 /// The screens' views, made once and kept while Chat is open.
 pub(super) struct Screens {
-    inference: Entity<InferenceSettings>,
-    workers: Entity<WorkersView>,
+    inference: Option<Entity<InferenceSettings>>,
+    workers: Option<(Entity<WorkersView>, Subscription)>,
+    /// Whether the workers are the demo's, whose sessions no backend has.
+    demo_workers: bool,
     transcript: Option<(SharedString, Entity<ConversationView>)>,
-    _workers: Subscription,
 }
 
 impl Screens {
-    pub(super) fn new(window: &mut Window, cx: &mut Context<ChatShell>) -> Self {
-        let inference = Rc::new(demo::inference());
+    /// The demo's sources in demo mode; on a backend, none until set.
+    pub(super) fn new(demo: bool, window: &mut Window, cx: &mut Context<ChatShell>) -> Self {
+        if !demo {
+            return Self {
+                inference: None,
+                workers: None,
+                demo_workers: false,
+                transcript: None,
+            };
+        }
+        let inference: Rc<dyn InferenceSource> = Rc::new(demo::inference());
         let workers = Rc::new(demo::workers(crate::clock::now_ms()));
         let inference = cx.new(|cx| InferenceSettings::new(inference, copy::inference(), cx));
-        let (workers, subscription) = workers_view(workers, window, cx);
         Self {
-            inference,
-            workers,
+            inference: Some(inference),
+            workers: Some(workers_view(workers, window, cx)),
+            demo_workers: true,
             transcript: None,
-            _workers: subscription,
         }
     }
 }
@@ -63,7 +75,8 @@ impl ChatShell {
         source: Rc<dyn InferenceSource>,
         cx: &mut Context<Self>,
     ) {
-        self.screens.inference = cx.new(|cx| InferenceSettings::new(source, copy::inference(), cx));
+        self.screens.inference =
+            Some(cx.new(|cx| InferenceSettings::new(source, copy::inference(), cx)));
         cx.notify();
     }
 
@@ -74,20 +87,19 @@ impl ChatShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (view, subscription) = workers_view(source, window, cx);
-        self.screens.workers = view;
-        self.screens._workers = subscription;
+        self.screens.workers = Some(workers_view(source, window, cx));
+        self.screens.demo_workers = false;
         cx.notify();
     }
 
-    /// The inference settings, as mounted.
-    pub fn inference(&self) -> &Entity<InferenceSettings> {
-        &self.screens.inference
+    /// The inference settings, if a source is mounted.
+    pub fn inference(&self) -> Option<&Entity<InferenceSettings>> {
+        self.screens.inference.as_ref()
     }
 
-    /// The projects' workers, as mounted.
-    pub fn workers(&self) -> &Entity<WorkersView> {
-        &self.screens.workers
+    /// The projects' workers, if a source is mounted.
+    pub fn workers(&self) -> Option<&Entity<WorkersView>> {
+        self.screens.workers.as_ref().map(|(view, _)| view)
     }
 
     /// The open transcript, if one is open.
@@ -106,24 +118,31 @@ impl ChatShell {
     pub fn open_projects(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
         self.route = Route::Projects;
-        self.screens.workers.update(cx, |view, cx| view.reload(cx));
+        if let Some((view, _)) = &self.screens.workers {
+            view.update(cx, |view, cx| view.reload(cx));
+        }
         cx.notify();
     }
 
     /// Open a worker's transcript, on the host its source names or else
-    /// Chat's own. Without either it stays on Projects.
+    /// Chat's own. The demo's workers only ever open on their own host.
+    /// Without a host it stays on Projects.
     pub fn open_transcript(
         &mut self,
         session: SessionId,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let host = self
+        let named = self
             .screens
             .workers
-            .read(cx)
-            .transcripts()
-            .or_else(|| self.backend.as_ref().map(|b| b.host.clone()));
+            .as_ref()
+            .and_then(|(view, _)| view.read(cx).transcripts());
+        let host = match named {
+            Some(host) => Some(host),
+            None if self.screens.demo_workers => None,
+            None => self.backend.as_ref().map(|b| b.host.clone()),
+        };
         let Some(host) = host else {
             return;
         };
@@ -142,7 +161,10 @@ impl ChatShell {
     pub(super) fn render_screen(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.route {
             Route::Settings => Some(self.render_settings()),
-            Route::Projects => Some(page(self.screens.workers.clone().into_any_element())),
+            Route::Projects => Some(page(match &self.screens.workers {
+                Some((view, _)) => view.clone().into_any_element(),
+                None => not_offered(copy::PROJECTS_NOT_OFFERED),
+            })),
             Route::Transcript(id) => Some(self.render_transcript(id, cx)),
             Route::Home | Route::Session(_) => None,
         }
@@ -150,6 +172,10 @@ impl ChatShell {
 
     fn render_settings(&self) -> AnyElement {
         let inference = self.screens.inference.clone();
+        let item = SettingItem::render(move |_, _, _| match &inference {
+            Some(view) => view.clone().into_any_element(),
+            None => not_offered(copy::INFERENCE_NOT_OFFERED),
+        });
         div()
             .id("settings")
             .size_full()
@@ -158,10 +184,7 @@ impl ChatShell {
                     SettingPage::new(copy::INFERENCE)
                         .resettable(false)
                         .default_open(true)
-                        .group(
-                            SettingGroup::new()
-                                .item(SettingItem::render(move |_, _, _| inference.clone())),
-                        ),
+                        .group(SettingGroup::new().item(item)),
                 ),
             )
             .into_any_element()
@@ -191,6 +214,13 @@ impl ChatShell {
             .child(div().flex_1().min_h_0().w_full().child(view.clone()))
             .into_any_element()
     }
+}
+
+/// What a screen shows on a backend that does not offer its source yet.
+fn not_offered(words: &'static str) -> AnyElement {
+    Empty::new()
+        .header(EmptyHeader::new().description(EmptyDescription::new().child(words)))
+        .into_any_element()
 }
 
 /// A screen's content, scrolling, centred in the panel.

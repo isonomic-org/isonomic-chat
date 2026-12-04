@@ -3,17 +3,21 @@
 
 //! The inference settings against the memory source: adding a compatible
 //! endpoint and a platform's, testing a connection, keeping a stored key
-//! through an edit, and refusing a save with a required field empty.
+//! through an edit, refusing a save with a required field empty, running
+//! a test, a save and removals side by side, and clearing a test once the
+//! form changes.
 
 extern crate ui as gpui;
 
-use conversation_host::MemoryInference;
 use conversation_host::inference::{
-    API_KEY, BASE_URL, CheckOutcome, CredentialField, EndpointKind, Platform,
+    API_KEY, BASE_URL, CheckOutcome, CredentialField, Endpoint, EndpointDraft, EndpointKind,
+    Platform,
 };
+use conversation_host::{HostFuture, InferenceSource, MemoryInference};
 use conversation_ui::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
 };
+use futures::channel::oneshot;
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{Entity, TestAppContext, VisualTestContext};
@@ -91,8 +95,15 @@ fn a_compatible_endpoint_is_tested_and_saved_with_its_key_stored(cx: &mut TestAp
         assert_eq!(view.endpoints().len(), 1);
         view.endpoints()[0].clone()
     });
-    // The empty model list took the one the test gave.
+    // The empty model list took the one the test gave, and the test, run
+    // on what was saved, stays with the endpoint.
     assert_eq!(endpoint.models, ["m-small", "m-large"]);
+    vcx.update(|_, cx| {
+        assert!(matches!(
+            view.read(cx).check(&endpoint.id),
+            Some(Check::Done(_))
+        ))
+    });
     assert_eq!(endpoint.values[BASE_URL], "https://example.net/v1");
     assert_eq!(endpoint.secrets_set, [API_KEY]);
     assert!(source.has_secret(&endpoint.id, API_KEY));
@@ -176,4 +187,177 @@ fn a_failed_test_says_why_and_a_removal_forgets_the_key(cx: &mut TestAppContext)
     vcx.update(|_, cx| assert!(view.read(cx).endpoints().is_empty()));
     assert!(!source.has_secret(&id, API_KEY));
     assert!(matches!(events.borrow().last(), Some(InferenceEvent::Removed(gone)) if *gone == id));
+}
+
+/// A memory source whose saves, removals and tests answer only when
+/// released, to start them side by side.
+#[derive(Clone, Default)]
+struct Held {
+    memory: MemoryInference,
+    gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
+}
+
+impl Held {
+    fn gate(&self) -> oneshot::Receiver<()> {
+        let (send, receive) = oneshot::channel();
+        self.gates.borrow_mut().push(send);
+        receive
+    }
+
+    fn held(&self) -> usize {
+        self.gates.borrow().len()
+    }
+
+    fn release(&self) {
+        for gate in self.gates.borrow_mut().drain(..) {
+            let _ = gate.send(());
+        }
+    }
+}
+
+fn after<T: 'static>(gate: oneshot::Receiver<()>, answer: HostFuture<T>) -> HostFuture<T> {
+    Box::pin(async move {
+        let _ = gate.await;
+        answer.await
+    })
+}
+
+impl InferenceSource for Held {
+    fn platforms(&self) -> HostFuture<Vec<Platform>> {
+        self.memory.platforms()
+    }
+
+    fn endpoints(&self) -> HostFuture<Vec<Endpoint>> {
+        self.memory.endpoints()
+    }
+
+    fn save(&self, draft: EndpointDraft) -> HostFuture<Endpoint> {
+        after(self.gate(), self.memory.save(draft))
+    }
+
+    fn remove(&self, id: &str) -> HostFuture<()> {
+        after(self.gate(), self.memory.remove(id))
+    }
+
+    fn test(&self, draft: EndpointDraft) -> HostFuture<CheckOutcome> {
+        after(self.gate(), self.memory.test(draft))
+    }
+}
+
+fn saved_endpoint(source: &MemoryInference, name: &str) -> String {
+    source
+        .save_now(EndpointDraft {
+            name: name.into(),
+            values: [(BASE_URL.to_string(), "http://box/v1".to_string())].into(),
+            ..Default::default()
+        })
+        .expect("the draft is complete")
+        .id
+}
+
+#[ui::test]
+fn a_test_a_save_and_removals_started_together_all_finish(cx: &mut TestAppContext) {
+    let source = Held::default();
+    let first = saved_endpoint(&source.memory, "First");
+    let second = saved_endpoint(&source.memory, "Second");
+    cx.update(ui::init);
+    let shared: Rc<dyn InferenceSource> = Rc::new(source.clone());
+    let (view, vcx) =
+        cx.add_window_view(|_, cx| InferenceSettings::new(shared, InferenceCopy::default(), cx));
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let seen = events.clone();
+    vcx.update(|_, cx| {
+        cx.subscribe(&view, move |_, event: &InferenceEvent, _| {
+            seen.borrow_mut().push(event.clone())
+        })
+        .detach()
+    });
+    vcx.run_until_parked();
+    // A form test and a removal, in flight together.
+    act(vcx, &view, |view, window, cx| {
+        view.add(EndpointKind::Compatible, window, cx);
+        view.fill(NAME_FIELD, "Third", window, cx);
+        view.fill(BASE_URL, "http://third/v1", window, cx);
+        view.fill(MODELS_FIELD, "m", window, cx);
+        view.test_connection(window, cx);
+        view.remove(&first, cx);
+    });
+    assert_eq!(source.held(), 2);
+    vcx.update(|_, cx| assert_eq!(view.read(cx).form_check(), Some(&Check::Testing)));
+    source.release();
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        assert!(matches!(view.form_check(), Some(Check::Done(_))));
+        assert_eq!(view.endpoints().len(), 1);
+    });
+    // A save, two removals and a saved endpoint's test, together.
+    act(vcx, &view, |view, window, cx| {
+        view.save(window, cx);
+        view.test_saved(&second, cx);
+        view.remove(&second, cx);
+        view.remove("missing", cx);
+    });
+    assert_eq!(source.held(), 4);
+    source.release();
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        assert!(!view.is_editing());
+        let names: Vec<&str> = view.endpoints().iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["Third"]);
+    });
+    let events = events.borrow();
+    assert!(events.contains(&InferenceEvent::Removed(first)));
+    assert!(events.contains(&InferenceEvent::Removed(second)));
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, InferenceEvent::Saved(e) if e.name == "Third"))
+    );
+}
+
+#[ui::test]
+fn a_field_changed_after_a_test_clears_its_result(cx: &mut TestAppContext) {
+    let source = MemoryInference::new(Vec::new());
+    let (view, vcx, _) = mount(cx, &source);
+    act(vcx, &view, |view, window, cx| {
+        view.add(EndpointKind::Compatible, window, cx);
+        view.fill(NAME_FIELD, "Box", window, cx);
+        view.fill(BASE_URL, "http://box:8080/v1", window, cx);
+        view.fill(MODELS_FIELD, "m", window, cx);
+        view.test_connection(window, cx);
+    });
+    vcx.update(|_, cx| assert!(matches!(view.read(cx).form_check(), Some(Check::Done(_)))));
+    act(vcx, &view, |view, window, cx| {
+        view.fill(BASE_URL, "http://other:8080/v1", window, cx)
+    });
+    vcx.update(|_, cx| assert_eq!(view.read(cx).form_check(), None));
+    // The save keeps no result: the saved settings were never tested.
+    act(vcx, &view, |view, window, cx| view.save(window, cx));
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        let id = &view.endpoints()[0].id;
+        assert_eq!(view.check(id), None);
+    });
+}
+
+#[ui::test]
+fn a_field_changed_while_testing_drops_the_answer(cx: &mut TestAppContext) {
+    let source = Held::default();
+    cx.update(ui::init);
+    let shared: Rc<dyn InferenceSource> = Rc::new(source.clone());
+    let (view, vcx) =
+        cx.add_window_view(|_, cx| InferenceSettings::new(shared, InferenceCopy::default(), cx));
+    vcx.run_until_parked();
+    act(vcx, &view, |view, window, cx| {
+        view.add(EndpointKind::Compatible, window, cx);
+        view.fill(NAME_FIELD, "Box", window, cx);
+        view.fill(BASE_URL, "http://box:8080/v1", window, cx);
+        view.test_connection(window, cx);
+        view.fill(NAME_FIELD, "Renamed", window, cx);
+    });
+    source.release();
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert_eq!(view.read(cx).form_check(), None));
 }

@@ -4,14 +4,18 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O24 · Host: where endpoint keys are stored
+
+**To:** isonomic-agents and isonomic-sdk (the host behind O22). **Status:** not filed yet; for the orchestrator. Key storage belongs to the host, not to Chat or the kit: the kit hands an `ApiKey` to `InferenceSource::save` and only reads back which fields are set. No host stores one yet (`MemoryInference` keeps keys in memory, demo mode only), so the copy says only that a saved key is never shown again, not where it is kept. Asked: the host stores `secrets` from `inference.endpoints.save` in its secret store, removes them on `inference.endpoints.remove`, never returns them, and says in `inference.platforms` (or a capability) that it does; Chat's copy then names the secret store again.
+
 ### O22 · Agents and SDK: the sources behind Settings › Inference and Projects
 
-**To:** isonomic-agents and isonomic-sdk. **Status:** not filed yet (this session could not file in other repositories); for the orchestrator. Chat and the kit run on `MemoryInference` and `MemoryWorkers` until these exist. Asked, as wire methods the SDK client exposes:
+**To:** isonomic-agents and isonomic-sdk. **Status:** not filed yet (this session could not file in other repositories); for the orchestrator. Until these exist, Chat mounts `MemoryInference` and `MemoryWorkers` in demo mode only; on a backend, Settings › Inference and Projects say the connection does not offer them yet. Asked, as wire methods the SDK client exposes:
 - `inference.platforms` → the platforms the gateway reaches natively: `id`, `label`, credential `fields` (`id`, `label`, `hint`, `secret`, `required`).
 - `inference.endpoints.list` → saved endpoints with plain values and `secrets_set` (field ids only), never a secret.
 - `inference.endpoints.save` (draft with `secrets` as redacted secrets, as `connections.add` sends its `ConnectionSecret`; empty keeps the stored one), `inference.endpoints.remove`, `inference.endpoints.test` (draft → `reachable` with models, or `failed` with plain words), all through the gateway.
-- `coordinator.workspaces` → workspaces with repositories (`name`, `branch`) and workers (`id`, `task`, `repository`, `state` queued, running, done or failed, `cell` local or remote with its name, `session`, `error`, `progress`, `steps`, `spent_cents`, `reported_at`), with a subscription for changes.
-- `coordinator.control` (`pause`, `resume`, `stop`) and read access to a worker's session for its transcript.
+- `coordinator.workspaces` → workspaces with repositories (`name`, `branch`) and workers (`id`, `task`, `repository`, `state` queued, running, paused, done or failed, `cell` local or remote with its name, `session`, `error`, `progress`, `steps`, `spent_cents`, `reported_at`), with a subscription for changes.
+- `coordinator.control` (`pause` from running or queued to paused, `resume` from paused or failed to queued, `stop` from running, queued or paused to failed) and read access to a worker's session for its transcript.
 
 ### O23 · Isonomic UI: the dashboard's words and actions
 

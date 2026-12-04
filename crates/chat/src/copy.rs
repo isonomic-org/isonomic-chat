@@ -193,11 +193,17 @@ pub const INFERENCE: &str = "Inference";
 pub const TRANSCRIPT: &str = "Worker transcript";
 /// The button back from a transcript to the projects.
 pub const BACK_TO_PROJECTS: &str = "Back to projects";
+/// Settings › Inference on a backend whose host offers no inference
+/// settings yet.
+pub const INFERENCE_NOT_OFFERED: &str = "This connection does not offer inference settings yet.";
+/// Projects on a backend whose host offers no projects yet.
+pub const PROJECTS_NOT_OFFERED: &str = "This connection does not offer projects yet.";
 
 /// Chat's words for the kit's inference settings.
 pub fn inference() -> conversation_ui::InferenceCopy {
     conversation_ui::InferenceCopy {
-        description: "Where Chat's models are served from. Keys go to the secret store and are never shown again.".into(),
+        description: "Where Chat's models are served from. A saved key is never shown again."
+            .into(),
         name_hint: "How it is listed in Chat's model menu.".into(),
         ..Default::default()
     }

@@ -165,17 +165,18 @@ impl WorkersView {
         }
     }
 
-    /// Pause, resume or stop a worker, then read the workspaces again.
+    /// Pause, resume or stop a worker, then read the workspaces again. A
+    /// refusal changes nothing: it is shown, and kept, until the next read.
     pub fn control(&mut self, worker: &str, control: WorkerControl, cx: &mut Context<Self>) {
         let request = self.source.control(worker, control);
         self._control = Some(cx.spawn(async move |this, cx| {
             let answer = request.await;
-            let _ = this.update(cx, |this, cx| {
-                if let Err(error) = answer {
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(()) => this.reload(cx),
+                Err(error) => {
                     this.error = Some(error.message.into());
                     cx.notify();
                 }
-                this.reload(cx);
             });
         }));
     }
@@ -292,6 +293,7 @@ pub fn fleet_state(state: WorkerState) -> FleetState {
     match state {
         WorkerState::Queued => FleetState::Waiting,
         WorkerState::Running => FleetState::Working,
+        WorkerState::Paused => FleetState::Paused,
         WorkerState::Done => FleetState::Done,
         WorkerState::Failed => FleetState::Failed,
     }

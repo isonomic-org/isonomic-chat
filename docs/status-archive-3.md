@@ -2,6 +2,18 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-2.md`.
 
+## 2026-11-16 · The window's header in Chat's sidebar
+
+- `SDK_REF` moves to `c849f9d` (`UI_REF` `fa70c9b`); harness unchanged. `Cargo.lock` needs no change.
+- Chat hosts the window's shell header (`hosts_shell_header`), so the window draws no rail beside it. Expanded, the toggle and then the header (the product wordmark) top the sidebar; collapsed, the header (the app's icon) and then the toggle. Chat tells the window on every fold and open (`set_sidebar`) and leaves the window's inset above the row. Chat draws its own wordmark only with no window around it (tests, the demo, the screenshot harness), the same one the window places. Tested with the SDK's test host.
+- Lists: bullets 4 in with their text 21 in; numbers 4 in with their text 28 in (`bullet_list_indent`, `ordered_list_indent`), measured in `thread-markdown` and `thread-mac`. The reply pager is quiet: arrows and numbers at 12 in the muted colour.
+## 2026-11-16 · Writes that fail (non-visual hardening)
+
+- A rename, delete or pin that the host or the store refuses says why (`save_error`), and the chat list loads again, so the sidebar shows what they hold rather than the change that did not land. A chat whose delete was refused comes back; one archived but not unpinned stays deleted (an archived chat is not listed). A later write that goes through clears the error.
+- Tested in `crates/chat/tests/reload.rs`: a refused delete, rename and pin, and a failed list that loads on Try again. The delete and pin tests fail without the reload.
+- A fork the host refuses, on try again or on an edited prompt, leaves the thread and its versions as they were and reports the error; the next attempt goes through (`conversation-ui/tests/refusals.rs`).
+- Test hooks: `ScriptedHost::refuse_next_write` (rename, archive, fork) and `MemoryStore::refuse_writes` / `accept_writes`.
+
 ## 2026-11-16 · First run, versions on a real engine, keys, and the aligned status bar
 
 - **First run:** home leaves Downloading the moment the model is ready, with no restart. The kit host gains `availability(model)` over `models.info`; Chat asks it every second while a model is downloading or has been asked of the window, and stops when it settles (or, if the window never starts the download, after a minute, offering Install again). Tested against the SDK test engine with a scripted download held at a gate.

@@ -70,7 +70,8 @@ pub fn sessions() -> Vec<SessionSummary> {
 pub const FIRST_NAME: &str = "Omar";
 
 /// Example inference settings: the platforms a gateway might offer, by
-/// their sign-in, and one compatible endpoint on this machine.
+/// their sign-in, and one compatible endpoint on this machine. Demo mode
+/// only: keys are held in memory and nowhere else.
 pub fn inference() -> conversation_host::MemoryInference {
     use conversation_host::inference::{
         API_KEY, ApiKey, BASE_URL, CredentialField, EndpointDraft, EndpointKind, Platform,
@@ -121,8 +122,42 @@ pub fn inference() -> conversation_host::MemoryInference {
     source
 }
 
+/// The prompt the example running worker was given.
+pub const WORKER_PROMPT: &str = "Fix the flaky gateway test in the engine.";
+/// What the example running worker answered.
+pub const WORKER_REPLY: &str = "The gateway test waited on a fixed port. It now asks the system for a free one, and the test passed 50 runs in a row.";
+
+/// The example workers' own transcripts: a scripted host, apart from any
+/// backend, holding the running worker's finished session.
+pub fn worker_transcripts() -> (
+    conversation_host::ScriptedHost,
+    conversation_model::schema::SessionId,
+) {
+    use conversation_host::{ConversationHost as _, NewSession, ScriptedHost, ScriptedReply};
+    use conversation_model::schema::Block;
+    use futures::FutureExt as _;
+    let host = ScriptedHost::new();
+    let session = host
+        .create(NewSession {
+            preset: "worker".into(),
+            title: Some("Fix the flaky gateway test".into()),
+            ..Default::default()
+        })
+        .now_or_never()
+        .and_then(Result::ok)
+        .expect("the scripted host creates a session at once");
+    host.script(ScriptedReply::text(WORKER_REPLY));
+    let sent = host
+        .send(&session, vec![Block::text(WORKER_PROMPT)])
+        .now_or_never();
+    debug_assert!(matches!(sent, Some(Ok(()))), "the scripted reply starts");
+    host.finish();
+    (host, session)
+}
+
 /// Example workspaces with workers in every state, reported relative to
-/// `now` (milliseconds since the epoch).
+/// `now` (milliseconds since the epoch). Their transcripts open on
+/// [`worker_transcripts`], never on a backend.
 pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
     use conversation_host::workers::{Cell, Repository, Worker, WorkerState, Workspace};
     let repo = |name: &str, branch: Option<&str>| Repository {
@@ -136,6 +171,7 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
         ..Worker::new(id, task, repository)
     };
     let remote = || Cell::Remote("build-eu-1".into());
+    let (transcripts, session) = worker_transcripts();
     conversation_host::MemoryWorkers::new(vec![
         Workspace {
             id: "engine".into(),
@@ -146,7 +182,7 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
                     progress: Some(0.6),
                     steps: 42,
                     spent_cents: 118,
-                    session: Some(conversation_model::schema::SessionId::new("ses_0001")),
+                    session: Some(session),
                     ..worker(
                         "w1",
                         "Fix the flaky gateway test",
@@ -208,7 +244,20 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
                         remote(),
                     )
                 },
+                Worker {
+                    steps: 4,
+                    spent_cents: 6,
+                    progress: Some(0.1),
+                    ..worker(
+                        "w6",
+                        "Tidy the changelog",
+                        "site",
+                        WorkerState::Paused,
+                        Cell::Local,
+                    )
+                },
             ],
         },
     ])
+    .with_transcripts(std::rc::Rc::new(transcripts))
 }
