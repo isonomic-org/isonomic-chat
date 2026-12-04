@@ -17,6 +17,11 @@ impl ConversationView {
             self.editing = None;
             self.ask_card = None;
         }
+        // Words given back and not yet in the composer move between it and
+        // the notice.
+        if self.returned.is_some() && self.notice.is_some() {
+            self.notice = Some(self.returned_notice());
+        }
         self.rows_changed(cx);
     }
 

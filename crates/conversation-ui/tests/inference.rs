@@ -63,6 +63,9 @@ mod races;
 #[path = "inference/late.rs"]
 mod late;
 
+#[path = "inference/review.rs"]
+mod review;
+
 fn act(
     vcx: &mut VisualTestContext,
     view: &Entity<InferenceSettings>,

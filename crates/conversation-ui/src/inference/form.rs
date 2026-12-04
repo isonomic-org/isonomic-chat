@@ -184,20 +184,23 @@ impl InferenceSettings {
         }
     }
 
-    /// The form as a draft. Empty secret fields are left out, so an edit
-    /// keeps what is stored.
+    /// The form as a draft, every value trimmed. Secret fields left blank
+    /// (or holding only spaces) are left out, so an edit keeps what is
+    /// stored.
     pub fn draft(&self, cx: &App) -> Option<EndpointDraft> {
         let form = self.form.as_ref()?;
         let mut values = BTreeMap::new();
         let mut secrets = BTreeMap::new();
         for FormField { field, input } in &form.fields {
-            let value = input.read(cx).value().to_string();
+            let value = input.read(cx).value().trim().to_string();
             if field.secret {
+                // Blank or spaces only is no key: an edit keeps the stored
+                // one, and a required key is still missing.
                 if !value.is_empty() {
                     secrets.insert(field.id.clone(), ApiKey::new(value));
                 }
             } else {
-                values.insert(field.id.clone(), value.trim().to_string());
+                values.insert(field.id.clone(), value);
             }
         }
         let models = form
@@ -297,13 +300,54 @@ impl InferenceSettings {
         self.next_save += 1;
         let task = cx.spawn_in(window, async move |this, cx| {
             let saved = request.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 this.saves.remove(&key);
-                this.saved(saved, generation, check, cx);
+                this.saved(saved, generation, check, window, cx);
             });
         });
         self.saves.insert(key, task);
         cx.notify();
+    }
+
+    /// Whether the open form, editing a saved endpoint, keeps the secret
+    /// stored for `field` when it is left empty.
+    pub fn secret_kept(&self, field: &str) -> bool {
+        self.form
+            .as_ref()
+            .is_some_and(|f| f.stored.iter().any(|id| id == field))
+    }
+
+    /// Bring the open form up to date with a save of the endpoint it edits
+    /// that came from another form: which secrets are stored now, and the
+    /// words in their empty fields.
+    pub(super) fn restore_kept(
+        &mut self,
+        endpoint: &Endpoint,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let kept = self.copy.secret_kept.clone();
+        let Some(form) = self
+            .form
+            .as_mut()
+            .filter(|f| f.editing.as_ref() == Some(&endpoint.id))
+        else {
+            return;
+        };
+        form.stored = form
+            .fields
+            .iter()
+            .filter(|f| f.field.secret && endpoint.secrets_set.contains(&f.field.id))
+            .map(|f| f.field.id.clone())
+            .collect();
+        for FormField { field, input } in form.fields.iter().filter(|f| f.field.secret) {
+            let words = if form.stored.contains(&field.id) {
+                kept.clone()
+            } else {
+                SharedString::default()
+            };
+            input.update(cx, |input, cx| input.set_placeholder(words, window, cx));
+        }
     }
 
     /// Whether the open form's save is on its way.

@@ -195,3 +195,26 @@ fn on_a_backend_no_example_source_is_mounted(cx: &mut TestAppContext) {
         assert!(shell.read(cx).workers().is_some());
     });
 }
+
+#[ui::test]
+fn a_new_worker_source_closes_the_old_ones_transcript(cx: &mut TestAppContext) {
+    let (shell, vcx) = open(cx, None);
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_projects(cx)));
+    vcx.run_until_parked();
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
+    vcx.update(|_, cx| workers.update(cx, |view, cx| view.open("w1", cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert!(shell.read(cx).transcript().is_some()));
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_worker_source(Rc::new(MemoryWorkers::new(Vec::new())), window, cx)
+        })
+    });
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.route(), &Route::Projects);
+        assert!(shell.transcript().is_none());
+        assert!(shell.workers().unwrap().read(cx).workspaces().is_empty());
+    });
+}
