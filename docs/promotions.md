@@ -2,6 +2,16 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-04 · Inference settings and the coordinator's view
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `InferenceSource`, `ApiKey`, `Platform`, `CredentialField`, `Endpoint`, `EndpointDraft`, `MemoryInference` | `crates/conversation-host` `inference.rs` | Kit | Agents and an in-app assistant pick models from the same endpoints. Storage and secrets stay the host's: the kit hands a key over once and only learns that it is set |
+| `WorkerSource`, `Workspace`, `Repository`, `Worker`, `Cell`, `WorkerControl`, `MemoryWorkers` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show the same work; "workspace" because kit names carry no product terms |
+| `InferenceSettings`, `WorkersView` and their copy | `crates/conversation-ui` | Kit | Built only from Isonomic UI (cards, labelled fields, inputs, buttons, tags, status badges, the dashboard); the app supplies the words |
+| The platforms offered natively, and their credential fields | the source (the engine's gateway) | Host | The kit and Chat name no platform; the gateway says what it can reach |
+| Settings, Projects and the transcript route; the example sources | `crates/chat` `shell/screens.rs`, `demo.rs` | Chat | Chat's navigation and words only |
+
 ## 2026-11-27 · The gallery
 
 | Piece | Where | Verdict | Why |

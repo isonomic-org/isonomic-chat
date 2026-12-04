@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-04 · Settings › Inference and the projects' workers
+
+- **The kit:** `InferenceSource` and `WorkerSource` (`conversation-host`), with in-memory sources; `InferenceSettings` and `WorkersView` (`conversation-ui`), built only from Isonomic UI. Chat mounts them on new routes (`Settings`, `Projects`, `Transcript`) from two new sidebar entries, and supplies their words. Until the platform has these sources, Chat reads the example sources in `demo.rs`; `ChatShell::set_inference_source` and `set_worker_source` swap them. The interface asked of the agents repository and the SDK is O22.
+- **No platform is named:** the compatible endpoint (base URL, key, models) is the kit's one built-in kind; every native platform, its name and its credential fields come from the source. The example source names three generic cloud platforms. A key goes to the source once; edits left empty keep it.
+- **Deviations:** the worker transcript opens in the full conversation view, composer included (no read-only mode yet). The dashboard's words and actions are fixed (O23, design-diffs C1 to C4).
+- Tests: `conversation-ui/tests/inference.rs`, `workers.rs`; `chat/tests/screens.rs`. Screenshots: `settings-inference`, `-test`, `-platform`, `projects`, `projects-narrow`, `projects-transcript`.
+
 ## 2026-11-29 · The component catalog
 
 - `conversation-model` gains `CATALOG`: every agentic component the kit draws, as `CatalogEntry` (id, `ComponentKind`, when to use it, when to avoid it, what shows instead). It lists the four display widgets, `ask_user`, the files kit's seven tool rows, the approval card and the permission prompt, the event bindings (tool call, thought, run status, refusal, compaction, unknown content) and Markdown replies. `instructions()` renders it as a short "Components you can use" section for the model.

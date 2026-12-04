@@ -4,6 +4,19 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O22 · Agents and SDK: the sources behind Settings › Inference and Projects
+
+**To:** isonomic-agents and isonomic-sdk. **Status:** not filed yet (this session could not file in other repositories); for the orchestrator. Chat and the kit run on `MemoryInference` and `MemoryWorkers` until these exist. Asked, as wire methods the SDK client exposes:
+- `inference.platforms` → the platforms the gateway reaches natively: `id`, `label`, credential `fields` (`id`, `label`, `hint`, `secret`, `required`).
+- `inference.endpoints.list` → saved endpoints with plain values and `secrets_set` (field ids only), never a secret.
+- `inference.endpoints.save` (draft with `secrets` as redacted secrets, as `connections.add` sends its `ConnectionSecret`; empty keeps the stored one), `inference.endpoints.remove`, `inference.endpoints.test` (draft → `reachable` with models, or `failed` with plain words), all through the gateway.
+- `coordinator.workspaces` → workspaces with repositories (`name`, `branch`) and workers (`id`, `task`, `repository`, `state` queued, running, done or failed, `cell` local or remote with its name, `session`, `error`, `progress`, `steps`, `spent_cents`, `reported_at`), with a subscription for changes.
+- `coordinator.control` (`pause`, `resume`, `stop`) and read access to a worker's session for its transcript.
+
+### O23 · Isonomic UI: the dashboard's words and actions
+
+**To:** isonomic-ui, as a `request` issue. **Status:** not filed yet; for the orchestrator. `MultiAgentDashboard` fixes its state words and the actions per state (design-diffs C1, C2). Asked: caller words for each state and a caller-chosen action list per tile.
+
 ### O21 · Isonomic UI: the icon set in Carbon
 
 **To:** isonomic-ui #436. **Status:** open. Omar chose Carbon icons everywhere (28 Nov). Asked: the icon set and the icons inside components in Carbon, behind `IconName`, matching the design file's Carbon set. Chat then moves its own picks (the greeting mark, the stop glyph, row actions) to the Carbon names; it never bundles icons of its own.

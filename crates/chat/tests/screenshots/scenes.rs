@@ -242,3 +242,62 @@ const ITINERARY: &str = "Here is a one-day itinerary for Lisbon:\n\n\
     1. **Morning:** coffee and a pastry in Belem, then the monastery.\n\
     2. **Afternoon:** the tram up to Alfama and the castle walls.\n\
     3. **Evening:** dinner in Bairro Alto and the view from a miradouro.";
+
+/// Settings, Inference: a compatible endpoint being added, its connection
+/// tested.
+pub(crate) fn inference_form(scene: &mut Scene) {
+    use conversation_host::inference::{API_KEY, BASE_URL, EndpointKind};
+    scene.shell(|shell, window, cx| {
+        shell.open_settings(cx);
+        let inference = shell.inference().clone();
+        inference.update(cx, |view, cx| {
+            view.add(EndpointKind::Compatible, window, cx);
+            view.fill(conversation_ui::NAME_FIELD, "Team server", window, cx);
+            view.fill(BASE_URL, "https://models.example.net/v1", window, cx);
+            view.fill(API_KEY, "example-key", window, cx);
+            view.fill(
+                conversation_ui::MODELS_FIELD,
+                "general-70b, coder-32b",
+                window,
+                cx,
+            );
+            view.test_connection(window, cx);
+        });
+    });
+    scene.settle();
+}
+
+/// Settings, Inference: a platform's credentials, saved with fields left
+/// empty.
+pub(crate) fn inference_platform(scene: &mut Scene) {
+    use conversation_host::inference::EndpointKind;
+    scene.shell(|shell, window, cx| {
+        shell.open_settings(cx);
+        let inference = shell.inference().clone();
+        inference.update(cx, |view, cx| {
+            view.add(EndpointKind::Platform("keys".into()), window, cx);
+            view.fill(conversation_ui::NAME_FIELD, "Production", window, cx);
+            view.fill("region", "eu-central-1", window, cx);
+            view.save(window, cx);
+        });
+    });
+    scene.settle();
+}
+
+/// Projects: a worker's transcript, opened from its tile.
+pub(crate) fn transcript(scene: &mut Scene) {
+    scene.host().script(ScriptedReply::text(
+        "The gateway test waited on a fixed port. It now asks the system for a free one, and the test passed 50 runs in a row.",
+    ));
+    scene.send("Fix the flaky gateway test in the engine.");
+    scene.host().finish();
+    scene.settle();
+    scene.shell(|shell, _, cx| {
+        shell.open_projects(cx);
+        shell
+            .workers()
+            .clone()
+            .update(cx, |view, cx| view.open("w1", cx));
+    });
+    scene.settle();
+}

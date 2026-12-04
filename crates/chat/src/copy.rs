@@ -183,6 +183,34 @@ pub fn title_from(text: &str, max: usize) -> String {
     format!("{cut}…")
 }
 
+/// The sidebar entry and header title of the coordinator's screen.
+pub const PROJECTS: &str = "Projects";
+/// The sidebar entry and header title of the settings screen.
+pub const SETTINGS: &str = "Settings";
+/// The settings page for where models are served from.
+pub const INFERENCE: &str = "Inference";
+/// The header title above a worker's transcript.
+pub const TRANSCRIPT: &str = "Worker transcript";
+/// The button back from a transcript to the projects.
+pub const BACK_TO_PROJECTS: &str = "Back to projects";
+
+/// Chat's words for the kit's inference settings.
+pub fn inference() -> conversation_ui::InferenceCopy {
+    conversation_ui::InferenceCopy {
+        description: "Where Chat's models are served from. Keys go to the secret store and are never shown again.".into(),
+        name_hint: "How it is listed in Chat's model menu.".into(),
+        ..Default::default()
+    }
+}
+
+/// Chat's words for the kit's workers view.
+pub fn workers() -> conversation_ui::WorkersCopy {
+    conversation_ui::WorkersCopy {
+        empty: "No project has handed out work yet.".into(),
+        ..Default::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

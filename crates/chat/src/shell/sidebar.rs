@@ -99,6 +99,20 @@ pub(super) fn render(
                 .icon(icons::search())
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx)),
         )
+        .child(
+            nav_item(copy::PROJECTS)
+                .icon(icons::projects())
+                .active(
+                    matches!(shell.route(), Route::Projects | Route::Transcript(_)) && !collapsed,
+                )
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+        )
+        .child(
+            nav_item(copy::SETTINGS)
+                .icon(icons::settings())
+                .active(shell.route() == &Route::Settings && !collapsed)
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_settings(cx))),
+        )
         .collapsed(collapsed);
     let nav = if collapsed {
         nav.gap_1()
@@ -162,7 +176,7 @@ fn group(
 ) -> SidebarGroup<SidebarMenu> {
     let selected = match shell.route() {
         Route::Session(id) => Some(id.clone()),
-        Route::Home => None,
+        _ => None,
     };
     let rows = sessions.iter().map(|session| {
         let id = session.id.clone();

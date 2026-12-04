@@ -8,6 +8,7 @@
 mod confirm;
 mod header;
 mod layout;
+mod screens;
 mod search;
 mod sessions;
 mod sidebar;
@@ -38,6 +39,12 @@ pub enum Route {
     Home,
     /// An existing chat, by id.
     Session(SharedString),
+    /// Settings, on its Inference page.
+    Settings,
+    /// The projects and the workers they spawned.
+    Projects,
+    /// A worker's transcript, by its session id.
+    Transcript(SharedString),
 }
 
 /// An inline rename of the open chat's title, in the header.
@@ -84,6 +91,7 @@ pub struct ChatShell {
     save_error: Option<SharedString>,
     _load: Option<ui::Task<()>>,
     rename: Option<Rename>,
+    screens: screens::Screens,
     day_part: DayPart,
     _subscriptions: Vec<Subscription>,
 }
@@ -102,6 +110,7 @@ impl ChatShell {
                     ComposerEvent::Submit(text) => this.start_session(text, window, cx),
                 },
             );
+        let screens = screens::Screens::new(window, cx);
         let sessions = match backend {
             Some(_) => Vec::new(),
             None => demo::sessions(),
@@ -135,6 +144,7 @@ impl ChatShell {
             save_error: None,
             _load: None,
             rename: None,
+            screens,
             day_part: DayPart::from_hour(local_hour()),
             _subscriptions: vec![subscription],
         };
@@ -193,8 +203,8 @@ impl ChatShell {
     /// The open chat, if any.
     pub(crate) fn current(&self) -> Option<&SessionSummary> {
         match &self.route {
-            Route::Home => None,
             Route::Session(id) => self.sessions.iter().find(|session| &session.id == id),
+            _ => None,
         }
     }
 
@@ -358,7 +368,7 @@ impl ChatShell {
         let ids: Vec<SharedString> = self.sidebar_order();
         let at = match &self.route {
             Route::Session(id) => ids.iter().position(|s| s == id),
-            Route::Home => None,
+            _ => None,
         };
         let next = match at {
             Some(at) => at.checked_add_signed(step).filter(|n| *n < ids.len()),
@@ -382,6 +392,9 @@ impl ChatShell {
     }
 
     fn render_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(screen) = self.render_screen(cx) {
+            return screen;
+        }
         match self.route {
             Route::Home => match self.missing_model().cloned() {
                 Some(model) => {
@@ -396,6 +409,8 @@ impl ChatShell {
                 Some(thread) => self.render_conversation(thread.clone(), cx),
                 None => self.render_thread(cx),
             },
+            // Drawn by `render_screen`.
+            Route::Settings | Route::Projects | Route::Transcript(_) => div().into_any_element(),
         }
     }
 

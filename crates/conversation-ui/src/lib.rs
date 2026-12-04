@@ -10,6 +10,10 @@
 //! the pager under it switches between its versions. The view talks to the platform only
 //! through a [`ConversationHost`](conversation_host::ConversationHost).
 //!
+//! Beside it, two settings and status screens any app can mount:
+//! [`InferenceSettings`] (where models are served from) and [`WorkersView`]
+//! (the work a coordinator handed out).
+//!
 //! The app that mounts it supplies the words ([`ConversationCopy`]) and the
 //! preset; the kit carries no product terms.
 
@@ -17,6 +21,7 @@ extern crate ui as gpui;
 
 mod bindings;
 mod copy;
+mod inference;
 mod metrics;
 mod permission;
 mod status;
@@ -24,9 +29,14 @@ mod tools;
 mod turn;
 mod view;
 mod widgets;
+mod workers;
 
 pub use bindings::{ToolBinding, ToolRegistry, ToolRow};
 pub use copy::ConversationCopy;
+pub use inference::render::INFERENCE_ID;
+pub use inference::{
+    Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
+};
 pub use permission::permission_prompt_id;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{approval_card_id, tool_row_id};
@@ -35,3 +45,4 @@ pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,
     widget_id,
 };
+pub use workers::{Clock, WORKERS_ID, WorkersCopy, WorkersEvent, WorkersView, fleet_state};

@@ -2,6 +2,13 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-04 · Settings › Inference and Projects
+
+| Task | Where | State |
+| --- | --- | --- |
+| Inference endpoints and the coordinator's view, in the kit; Chat's Settings and Projects | `feat/inference-settings-and-projects` | committed, not pushed |
+| Real sources (O22), dashboard words and actions (O23) | agents, SDK, isonomic-ui | to file |
+
 ## 2026-11-28 · Display widgets and live approvals
 
 | Task | Where | State |

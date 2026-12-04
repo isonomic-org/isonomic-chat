@@ -68,3 +68,147 @@ pub fn sessions() -> Vec<SessionSummary> {
 
 /// The person's first name, for the greeting.
 pub const FIRST_NAME: &str = "Omar";
+
+/// Example inference settings: the platforms a gateway might offer, by
+/// their sign-in, and one compatible endpoint on this machine.
+pub fn inference() -> conversation_host::MemoryInference {
+    use conversation_host::inference::{
+        API_KEY, ApiKey, BASE_URL, CredentialField, EndpointDraft, EndpointKind, Platform,
+    };
+    let platforms = vec![
+        Platform {
+            id: "keys".into(),
+            label: "Cloud platform (access keys)".into(),
+            fields: vec![
+                CredentialField::text("access_key_id", "Access key ID"),
+                CredentialField::secret("secret_access_key", "Secret access key"),
+                CredentialField::text("region", "Region").hint("Where the models run."),
+            ],
+        },
+        Platform {
+            id: "service-account".into(),
+            label: "Cloud platform (service account)".into(),
+            fields: vec![
+                CredentialField::secret("service_account", "Service account key")
+                    .hint("The key file's contents."),
+                CredentialField::text("location", "Location"),
+            ],
+        },
+        Platform {
+            id: "tenant".into(),
+            label: "Cloud platform (tenant)".into(),
+            fields: vec![
+                CredentialField::text("resource", "Resource URL"),
+                CredentialField::secret("key", "Key"),
+                CredentialField::text("deployment", "Deployment").optional(),
+            ],
+        },
+    ];
+    let source = conversation_host::MemoryInference::new(platforms);
+    let local = EndpointDraft {
+        name: "Workstation".into(),
+        kind: Some(EndpointKind::Compatible),
+        values: [(
+            BASE_URL.to_string(),
+            "http://192.168.1.20:8080/v1".to_string(),
+        )]
+        .into(),
+        secrets: [(API_KEY.to_string(), ApiKey::new("example-key"))].into(),
+        models: vec!["coder-32b".into(), "general-8b".into()],
+        ..Default::default()
+    };
+    let _ = source.save_now(local);
+    source
+}
+
+/// Example workspaces with workers in every state, reported relative to
+/// `now` (milliseconds since the epoch).
+pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
+    use conversation_host::workers::{Cell, Repository, Worker, WorkerState, Workspace};
+    let repo = |name: &str, branch: Option<&str>| Repository {
+        name: name.into(),
+        branch: branch.map(Into::into),
+    };
+    let worker = |id: &str, task: &str, repository: &str, state: WorkerState, cell: Cell| Worker {
+        state,
+        cell,
+        reported_at: Some(now.saturating_sub(90_000)),
+        ..Worker::new(id, task, repository)
+    };
+    let remote = || Cell::Remote("build-eu-1".into());
+    conversation_host::MemoryWorkers::new(vec![
+        Workspace {
+            id: "engine".into(),
+            name: "Engine release".into(),
+            repositories: vec![repo("engine", Some("release/0.4")), repo("sdk", None)],
+            workers: vec![
+                Worker {
+                    progress: Some(0.6),
+                    steps: 42,
+                    spent_cents: 118,
+                    session: Some(conversation_model::schema::SessionId::new("ses_0001")),
+                    ..worker(
+                        "w1",
+                        "Fix the flaky gateway test",
+                        "engine",
+                        WorkerState::Running,
+                        Cell::Local,
+                    )
+                },
+                Worker {
+                    progress: Some(0.25),
+                    steps: 9,
+                    spent_cents: 31,
+                    ..worker(
+                        "w2",
+                        "Update the wire docs",
+                        "sdk",
+                        WorkerState::Running,
+                        remote(),
+                    )
+                },
+                Worker {
+                    reported_at: None,
+                    ..worker(
+                        "w3",
+                        "Bump the pinned harness",
+                        "sdk",
+                        WorkerState::Queued,
+                        remote(),
+                    )
+                },
+            ],
+        },
+        Workspace {
+            id: "site".into(),
+            name: "Docs site".into(),
+            repositories: vec![repo("site", Some("main"))],
+            workers: vec![
+                Worker {
+                    steps: 77,
+                    spent_cents: 204,
+                    progress: Some(1.),
+                    ..worker(
+                        "w4",
+                        "Write the install guide",
+                        "site",
+                        WorkerState::Done,
+                        Cell::Local,
+                    )
+                },
+                Worker {
+                    steps: 13,
+                    spent_cents: 22,
+                    error: Some("The link checker timed out.".into()),
+                    ..worker(
+                        "w5",
+                        "Check every link",
+                        "site",
+                        WorkerState::Failed,
+                        remote(),
+                    )
+                },
+            ],
+        },
+    ])
+}

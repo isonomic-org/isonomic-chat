@@ -6,7 +6,7 @@ Every visible difference between the version 0.2 design (`docs/design/v0.2/`) an
 - **Needs UI**: Isonomic UI's component cannot do it; the ask is in the row.
 - **Accepted**: Isonomic UI's tokens, type and icons, or outside version 1.
 
-Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (19 states, light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
+Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (31 states, light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
 
 ## Shell (`app-shell.md`)
 
@@ -161,3 +161,12 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | P2 | A write row opens to its diff; a command row to its output | The row opens to the tool's result text | Recorded (isonomic-ui #474) |
 | Q2 | Question card: Skip; multiple picks; no own-words field when the question wants none | Not now only; one pick; the field always shows | Recorded (isonomic-ui #425, #426) |
 | I1 | Carbon icons throughout (chosen by Omar, 28 Nov) | Isonomic UI's current set (Phosphor drawings), in Chat and inside every component | Recorded (isonomic-ui #436); Chat switches its own picks through `IconName` once it lands |
+
+## Settings and Projects (no frame in the design file yet)
+
+| # | Design | Built | Verdict |
+| --- | --- | --- | --- |
+| C1 | Worker states Queued, Running, Done, Failed | The dashboard's words: Waiting, Working, Done, Failed (it also counts Paused) | Recorded (needs caller words on `MultiAgentDashboard`) |
+| C2 | Only the actions a source supports | The dashboard always offers Pause, Resume, Stop and Open by state; a source that cannot answers with a refusal, shown above the dashboard | Recorded (needs a caller-chosen action list) |
+| C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |
+| C4 | Settings and Projects frames | None in the Figma file; laid out with Isonomic UI's settings page and cards on theme tokens | Recorded (for the design file) |
