@@ -25,7 +25,7 @@ impl ConversationView {
         remember: Option<Remember>,
         cx: &mut Context<Self>,
     ) {
-        let Some(session) = self.session() else {
+        let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
         if self.deciding.contains(&approval) {
@@ -41,17 +41,17 @@ impl ConversationView {
         let request = self
             .host
             .decide_remembering(&session, &approval, decision, remember);
-        let task = cx.spawn(async move |this, cx| {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.deciding.retain(|id| id != &approval);
                 if let Err(error) = result {
-                    this.refused(error, cx);
+                    this.refused_during(loads, error, cx);
                 }
                 this.rows_changed(cx);
             });
         });
-        self._decisions.push(task);
     }
 
     /// Approvals whose answer is on its way.

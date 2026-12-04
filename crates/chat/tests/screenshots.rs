@@ -94,7 +94,7 @@ mod screenshots {
                 .update_window(self.handle, |_, _, cx| {
                     let id = match shell.read(cx).route() {
                         Route::Session(id) => id.clone(),
-                        Route::Home => return,
+                        _ => return,
                     };
                     let thread = shell.read(cx).thread(&id).cloned();
                     if let Some(thread) = thread {
@@ -358,6 +358,69 @@ mod screenshots {
             live: true,
             before: models,
             setup: |_| {},
+        },
+        State {
+            name: "settings-inference",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: |scene| scene.shell(|shell, _, cx| shell.open_settings(cx)),
+        },
+        State {
+            name: "settings-inference-test",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: inference_form,
+        },
+        State {
+            name: "settings-inference-platform",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: inference_platform,
+        },
+        State {
+            name: "projects",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: |scene| scene.shell(|shell, _, cx| shell.open_projects(cx)),
+        },
+        State {
+            name: "projects-narrow",
+            width: NARROW,
+            live: false,
+            before: nothing,
+            setup: |scene| scene.shell(|shell, _, cx| shell.open_projects(cx)),
+        },
+        State {
+            name: "projects-new-worker",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: new_worker,
+        },
+        State {
+            name: "projects-transcript",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: transcript,
+        },
+        State {
+            name: "projects-worker-question",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: worker_question,
+        },
+        State {
+            name: "settings-not-offered",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: settings_not_offered,
         },
         State {
             name: "home-install-model",

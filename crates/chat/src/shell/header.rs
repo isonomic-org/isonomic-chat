@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The header above the panel (design 0.2 `SessionHeader`): on a chat, its
-//! title with a menu to rename, pin or delete it; on home, nothing. The
+//! title with a menu to rename, pin or delete it; on Settings, Projects or
+//! a transcript, the screen's name; on home, nothing. The
 //! device indicator, side-panel toggle, Share and incognito are outside
 //! version 1.
 
@@ -13,7 +14,7 @@ use ui::component::{Sizable as _, StyledExt as _, h_flex};
 use ui::prelude::*;
 use ui::{AnyElement, div};
 
-use super::ChatShell;
+use super::{ChatShell, Route};
 use crate::{copy, icons, metrics};
 
 pub(super) fn render(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
@@ -53,6 +54,23 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
                         .id("chat-title-rename")
                         .aria_label(copy::CHAT_TITLE),
                 )
+                .into_any_element(),
+        );
+    }
+    // A screen beside the chats: its name, with no menu.
+    let screen = match shell.route() {
+        Route::Settings => Some(copy::SETTINGS),
+        Route::Projects => Some(copy::PROJECTS),
+        Route::Transcript(_) => Some(copy::TRANSCRIPT),
+        Route::Home | Route::Session(_) => None,
+    };
+    if let Some(name) = screen {
+        return Some(
+            div()
+                .id("screen-title")
+                .px_2()
+                .font_medium()
+                .child(name)
                 .into_any_element(),
         );
     }

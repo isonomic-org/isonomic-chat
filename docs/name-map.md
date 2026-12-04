@@ -66,6 +66,19 @@ Verified 15 Nov 2026 against the Figma file and isonomic-ui `main` at `4cf5571` 
 | File writes, commands (#58) | `ToolCallCard`, `extra::inline_diff_review`, `extra::terminal_output` | — | next |
 | Skill loads (#59) | `ToolCallCard` | — | after harness skills |
 
+## Settings and Projects (the kit's `InferenceSettings`, `WorkersView`)
+
+| Piece | Isonomic UI component | Binding | Status |
+| --- | --- | --- | --- |
+| Settings screen, Inference page | `component::setting::{Settings, SettingPage, SettingGroup, SettingItem}` | Chat `shell/screens.rs` | on main |
+| A saved endpoint | `extra::card::Card`, `extra::status_badge::StatusBadge`, `component::tag::Tag`, `component::button::Button` | `conversation-ui/src/inference/render.rs` | on main |
+| The endpoint form, its fields and the masked key | `extra::labelled_field::LabelledField`, `component::input::Input` (`mask_toggle`) | same | on main |
+| A project's workers, by state, with Open | `extra::multi_agent_dashboard::MultiAgentDashboard` | `conversation-ui/src/workers.rs` | on main; its state words and actions are fixed (design-diffs C1, C2) |
+| A project's repositories | `component::tag::Tag` | same | on main |
+| The new-worker form | `extra::card::Card`, `extra::labelled_field::LabelledField`, `component::radio::RadioGroup`, `component::input::Textarea`, `component::button::Button` | `conversation-ui/src/workers/render.rs` | on main |
+| Live status | `extra::status_badge::StatusBadge` (`live`) | same | on main |
+| A message given back in a read-only view | the run status bar (its notice) | `conversation-ui/src/view/notice.rs` | on main |
+
 ## Requests filed
 
 | Issue | For |

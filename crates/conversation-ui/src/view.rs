@@ -19,14 +19,18 @@ use crate::ConversationCopy;
 mod approvals;
 mod asks;
 mod edit;
+mod notice;
+mod read_only;
 mod render;
 mod replies;
+mod requests;
 mod versions;
 mod widgets;
 
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
 use replies::Replies;
+use requests::Requests;
 use versions::{SlotAt, Start};
 
 /// What a conversation view reports to the app that mounts it.
@@ -64,7 +68,11 @@ pub struct ConversationView {
     reconnecting: bool,
     reconnects: u32,
     _follow: Option<Task<()>>,
-    _request: Option<Task<()>>,
+    /// Sends, stops, continues, forks and replies, each in its own task.
+    requests: Requests,
+    /// How many loads have started, so a late answer to a request made
+    /// before the last one is not shown on what it loaded.
+    loads: u64,
     _load: Option<Task<()>>,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
@@ -89,7 +97,12 @@ pub struct ConversationView {
     widgets: Rc<crate::WidgetRegistry>,
     /// How the person sorted each display call's widget.
     sorts: Rc<std::collections::HashMap<conversation_model::schema::CallId, (usize, bool)>>,
-    _decisions: Vec<Task<()>>,
+    /// Words given back unsent, for the composer, and why.
+    returned: Option<String>,
+    notice: Option<SharedString>,
+    read_only: bool,
+    /// Read-only, whether the model's questions are still the person's.
+    answers_questions: bool,
     _composer_events: ui::Subscription,
 }
 
@@ -146,7 +159,8 @@ impl ConversationView {
             reconnecting: false,
             reconnects: 0,
             _follow: None,
-            _request: None,
+            requests: Requests::default(),
+            loads: 0,
             _load: None,
             slots: Vec::new(),
             owners: Vec::new(),
@@ -160,7 +174,10 @@ impl ConversationView {
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             sorts: Rc::default(),
-            _decisions: Vec::new(),
+            returned: None,
+            notice: None,
+            read_only: false,
+            answers_questions: false,
             _composer_events: composer_events,
         };
         view.load_models(cx);
@@ -266,9 +283,10 @@ impl ConversationView {
 
     /// Send a prompt: shown at once, then confirmed by the host.
     pub fn send(&mut self, text: String, cx: &mut Context<Self>) {
-        if text.trim().is_empty() {
+        if text.trim().is_empty() || self.read_only {
             return;
         }
+        self.notice = None;
         if !self.input_state().can_send() {
             if self.open_ask().is_some() {
                 self.move_on(text, cx);
@@ -281,7 +299,8 @@ impl ConversationView {
         let session = self.session();
         let preset = self.preset.clone();
         let model = self.model().map(str::to_owned);
-        self._request = Some(cx.spawn(async move |this, cx| {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| {
             let session = match session {
                 Some(session) => session,
                 None => {
@@ -293,27 +312,48 @@ impl ConversationView {
                     match host.create(request).await {
                         Ok(session) => {
                             let started = session.clone();
-                            let _ = this.update(cx, |this, cx| {
-                                this.follow(started.clone(), cx);
-                                cx.emit(ConversationEvent::SessionStarted(started));
-                            });
+                            let current = this
+                                .update(cx, |this, cx| {
+                                    // A view loaded on another session
+                                    // since keeps showing that one.
+                                    if this.loads != loads {
+                                        return false;
+                                    }
+                                    this.follow(started.clone(), cx);
+                                    cx.emit(ConversationEvent::SessionStarted(started));
+                                    true
+                                })
+                                .unwrap_or(false);
+                            // The view shows another session now: the
+                            // message goes back to the person, unsent, and
+                            // the empty session is archived, out of sight.
+                            if !current {
+                                let _ = host.archive(&session, true).await;
+                                let _ = this.update(cx, |this, cx| this.return_unsent(text, cx));
+                                return;
+                            }
                             session
                         }
                         Err(error) => {
-                            let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                            let _ =
+                                this.update(cx, |this, cx| this.refused_during(loads, error, cx));
                             return;
                         }
                     }
                 }
             };
             if let Err(error) = host.send(&session, vec![Block::text(text)]).await {
-                let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
-        }));
+        });
     }
 
     /// Send the last prompt again after a failure.
     pub fn retry(&mut self, cx: &mut Context<Self>) {
+        // A read-only view sends nothing, so the failed turn stays as it is.
+        if self.read_only {
+            return;
+        }
         let prompt = self.thread.borrow_mut().take_retry();
         if let Some(prompt) = prompt {
             self.rows_changed(cx);
@@ -328,7 +368,7 @@ impl ConversationView {
 
     /// Stop the reply being written. The partial reply is kept.
     pub fn stop(&mut self, cx: &mut Context<Self>) {
-        let Some(session) = self.session() else {
+        let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
         let request = self.host.cancel(&session);
@@ -337,16 +377,21 @@ impl ConversationView {
 
     /// Continue the last reply from where it stopped.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
-        if !self.input_state().can_continue() {
+        if !self.input_state().can_continue() || self.read_only {
             return;
         }
         let Some(session) = self.session() else {
             return;
         };
         let request = self.host.resume(&session);
-        self._request = Some(cx.spawn(async move |this, cx| {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| {
             if let Err(error) = request.await {
                 let _ = this.update(cx, |this, cx| {
+                    // Another load's turns are not this continue's.
+                    if this.loads != loads {
+                        return;
+                    }
                     // A refused continue is shown on the turn, never dropped.
                     this.thread
                         .borrow_mut()
@@ -355,15 +400,16 @@ impl ConversationView {
                     cx.emit(ConversationEvent::HostError(error.message.into()));
                 });
             }
-        }));
+        });
     }
 
     fn request(&mut self, request: conversation_host::HostFuture<()>, cx: &mut Context<Self>) {
-        self._request = Some(cx.spawn(async move |this, cx| {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| {
             if let Err(error) = request.await {
-                let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
-        }));
+        });
     }
 
     fn refused(&mut self, error: HostError, cx: &mut Context<Self>) {

@@ -68,3 +68,226 @@ pub fn sessions() -> Vec<SessionSummary> {
 
 /// The person's first name, for the greeting.
 pub const FIRST_NAME: &str = "Omar";
+
+/// Example inference settings: the platforms a gateway might offer, by
+/// their sign-in, and one compatible endpoint on this machine. Demo mode
+/// only: keys are held in memory and nowhere else.
+pub fn inference() -> conversation_host::MemoryInference {
+    use conversation_host::inference::{
+        API_KEY, ApiKey, BASE_URL, CredentialField, EndpointDraft, EndpointKind, Platform,
+    };
+    let platforms = vec![
+        Platform {
+            id: "keys".into(),
+            label: "Cloud platform (access keys)".into(),
+            fields: vec![
+                CredentialField::text("access_key_id", "Access key ID"),
+                CredentialField::secret("secret_access_key", "Secret access key"),
+                CredentialField::text("region", "Region").hint("Where the models run."),
+            ],
+        },
+        Platform {
+            id: "service-account".into(),
+            label: "Cloud platform (service account)".into(),
+            fields: vec![
+                CredentialField::secret("service_account", "Service account key")
+                    .hint("The key file's contents."),
+                CredentialField::text("location", "Location"),
+            ],
+        },
+        Platform {
+            id: "tenant".into(),
+            label: "Cloud platform (tenant)".into(),
+            fields: vec![
+                CredentialField::text("resource", "Resource URL"),
+                CredentialField::secret("key", "Key"),
+                CredentialField::text("deployment", "Deployment").optional(),
+            ],
+        },
+    ];
+    let source = conversation_host::MemoryInference::new(platforms);
+    let local = EndpointDraft {
+        name: "Workstation".into(),
+        kind: Some(EndpointKind::Compatible),
+        values: [(
+            BASE_URL.to_string(),
+            "http://192.168.1.20:8080/v1".to_string(),
+        )]
+        .into(),
+        secrets: [(API_KEY.to_string(), ApiKey::new("example-key"))].into(),
+        models: vec!["coder-32b".into(), "general-8b".into()],
+        ..Default::default()
+    };
+    let _ = source.save_now(local);
+    source
+}
+
+/// The prompt the example running worker was given.
+pub const WORKER_PROMPT: &str = "Fix the flaky gateway test in the engine.";
+/// What the example running worker answered.
+pub const WORKER_REPLY: &str = "The gateway test waited on a fixed port. It now asks the system for a free one, and the test passed 50 runs in a row.";
+
+/// What the example asking worker asks the person.
+pub const WORKER_QUESTION: &str = "Should the wire docs describe release 0.4 or what is on main?";
+/// What the example asking worker says once answered.
+pub const WORKER_ANSWERED: &str = "Thanks. The docs now describe that version.";
+
+/// The example workers' own transcripts: a scripted host, apart from any
+/// backend, holding the running worker's finished session and the asking
+/// worker's session, whose question waits on the person.
+pub fn worker_transcripts() -> (
+    conversation_host::ScriptedHost,
+    conversation_model::schema::SessionId,
+    conversation_model::schema::SessionId,
+) {
+    use conversation_host::{
+        ConversationHost as _, NewSession, ScriptedHost, ScriptedReply, ScriptedTool,
+    };
+    use conversation_model::schema::Block;
+    use futures::FutureExt as _;
+    let host = ScriptedHost::new();
+    let session = |title: &str, prompt: &str, reply: ScriptedReply| {
+        let session = host
+            .create(NewSession {
+                preset: "worker".into(),
+                title: Some(title.into()),
+                ..Default::default()
+            })
+            .now_or_never()
+            .and_then(Result::ok)
+            .expect("the scripted host creates a session at once");
+        host.script(reply);
+        let sent = host
+            .send(&session, vec![Block::text(prompt)])
+            .now_or_never();
+        debug_assert!(matches!(sent, Some(Ok(()))), "the scripted reply starts");
+        host.finish();
+        session
+    };
+    let done = session(
+        "Fix the flaky gateway test",
+        WORKER_PROMPT,
+        ScriptedReply::text(WORKER_REPLY),
+    );
+    let question = ScriptedTool::question(
+        WORKER_QUESTION,
+        &[("release", "Release 0.4"), ("main", "What is on main")],
+    );
+    let asking = session(
+        "Update the wire docs",
+        "Update the wire docs for the new approval fields.",
+        ScriptedReply::text(WORKER_ANSWERED).with_tool(question),
+    );
+    // Once answered, the asking worker finishes its reply at once.
+    host.play_through(true);
+    (host, done, asking)
+}
+
+/// Example workspaces with workers in every state, reported relative to
+/// `now` (milliseconds since the epoch). Their transcripts open on
+/// [`worker_transcripts`], never on a backend.
+pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
+    use conversation_host::workers::{Cell, Repository, Worker, WorkerState, Workspace};
+    let repo = |name: &str, branch: Option<&str>| Repository {
+        name: name.into(),
+        branch: branch.map(Into::into),
+    };
+    let worker = |id: &str, task: &str, repository: &str, state: WorkerState, cell: Cell| Worker {
+        state,
+        cell,
+        reported_at: Some(now.saturating_sub(90_000)),
+        ..Worker::new(id, task, repository)
+    };
+    let remote = || Cell::Remote("build-eu-1".into());
+    let (transcripts, session, asking) = worker_transcripts();
+    conversation_host::MemoryWorkers::new(vec![
+        Workspace {
+            id: "engine".into(),
+            name: "Engine release".into(),
+            repositories: vec![repo("engine", Some("release/0.4")), repo("sdk", None)],
+            workers: vec![
+                Worker {
+                    progress: Some(0.6),
+                    steps: 42,
+                    spent_cents: 118,
+                    session: Some(session),
+                    ..worker(
+                        "w1",
+                        "Fix the flaky gateway test",
+                        "engine",
+                        WorkerState::Running,
+                        Cell::Local,
+                    )
+                },
+                Worker {
+                    progress: Some(0.25),
+                    steps: 9,
+                    spent_cents: 31,
+                    session: Some(asking),
+                    question: Some(WORKER_QUESTION.into()),
+                    ..worker(
+                        "w2",
+                        "Update the wire docs",
+                        "sdk",
+                        WorkerState::Running,
+                        remote(),
+                    )
+                },
+                Worker {
+                    reported_at: None,
+                    ..worker(
+                        "w3",
+                        "Bump the pinned harness",
+                        "sdk",
+                        WorkerState::Queued,
+                        remote(),
+                    )
+                },
+            ],
+        },
+        Workspace {
+            id: "site".into(),
+            name: "Docs site".into(),
+            repositories: vec![repo("site", Some("main"))],
+            workers: vec![
+                Worker {
+                    steps: 77,
+                    spent_cents: 204,
+                    progress: Some(1.),
+                    ..worker(
+                        "w4",
+                        "Write the install guide",
+                        "site",
+                        WorkerState::Done,
+                        Cell::Local,
+                    )
+                },
+                Worker {
+                    steps: 13,
+                    spent_cents: 22,
+                    error: Some("The link checker timed out.".into()),
+                    ..worker(
+                        "w5",
+                        "Check every link",
+                        "site",
+                        WorkerState::Failed,
+                        remote(),
+                    )
+                },
+                Worker {
+                    steps: 4,
+                    spent_cents: 6,
+                    progress: Some(0.1),
+                    ..worker(
+                        "w6",
+                        "Tidy the changelog",
+                        "site",
+                        WorkerState::Paused,
+                        Cell::Local,
+                    )
+                },
+            ],
+        },
+    ])
+    .with_transcripts(std::rc::Rc::new(transcripts))
+}

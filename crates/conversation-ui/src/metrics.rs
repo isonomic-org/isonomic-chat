@@ -23,6 +23,11 @@ pub(crate) fn column_width() -> Pixels {
     px(720.)
 }
 
+/// Widest a dashboard of several columns grows, such as the workers'.
+pub(crate) fn wide_width() -> Pixels {
+    px(1080.)
+}
+
 /// Widest a prompt's bubble grows before its text wraps.
 pub(crate) fn bubble_width() -> Pixels {
     px(560.)

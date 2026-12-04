@@ -58,6 +58,8 @@ impl ConversationView {
     pub(super) fn load(&mut self, start: Start, cx: &mut Context<Self>) {
         let host = self.host.clone();
         self.load_failed = None;
+        self.notice = None;
+        self.loads += 1;
         self._follow = None;
         *self.thread.borrow_mut() =
             Thread::with_turns(start.session.clone(), start.carried.clone())
@@ -121,6 +123,14 @@ impl ConversationView {
         }
     }
 
+    /// Load `session` into this view now, whatever it shows: for tests of
+    /// answers that land after a load began, from a view that has none.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn load_now(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.load(Start::root(session), cx);
+    }
+
     /// The versions of the turn at `index`, if it has more than one: how
     /// many, and which shows, counted from zero.
     pub fn versions(&self, index: usize) -> Option<(usize, usize)> {
@@ -132,7 +142,7 @@ impl ConversationView {
     /// Whether the reply of the turn at `index` can be written again.
     pub fn can_regenerate(&self, index: usize) -> bool {
         let thread = self.thread.borrow();
-        let busy = thread.input_state().is_busy();
+        let busy = thread.input_state().is_busy() || self.read_only;
         thread.turns().get(index).is_some_and(|turn| {
             !busy && !turn.state.is_open() && !turn.prompt.is_empty() && !turn.ids.is_empty()
         })
@@ -196,9 +206,14 @@ impl ConversationView {
         let request = self
             .host
             .fork(&parent, ForkAt::Before(turn.clone()), reason);
-        self._request = Some(cx.spawn(async move |this, cx| match request.await {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| match request.await {
             Ok(child) => {
                 let _ = this.update(cx, |this, cx| {
+                    // A fork asked for before another load is not shown on it.
+                    if this.loads != loads {
+                        return;
+                    }
                     let seq = start_seq.saturating_sub(1);
                     this.add_version(index, parent, seq, turn, child.clone());
                     this.owners.retain(|(_, start)| *start < index);
@@ -211,9 +226,9 @@ impl ConversationView {
                 });
             }
             Err(error) => {
-                let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
-        }));
+        });
     }
 
     /// Show another version of the turn at `index`, counted from zero.

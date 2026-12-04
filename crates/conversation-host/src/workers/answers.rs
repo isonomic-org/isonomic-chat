@@ -1,0 +1,106 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The memory source's transcript host: every request goes to the host it
+//! wraps, and an answer the host takes clears the question of the worker
+//! whose session it was, as a coordinator would.
+
+use super::MemoryWorkers;
+use crate::{
+    ConversationHost, ForkAt, HostFuture, NewSession, SessionEntry, SessionQuery, UpdateStream,
+};
+use conversation_model::schema::{
+    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
+};
+use conversation_model::{Availability, ModelCatalog, Reply};
+use std::rc::Rc;
+
+pub(super) struct Answers {
+    host: Rc<dyn ConversationHost>,
+    workers: MemoryWorkers,
+}
+
+impl Answers {
+    pub(super) fn new(host: Rc<dyn ConversationHost>, workers: MemoryWorkers) -> Self {
+        Self { host, workers }
+    }
+}
+
+impl ConversationHost for Answers {
+    fn create(&self, request: NewSession) -> HostFuture<SessionId> {
+        self.host.create(request)
+    }
+
+    fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
+        self.host.send(session, content)
+    }
+
+    fn resume(&self, session: &SessionId) -> HostFuture<()> {
+        self.host.resume(session)
+    }
+
+    fn cancel(&self, session: &SessionId) -> HostFuture<()> {
+        self.host.cancel(session)
+    }
+
+    fn rename(&self, session: &SessionId, title: String) -> HostFuture<()> {
+        self.host.rename(session, title)
+    }
+
+    fn list(&self, query: SessionQuery) -> HostFuture<Vec<SessionEntry>> {
+        self.host.list(query)
+    }
+
+    fn fork(&self, session: &SessionId, at: ForkAt, reason: ForkReason) -> HostFuture<SessionId> {
+        self.host.fork(session, at, reason)
+    }
+
+    fn archive(&self, session: &SessionId, archived: bool) -> HostFuture<()> {
+        self.host.archive(session, archived)
+    }
+
+    fn models(&self) -> HostFuture<ModelCatalog> {
+        self.host.models()
+    }
+
+    fn availability(&self, model: &str) -> HostFuture<Availability> {
+        self.host.availability(model)
+    }
+
+    fn decide(
+        &self,
+        session: &SessionId,
+        approval: &ApprovalId,
+        decision: Decision,
+    ) -> HostFuture<()> {
+        self.host.decide(session, approval, decision)
+    }
+
+    fn decide_remembering(
+        &self,
+        session: &SessionId,
+        approval: &ApprovalId,
+        decision: Decision,
+        remember: Option<Remember>,
+    ) -> HostFuture<()> {
+        self.host
+            .decide_remembering(session, approval, decision, remember)
+    }
+
+    /// Only an answer the host took clears the worker's question; a
+    /// refusal leaves it waiting.
+    fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()> {
+        let request = self.host.answer(session, question, reply);
+        let workers = self.workers.clone();
+        let session = session.clone();
+        Box::pin(async move {
+            request.await?;
+            workers.answered_in(&session);
+            Ok(())
+        })
+    }
+
+    fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
+        self.host.subscribe(session, from_seq)
+    }
+}

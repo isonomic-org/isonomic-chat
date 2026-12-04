@@ -242,3 +242,98 @@ const ITINERARY: &str = "Here is a one-day itinerary for Lisbon:\n\n\
     1. **Morning:** coffee and a pastry in Belem, then the monastery.\n\
     2. **Afternoon:** the tram up to Alfama and the castle walls.\n\
     3. **Evening:** dinner in Bairro Alto and the view from a miradouro.";
+
+/// Settings, Inference: a compatible endpoint being added, its connection
+/// tested.
+pub(crate) fn inference_form(scene: &mut Scene) {
+    use conversation_host::inference::{API_KEY, BASE_URL, EndpointKind};
+    scene.shell(|shell, window, cx| {
+        shell.open_settings(cx);
+        let inference = shell.inference().expect("demo mode").clone();
+        inference.update(cx, |view, cx| {
+            view.add(EndpointKind::Compatible, window, cx);
+            view.fill(conversation_ui::NAME_FIELD, "Team server", window, cx);
+            view.fill(BASE_URL, "https://models.example.net/v1", window, cx);
+            view.fill(API_KEY, "example-key", window, cx);
+            view.fill(
+                conversation_ui::MODELS_FIELD,
+                "general-70b, coder-32b",
+                window,
+                cx,
+            );
+            view.test_connection(window, cx);
+        });
+    });
+    scene.settle();
+}
+
+/// Settings, Inference: a platform's credentials, saved with fields left
+/// empty.
+pub(crate) fn inference_platform(scene: &mut Scene) {
+    use conversation_host::inference::EndpointKind;
+    scene.shell(|shell, window, cx| {
+        shell.open_settings(cx);
+        let inference = shell.inference().expect("demo mode").clone();
+        inference.update(cx, |view, cx| {
+            view.add(EndpointKind::Platform("keys".into()), window, cx);
+            view.fill(conversation_ui::NAME_FIELD, "Production", window, cx);
+            view.fill("region", "eu-central-1", window, cx);
+            view.save(window, cx);
+        });
+    });
+    scene.settle();
+}
+
+/// Projects: a worker's transcript, opened from its tile on the demo's
+/// own transcript host.
+pub(crate) fn transcript(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| {
+        shell.open_projects(cx);
+        shell
+            .workers()
+            .expect("demo mode")
+            .clone()
+            .update(cx, |view, cx| view.open("w1", cx));
+    });
+    scene.settle();
+}
+
+/// Projects: the transcript of a worker that waits on the person, its
+/// question on the card, ready to be answered.
+pub(crate) fn worker_question(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| {
+        shell.open_projects(cx);
+        shell
+            .workers()
+            .expect("demo mode")
+            .clone()
+            .update(cx, |view, cx| view.open("w2", cx));
+    });
+    scene.settle();
+}
+
+/// Projects: a new worker's form, filled in, in the engine workspace.
+pub(crate) fn new_worker(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.open_projects(cx));
+    scene.settle();
+    scene.shell(|shell, window, cx| {
+        let workers = shell.workers().expect("demo mode").clone();
+        workers.update(cx, |view, cx| {
+            view.new_worker("engine", window, cx);
+            view.pick_repository("sdk", cx);
+            view.pick_placement(conversation_host::workers::Placement::Remote, cx);
+            view.fill_brief(
+                "Document the coordinator calls\nList each call, its fields and its refusals.",
+                window,
+                cx,
+            );
+        });
+    });
+    scene.settle();
+}
+
+/// Settings on a backend that offers no inference settings yet.
+pub(crate) fn settings_not_offered(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.open_settings(cx));
+    scene.settle();
+}

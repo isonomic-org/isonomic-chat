@@ -68,6 +68,16 @@ pub fn install() -> IconName {
     IconName::Download
 }
 
+/// The projects and their workers.
+pub fn projects() -> IconName {
+    IconName::LayoutDashboard
+}
+
+/// Settings.
+pub fn settings() -> IconName {
+    IconName::Settings
+}
+
 /// Every icon Chat draws, for a host that registers only the icons in use.
 pub const ALL: &[IconName] = &[
     IconName::PanelLeft,
@@ -102,4 +112,16 @@ pub const ALL: &[IconName] = &[
     IconName::ChevronUp,
     IconName::CircleCheck,
     IconName::CircleX,
+    // The projects and settings entries, then what the settings page, the
+    // workers' dashboard and a masked key field draw.
+    IconName::LayoutDashboard,
+    IconName::Settings,
+    IconName::Bot,
+    IconName::Close,
+    IconName::ExternalLink,
+    IconName::Eye,
+    IconName::EyeOff,
+    IconName::Pause,
+    IconName::Play,
+    IconName::Undo2,
 ];

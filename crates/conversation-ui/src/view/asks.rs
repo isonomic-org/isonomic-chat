@@ -59,7 +59,10 @@ impl ConversationView {
     /// Reply to the open question, as the person chose. A reply to a
     /// question that is not open, or one already on its way, does nothing.
     pub fn answer(&mut self, reply: Reply, cx: &mut Context<Self>) {
-        let (Some(session), Some(ask)) = (self.session(), self.open_ask()) else {
+        let (Some(session), Some(ask)) = (
+            self.session().filter(|_| self.may_answer()),
+            self.open_ask(),
+        ) else {
             return;
         };
         if self.answering.contains(&ask.id) {
@@ -69,12 +72,16 @@ impl ConversationView {
         self.rows_changed(cx);
         let request = self.host.answer(&session, &ask.id, reply);
         let id = ask.id.clone();
-        let task = cx.spawn(async move |this, cx| {
+        let loads = self.loads;
+        self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.answering.retain(|a| a != &id);
-                if let Err(error) = result {
-                    // The card comes back to be answered again.
+                // The card comes back to be answered again, unless another
+                // load put up other turns since.
+                if let Err(error) = result
+                    && this.loads == loads
+                {
                     this.ask_card = None;
                     this.refused(error, cx);
                 }
@@ -82,7 +89,6 @@ impl ConversationView {
                 this.rows_changed(cx);
             });
         });
-        self._decisions.push(task);
     }
 
     /// A message sent while a question is open: the question goes back as
@@ -110,7 +116,7 @@ impl ConversationView {
     ) -> Option<Entity<QuestionCard>> {
         let ask = self
             .open_ask()
-            .filter(|ask| !self.answering.contains(&ask.id));
+            .filter(|ask| self.may_answer() && !self.answering.contains(&ask.id));
         let Some(ask) = ask else {
             self.ask_card = None;
             return None;

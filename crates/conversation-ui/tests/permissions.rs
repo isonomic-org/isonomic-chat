@@ -3,7 +3,7 @@
 
 //! A tool kit's approval: the permission prompt in place of the plain
 //! approval card, the choices the request offers, what the decision
-//! remembers, and the decided call's row.
+//! remembers, the decided call's row, and requests that run side by side.
 
 extern crate ui as gpui;
 
@@ -157,6 +157,29 @@ fn an_allow_for_this_chat_is_remembered_and_the_row_says_so(cx: &mut TestAppCont
     let turn = h.last(cx);
     assert_eq!(turn.state, TurnState::Done);
     assert_eq!(turn.approvals[0].remembered, Some(Remember::Session));
+}
+
+#[ui::test]
+fn a_stop_never_drops_a_send_and_answered_requests_leave(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host
+        .script(ScriptedReply::text("Done.").with_tool(edit(None, true)));
+    h.send(cx, "Make Alex the owner of the brief.");
+    h.decide(cx, Decision::Allow, None);
+    cx.update(|cx| assert_eq!(h.view.read(cx).pending_requests(), 0));
+    // A send and a stop asked for together: the send still goes out.
+    h.host.script(ScriptedReply::text("Again."));
+    cx.update(|cx| {
+        h.view.update(cx, |view, cx| {
+            view.send("Once more.".into(), cx);
+            view.stop(cx);
+        })
+    });
+    h.settle(cx);
+    let turns = cx.update(|cx| h.view.read(cx).thread().turns().len());
+    assert_eq!(turns, 2);
+    assert_ne!(h.last(cx).state, TurnState::Sending);
+    cx.update(|cx| assert_eq!(h.view.read(cx).pending_requests(), 0));
 }
 
 #[ui::test]

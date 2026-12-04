@@ -4,6 +4,28 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O24 · Host: where endpoint keys are stored
+
+**To:** isonomic-agents and isonomic-sdk (the host behind O22). **Status:** not filed yet; for the orchestrator. Key storage belongs to the host, not to Chat or the kit: the kit hands an `ApiKey` to `InferenceSource::save` and only reads back which fields are set. No host stores one yet (`MemoryInference` keeps keys in memory, demo mode only), so the copy says only that a saved key is never shown again, not where it is kept. Asked: the host stores `secrets` from `inference.endpoints.save` in its secret store, removes them on `inference.endpoints.remove`, never returns them, and says in `inference.platforms` (or a capability) that it does; Chat's copy then names the secret store again.
+
+### O22 · Agents and SDK: the sources behind Settings › Inference and Projects
+
+**To:** isonomic-agents and isonomic-sdk. **Status:** not filed yet (this session could not file in other repositories); for the orchestrator. Until these exist, Chat mounts `MemoryInference` and `MemoryWorkers` in demo mode only; on a backend, Settings › Inference and Projects say the connection does not offer them yet. Asked, as wire methods the SDK client exposes:
+- `inference.platforms` → the platforms the gateway reaches natively: `id`, `label`, credential `fields` (`id`, `label`, `hint`, `secret`, `required`).
+- `inference.endpoints.list` → saved endpoints with plain values and `secrets_set` (field ids only), never a secret.
+- `inference.endpoints.save` (draft with `secrets` as redacted secrets, as `connections.add` sends its `ConnectionSecret`; empty keeps the stored one), `inference.endpoints.remove`, `inference.endpoints.test` (draft → `reachable` with models, or `failed` with plain words), all through the gateway.
+- `coordinator.workspaces` → workspaces with repositories (`name`, `branch`) and workers (`id`, `task`, `repository`, `state` queued, running, paused, done or failed, `cell` local or remote with its name, `session`, `error`, `progress`, `steps`, `spent_cents`, `reported_at`, `question`: the words of a question the worker waits on the person for, cleared once it has the answer), with a subscription for changes. The person answers on the worker's session through `questions.answer`; the engine's `TaskState` waiting is the nearest it has.
+- `coordinator.control` (`pause` from running or queued to paused, `resume` from paused or failed to queued, `stop` from running, queued or paused to failed) and read access to a worker's session for its transcript.
+- `coordinator.placements` → where the app may place a new worker (`local`, `remote`); `coordinator.start` (`workspace`, `repository`, `placement`, `brief`) → the worker as queued, refusals in plain words; the engine maps it onto `Coordinator::add_task` (a `Task` with one repository and no `after`). `coordinator.changes` → a subscription of `updated` (workspace id and the worker as it is now) and `stale` (read again), in order; the engine has none yet (only `status` and `progress` to poll).
+
+What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), and the gaps the SDK calls must close. Both are in-process libraries the engine links; no app can call them, so nothing is wired here yet.
+- **Workers** (`coordinator`: `Coordinators::get`, `Coordinator::status` → `(Task, TaskState)`): `Project` gives a workspace's `id` and `name`; `Repository { url, default_branch }` gives a repository, but by URL and always with a branch; `Task.brief` is the task; `TaskState` has queued, running (with a cell id), done and failed (with a reason), plus starting and waiting, which the kit has no word for. Missing: a paused state and per-worker pause, resume and stop (only `Worker::cancel` of a turn and `Coordinators::close` of a whole project); the remote cell's name (`Placement` is only local or remote); the worker's session id on the task (`Worker::session` exists but is not recorded); progress, steps, spend in cents (`UsageBook` counts tokens per project, not per worker) and when it last reported; a subscription for changes; a host for transcripts.
+- **Inference** (`providers_remote::settings::InferenceSettingsService`: `providers`, `add_provider`, `edit_provider`, `remove_provider`, `test_connection`): a provider is keyed by name and is one of four fixed kinds, a compatible endpoint among them; keys go to the vault as `KeyEntry` keep, new or remove, as the kit's draft does. Missing: a list of platforms with their credential fields (the kinds are fixed in the engine's enum); an id apart from the name, and the saved entry in the answer to a save; which secrets are set; testing a draft before it is saved, and a test that lists the models offered (`test_connection` sends one request to a registered model and answers ok or one of three failures). The engine's registered models and fallback routes have no place in `InferenceSource` yet; the kit adds them when the SDK carries them.
+
+### O23 · Isonomic UI: the dashboard's words and actions
+
+**To:** isonomic-ui, as a `request` issue. **Status:** not filed yet; for the orchestrator. `MultiAgentDashboard` fixes its state words and the actions per state (design-diffs C1, C2). Asked: caller words for each state and a caller-chosen action list per tile.
+
 ### O21 · Isonomic UI: the icon set in Carbon
 
 **To:** isonomic-ui #436. **Status:** open. Omar chose Carbon icons everywhere (28 Nov). Asked: the icon set and the icons inside components in Carbon, behind `IconName`, matching the design file's Carbon set. Chat then moves its own picks (the greeting mark, the stop glyph, row actions) to the Carbon names; it never bundles icons of its own.

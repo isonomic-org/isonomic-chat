@@ -11,9 +11,13 @@
 //! [`FixtureHost`] plays a recorded log, for the gallery.
 
 mod fixture;
+pub mod inference;
 mod scripted;
+pub mod workers;
 
 pub use fixture::FixtureHost;
+pub use inference::{InferenceSource, MemoryInference};
+pub use workers::{MemoryWorkers, WorkerSource};
 
 pub use scripted::{
     Failure, ScriptedHost, ScriptedKit, ScriptedQuestion, ScriptedReply, ScriptedTool,

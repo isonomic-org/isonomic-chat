@@ -106,6 +106,7 @@ struct Inner {
     clock: u64,
     answers: Vec<(SessionId, QuestionId, conversation_model::Reply)>,
     remembered: Vec<Option<Remember>>,
+    play_through: bool,
 }
 
 /// A host that plays scripted replies. Cheap to clone; clones share state.
@@ -460,7 +461,9 @@ impl ConversationHost for ScriptedHost {
 
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()> {
         let (session, question) = (session.clone(), question.clone());
-        self.call(move |inner| inner.answer(&session, &question, reply))
+        let answered = self.call(move |inner| inner.answer(&session, &question, reply));
+        self.played_through();
+        answered
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
