@@ -127,32 +127,60 @@ pub const WORKER_PROMPT: &str = "Fix the flaky gateway test in the engine.";
 /// What the example running worker answered.
 pub const WORKER_REPLY: &str = "The gateway test waited on a fixed port. It now asks the system for a free one, and the test passed 50 runs in a row.";
 
+/// What the example asking worker asks the person.
+pub const WORKER_QUESTION: &str = "Should the wire docs describe release 0.4 or what is on main?";
+/// What the example asking worker says once answered.
+pub const WORKER_ANSWERED: &str = "Thanks. The docs now describe that version.";
+
 /// The example workers' own transcripts: a scripted host, apart from any
-/// backend, holding the running worker's finished session.
+/// backend, holding the running worker's finished session and the asking
+/// worker's session, whose question waits on the person.
 pub fn worker_transcripts() -> (
     conversation_host::ScriptedHost,
     conversation_model::schema::SessionId,
+    conversation_model::schema::SessionId,
 ) {
-    use conversation_host::{ConversationHost as _, NewSession, ScriptedHost, ScriptedReply};
+    use conversation_host::{
+        ConversationHost as _, NewSession, ScriptedHost, ScriptedReply, ScriptedTool,
+    };
     use conversation_model::schema::Block;
     use futures::FutureExt as _;
     let host = ScriptedHost::new();
-    let session = host
-        .create(NewSession {
-            preset: "worker".into(),
-            title: Some("Fix the flaky gateway test".into()),
-            ..Default::default()
-        })
-        .now_or_never()
-        .and_then(Result::ok)
-        .expect("the scripted host creates a session at once");
-    host.script(ScriptedReply::text(WORKER_REPLY));
-    let sent = host
-        .send(&session, vec![Block::text(WORKER_PROMPT)])
-        .now_or_never();
-    debug_assert!(matches!(sent, Some(Ok(()))), "the scripted reply starts");
-    host.finish();
-    (host, session)
+    let session = |title: &str, prompt: &str, reply: ScriptedReply| {
+        let session = host
+            .create(NewSession {
+                preset: "worker".into(),
+                title: Some(title.into()),
+                ..Default::default()
+            })
+            .now_or_never()
+            .and_then(Result::ok)
+            .expect("the scripted host creates a session at once");
+        host.script(reply);
+        let sent = host
+            .send(&session, vec![Block::text(prompt)])
+            .now_or_never();
+        debug_assert!(matches!(sent, Some(Ok(()))), "the scripted reply starts");
+        host.finish();
+        session
+    };
+    let done = session(
+        "Fix the flaky gateway test",
+        WORKER_PROMPT,
+        ScriptedReply::text(WORKER_REPLY),
+    );
+    let question = ScriptedTool::question(
+        WORKER_QUESTION,
+        &[("release", "Release 0.4"), ("main", "What is on main")],
+    );
+    let asking = session(
+        "Update the wire docs",
+        "Update the wire docs for the new approval fields.",
+        ScriptedReply::text(WORKER_ANSWERED).with_tool(question),
+    );
+    // Once answered, the asking worker finishes its reply at once.
+    host.play_through(true);
+    (host, done, asking)
 }
 
 /// Example workspaces with workers in every state, reported relative to
@@ -171,7 +199,7 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
         ..Worker::new(id, task, repository)
     };
     let remote = || Cell::Remote("build-eu-1".into());
-    let (transcripts, session) = worker_transcripts();
+    let (transcripts, session, asking) = worker_transcripts();
     conversation_host::MemoryWorkers::new(vec![
         Workspace {
             id: "engine".into(),
@@ -195,6 +223,8 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
                     progress: Some(0.25),
                     steps: 9,
                     spent_cents: 31,
+                    session: Some(asking),
+                    question: Some(WORKER_QUESTION.into()),
                     ..worker(
                         "w2",
                         "Update the wire docs",

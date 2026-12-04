@@ -97,9 +97,10 @@ impl WorkersView {
     }
 
     /// Choose the repository the new worker works in, by name. A name the
-    /// workspace does not hold changes nothing.
+    /// workspace does not hold changes nothing, nor does any choice while
+    /// the form's start is on its way.
     pub fn pick_repository(&mut self, name: &str, cx: &mut Context<Self>) {
-        let Some(form) = &mut self.start else {
+        let Some(form) = self.start.as_mut().filter(|f| !f.starting) else {
             return;
         };
         let held = self
@@ -117,10 +118,11 @@ impl WorkersView {
     }
 
     /// Choose where the new worker runs. A placement the source does not
-    /// offer changes nothing.
+    /// offer changes nothing, nor does any choice while the form's start is
+    /// on its way.
     pub fn pick_placement(&mut self, placement: Placement, cx: &mut Context<Self>) {
         let offered = self.placements.contains(&placement);
-        let Some(form) = self.start.as_mut().filter(|_| offered) else {
+        let Some(form) = self.start.as_mut().filter(|f| offered && !f.starting) else {
             return;
         };
         form.placement = Some(placement);
@@ -130,9 +132,10 @@ impl WorkersView {
         cx.notify();
     }
 
-    /// Type the brief.
+    /// Type the brief. While the form's start is on its way, the brief it
+    /// sent stays as it is.
     pub fn fill_brief(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(form) = &self.start {
+        if let Some(form) = self.start.as_ref().filter(|f| !f.starting) {
             let text = text.to_string();
             form.brief
                 .update(cx, |brief, cx| brief.set_value(text, window, cx));
@@ -197,6 +200,9 @@ impl WorkersView {
         form.missing = None;
         form.error = None;
         form.starting = true;
+        // What was sent stays on the form until the source answers.
+        form.brief
+            .update(cx, |brief, cx| brief.set_disabled(true, cx));
         let generation = form.generation;
         let workspace = brief.workspace.clone();
         let request = self.source.start(brief);
@@ -239,6 +245,8 @@ impl WorkersView {
                 Some(form) => {
                     form.error = Some(error.message.into());
                     form.starting = false;
+                    form.brief
+                        .update(cx, |brief, cx| brief.set_disabled(false, cx));
                 }
                 // Its form was closed or replaced: the refusal is still
                 // told, as the view's error.

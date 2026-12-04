@@ -42,21 +42,32 @@ impl WorkersView {
             WorkerChange::Updated { workspace, worker } => {
                 self.take_worker(&workspace, *worker, cx)
             }
-            WorkerChange::Stale => self.reload(cx),
+            WorkerChange::Stale => self.read_again(cx),
         }
     }
 
     /// Put `worker` in `workspace`, in place of the one with its id or
     /// else first, as the newest. A workspace not read yet calls for a
-    /// read.
+    /// read, after the one in flight if there is one.
     pub(super) fn take_worker(&mut self, workspace: &str, worker: Worker, cx: &mut Context<Self>) {
         if self.reading {
             self.landed.push((workspace.to_string(), worker.clone()));
         }
         if !lay(&mut self.workspaces, workspace, worker) {
-            self.reload(cx);
+            self.read_again(cx);
         }
         cx.notify();
+    }
+
+    /// Read the source again; while a read is on its way, once it lands, so
+    /// a burst of changes asks for one read and never drops the one in
+    /// flight.
+    fn read_again(&mut self, cx: &mut Context<Self>) {
+        if self.reading {
+            self.again = true;
+        } else {
+            self.reload(cx);
+        }
     }
 
     /// The changes that landed while the read was on its way, laid over

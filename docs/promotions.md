@@ -6,6 +6,8 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 
 | Piece | Where | Verdict | Why |
 | --- | --- | --- | --- |
+| A worker's question (`Worker::question`), answering in a read-only view (`ConversationView::set_answers_questions`, `may_answer`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `view/read_only.rs` | Kit | Any app that watches work done for the person (Agents, the Activity tab) lets them answer what it asks without taking over its session; approvals stay undecidable there (deny-safe) |
+| The memory source's transcript host clearing an answered question (`MemoryWorkers::answered_in`), `ScriptedHost::play_through` | `crates/conversation-host` `workers/answers.rs`, `scripted/ask.rs` | Kit | Demo and test sources only; a real coordinator clears the question itself and reports it |
 | `Placement`, `WorkerBrief`, `WorkerChange`, `WorkerChanges`; `WorkerSource::placements`, `start`, `changes` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab start and follow the same work; shaped on the engine coordinator's task, no product terms |
 | The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
 | Which remote cell a worker gets; dependencies between tasks | the coordinator | Host | Placement policy is the coordinator's; the kit asks only local or remote |

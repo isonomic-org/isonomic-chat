@@ -60,6 +60,8 @@ pub struct WorkersCopy {
     pub cancel: SharedString,
     /// The view follows the source's changes.
     pub live: SharedString,
+    /// A worker waits on the person; `{question}` is what it asks.
+    pub asks: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -88,6 +90,7 @@ impl Default for WorkersCopy {
             start: "Start worker".into(),
             cancel: "Cancel".into(),
             live: "Live".into(),
+            asks: "Asks: {question}".into(),
         }
     }
 }
@@ -139,6 +142,9 @@ pub struct WorkersView {
     /// Workers changed or started while the read in flight was on its
     /// way, by workspace: that read may predate them.
     landed: Vec<(String, Worker)>,
+    /// Whether another read is due once the one in flight lands: a change
+    /// asked for one while it was on its way.
+    again: bool,
     /// Whether the source's changes are being followed.
     live: bool,
     _changes: Option<Task<()>>,
@@ -169,6 +175,7 @@ impl WorkersView {
             next_start: 0,
             reading: false,
             landed: Vec::new(),
+            again: false,
             live: false,
             _changes: None,
         };
@@ -192,6 +199,7 @@ impl WorkersView {
         let read = self.reads;
         self.reading = true;
         self.landed.clear();
+        self.again = false;
         self._load = Some(cx.spawn(async move |this, cx| {
             let answer = request.await;
             let _ = this.update(cx, |this, cx| {
@@ -214,6 +222,9 @@ impl WorkersView {
                     }
                     Err(error) if fresh => this.show_error(error.message.into(), read),
                     Err(_) => {}
+                }
+                if std::mem::take(&mut this.again) {
+                    this.reload(cx);
                 }
                 cx.notify();
             });

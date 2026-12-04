@@ -298,6 +298,20 @@ pub(crate) fn transcript(scene: &mut Scene) {
     scene.settle();
 }
 
+/// Projects: the transcript of a worker that waits on the person, its
+/// question on the card, ready to be answered.
+pub(crate) fn worker_question(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| {
+        shell.open_projects(cx);
+        shell
+            .workers()
+            .expect("demo mode")
+            .clone()
+            .update(cx, |view, cx| view.open("w2", cx));
+    });
+    scene.settle();
+}
+
 /// Projects: a new worker's form, filled in, in the engine workspace.
 pub(crate) fn new_worker(scene: &mut Scene) {
     scene.shell(|shell, _, cx| shell.open_projects(cx));
