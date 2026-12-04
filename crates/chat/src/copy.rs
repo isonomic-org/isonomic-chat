@@ -213,6 +213,9 @@ pub fn inference() -> conversation_ui::InferenceCopy {
 pub fn workers() -> conversation_ui::WorkersCopy {
     conversation_ui::WorkersCopy {
         empty: "No project has handed out work yet.".into(),
+        new_worker_title: "New worker in {name}".into(),
+        brief_hint: "What the worker should do for this project. Its first line names the task."
+            .into(),
         ..Default::default()
     }
 }

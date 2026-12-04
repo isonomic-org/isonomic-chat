@@ -25,7 +25,7 @@ impl ConversationView {
         remember: Option<Remember>,
         cx: &mut Context<Self>,
     ) {
-        let Some(session) = self.session() else {
+        let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
         if self.deciding.contains(&approval) {

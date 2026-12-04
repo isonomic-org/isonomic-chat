@@ -58,6 +58,7 @@ impl ConversationView {
     pub(super) fn load(&mut self, start: Start, cx: &mut Context<Self>) {
         let host = self.host.clone();
         self.load_failed = None;
+        self.notice = None;
         self.loads += 1;
         self._follow = None;
         *self.thread.borrow_mut() =
@@ -141,7 +142,7 @@ impl ConversationView {
     /// Whether the reply of the turn at `index` can be written again.
     pub fn can_regenerate(&self, index: usize) -> bool {
         let thread = self.thread.borrow();
-        let busy = thread.input_state().is_busy();
+        let busy = thread.input_state().is_busy() || self.read_only;
         thread.turns().get(index).is_some_and(|turn| {
             !busy && !turn.state.is_open() && !turn.prompt.is_empty() && !turn.ids.is_empty()
         })

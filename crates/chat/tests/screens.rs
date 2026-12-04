@@ -113,6 +113,8 @@ fn a_workers_transcript_opens_on_the_sources_host(cx: &mut TestAppContext) {
         );
         let transcript = shell.transcript().expect("the transcript is open");
         assert_eq!(transcript.read(cx).session(), Some(session.clone()));
+        // The worker owns the session: the person reads it, nothing more.
+        assert!(transcript.read(cx).is_read_only());
     });
 }
 
@@ -191,5 +193,79 @@ fn on_a_backend_no_example_source_is_mounted(cx: &mut TestAppContext) {
     vcx.update(|_, cx| {
         assert!(shell.read(cx).inference().is_some());
         assert!(shell.read(cx).workers().is_some());
+    });
+}
+
+#[ui::test]
+fn a_new_worker_source_closes_the_old_ones_transcript(cx: &mut TestAppContext) {
+    let (shell, vcx) = open(cx, None);
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_projects(cx)));
+    vcx.run_until_parked();
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
+    vcx.update(|_, cx| workers.update(cx, |view, cx| view.open("w1", cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert!(shell.read(cx).transcript().is_some()));
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_worker_source(Rc::new(MemoryWorkers::new(Vec::new())), window, cx)
+        })
+    });
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.route(), &Route::Projects);
+        assert!(shell.transcript().is_none());
+        assert!(shell.workers().unwrap().read(cx).workspaces().is_empty());
+    });
+}
+
+#[ui::test]
+fn a_worker_starts_from_a_project_and_follows_live(cx: &mut TestAppContext) {
+    use conversation_host::workers::{Placement, Repository};
+    let source = MemoryWorkers::new(vec![Workspace {
+        id: "ws".into(),
+        name: "Release".into(),
+        repositories: vec![Repository {
+            name: "engine".into(),
+            branch: None,
+        }],
+        workers: Vec::new(),
+    }]);
+    let (shell, vcx) = open(cx, Some(ScriptedHost::new()));
+    let shared = source.clone();
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_worker_source(Rc::new(shared), window, cx);
+            shell.open_projects(cx);
+        })
+    });
+    vcx.run_until_parked();
+    let workers = vcx.update(|_, cx| shell.read(cx).workers().unwrap().clone());
+    vcx.update(|window, cx| {
+        workers.update(cx, |view, cx| {
+            view.new_worker("ws", window, cx);
+            view.pick_placement(Placement::Remote, cx);
+            view.fill_brief("Bump the harness pin", window, cx);
+            view.start_worker(cx);
+        })
+    });
+    vcx.run_until_parked();
+    let id = vcx.update(|_, cx| {
+        let view = workers.read(cx);
+        assert_eq!(view.new_worker_in(), None);
+        let started = &view.workspaces()[0].workers[0];
+        assert_eq!(started.task, "Bump the harness pin");
+        assert_eq!(started.state, WorkerState::Queued);
+        started.id.clone()
+    });
+    // The coordinator's report shows without a read.
+    assert!(source.report(&id, |w| w.state = WorkerState::Running));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        assert_eq!(
+            workers.read(cx).workspaces()[0].workers[0].state,
+            WorkerState::Running
+        );
+        assert_eq!(shell.read(cx).route(), &Route::Projects);
     });
 }

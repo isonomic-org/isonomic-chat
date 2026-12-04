@@ -347,3 +347,33 @@ fn a_refusal_during_a_read_is_kept_until_the_next_read(cx: &mut TestAppContext) 
     vcx.run_until_parked();
     assert_eq!(error(vcx), None);
 }
+
+#[ui::test]
+fn a_waiting_action_redraws_when_it_starts_and_when_it_ends(cx: &mut TestAppContext) {
+    let source = Held {
+        memory: MemoryWorkers::new(vec![workspace()]),
+        ..Default::default()
+    };
+    cx.update(ui::init);
+    let shared: Rc<dyn WorkerSource> = Rc::new(source.clone());
+    let (view, vcx) =
+        cx.add_window_view(|_, cx| WorkersView::new(shared, WorkersCopy::default(), cx));
+    vcx.run_until_parked();
+    let notified = Rc::new(std::cell::Cell::new(0));
+    let count = notified.clone();
+    vcx.update(|_, cx| {
+        cx.observe(&view, move |_, _| count.set(count.get() + 1))
+            .detach()
+    });
+    vcx.update(|_, cx| view.update(cx, |view, cx| view.control("w1", WorkerControl::Pause, cx)));
+    vcx.run_until_parked();
+    assert_eq!(notified.get(), 1, "the wait shows at once");
+    // With the read that follows held, the end of the wait still shows.
+    source.hold_reads.set(true);
+    for gate in source.gates.borrow_mut().drain(..) {
+        let _ = gate.send(());
+    }
+    vcx.run_until_parked();
+    assert_eq!(notified.get(), 2, "the end of the wait shows");
+    vcx.update(|_, cx| assert_eq!(view.read(cx).pending_controls(), 0));
+}

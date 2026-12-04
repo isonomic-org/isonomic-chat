@@ -17,10 +17,10 @@ use conversation_host::{HostError, InferenceSource};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use ui::prelude::*;
-use ui::{EventEmitter, SharedString, Task};
+use ui::{EventEmitter, SharedString, Task, Window};
 
 /// The form's name field, for [`InferenceSettings::fill`].
-pub const NAME_FIELD: &str = "name";
+pub const NAME_FIELD: &str = conversation_host::inference::NAME;
 /// The form's model list field, for [`InferenceSettings::fill`].
 pub const MODELS_FIELD: &str = "models";
 
@@ -334,12 +334,14 @@ impl InferenceSettings {
 
     /// A save's answer. The endpoint list takes it whatever form is open,
     /// unless the endpoint was removed meanwhile; only the form it came
-    /// from (`form`) closes or shows its error.
+    /// from (`form`) closes or shows its error. Another form open on the
+    /// same endpoint learns which secrets are stored now.
     fn saved(
         &mut self,
         saved: Result<Endpoint, HostError>,
         form: u64,
         check: Option<Check>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let own = self.form.as_ref().is_some_and(|f| f.generation == form);
@@ -358,6 +360,8 @@ impl InferenceSettings {
                 if own {
                     self.form = None;
                     self._check = None;
+                } else {
+                    self.restore_kept(&endpoint, window, cx);
                 }
                 // A test of the settings this save replaced no longer holds.
                 self.tests.remove(&endpoint.id);

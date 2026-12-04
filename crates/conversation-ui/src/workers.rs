@@ -5,22 +5,27 @@
 //! workers spawned in it, as Isonomic UI's dashboard of tiles: what each is
 //! doing, how far it got, whether it runs on this machine or a remote cell.
 //! Open asks the owner to show a worker's transcript; pause, resume and
-//! stop go to the [`WorkerSource`].
+//! stop go to the [`WorkerSource`]. Each workspace can start a new worker
+//! ([`start`]), and the view follows the source's changes as they happen
+//! ([`live`]).
+
+mod live;
+mod render;
+mod start;
+
+pub use render::worker_part_id;
+pub use start::StartField;
 
 use conversation_host::WorkerSource;
-use conversation_host::workers::{Cell, Worker, WorkerControl, WorkerState, Workspace};
+use conversation_host::workers::{Cell, Placement, Worker, WorkerControl, WorkerState, Workspace};
 use conversation_model::schema::SessionId;
 use std::collections::HashMap;
 use std::rc::Rc;
-use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
-use ui::component::tag::Tag;
-use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
-use ui::extra::multi_agent_dashboard::{FleetAction, FleetAgent, FleetState, MultiAgentDashboard};
+use ui::extra::multi_agent_dashboard::FleetState;
 use ui::prelude::*;
-use ui::{AnyElement, ElementId, EventEmitter, SharedString, Task, Window, div};
+use ui::{EventEmitter, SharedString, Task};
 
 use crate::inference::fill;
-use crate::metrics;
 
 /// Element id of the view.
 pub const WORKERS_ID: &str = "workers";
@@ -40,6 +45,21 @@ pub struct WorkersCopy {
     pub hours_ago: SharedString,
     pub not_reported: SharedString,
     pub no_transcript: SharedString,
+    pub new_worker: SharedString,
+    /// The form's title; `{name}` is the workspace's.
+    pub new_worker_title: SharedString,
+    pub repository: SharedString,
+    pub placement: SharedString,
+    pub place_local: SharedString,
+    pub place_remote: SharedString,
+    pub brief: SharedString,
+    pub brief_hint: SharedString,
+    pub brief_placeholder: SharedString,
+    pub required: SharedString,
+    pub start: SharedString,
+    pub cancel: SharedString,
+    /// The view follows the source's changes.
+    pub live: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -55,6 +75,19 @@ impl Default for WorkersCopy {
             hours_ago: "{n}h ago".into(),
             not_reported: "not yet".into(),
             no_transcript: "This worker has no transcript yet.".into(),
+            new_worker: "New worker".into(),
+            new_worker_title: "New worker in {name}".into(),
+            repository: "Repository".into(),
+            placement: "Runs on".into(),
+            place_local: "This machine".into(),
+            place_remote: "A remote cell".into(),
+            brief: "Brief".into(),
+            brief_hint: "What the worker should do. Its first line names the task.".into(),
+            brief_placeholder: "Fix the flaky test in the gateway and open a pull request.".into(),
+            required: "Required.".into(),
+            start: "Start worker".into(),
+            cancel: "Cancel".into(),
+            live: "Live".into(),
         }
     }
 }
@@ -64,6 +97,8 @@ impl Default for WorkersCopy {
 pub enum WorkersEvent {
     /// Show this worker's transcript.
     OpenTranscript(SessionId),
+    /// A worker was started, by id.
+    Started(String),
 }
 
 /// The milliseconds since the epoch, now.
@@ -89,6 +124,24 @@ pub struct WorkersView {
     /// leaves the map once answered.
     controls: HashMap<u64, Task<()>>,
     next_control: u64,
+    /// Where the source can place new workers.
+    placements: Vec<Placement>,
+    /// The form to start a worker, if open.
+    start: Option<start::StartForm>,
+    /// The number the next form opens with, so a late answer finds the
+    /// form it belongs to.
+    next_start_form: u64,
+    /// Each start runs in its own task, keyed by when it was asked for.
+    starts: HashMap<u64, Task<()>>,
+    next_start: u64,
+    /// Whether a read is on its way.
+    reading: bool,
+    /// Workers changed or started while the read in flight was on its
+    /// way, by workspace: that read may predate them.
+    landed: Vec<(String, Worker)>,
+    /// Whether the source's changes are being followed.
+    live: bool,
+    _changes: Option<Task<()>>,
 }
 
 impl EventEmitter<WorkersEvent> for WorkersView {}
@@ -109,7 +162,18 @@ impl WorkersView {
             _load: None,
             controls: HashMap::new(),
             next_control: 0,
+            placements: Vec::new(),
+            start: None,
+            next_start_form: 0,
+            starts: HashMap::new(),
+            next_start: 0,
+            reading: false,
+            landed: Vec::new(),
+            live: false,
+            _changes: None,
         };
+        this.placements = this.source.placements();
+        this.follow(cx);
         this.reload(cx);
         this
     }
@@ -126,13 +190,23 @@ impl WorkersView {
         let request = self.source.workspaces();
         self.reads += 1;
         let read = self.reads;
+        self.reading = true;
+        self.landed.clear();
         self._load = Some(cx.spawn(async move |this, cx| {
             let answer = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.loaded = true;
+                this.reading = false;
                 let fresh = read > this.error_since || this.error.is_none();
                 match answer {
-                    Ok(workspaces) => {
+                    Ok(mut workspaces) => {
+                        this.lay_landed(&mut workspaces);
+                        // A form on a workspace gone closes.
+                        if let Some(form) = &this.start
+                            && !workspaces.iter().any(|w| w.id == form.workspace)
+                        {
+                            this.start = None;
+                        }
                         this.workspaces = workspaces;
                         if fresh {
                             this.error = None;
@@ -195,6 +269,7 @@ impl WorkersView {
             let answer = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.controls.remove(&key);
+                cx.notify();
                 match answer {
                     Ok(()) => this.reload(cx),
                     Err(error) => {
@@ -206,6 +281,8 @@ impl WorkersView {
             });
         });
         self.controls.insert(key, task);
+        // What waits shows at once.
+        cx.notify();
     }
 
     /// Show `error`, set while read `since` was the newest started.
@@ -260,80 +337,6 @@ impl WorkersView {
             Cell::Remote(name) => fill(&self.copy.remote, "name", name),
         }
     }
-
-    fn tile(&self, worker: &Worker) -> FleetAgent {
-        let mut line = vec![
-            worker.repository.clone(),
-            self.cell_words(&worker.cell).to_string(),
-        ];
-        line.extend(worker.error.clone());
-        let tile = FleetAgent::new(worker.id.clone(), worker.task.clone(), line.join(" · "))
-            .state(fleet_state(worker.state))
-            .usage(
-                worker.steps,
-                worker.spent_cents,
-                self.ago(worker.reported_at),
-            );
-        match worker.progress {
-            Some(progress) => tile.progress(progress),
-            None => tile,
-        }
-    }
-
-    fn render_workspace(&self, workspace: &Workspace, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-        let repositories = workspace.repositories.iter().map(|repo| {
-            let words = match &repo.branch {
-                Some(branch) => format!("{} · {branch}", repo.name),
-                None => repo.name.clone(),
-            };
-            Tag::secondary().small().child(words)
-        });
-        let tiles = workspace.workers.iter().map(|w| self.tile(w)).collect();
-        let key = workspace.id.clone();
-        let filter_key = key.clone();
-        let filter = self.filters.get(&key).copied().flatten();
-        let view = cx.entity().downgrade();
-        let actions = view.clone();
-        let dashboard = MultiAgentDashboard::new(
-            ElementId::from((ElementId::from(WORKERS_ID), key.clone())),
-            tiles,
-        )
-        .title(workspace.name.clone())
-        .filter(filter)
-        .on_filter(move |state, _, cx| {
-            let key = filter_key.clone();
-            let _ = view.update(cx, |this, cx| this.set_filter(&key, state, cx));
-        })
-        .on_action(move |id, action, _, cx| {
-            let id = id.to_string();
-            let _ = actions.update(cx, |this, cx| match action {
-                FleetAction::Open => this.open(&id, cx),
-                FleetAction::Pause => this.control(&id, WorkerControl::Pause, cx),
-                FleetAction::Resume => this.control(&id, WorkerControl::Resume, cx),
-                FleetAction::Stop => this.control(&id, WorkerControl::Stop, cx),
-            });
-        });
-        v_flex()
-            .id(ElementId::from((ElementId::from("workspace"), key)))
-            .w_full()
-            .gap_2()
-            .child(
-                h_flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .items_center()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(self.copy.repositories.clone()),
-                    )
-                    .children(repositories),
-            )
-            .child(dashboard)
-            .into_any_element()
-    }
 }
 
 /// The dashboard's state for a worker's.
@@ -352,33 +355,4 @@ fn system_now() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or_default()
-}
-
-impl Render for WorkersView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let error = self
-            .error
-            .clone()
-            .map(|words| div().text_sm().text_color(theme.danger).child(words));
-        let empty = (self.loaded && self.workspaces.is_empty()).then(|| {
-            Empty::new().header(
-                EmptyHeader::new()
-                    .description(EmptyDescription::new().child(self.copy.empty.clone())),
-            )
-        });
-        let workspaces: Vec<AnyElement> = self
-            .workspaces
-            .iter()
-            .map(|w| self.render_workspace(w, cx))
-            .collect();
-        v_flex()
-            .id(WORKERS_ID)
-            .w_full()
-            .max_w(metrics::wide_width())
-            .gap_10()
-            .children(error)
-            .children(empty)
-            .children(workspaces)
-    }
 }
