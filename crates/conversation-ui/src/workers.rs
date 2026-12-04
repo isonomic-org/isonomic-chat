@@ -220,8 +220,16 @@ impl WorkersView {
                             this.error = None;
                         }
                     }
-                    Err(error) if fresh => this.show_error(error.message.into(), read),
-                    Err(_) => {}
+                    Err(error) => {
+                        // What landed meanwhile stays shown, on what was
+                        // read before, and is not carried to a later read.
+                        let mut shown = std::mem::take(&mut this.workspaces);
+                        this.lay_landed(&mut shown);
+                        this.workspaces = shown;
+                        if fresh {
+                            this.show_error(error.message.into(), read);
+                        }
+                    }
                 }
                 if std::mem::take(&mut this.again) {
                     this.reload(cx);

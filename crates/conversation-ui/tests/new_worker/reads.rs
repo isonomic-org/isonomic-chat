@@ -3,7 +3,8 @@
 
 //! Reads asked for while one is on its way: a `Stale` or a worker in a
 //! workspace not read yet waits for the read in flight and asks for one
-//! more, however many come; a start that lands during a read outlives it.
+//! more, however many come; a start that lands during a read outlives it,
+//! and so does a change that lands during a read that fails.
 
 use super::{Held, act, mount, workers_of, workspaces};
 use conversation_host::workers::{Placement, Worker, WorkerChange, WorkerState, Workspace};
@@ -104,4 +105,39 @@ fn a_start_that_lands_during_a_read_outlives_it(cx: &mut TestAppContext) {
     let after = workers_of(vcx, &view, "one");
     assert_eq!(after, started, "the read does not take the new worker away");
     assert_eq!(after[0].state, WorkerState::Queued);
+}
+
+#[ui::test]
+fn a_change_during_a_failed_read_stays_shown(cx: &mut TestAppContext) {
+    let source = Held::new(vec![Placement::Local]);
+    let (view, vcx, _) = mount(cx, Rc::new(source.clone()));
+    source.hold_reads.set(true);
+    source.fail_reads.set(true);
+    act(vcx, &view, |view, _, cx| view.reload(cx));
+    source
+        .memory
+        .report("w1", |w| w.state = WorkerState::Paused);
+    vcx.run_until_parked();
+    source.release();
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let view = view.read(cx);
+        assert_eq!(
+            view.error().map(|e| e.as_ref()),
+            Some("The coordinator is away.")
+        );
+    });
+    assert_eq!(workers_of(vcx, &view, "one")[0].state, WorkerState::Paused);
+
+    // The next read answers as the source is now: the worker was resumed
+    // since, and nothing from the failed read is laid over it.
+    source.fail_reads.set(false);
+    let mut now = workspaces();
+    now[0].workers[0].state = WorkerState::Running;
+    source.answers.borrow_mut().push_back(now);
+    act(vcx, &view, |view, _, cx| view.reload(cx));
+    source.release();
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert_eq!(view.read(cx).error(), None));
+    assert_eq!(workers_of(vcx, &view, "one")[0].state, WorkerState::Running);
 }
