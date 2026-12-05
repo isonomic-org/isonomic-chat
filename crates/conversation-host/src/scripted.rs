@@ -107,6 +107,8 @@ struct Inner {
     answers: Vec<(SessionId, QuestionId, conversation_model::Reply)>,
     remembered: Vec<Option<Remember>>,
     play_through: bool,
+    /// The reply to any prompt once the script runs out.
+    standing: Option<ScriptedReply>,
 }
 
 /// A host that plays scripted replies. Cheap to clone; clones share state.
@@ -274,11 +276,11 @@ impl ConversationHost for ScriptedHost {
 
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
         let session = session.clone();
-        self.call(move |inner| {
+        let sent = self.call(move |inner| {
             if inner.session(&session)?.open.is_some() {
                 return Err(HostError::new("busy", "A reply is still being written."));
             }
-            let Some(reply) = inner.script.pop_front() else {
+            let Some(reply) = inner.script.pop_front().or_else(|| inner.standing.clone()) else {
                 return Err(HostError::new("no_script", "Nothing is scripted to reply."));
             };
             let turn = inner.turn_id();
@@ -314,7 +316,9 @@ impl ConversationHost for ScriptedHost {
             state.leftover = None;
             state.open = Some(open);
             Ok(())
-        })
+        });
+        self.played_through();
+        sent
     }
 
     fn resume(&self, session: &SessionId) -> HostFuture<()> {

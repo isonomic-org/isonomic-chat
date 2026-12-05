@@ -13,6 +13,7 @@ use futures::executor::block_on;
 
 fn source() -> MemoryWorkers {
     MemoryWorkers::new(vec![Workspace {
+        thread: None,
         id: "ws".into(),
         name: "Release".into(),
         repositories: vec![Repository {

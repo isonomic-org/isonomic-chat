@@ -85,6 +85,15 @@ pub fn conversation() -> conversation_ui::ConversationCopy {
         ..Default::default()
     }
 }
+
+/// Chat's words for a project's coordinator thread.
+pub fn thread() -> conversation_ui::ConversationCopy {
+    conversation_ui::ConversationCopy {
+        placeholder: COMPOSER_COORDINATOR.into(),
+        ..Default::default()
+    }
+}
+
 /// Accessible names for icon-only buttons.
 /// The sidebar toggle's name while the sidebar is expanded.
 pub const COLLAPSE_SIDEBAR: &str = "Collapse sidebar";
@@ -191,6 +200,10 @@ pub const SETTINGS: &str = "Settings";
 pub const INFERENCE: &str = "Inference";
 /// The header title above a worker's transcript.
 pub const TRANSCRIPT: &str = "Worker transcript";
+/// The header title above a project's coordinator thread.
+pub const THREAD: &str = "Coordinator thread";
+/// Where the person writes to a project's coordinator.
+pub const COMPOSER_COORDINATOR: &str = "Write to the coordinator";
 /// The button back from a transcript to the projects.
 pub const BACK_TO_PROJECTS: &str = "Back to projects";
 /// Settings › Inference on a backend whose host offers no inference
@@ -217,6 +230,7 @@ pub fn workers() -> conversation_ui::WorkersCopy {
         brief_hint: "What the worker should do for this project. Its first line names the task."
             .into(),
         asks: "Asks you: {question}".into(),
+        thread: "Coordinator thread".into(),
         ..Default::default()
     }
 }

@@ -13,6 +13,7 @@ use ui::TestAppContext;
 
 fn third(workers: Vec<Worker>) -> Workspace {
     Workspace {
+        thread: None,
         id: "three".into(),
         name: "Trio".into(),
         repositories: Vec::new(),

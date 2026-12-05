@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How the workers view draws: each workspace's repositories, its "New
-//! worker" button and form, and Isonomic UI's dashboard of tiles, on theme
+//! How the workers view draws: each workspace's repositories, its thread
+//! and "New worker" buttons, the form, and Isonomic UI's dashboard of tiles, on theme
 //! tokens.
 
 use super::start::{StartField, StartForm};
@@ -122,6 +122,14 @@ impl WorkersView {
                 .label(self.copy.new_worker.clone())
                 .on_click(cx.listener(move |this, _, window, cx| this.new_worker(&id, window, cx)))
         });
+        let thread = workspace.thread.is_some().then(|| {
+            let id = workspace.id.clone();
+            Button::new(worker_part_id(&format!("thread-{id}")))
+                .outline()
+                .small()
+                .label(self.copy.thread.clone())
+                .on_click(cx.listener(move |this, _, _, cx| this.open_thread(&id, cx)))
+        });
         v_flex()
             .id(ElementId::from((ElementId::from("workspace"), key)))
             .w_full()
@@ -138,6 +146,7 @@ impl WorkersView {
                             .child(self.copy.repositories.clone()),
                     )
                     .children(repositories)
+                    .children(thread)
                     .children(adder),
             )
             .child(dashboard)

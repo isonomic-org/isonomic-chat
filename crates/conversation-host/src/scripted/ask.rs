@@ -6,8 +6,8 @@
 //! [`answer`](crate::ConversationHost::answer) or stop, then `answer` and the
 //! call's result.
 
-use super::Inner;
 use super::tools::{ScriptedTool, Waiting, result};
+use super::{Inner, ScriptedReply};
 use crate::HostError;
 use conversation_model::Reply;
 use conversation_model::schema::{
@@ -135,10 +135,17 @@ impl Inner {
 }
 
 impl super::ScriptedHost {
-    /// Play a reply to its end as soon as the person answers its question,
-    /// with no one to pump it: for a demo's recorded sessions.
+    /// Play a reply to its end as soon as it is sent, or as soon as the
+    /// person answers its question, with no one to pump it: for a demo's
+    /// recorded sessions.
     pub fn play_through(&self, on: bool) {
         self.inner.borrow_mut().play_through = on;
+    }
+
+    /// Answer every prompt with `reply` once the script runs out, instead
+    /// of refusing: for a demo the person can keep writing in.
+    pub fn standing_reply(&self, reply: ScriptedReply) {
+        self.inner.borrow_mut().standing = Some(reply);
     }
 
     pub(super) fn played_through(&self) {

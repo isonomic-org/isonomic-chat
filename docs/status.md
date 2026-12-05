@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-05 · The coordinator's thread (W8)
+
+- **The kit:** `Workspace::thread` names the coordinator's session for a workspace: where the person and the coordinator talk about its work. `WorkersView` shows a button for it beside the repositories (`WorkersCopy::thread`) and asks its owner to open it (`WorkersEvent::OpenThread`, `open_thread`); a workspace with none shows no button, and asking does nothing.
+- **Chat:** Projects › Coordinator thread opens it in the kit's conversation view on the workers' host (`Route::Thread`, `ChatShell::coordinator_thread`), written in, not read-only, with no model menu and "Write to the coordinator" in the composer. A new worker source closes it, as it closes a transcript. The demo's engine project has a thread with the coordinator's plan; whatever the person writes, it answers at once (`ScriptedHost::standing_reply`; `play_through` now also plays a sent reply through).
+- **Not yet:** on a backend the source is still not offered (O22 now asks for `thread` on each workspace). The coordinator's own reports into the thread (W6's "report to thread") arrive as session events, so nothing more is needed here once the engine records the session. The thread has no frame in the design file (design-diffs C9).
+- Tests: `conversation-host/tests/threads.rs` (a workspace names its thread; a standing reply, played through or pumped), `conversation-ui/tests/threads.rs` (opening it, none, a thread on a later read), `chat/tests/threads.rs` (opened written in, the coordinator answers; a new source closes it). Screenshot: new `projects-thread`.
+
 ## 2026-12-04 · A worker's questions, answered from Chat
 
 - **The kit:** `Worker::question` is what a worker waits on the person for. Its tile shows Waiting (when running or queued) with "Asks you: …" in its line (`WorkersCopy::asks`). `ConversationView::set_answers_questions` lets a read-only view still show the question card and send the person's answer, and nothing else: no message, stop, decision or new version (`may_answer`).

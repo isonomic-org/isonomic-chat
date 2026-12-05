@@ -2,6 +2,15 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-05 · The coordinator's thread
+
+| Task | Where | State |
+| --- | --- | --- |
+| A project's coordinator thread (W8): `Workspace::thread`, the kit's button and event, Chat's route, the demo's coordinator | `feat/agents-chat-next` | committed, not pushed |
+| `thread` per workspace on the SDK (O22) | agents, SDK | to file |
+| Fallback order per picker entry and registered models (W2) | after the SDK carries routes (O22) | waiting |
+| Gallery images of the workers view from recorded fixtures (W8) | kit gallery | next |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |
