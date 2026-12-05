@@ -136,15 +136,24 @@ impl Inner {
 
 impl super::ScriptedHost {
     /// Play a reply to its end as soon as the person answers its question,
-    /// with no one to pump it: for a demo's recorded sessions.
+    /// with no one to pump it: for a demo's recorded sessions. Only the
+    /// answered session plays on; every other open reply waits for its
+    /// own pump.
     pub fn play_through(&self, on: bool) {
         self.inner.borrow_mut().play_through = on;
     }
 
-    pub(super) fn played_through(&self) {
-        let on = self.inner.borrow().play_through;
-        if on {
-            self.finish();
+    /// The person answered in `session`: with play-through on, its reply
+    /// is written to its end, or until it waits for the person again.
+    pub(super) fn played_through(&self, session: &SessionId) {
+        if !self.inner.borrow().play_through {
+            return;
+        }
+        loop {
+            let mut inner = self.inner.borrow_mut();
+            if !inner.write_word(session) || inner.waits(session) {
+                break;
+            }
         }
     }
 
