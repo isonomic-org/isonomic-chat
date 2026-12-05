@@ -2,6 +2,13 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-05 · Architecture review
+
+| Task | Where | State |
+| --- | --- | --- |
+| Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | `docs/architecture-review.md`, `docs/architecture-review` | committed |
+| The 2026-12-04 branches below | #73, #74, #76, #77 | merged |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |
