@@ -45,6 +45,8 @@ pub enum Route {
     Projects,
     /// A worker's transcript, by its session id.
     Transcript(SharedString),
+    /// A project's coordinator thread, by its session id.
+    Thread(SharedString),
 }
 
 /// An inline rename of the open chat's title, in the header.
@@ -410,7 +412,9 @@ impl ChatShell {
                 None => self.render_thread(cx),
             },
             // Drawn by `render_screen`.
-            Route::Settings | Route::Projects | Route::Transcript(_) => div().into_any_element(),
+            Route::Settings | Route::Projects | Route::Transcript(_) | Route::Thread(_) => {
+                div().into_any_element()
+            }
         }
     }
 

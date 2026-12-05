@@ -132,14 +132,30 @@ pub const WORKER_QUESTION: &str = "Should the wire docs describe release 0.4 or 
 /// What the example asking worker says once answered.
 pub const WORKER_ANSWERED: &str = "Thanks. The docs now describe that version.";
 
-/// The example workers' own transcripts: a scripted host, apart from any
-/// backend, holding the running worker's finished session and the asking
-/// worker's session, whose question waits on the person.
-pub fn worker_transcripts() -> (
-    conversation_host::ScriptedHost,
-    conversation_model::schema::SessionId,
-    conversation_model::schema::SessionId,
-) {
+/// What the person asked the example coordinator.
+pub const COORDINATOR_PROMPT: &str = "Get release 0.4 of the engine ready.";
+/// What the example coordinator answered.
+pub const COORDINATOR_REPLY: &str = "I split it into three tasks: the flaky gateway test, the wire docs and the harness pin. Two workers are on the first two; the pin waits for a cell.";
+/// What the example coordinator says to anything else the person writes.
+pub const COORDINATOR_NOTED: &str =
+    "Noted. I will fold it into the plan and tell you here when a worker picks it up.";
+
+/// The example sessions behind the projects.
+pub struct DemoSessions {
+    /// The scripted host they are on, apart from any backend.
+    pub host: conversation_host::ScriptedHost,
+    /// The running worker's finished transcript.
+    pub done: conversation_model::schema::SessionId,
+    /// The asking worker's transcript, whose question waits on the person.
+    pub asking: conversation_model::schema::SessionId,
+    /// The engine project's coordinator thread.
+    pub thread: conversation_model::schema::SessionId,
+}
+
+/// The example workers' own transcripts and the coordinator's thread: a
+/// scripted host, apart from any backend. Whatever the person writes in
+/// the thread, the coordinator answers at once.
+pub fn worker_transcripts() -> DemoSessions {
     use conversation_host::{
         ConversationHost as _, NewSession, ScriptedHost, ScriptedReply, ScriptedTool,
     };
@@ -178,9 +194,22 @@ pub fn worker_transcripts() -> (
         "Update the wire docs for the new approval fields.",
         ScriptedReply::text(WORKER_ANSWERED).with_tool(question),
     );
-    // Once answered, the asking worker finishes its reply at once.
+    let thread = session(
+        "Engine release",
+        COORDINATOR_PROMPT,
+        ScriptedReply::text(COORDINATOR_REPLY),
+    );
+    // Once answered, the asking worker finishes its reply at once, and so
+    // does the coordinator once written to.
     host.play_through(true);
-    (host, done, asking)
+    host.play_sends_through(true);
+    host.standing_reply(ScriptedReply::text(COORDINATOR_NOTED));
+    DemoSessions {
+        host,
+        done,
+        asking,
+        thread,
+    }
 }
 
 /// Example workspaces with workers in every state, reported relative to
@@ -199,9 +228,15 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
         ..Worker::new(id, task, repository)
     };
     let remote = || Cell::Remote("build-eu-1".into());
-    let (transcripts, session, asking) = worker_transcripts();
+    let DemoSessions {
+        host: transcripts,
+        done: session,
+        asking,
+        thread,
+    } = worker_transcripts();
     conversation_host::MemoryWorkers::new(vec![
         Workspace {
+            thread: Some(thread),
             id: "engine".into(),
             name: "Engine release".into(),
             repositories: vec![repo("engine", Some("release/0.4")), repo("sdk", None)],
@@ -246,6 +281,7 @@ pub fn workers(now: u64) -> conversation_host::MemoryWorkers {
             ],
         },
         Workspace {
+            thread: None,
             id: "site".into(),
             name: "Docs site".into(),
             repositories: vec![repo("site", Some("main"))],

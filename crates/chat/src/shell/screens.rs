@@ -4,14 +4,15 @@
 //! The screens beside the chats: Settings, whose Inference page mounts the
 //! kit's inference settings, and Projects, which mounts the kit's workers
 //! view; from it, a worker's transcript opens, read-only, in the kit's
-//! conversation view, where the person answers what the worker asks.
+//! conversation view, where the person answers what the worker asks, and
+//! each project's coordinator thread opens in it too, written in.
 //! Chat supplies the words and the sources; the kit does the rest.
 //! In demo mode (no backend) both read the example sources in
 //! [`demo`](crate::demo), whose workers' transcripts open on their own
 //! scripted host. On a backend nothing is mounted until the platform's
 //! sources are set: each screen says it is not offered yet.
 
-use conversation_host::{InferenceSource, WorkerSource};
+use conversation_host::{ConversationHost, InferenceSource, WorkerSource};
 use conversation_model::schema::SessionId;
 use conversation_ui::{ConversationView, InferenceSettings, WorkersEvent, WorkersView};
 use std::rc::Rc;
@@ -32,6 +33,8 @@ pub(super) struct Screens {
     /// Whether the workers are the demo's, whose sessions no backend has.
     demo_workers: bool,
     transcript: Option<(SharedString, Entity<ConversationView>)>,
+    /// A coordinator's thread, by its session id.
+    thread: Option<(SharedString, Entity<ConversationView>)>,
 }
 
 impl Screens {
@@ -43,6 +46,7 @@ impl Screens {
                 workers: None,
                 demo_workers: false,
                 transcript: None,
+                thread: None,
             };
         }
         let inference: Rc<dyn InferenceSource> = Rc::new(demo::inference());
@@ -53,6 +57,7 @@ impl Screens {
             workers: Some(workers_view(workers, window, cx)),
             demo_workers: true,
             transcript: None,
+            thread: None,
         }
     }
 }
@@ -67,6 +72,7 @@ fn workers_view(
         WorkersEvent::OpenTranscript(session) => shell.open_transcript(session.clone(), window, cx),
         // The view shows the new worker itself, and follows it live.
         WorkersEvent::Started(_) => {}
+        WorkersEvent::OpenThread { session, .. } => shell.open_thread(session.clone(), window, cx),
     });
     (view, subscription)
 }
@@ -84,8 +90,9 @@ impl ChatShell {
     }
 
     /// Read projects and their workers from `source` from now on. A
-    /// transcript opened from the old source closes with it: its session
-    /// and host were that source's, so the screen goes back to Projects.
+    /// transcript or thread opened from the old source closes with it: its
+    /// session and host were that source's, so the screen goes back to
+    /// Projects.
     pub fn set_worker_source(
         &mut self,
         source: Rc<dyn WorkerSource>,
@@ -95,7 +102,8 @@ impl ChatShell {
         self.screens.workers = Some(workers_view(source, window, cx));
         self.screens.demo_workers = false;
         self.screens.transcript = None;
-        if matches!(self.route, Route::Transcript(_)) {
+        self.screens.thread = None;
+        if matches!(self.route, Route::Transcript(_) | Route::Thread(_)) {
             self.route = Route::Projects;
         }
         cx.notify();
@@ -116,6 +124,11 @@ impl ChatShell {
         self.screens.transcript.as_ref().map(|(_, view)| view)
     }
 
+    /// The open coordinator thread, if one is open.
+    pub fn coordinator_thread(&self) -> Option<&Entity<ConversationView>> {
+        self.screens.thread.as_ref().map(|(_, view)| view)
+    }
+
     /// Open Settings, on its Inference page.
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
@@ -133,26 +146,31 @@ impl ChatShell {
         cx.notify();
     }
 
-    /// Open a worker's transcript, on the host its source names or else
-    /// Chat's own. The demo's workers only ever open on their own host.
-    /// Without a host it stays on Projects.
+    /// The host a worker source's sessions open on: the one the source
+    /// names, or else Chat's own. The demo's workers only ever open on
+    /// their own host.
+    fn worker_host(&self, cx: &Context<Self>) -> Option<Rc<dyn ConversationHost>> {
+        let named = self
+            .screens
+            .workers
+            .as_ref()
+            .and_then(|(view, _)| view.read(cx).transcripts());
+        match named {
+            Some(host) => Some(host),
+            None if self.screens.demo_workers => None,
+            None => self.backend.as_ref().map(|b| b.host.clone()),
+        }
+    }
+
+    /// Open a worker's transcript, on [`Self::worker_host`]. Without a
+    /// host it stays on Projects.
     pub fn open_transcript(
         &mut self,
         session: SessionId,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let named = self
-            .screens
-            .workers
-            .as_ref()
-            .and_then(|(view, _)| view.read(cx).transcripts());
-        let host = match named {
-            Some(host) => Some(host),
-            None if self.screens.demo_workers => None,
-            None => self.backend.as_ref().map(|b| b.host.clone()),
-        };
-        let Some(host) = host else {
+        let Some(host) = self.worker_host(cx) else {
             return;
         };
         let id = SharedString::from(session.as_str().to_string());
@@ -172,6 +190,26 @@ impl ChatShell {
         cx.notify();
     }
 
+    /// Open a project's coordinator thread, on [`Self::worker_host`]: the
+    /// person writes to the coordinator there, and decides what it asks.
+    /// Its model is the coordinator's, so there is no model menu. Without
+    /// a host it stays on Projects.
+    pub fn open_thread(&mut self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.worker_host(cx) else {
+            return;
+        };
+        let id = SharedString::from(session.as_str().to_string());
+        let view = cx.new(|cx| {
+            let mut view = ConversationView::open(host, session, copy::thread(), window, cx);
+            view.set_model_menu(false, cx);
+            view
+        });
+        self.rename = None;
+        self.screens.thread = Some((id.clone(), view));
+        self.route = Route::Thread(id);
+        cx.notify();
+    }
+
     pub(super) fn render_screen(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.route {
             Route::Settings => Some(self.render_settings()),
@@ -179,7 +217,10 @@ impl ChatShell {
                 Some((view, _)) => view.clone().into_any_element(),
                 None => not_offered(copy::PROJECTS_NOT_OFFERED),
             })),
-            Route::Transcript(id) => Some(self.render_transcript(id, cx)),
+            Route::Transcript(id) => {
+                Some(self.render_opened("transcript", &self.screens.transcript, id, cx))
+            }
+            Route::Thread(id) => Some(self.render_opened("thread", &self.screens.thread, id, cx)),
             Route::Home | Route::Session(_) => None,
         }
     }
@@ -204,17 +245,19 @@ impl ChatShell {
             .into_any_element()
     }
 
-    fn render_transcript(&self, id: &SharedString, cx: &mut Context<Self>) -> AnyElement {
-        let Some((_, view)) = self
-            .screens
-            .transcript
-            .as_ref()
-            .filter(|(open, _)| open == id)
-        else {
+    /// A transcript or thread opened from Projects, with the way back.
+    fn render_opened(
+        &self,
+        name: &'static str,
+        opened: &Option<(SharedString, Entity<ConversationView>)>,
+        id: &SharedString,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some((_, view)) = opened.as_ref().filter(|(open, _)| open == id) else {
             return page(div().into_any_element());
         };
         v_flex()
-            .id("transcript")
+            .id(name)
             .size_full()
             .child(
                 div().px_4().child(

@@ -85,6 +85,7 @@ fn a_workers_transcript_opens_on_the_sources_host(cx: &mut TestAppContext) {
     }))
     .expect("the scripted host creates a session");
     let source = MemoryWorkers::new(vec![Workspace {
+        thread: None,
         id: "ws".into(),
         name: "Release".into(),
         repositories: Vec::new(),
@@ -223,6 +224,7 @@ fn a_new_worker_source_closes_the_old_ones_transcript(cx: &mut TestAppContext) {
 fn a_worker_starts_from_a_project_and_follows_live(cx: &mut TestAppContext) {
     use conversation_host::workers::{Placement, Repository};
     let source = MemoryWorkers::new(vec![Workspace {
+        thread: None,
         id: "ws".into(),
         name: "Release".into(),
         repositories: vec![Repository {

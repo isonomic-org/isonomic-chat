@@ -312,6 +312,27 @@ pub(crate) fn worker_question(scene: &mut Scene) {
     scene.settle();
 }
 
+/// Projects: the engine project's coordinator thread, written in: the
+/// person's note and the coordinator's answer below its plan.
+pub(crate) fn coordinator_thread(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| {
+        shell.open_projects(cx);
+        shell
+            .workers()
+            .expect("demo mode")
+            .clone()
+            .update(cx, |view, cx| view.open_thread("engine", cx));
+    });
+    scene.settle();
+    scene.shell(|shell, _, cx| {
+        let thread = shell.coordinator_thread().expect("opened").clone();
+        thread.update(cx, |view, cx| {
+            view.send("Hold the harness pin until Monday.".into(), cx)
+        });
+    });
+    scene.settle();
+}
+
 /// Projects: a new worker's form, filled in, in the engine workspace.
 pub(crate) fn new_worker(scene: &mut Scene) {
     scene.shell(|shell, _, cx| shell.open_projects(cx));

@@ -62,6 +62,7 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
         Route::Settings => Some(copy::SETTINGS),
         Route::Projects => Some(copy::PROJECTS),
         Route::Transcript(_) => Some(copy::TRANSCRIPT),
+        Route::Thread(_) => Some(copy::THREAD),
         Route::Home | Route::Session(_) => None,
     };
     if let Some(name) = screen {

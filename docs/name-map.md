@@ -77,6 +77,7 @@ Verified 15 Nov 2026 against the Figma file and isonomic-ui `main` at `4cf5571` 
 | A project's repositories | `component::tag::Tag` | same | on main |
 | The new-worker form | `extra::card::Card`, `extra::labelled_field::LabelledField`, `component::radio::RadioGroup`, `component::input::Textarea`, `component::button::Button` | `conversation-ui/src/workers/render.rs` | on main |
 | Live status | `extra::status_badge::StatusBadge` (`live`) | same | on main |
+| A project's coordinator thread: the button, and the thread | `component::button::Button`; the kit's conversation view | `conversation-ui/src/workers/render.rs`, Chat `shell/screens.rs` | this branch |
 | A message given back in a read-only view | the run status bar (its notice) | `conversation-ui/src/view/notice.rs` | on main |
 
 ## Requests filed

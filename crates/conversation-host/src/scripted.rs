@@ -103,6 +103,10 @@ struct Inner {
     answers: Vec<(SessionId, QuestionId, conversation_model::Reply)>,
     remembered: Vec<Option<Remember>>,
     play_through: bool,
+    /// Whether a sent reply is written to its end at once.
+    play_sends: bool,
+    /// The reply to any prompt once the script runs out.
+    standing: Option<ScriptedReply>,
 }
 
 /// A host that plays scripted replies. Cheap to clone; clones share state.
