@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The screens beside the chats: Settings, whose Inference page mounts the
-//! kit's inference settings, and Projects, which mounts the kit's workers
+//! kit's inference settings and whose Chats page deletes every chat (story
+//! 12, after the same confirm as one chat's delete), and Projects, which mounts the kit's workers
 //! view; from it, a worker's transcript opens, read-only, in the kit's
 //! conversation view, where the person answers what the worker asks.
 //! Chat supplies the words and the sources; the kit does the rest.
@@ -17,16 +18,31 @@ use conversation_ui::{ConversationView, InferenceSettings, WorkersEvent, Workers
 use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
-use ui::component::setting::{SettingGroup, SettingItem, SettingPage, Settings};
-use ui::component::{Sizable as _, v_flex};
+use ui::component::setting::{
+    SelectIndex, SettingField, SettingGroup, SettingItem, SettingPage, Settings,
+};
+use ui::component::{Disableable as _, Sizable as _, v_flex};
 use ui::prelude::*;
 use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
 
 use super::{ChatShell, Route};
 use crate::{copy, demo};
 
+/// A page of Settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsPage {
+    /// The inference endpoints.
+    #[default]
+    Inference,
+    /// The chats themselves: delete all.
+    Chats,
+}
+
 /// The screens' views, made once and kept while Chat is open.
 pub(super) struct Screens {
+    /// The page Settings opened on, and how many times it was opened: each
+    /// open starts on its page, as a fresh Settings.
+    settings: (SettingsPage, usize),
     inference: Option<Entity<InferenceSettings>>,
     workers: Option<(Entity<WorkersView>, Subscription)>,
     /// Whether the workers are the demo's, whose sessions no backend has.
@@ -39,6 +55,7 @@ impl Screens {
     pub(super) fn new(demo: bool, window: &mut Window, cx: &mut Context<ChatShell>) -> Self {
         if !demo {
             return Self {
+                settings: Default::default(),
                 inference: None,
                 workers: None,
                 demo_workers: false,
@@ -49,6 +66,7 @@ impl Screens {
         let workers = Rc::new(demo::workers(crate::clock::now_ms()));
         let inference = cx.new(|cx| InferenceSettings::new(inference, copy::inference(), cx));
         Self {
+            settings: Default::default(),
             inference: Some(inference),
             workers: Some(workers_view(workers, window, cx)),
             demo_workers: true,
@@ -118,8 +136,14 @@ impl ChatShell {
 
     /// Open Settings, on its Inference page.
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
+        self.open_settings_page(SettingsPage::Inference, cx);
+    }
+
+    /// Open Settings on `page`.
+    pub fn open_settings_page(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.rename = None;
         self.route = Route::Settings;
+        self.screens.settings = (page, self.screens.settings.1 + 1);
         cx.notify();
     }
 
@@ -174,7 +198,7 @@ impl ChatShell {
 
     pub(super) fn render_screen(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.route {
-            Route::Settings => Some(self.render_settings()),
+            Route::Settings => Some(self.render_settings(cx)),
             Route::Projects => Some(page(match &self.screens.workers {
                 Some((view, _)) => view.clone().into_any_element(),
                 None => not_offered(copy::PROJECTS_NOT_OFFERED),
@@ -184,24 +208,60 @@ impl ChatShell {
         }
     }
 
-    fn render_settings(&self) -> AnyElement {
+    fn render_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let inference = self.screens.inference.clone();
         let item = SettingItem::render(move |_, _, _| match &inference {
             Some(view) => view.clone().into_any_element(),
             None => not_offered(copy::INFERENCE_NOT_OFFERED),
         });
+        let (page, opened) = self.screens.settings;
+        let page_ix = match page {
+            SettingsPage::Inference => 0,
+            SettingsPage::Chats => 1,
+        };
         div()
             .id("settings")
             .size_full()
             .child(
-                Settings::new("chat-settings").page(
-                    SettingPage::new(copy::INFERENCE)
-                        .resettable(false)
-                        .default_open(true)
-                        .group(SettingGroup::new().item(item)),
-                ),
+                Settings::new(("chat-settings", opened))
+                    .default_selected_index(SelectIndex {
+                        page_ix,
+                        group_ix: None,
+                    })
+                    .page(
+                        SettingPage::new(copy::INFERENCE)
+                            .resettable(false)
+                            .default_open(true)
+                            .group(SettingGroup::new().item(item)),
+                    )
+                    .page(
+                        SettingPage::new(copy::CHATS_PAGE)
+                            .resettable(false)
+                            .group(SettingGroup::new().item(self.delete_all_item(cx))),
+                    ),
             )
             .into_any_element()
+    }
+
+    /// Delete all chats: a destructive button that asks first. With no
+    /// chats there is nothing to delete, and it is disabled.
+    fn delete_all_item(&self, cx: &mut Context<Self>) -> SettingItem {
+        let shell = cx.entity().downgrade();
+        let none = self.sessions.is_empty();
+        let field = SettingField::<SharedString>::render(move |options, _, _| {
+            let shell = shell.clone();
+            Button::new("delete-all-chats")
+                .danger()
+                .with_size(options.size())
+                .label(copy::DELETE_ALL)
+                .disabled(none || options.is_disabled())
+                .on_click(move |_, window, cx| {
+                    shell
+                        .update(cx, |shell, cx| shell.confirm_delete_all(window, cx))
+                        .ok();
+                })
+        });
+        SettingItem::new(copy::DELETE_ALL_ITEM, field).description(copy::DELETE_ALL_HINT)
     }
 
     fn render_transcript(&self, id: &SharedString, cx: &mut Context<Self>) -> AnyElement {

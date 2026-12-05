@@ -13,6 +13,8 @@ mod search;
 mod sessions;
 mod sidebar;
 
+pub use screens::SettingsPage;
+
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::{InputEvent, InputState};
 use ui::component::{ActiveTheme as _, h_flex, v_flex};
@@ -39,7 +41,7 @@ pub enum Route {
     Home,
     /// An existing chat, by id.
     Session(SharedString),
-    /// Settings, on its Inference page.
+    /// Settings, on the page it was opened on.
     Settings,
     /// The projects and the workers they spawned.
     Projects,
@@ -66,6 +68,8 @@ pub struct ChatShell {
     search: Option<search::Search>,
     /// The chat whose delete the confirm dialog is asking about.
     confirming: Option<SharedString>,
+    /// Whether the confirm dialog is asking about deleting every chat.
+    confirming_all: bool,
     composer: Entity<Composer>,
     backend: Option<Backend>,
     threads: HashMap<SharedString, Entity<ConversationView>>,
@@ -124,6 +128,7 @@ impl ChatShell {
             window_shell: None,
             search: None,
             confirming: None,
+            confirming_all: false,
             composer,
             backend: backend.clone(),
             threads: HashMap::new(),

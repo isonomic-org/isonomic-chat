@@ -43,3 +43,37 @@ fn the_list_is_newest_first_titled_and_honours_archive() {
     };
     assert_eq!(block_on(host.list(query)).unwrap()[0].id, first);
 }
+
+#[test]
+fn archive_many_archives_each_and_names_the_refusals() {
+    use conversation_model::schema::SessionId;
+    let host = ScriptedHost::new();
+    let new = || NewSession {
+        preset: "p".into(),
+        title: None,
+        model: None,
+    };
+    let first = block_on(host.create(new())).unwrap();
+    let second = block_on(host.create(new())).unwrap();
+    let kept = block_on(host.create(new())).unwrap();
+
+    block_on(host.archive_many(&[first.clone(), second.clone()])).unwrap();
+    let listed = block_on(host.list(SessionQuery::default())).unwrap();
+    assert_eq!(listed.len(), 1, "only the session not asked about is left");
+    assert_eq!(listed[0].id, kept);
+
+    // An unknown session is refused; the others are still archived.
+    let missing = [SessionId::new("gone"), SessionId::new("lost")];
+    let error = block_on(host.archive_many(&[missing[0].clone(), kept, missing[1].clone()]))
+        .expect_err("unknown sessions are refused");
+    assert!(error.message.contains("2 sessions refused"), "{error}");
+    assert!(
+        block_on(host.list(SessionQuery::default()))
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        block_on(host.archive_many(&[])).is_ok(),
+        "nothing to archive"
+    );
+}

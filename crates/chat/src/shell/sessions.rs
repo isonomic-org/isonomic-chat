@@ -413,7 +413,7 @@ impl ChatShell {
         if let Some(backend) = &self.backend {
             let request = backend.store.set_pinned(id, pinned);
             self.save(
-                async move { request.await.map_err(|e| (e.to_string(), None)) },
+                async move { request.await.map_err(|e| (e.to_string(), Vec::new())) },
                 cx,
             );
         }
@@ -429,7 +429,10 @@ impl ChatShell {
         let session = SessionId::new(id.to_string());
         // A delete the host refused is undone; one archived but not unpinned
         // stays done (an archived chat is not listed, pinned or not).
-        let restore = matches!(change, Change::Delete).then(|| id.clone());
+        let restore: Vec<_> = matches!(change, Change::Delete)
+            .then(|| id.clone())
+            .into_iter()
+            .collect();
         let (request, unpin) = match change {
             Change::Rename(title) => (backend.host.rename(&session, title), None),
             Change::Delete => (
@@ -441,7 +444,7 @@ impl ChatShell {
             async move {
                 request.await.map_err(|e| (e.message, restore))?;
                 if let Some(unpin) = unpin {
-                    unpin.await.map_err(|e| (e, None))?;
+                    unpin.await.map_err(|e| (e, Vec::new()))?;
                 }
                 Ok(())
             },
@@ -463,9 +466,9 @@ impl ChatShell {
     /// says why, and the list loads again, so the sidebar shows what the
     /// host and the store hold rather than the change that did not land; a
     /// chat whose delete failed comes back.
-    fn save(
+    pub(super) fn save(
         &mut self,
-        write: impl std::future::Future<Output = Result<(), (String, Option<SharedString>)>> + 'static,
+        write: impl std::future::Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
         cx: &mut Context<Self>,
     ) {
         self.saving += 1;
@@ -477,7 +480,7 @@ impl ChatShell {
                     Ok(()) => this.save_error = None,
                     Err((message, restore)) => {
                         this.save_error = Some(message.into());
-                        if let Some(id) = restore {
+                        for id in restore {
                             this.deleted.remove(&id);
                         }
                         this.reload(cx);

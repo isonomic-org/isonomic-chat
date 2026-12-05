@@ -23,6 +23,8 @@ pub mod sql {
     pub const PIN: &str = "insert into pins (session) values ($1) on conflict (session) do nothing";
     /// Unpins a session.
     pub const UNPIN: &str = "delete from pins where session = $1";
+    /// Unpins every session, when every chat is deleted.
+    pub const CLEAR: &str = "delete from pins";
 }
 
 /// A store's answer; the error is readable.
@@ -34,6 +36,8 @@ pub trait Store {
     fn pins(&self) -> StoreFuture<Vec<String>>;
     /// Pin or unpin a session.
     fn set_pinned(&self, session: &str, pinned: bool) -> StoreFuture<()>;
+    /// Unpin every session.
+    fn clear_pins(&self) -> StoreFuture<()>;
 }
 
 /// A store in memory, for tests and the dev window.
@@ -87,6 +91,14 @@ impl Store for MemoryStore {
         }
         futures::future::ready(Ok(())).boxed_local()
     }
+
+    fn clear_pins(&self) -> StoreFuture<()> {
+        if let Some(reason) = self.refusing.borrow().clone() {
+            return futures::future::ready(Err(reason)).boxed_local();
+        }
+        self.pins.borrow_mut().clear();
+        futures::future::ready(Ok(())).boxed_local()
+    }
 }
 
 /// The store on the SDK's `sql` interface, in Chat's own schema.
@@ -129,6 +141,21 @@ impl Store for SqlStore {
         async move {
             let statement = if pinned { sql::PIN } else { sql::UNPIN };
             sql.execute(statement, vec![isonomic_proto::SqlValue::Text(session)])
+                .await
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        }
+        .boxed_local()
+    }
+
+    fn clear_pins(&self) -> StoreFuture<()> {
+        let sql = self.sql.clone();
+        async move {
+            // The table may not exist yet when nothing was ever pinned.
+            sql.execute(sql::CREATE, Vec::new())
+                .await
+                .map_err(|e| e.to_string())?;
+            sql.execute(sql::CLEAR, Vec::new())
                 .await
                 .map(|_| ())
                 .map_err(|e| e.to_string())
