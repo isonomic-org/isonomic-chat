@@ -64,7 +64,11 @@ fn workers_view(
 ) -> (Entity<WorkersView>, Subscription) {
     let view = cx.new(|cx| WorkersView::new(source, copy::workers(), cx));
     let subscription = cx.subscribe_in(&view, window, |shell, _, event, window, cx| match event {
-        WorkersEvent::OpenTranscript(session) => shell.open_transcript(session.clone(), window, cx),
+        // The question waits on its card in the transcript, where the
+        // composer would be.
+        WorkersEvent::OpenTranscript(session) | WorkersEvent::Answer(session) => {
+            shell.open_transcript(session.clone(), window, cx)
+        }
         // The view shows the new worker itself, and follows it live.
         WorkersEvent::Started(_) => {}
     });

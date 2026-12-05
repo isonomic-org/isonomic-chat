@@ -118,7 +118,8 @@ fn a_worker_starts_from_its_workspace_with_a_trimmed_brief(cx: &mut TestAppConte
             brief,
             WorkerBrief {
                 workspace: "one".into(),
-                repository: "engine".into(),
+                repositories: vec!["engine".into()],
+                after: Vec::new(),
                 placement: Placement::Local,
                 brief: "Bump the harness pin \nThen run the suite.".into(),
             }
@@ -150,12 +151,12 @@ fn a_repository_must_be_chosen_and_only_offered_choices_count(cx: &mut TestAppCo
     vcx.update(|_, cx| assert_eq!(view.read(cx).start_missing(), Some(StartField::Repository)));
     act(vcx, &view, |view, _, cx| {
         // Another workspace's repository is not one to choose.
-        view.pick_repository("engine", cx);
+        view.set_repository("engine", true, cx);
         view.start_worker(cx);
     });
     vcx.update(|_, cx| assert_eq!(view.read(cx).start_missing(), Some(StartField::Repository)));
     act(vcx, &view, |view, _, cx| {
-        view.pick_repository("site", cx);
+        view.set_repository("site", true, cx);
         view.pick_placement(Placement::Remote, cx);
         view.start_worker(cx);
     });
@@ -163,6 +164,64 @@ fn a_repository_must_be_chosen_and_only_offered_choices_count(cx: &mut TestAppCo
     assert_eq!(workers.len(), 1);
     assert_eq!(workers[0].repository, "site");
     assert!(matches!(workers[0].cell, Cell::Remote(_)));
+}
+
+#[ui::test]
+fn a_worker_takes_several_repositories_and_workers_to_start_after(cx: &mut TestAppContext) {
+    let mut held = workspaces();
+    held[1].workers = vec![
+        Worker {
+            state: WorkerState::Running,
+            ..Worker::new("w2", "Write the guide", "site")
+        },
+        Worker {
+            state: WorkerState::Done,
+            ..Worker::new("w3", "Draft the outline", "site")
+        },
+    ];
+    let source = MemoryWorkers::new(held);
+    let (view, vcx, _) = mount(cx, Rc::new(source.clone()));
+    act(vcx, &view, |view, window, cx| {
+        view.new_worker("two", window, cx);
+        // Chosen in any order, sent in the workspace's.
+        view.set_repository("site", true, cx);
+        view.set_repository("sdk", true, cx);
+        view.set_after("w2", true, cx);
+        // A done worker is not one to wait for, nor one of another workspace.
+        view.set_after("w3", true, cx);
+        view.set_after("w1", true, cx);
+        view.fill_brief("Publish the guide", window, cx);
+    });
+    vcx.update(|_, cx| {
+        let brief = view.read(cx).worker_brief(cx).expect("a brief");
+        assert_eq!(brief.repositories, ["sdk", "site"]);
+        assert_eq!(brief.after, ["w2"]);
+    });
+    // Left out again, a repository or a worker is not sent.
+    act(vcx, &view, |view, _, cx| {
+        view.set_repository("sdk", false, cx);
+        view.set_after("w2", false, cx);
+    });
+    vcx.update(|_, cx| {
+        let brief = view.read(cx).worker_brief(cx).expect("a brief");
+        assert_eq!(brief.repositories, ["site"]);
+        assert!(brief.after.is_empty());
+    });
+    act(vcx, &view, |view, _, cx| {
+        view.set_repository("sdk", true, cx);
+        view.set_after("w2", true, cx);
+        view.start_worker(cx);
+    });
+    let workers = workers_of(vcx, &view, "two");
+    assert_eq!(workers.len(), 3);
+    assert_eq!(workers[0].repository, "sdk, site");
+    // With every repository left out, nothing starts.
+    act(vcx, &view, |view, window, cx| {
+        view.new_worker("two", window, cx);
+        view.fill_brief("Another", window, cx);
+        view.start_worker(cx);
+    });
+    vcx.update(|_, cx| assert_eq!(view.read(cx).start_missing(), Some(StartField::Repository)));
 }
 
 #[ui::test]
@@ -285,16 +344,17 @@ fn a_form_on_its_way_takes_no_edits_until_refused(cx: &mut TestAppContext) {
     let (view, vcx, _) = mount(cx, Rc::new(source.clone()));
     act(vcx, &view, |view, window, cx| {
         view.new_worker("two", window, cx);
-        view.pick_repository("sdk", cx);
+        view.set_repository("sdk", true, cx);
         view.fill_brief("Fix it", window, cx);
         view.start_worker(cx);
-        view.pick_repository("site", cx);
+        view.set_repository("site", true, cx);
         view.pick_placement(Placement::Remote, cx);
         view.fill_brief("Something else", window, cx);
     });
     let sent = WorkerBrief {
         workspace: "two".into(),
-        repository: "sdk".into(),
+        repositories: vec!["sdk".into()],
+        after: Vec::new(),
         placement: Placement::Local,
         brief: "Fix it".into(),
     };

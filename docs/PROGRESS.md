@@ -2,6 +2,13 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-05 · Projects: words, actions, several repositories
+
+| Task | Where | State |
+| --- | --- | --- |
+| Gap 5: status words per state, only the actions a source takes per tile, Answer for a worker that asks (design-diffs C1, C2, C8), on a placeholder board of Isonomic UI components until O23 | `feat/dashboard-states` | committed, not pushed |
+| Gap 17: the new-worker form takes several repositories and the workers to start after (`WorkerBrief::repositories`, `after`) | `feat/dashboard-states` | committed, not pushed; the real source follows O22 |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |

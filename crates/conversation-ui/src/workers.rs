@@ -2,26 +2,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The coordinator's view: each workspace with its repositories and the
-//! workers spawned in it, as Isonomic UI's dashboard of tiles: what each is
-//! doing, how far it got, whether it runs on this machine or a remote cell.
-//! Open asks the owner to show a worker's transcript; pause, resume and
-//! stop go to the [`WorkerSource`]. Each workspace can start a new worker
+//! workers spawned in it, as tiles: what each is doing, in the app's words
+//! for its status, how far it got, whether it runs on this machine or a
+//! remote cell. Each tile offers only what applies ([`tiles`]): Answer and
+//! Open ask the owner to show a worker's transcript; pause, resume and stop
+//! go to the [`WorkerSource`], when it takes them. Each workspace can start a new worker
 //! ([`start`]), and the view follows the source's changes as they happen
 //! ([`live`]).
 
+mod board;
 mod live;
 mod render;
 mod start;
+mod tiles;
 
 pub use render::worker_part_id;
 pub use start::StartField;
+pub use tiles::{WorkerAction, WorkerStatus};
 
 use conversation_host::WorkerSource;
-use conversation_host::workers::{Cell, Placement, Worker, WorkerControl, WorkerState, Workspace};
+use conversation_host::workers::{Cell, Placement, Worker, WorkerControl, Workspace};
 use conversation_model::schema::SessionId;
 use std::collections::HashMap;
 use std::rc::Rc;
-use ui::extra::multi_agent_dashboard::FleetState;
 use ui::prelude::*;
 use ui::{EventEmitter, SharedString, Task};
 
@@ -48,7 +51,10 @@ pub struct WorkersCopy {
     pub new_worker: SharedString,
     /// The form's title; `{name}` is the workspace's.
     pub new_worker_title: SharedString,
-    pub repository: SharedString,
+    pub repositories_hint: SharedString,
+    /// The workers a new one starts after.
+    pub after: SharedString,
+    pub after_hint: SharedString,
     pub placement: SharedString,
     pub place_local: SharedString,
     pub place_remote: SharedString,
@@ -62,6 +68,29 @@ pub struct WorkersCopy {
     pub live: SharedString,
     /// A worker waits on the person; `{question}` is what it asks.
     pub asks: SharedString,
+    /// Each [`WorkerStatus`], by name.
+    pub queued: SharedString,
+    pub running: SharedString,
+    pub waiting: SharedString,
+    pub paused: SharedString,
+    pub done: SharedString,
+    pub failed: SharedString,
+    /// The filter that shows every worker.
+    pub all: SharedString,
+    /// No worker of a workspace has the status filtered on.
+    pub none_in_status: SharedString,
+    /// Each [`WorkerAction`], by name.
+    pub answer: SharedString,
+    pub open: SharedString,
+    pub pause: SharedString,
+    pub resume: SharedString,
+    pub stop: SharedString,
+    /// A workspace's summary; `{n}` is how many are running.
+    pub running_now: SharedString,
+    /// `{amount}` is what its workers spent.
+    pub spent: SharedString,
+    /// A worker's steps; `{n}` is the count.
+    pub steps: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -79,7 +108,9 @@ impl Default for WorkersCopy {
             no_transcript: "This worker has no transcript yet.".into(),
             new_worker: "New worker".into(),
             new_worker_title: "New worker in {name}".into(),
-            repository: "Repository".into(),
+            repositories_hint: "Choose one or more.".into(),
+            after: "Starts after".into(),
+            after_hint: "Optional. It waits until each of these is done.".into(),
             placement: "Runs on".into(),
             place_local: "This machine".into(),
             place_remote: "A remote cell".into(),
@@ -91,6 +122,22 @@ impl Default for WorkersCopy {
             cancel: "Cancel".into(),
             live: "Live".into(),
             asks: "Asks: {question}".into(),
+            queued: "Queued".into(),
+            running: "Running".into(),
+            waiting: "Waiting".into(),
+            paused: "Paused".into(),
+            done: "Done".into(),
+            failed: "Failed".into(),
+            all: "All".into(),
+            none_in_status: "No workers with this status.".into(),
+            answer: "Answer".into(),
+            open: "Open".into(),
+            pause: "Pause".into(),
+            resume: "Resume".into(),
+            stop: "Stop".into(),
+            running_now: "{n} running now".into(),
+            spent: "{amount} spent".into(),
+            steps: "{n} steps".into(),
         }
     }
 }
@@ -100,6 +147,8 @@ impl Default for WorkersCopy {
 pub enum WorkersEvent {
     /// Show this worker's transcript.
     OpenTranscript(SessionId),
+    /// Show this worker's transcript to answer what it asks there.
+    Answer(SessionId),
     /// A worker was started, by id.
     Started(String),
 }
@@ -119,7 +168,7 @@ pub struct WorkersView {
     /// The newest read started when `error` was set. Only a read started
     /// after it, a later count, clears or replaces the error.
     error_since: u64,
-    filters: HashMap<String, Option<FleetState>>,
+    filters: HashMap<String, Option<WorkerStatus>>,
     clock: Clock,
     _load: Option<Task<()>>,
     /// Each pause, resume or stop runs in its own task, keyed by when it
@@ -316,7 +365,7 @@ impl WorkersView {
     }
 
     /// The filter on a workspace's workers; `None` shows them all.
-    pub fn filter(&self, workspace: &str) -> Option<FleetState> {
+    pub fn filter(&self, workspace: &str) -> Option<WorkerStatus> {
         self.filters.get(workspace).copied().flatten()
     }
 
@@ -329,7 +378,7 @@ impl WorkersView {
     pub fn set_filter(
         &mut self,
         workspace: &str,
-        state: Option<FleetState>,
+        state: Option<WorkerStatus>,
         cx: &mut Context<Self>,
     ) {
         self.filters.insert(workspace.to_string(), state);
@@ -355,17 +404,6 @@ impl WorkersView {
             Cell::Local => self.copy.local.clone(),
             Cell::Remote(name) => fill(&self.copy.remote, "name", name),
         }
-    }
-}
-
-/// The dashboard's state for a worker's.
-pub fn fleet_state(state: WorkerState) -> FleetState {
-    match state {
-        WorkerState::Queued => FleetState::Waiting,
-        WorkerState::Running => FleetState::Working,
-        WorkerState::Paused => FleetState::Paused,
-        WorkerState::Done => FleetState::Done,
-        WorkerState::Failed => FleetState::Failed,
     }
 }
 

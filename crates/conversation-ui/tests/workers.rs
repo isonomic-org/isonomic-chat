@@ -5,21 +5,24 @@
 //! workers as read, a worker's transcript asked for, one with none saying
 //! so, a stop, a pause and a resume going to the source, actions run side
 //! by side, a refusal outliving a read already on its way, filters kept
-//! per workspace, and how long ago a worker reported.
+//! per workspace, how long ago a worker reported, and what each tile says
+//! and offers (more in `tiles`).
 
 extern crate ui as gpui;
+
+#[path = "workers/tiles.rs"]
+mod tiles;
 
 use conversation_host::workers::{Cell, Repository, Worker, WorkerControl, WorkerState, Workspace};
 use conversation_host::{HostFuture, MemoryWorkers, WorkerSource};
 use conversation_model::schema::SessionId;
-use conversation_ui::{WorkersCopy, WorkersEvent, WorkersView, fleet_state};
+use conversation_ui::{WorkerStatus, WorkersCopy, WorkersEvent, WorkersView};
 use futures::channel::oneshot;
 use std::cell::RefCell;
 use std::rc::Rc;
-use ui::extra::multi_agent_dashboard::FleetState;
 use ui::{Entity, TestAppContext, VisualTestContext};
 
-fn workspace() -> Workspace {
+pub(crate) fn workspace() -> Workspace {
     Workspace {
         id: "ws".into(),
         name: "Release".into(),
@@ -41,7 +44,7 @@ fn workspace() -> Workspace {
     }
 }
 
-fn mount<'a>(
+pub(crate) fn mount<'a>(
     cx: &'a mut TestAppContext,
     source: &MemoryWorkers,
 ) -> (
@@ -168,15 +171,6 @@ fn only_a_paused_or_failed_worker_resumes() {
     }
 }
 
-#[test]
-fn every_state_maps_to_a_dashboard_state() {
-    assert_eq!(fleet_state(WorkerState::Queued), FleetState::Waiting);
-    assert_eq!(fleet_state(WorkerState::Running), FleetState::Working);
-    assert_eq!(fleet_state(WorkerState::Paused), FleetState::Paused);
-    assert_eq!(fleet_state(WorkerState::Done), FleetState::Done);
-    assert_eq!(fleet_state(WorkerState::Failed), FleetState::Failed);
-}
-
 /// A memory source whose pause, resume and stop answer only when
 /// released, counting the answers that reach the view; while `hold_reads`
 /// is set, reads wait in `reads` too.
@@ -265,18 +259,18 @@ fn a_filter_is_kept_per_workspace(cx: &mut TestAppContext) {
         vcx.update(|_, cx| view.update(cx, |view, cx| view.set_filter(ws, state, cx)))
     };
     vcx.update(|_, cx| assert_eq!(view.read(cx).filter("ws"), None));
-    set(vcx, "ws", Some(FleetState::Working));
+    set(vcx, "ws", Some(WorkerStatus::Running));
     vcx.update(|_, cx| {
         let view = view.read(cx);
-        assert_eq!(view.filter("ws"), Some(FleetState::Working));
+        assert_eq!(view.filter("ws"), Some(WorkerStatus::Running));
         assert_eq!(view.filter("other"), None);
     });
-    set(vcx, "other", Some(FleetState::Paused));
+    set(vcx, "other", Some(WorkerStatus::Paused));
     set(vcx, "ws", None);
     vcx.update(|_, cx| {
         let view = view.read(cx);
         assert_eq!(view.filter("ws"), None);
-        assert_eq!(view.filter("other"), Some(FleetState::Paused));
+        assert_eq!(view.filter("other"), Some(WorkerStatus::Paused));
     });
 }
 

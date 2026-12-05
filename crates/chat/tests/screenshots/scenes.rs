@@ -320,7 +320,9 @@ pub(crate) fn new_worker(scene: &mut Scene) {
         let workers = shell.workers().expect("demo mode").clone();
         workers.update(cx, |view, cx| {
             view.new_worker("engine", window, cx);
-            view.pick_repository("sdk", cx);
+            view.set_repository("engine", true, cx);
+            view.set_repository("sdk", true, cx);
+            view.set_after("w3", true, cx);
             view.pick_placement(conversation_host::workers::Placement::Remote, cx);
             view.fill_brief(
                 "Document the coordinator calls\nList each call, its fields and its refusals.",

@@ -2,6 +2,16 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-05 · Dashboard words and actions; several repositories
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `WorkerSource::controls`, `WorkerControl::fits`, `WorkerControl::ALL` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show only what their source can do, by the same rule |
+| `WorkerStatus`, `WorkerAction`, `WorkersView::actions`, `act`, `answer`, `WorkersEvent::Answer`, the status and action words in `WorkersCopy` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work says its statuses in its own words and offers Answer for a question; nothing in it names a product |
+| The board of tiles standing in for the dashboard | `crates/conversation-ui` `workers/board.rs` | Kit (placeholder) | Only Isonomic UI components; replaced by `MultiAgentDashboard` once it takes caller words and actions (O23) |
+| `WorkerBrief::repositories`, `WorkerBrief::after`; the form's checkboxes (`set_repository`, `set_after`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers/start.rs` | Kit | The coordinator's task takes several repositories and the tasks it starts after; ordering them stays the coordinator's |
+| Answer opening the transcript | `crates/chat` `shell/screens.rs` | Chat | Chat's navigation only |
+
 ## 2026-12-04 · New worker and live status
 
 | Piece | Where | Verdict | Why |
@@ -10,7 +20,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | The memory source's transcript host clearing an answered question (`MemoryWorkers::answered_in`), `ScriptedHost::play_through` | `crates/conversation-host` `workers/answers.rs`, `scripted/ask.rs` | Kit | Demo and test sources only; a real coordinator clears the question itself and reports it |
 | `Placement`, `WorkerBrief`, `WorkerChange`, `WorkerChanges`; `WorkerSource::placements`, `start`, `changes` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab start and follow the same work; shaped on the engine coordinator's task, no product terms |
 | The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
-| Which remote cell a worker gets; dependencies between tasks | the coordinator | Host | Placement policy is the coordinator's; the kit asks only local or remote |
+| Which remote cell a worker gets; when a worker's dependencies let it start | the coordinator | Host | Placement and scheduling are the coordinator's; the kit asks only local or remote, and names the workers to start after |
 | The project words and the `Started` event | `crates/chat` `copy.rs`, `shell/screens.rs` | Chat | Chat's words only |
 
 ## 2026-12-04 · Follow-ups
