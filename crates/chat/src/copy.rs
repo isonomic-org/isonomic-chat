@@ -189,6 +189,45 @@ pub const PROJECTS: &str = "Projects";
 pub const SETTINGS: &str = "Settings";
 /// The settings page for where models are served from.
 pub const INFERENCE: &str = "Inference";
+/// The settings page for how Chat behaves.
+pub const GENERAL: &str = "General";
+/// General › the model new chats run on.
+pub const DEFAULT_MODEL: &str = "Default model";
+pub const DEFAULT_MODEL_HINT: &str = "New chats run on this model.";
+/// General › how a reply's reasoning shows.
+pub const REASONING: &str = "Reasoning";
+pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the reply is written.";
+/// General › how replies are written.
+pub const STYLE: &str = "Style";
+pub const STYLE_HINT: &str = "How replies are written.";
+/// General › the location opt-in.
+pub const LOCATION: &str = "Share my location";
+pub const LOCATION_HINT: &str =
+    "Let new chats use your approximate location. A chat keeps the choice it started with.";
+/// General, when the settings could not be read or kept.
+pub const SETTINGS_LOAD_FAILED: &str =
+    "Your settings couldn\u{2019}t load. Chat is using the defaults.";
+pub const SETTINGS_SAVE_FAILED: &str = "A setting couldn\u{2019}t be saved.";
+
+/// A reasoning display's name in its menu.
+pub fn reasoning(display: conversation_ui::ReasoningDisplay) -> &'static str {
+    use conversation_ui::ReasoningDisplay as D;
+    match display {
+        D::Collapsed => "Collapsed",
+        D::Expanded => "Expanded",
+        D::Hidden => "Hidden",
+    }
+}
+
+/// A style's name in its menu.
+pub fn style(style: crate::settings::Style) -> &'static str {
+    use crate::settings::Style as S;
+    match style {
+        S::Normal => "Normal",
+        S::Concise => "Concise",
+        S::Detailed => "Detailed",
+    }
+}
 /// The header title above a worker's transcript.
 pub const TRANSCRIPT: &str = "Worker transcript";
 /// The button back from a transcript to the projects.

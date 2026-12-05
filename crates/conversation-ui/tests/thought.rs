@@ -3,11 +3,12 @@
 
 //! The reasoning row once a reply is written: it says how long the model
 //! thought and opens to the reasoning. A reply without reasoning has none.
+//! The app chooses whether the row starts open, closed or is left out.
 
 extern crate ui as gpui;
 
 use conversation_host::{ConversationHost, ScriptedHost, ScriptedReply};
-use conversation_ui::{ConversationCopy, ConversationView};
+use conversation_ui::{ConversationCopy, ConversationView, ReasoningDisplay};
 use std::rc::Rc;
 use ui::test::TestWindowExt as _;
 use ui::{
@@ -42,6 +43,11 @@ fn open(cx: &mut TestAppContext) -> (WindowHandle<Root>, Entity<ConversationView
 }
 
 fn row_shown(cx: &mut TestAppContext, window: WindowHandle<Root>) -> bool {
+    row_open(cx, window).is_some()
+}
+
+/// Whether the row is open, if it is drawn.
+fn row_open(cx: &mut TestAppContext, window: WindowHandle<Root>) -> Option<bool> {
     cx.run_until_parked();
     cx.update_window(window.into(), |_, window, cx| {
         window.render_frame(cx);
@@ -51,7 +57,7 @@ fn row_shown(cx: &mut TestAppContext, window: WindowHandle<Root>) -> bool {
         let row = ElementId::NamedInteger("thought-row".into(), 0);
         window
             .try_find(ElementId::NamedChild(row.into(), "head".into()))
-            .is_some()
+            .map(|head| head.expanded() == Some(true))
     })
     .expect("the window is open")
 }
@@ -102,6 +108,48 @@ fn a_reply_without_reasoning_has_no_row(cx: &mut TestAppContext) {
     assert_eq!(turn.reply(), "Four.");
     assert_eq!(turn.thought_ms, None);
     assert!(!row_shown(cx, window));
+}
+
+/// Send a prompt whose reply reasons, with the view's reasoning shown as
+/// `display`, and let the reply finish.
+fn reply_with_reasoning(cx: &mut TestAppContext, display: ReasoningDisplay) -> WindowHandle<Root> {
+    let (window, view, host) = open(cx);
+    cx.update(|cx| view.update(cx, |view, cx| view.set_reasoning(display, cx)));
+    host.script(ScriptedReply::text("Four.").with_reasoning("Two and two make four."));
+    cx.update(|cx| view.update(cx, |view, cx| view.send("Two and two?".into(), cx)));
+    cx.run_until_parked();
+    host.finish();
+    cx.run_until_parked();
+    window
+}
+
+#[ui::test]
+fn the_row_starts_closed_by_default(cx: &mut TestAppContext) {
+    let window = reply_with_reasoning(cx, ReasoningDisplay::default());
+    assert_eq!(row_open(cx, window), Some(false));
+}
+
+#[ui::test]
+fn expanded_the_row_starts_open(cx: &mut TestAppContext) {
+    let window = reply_with_reasoning(cx, ReasoningDisplay::Expanded);
+    assert_eq!(row_open(cx, window), Some(true));
+}
+
+#[ui::test]
+fn hidden_a_written_reply_has_no_row(cx: &mut TestAppContext) {
+    let window = reply_with_reasoning(cx, ReasoningDisplay::Hidden);
+    assert_eq!(row_open(cx, window), None);
+}
+
+#[test]
+fn reasoning_displays_round_trip_by_id() {
+    for display in ReasoningDisplay::ALL {
+        assert_eq!(ReasoningDisplay::from_id(display.id()), display);
+    }
+    assert_eq!(
+        ReasoningDisplay::from_id("sideways"),
+        ReasoningDisplay::Collapsed
+    );
 }
 
 #[test]

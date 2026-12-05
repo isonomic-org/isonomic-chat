@@ -2,6 +2,14 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-05 · Settings › General and the turn context (gaps 6 and 8)
+
+| Task | Where | State |
+| --- | --- | --- |
+| Settings › General: default model, reasoning display, style, location opt-in, kept in Chat's store | `feat/general-settings` | committed, not pushed |
+| The turn context: the location opt-in sent at `sessions.create`; style, date and language left as TODOs | `feat/general-settings` | committed, not pushed |
+| Style in replies; changing a chat's opt-in after it starts (O25) | SDK, engine | to file |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |

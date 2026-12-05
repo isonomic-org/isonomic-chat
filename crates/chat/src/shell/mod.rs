@@ -6,12 +6,15 @@
 //! The search palette opens over both.
 
 mod confirm;
+mod general;
 mod header;
 mod layout;
 mod screens;
 mod search;
 mod sessions;
 mod sidebar;
+
+pub use general::SettingsPage;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::{InputEvent, InputState};
@@ -39,7 +42,7 @@ pub enum Route {
     Home,
     /// An existing chat, by id.
     Session(SharedString),
-    /// Settings, on its Inference page.
+    /// Settings, on the page asked for.
     Settings,
     /// The projects and the workers they spawned.
     Projects,
@@ -149,6 +152,7 @@ impl ChatShell {
             _subscriptions: vec![subscription],
         };
         if let Some(backend) = backend {
+            shell.load_settings(&backend, cx);
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
         }

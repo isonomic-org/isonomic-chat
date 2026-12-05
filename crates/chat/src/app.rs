@@ -89,11 +89,15 @@ impl isonomic_app::App for Chat {
             crate::init(app);
             app.set_global(KeysBound);
         }
+        // The general settings the shell keeps, read by the host for each
+        // turn: the location opt-in, the style, the date and language.
+        let settings = crate::settings::Shared::default();
         let backend = crate::Backend {
             host: Rc::new(
                 SdkHost::new(cx.client().agents())
                     .with_models(cx.client().models())
-                    .with_user_actions(user_actions(cx.clone())),
+                    .with_user_actions(user_actions(cx.clone()))
+                    .with_turn_context(crate::settings::turn_context(settings.clone())),
             ),
             store: Rc::new(crate::store::SqlStore::new(cx.client().sql())),
             install_model: Some({
@@ -105,7 +109,11 @@ impl isonomic_app::App for Chat {
                 })
             }),
         };
-        let shell = app.new(|shell| ChatShell::new(Some(backend), window, shell));
+        let shell = app.new(|shell| {
+            let mut shell = ChatShell::new(Some(backend), window, shell);
+            shell.share_settings(settings);
+            shell
+        });
         // The window's header sits in Chat's sidebar; its rail goes.
         shell.update(app, |shell, shell_cx| {
             shell.host_shell_header(cx.clone(), shell_cx)

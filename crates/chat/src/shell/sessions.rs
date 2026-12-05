@@ -368,6 +368,7 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        self.dress(thread, cx);
         let local = Rc::new(std::cell::RefCell::new(id));
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();

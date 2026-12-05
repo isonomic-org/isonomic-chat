@@ -2,6 +2,14 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-05 · Settings › General and the turn context (gaps 6 and 8)
+
+- **Settings › General (Chat):** a page before Inference, of Isonomic UI's setting rows: Default model (Recommended, or a listed model; the next chat runs on it), Reasoning (Collapsed, Expanded, Hidden), Style (Normal, Concise, Detailed) and Share my location (off until turned on). `ChatShell::set_general_settings` applies and keeps them; `open_settings_page` opens a page (Settings opens on General). They live in Chat's store, a `settings` table in its own schema (`Store::settings`, `save_settings`); a store that cannot be read keeps the defaults and the page says so, as it does for a refused write. A late read never undoes a change made meanwhile.
+- **Reasoning (kit):** `ReasoningDisplay` and `ConversationView::set_reasoning`. Expanded opens the thought row from the start (the thinking indicator's `default_expanded`); Hidden leaves it out once the words come, and while thinking the row says only "Thinking". Chat applies it to every open chat and transcript.
+- **The turn context (kit, gap 8):** `SdkHost::with_turn_context` reads a `TurnContext` (date, language, style, location opt-in) for each create and send. Chat's comes from its settings, the local date and the system locale (`settings::turn_context`). `sessions.create` now sends `location_opt_in` as set; before, always false.
+- **Deviations:** the SDK has no field for the style, nor for a turn's own date and language (the engine adds its own date and language from the person's locale), and no call changes a chat's opt-in once created: each is a `TODO(isonomic-sdk, requests O25)` in `conversation-sdk/src/lib.rs`, and O25 asks for them. So the style is stored and shown but changes no reply yet, and the opt-in applies to new chats (its words say so). The page has no Figma frame (design-diffs C4).
+- Tests: `conversation-ui/tests/thought.rs` (closed by default, open, hidden), `conversation-sdk/tests/context.rs` (the engine's context shares a location only with the opt-in), `chat/tests/settings.rs` (store, start, change, refusals, the context read per turn, locales). Screenshot: new `settings-general`; the Inference scenes open their page by name.
+
 ## 2026-12-04 · A worker's questions, answered from Chat
 
 - **The kit:** `Worker::question` is what a worker waits on the person for. Its tile shows Waiting (when running or queued) with "Asks you: …" in its line (`WorkersCopy::asks`). `ConversationView::set_answers_questions` lets a read-only view still show the question card and send the person's answer, and nothing else: no message, stop, decision or new version (`may_answer`).

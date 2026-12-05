@@ -21,6 +21,7 @@ mod asks;
 mod edit;
 mod notice;
 mod read_only;
+mod reasoning;
 mod render;
 mod replies;
 mod requests;
@@ -103,6 +104,7 @@ pub struct ConversationView {
     read_only: bool,
     /// Read-only, whether the model's questions are still the person's.
     answers_questions: bool,
+    reasoning: crate::ReasoningDisplay,
     _composer_events: ui::Subscription,
 }
 
@@ -178,6 +180,7 @@ impl ConversationView {
             notice: None,
             read_only: false,
             answers_questions: false,
+            reasoning: Default::default(),
             _composer_events: composer_events,
         };
         view.load_models(cx);

@@ -1,8 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The screens beside the chats: Settings, whose Inference page mounts the
-//! kit's inference settings, and Projects, which mounts the kit's workers
+//! The screens beside the chats: Settings, whose General page is Chat's own
+//! ([`general`](super::general)) and whose Inference page mounts the kit's
+//! inference settings, and Projects, which mounts the kit's workers
 //! view; from it, a worker's transcript opens, read-only, in the kit's
 //! conversation view, where the person answers what the worker asks.
 //! Chat supplies the words and the sources; the kit does the rest.
@@ -17,11 +18,12 @@ use conversation_ui::{ConversationView, InferenceSettings, WorkersEvent, Workers
 use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
-use ui::component::setting::{SettingGroup, SettingItem, SettingPage, Settings};
+use ui::component::setting::{SelectIndex, SettingGroup, SettingItem, SettingPage, Settings};
 use ui::component::{Sizable as _, v_flex};
 use ui::prelude::*;
 use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
 
+use super::general::{General, SettingsPage};
 use super::{ChatShell, Route};
 use crate::{copy, demo};
 
@@ -31,7 +33,10 @@ pub(super) struct Screens {
     workers: Option<(Entity<WorkersView>, Subscription)>,
     /// Whether the workers are the demo's, whose sessions no backend has.
     demo_workers: bool,
-    transcript: Option<(SharedString, Entity<ConversationView>)>,
+    pub(super) transcript: Option<(SharedString, Entity<ConversationView>)>,
+    pub(super) general: General,
+    /// The page Settings opens on.
+    pub(super) page: SettingsPage,
 }
 
 impl Screens {
@@ -43,6 +48,8 @@ impl Screens {
                 workers: None,
                 demo_workers: false,
                 transcript: None,
+                general: General::default(),
+                page: SettingsPage::default(),
             };
         }
         let inference: Rc<dyn InferenceSource> = Rc::new(demo::inference());
@@ -53,6 +60,8 @@ impl Screens {
             workers: Some(workers_view(workers, window, cx)),
             demo_workers: true,
             transcript: None,
+            general: General::default(),
+            page: SettingsPage::default(),
         }
     }
 }
@@ -116,7 +125,8 @@ impl ChatShell {
         self.screens.transcript.as_ref().map(|(_, view)| view)
     }
 
-    /// Open Settings, on its Inference page.
+    /// Open Settings, on the page last asked for: General unless
+    /// [`Self::open_settings_page`] said otherwise.
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
         self.route = Route::Settings;
@@ -156,6 +166,7 @@ impl ChatShell {
             return;
         };
         let id = SharedString::from(session.as_str().to_string());
+        let reasoning = self.general_settings().reasoning;
         let view = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::conversation(), window, cx);
             view.set_model_menu(false, cx);
@@ -164,6 +175,7 @@ impl ChatShell {
             // What it asks the person is still theirs to answer.
             view.set_read_only(true, cx);
             view.set_answers_questions(true, cx);
+            view.set_reasoning(reasoning, cx);
             view
         });
         self.rename = None;
@@ -174,7 +186,7 @@ impl ChatShell {
 
     pub(super) fn render_screen(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match &self.route {
-            Route::Settings => Some(self.render_settings()),
+            Route::Settings => Some(self.render_settings(cx)),
             Route::Projects => Some(page(match &self.screens.workers {
                 Some((view, _)) => view.clone().into_any_element(),
                 None => not_offered(copy::PROJECTS_NOT_OFFERED),
@@ -184,23 +196,30 @@ impl ChatShell {
         }
     }
 
-    fn render_settings(&self) -> AnyElement {
+    fn render_settings(&self, cx: &mut Context<Self>) -> AnyElement {
         let inference = self.screens.inference.clone();
         let item = SettingItem::render(move |_, _, _| match &inference {
             Some(view) => view.clone().into_any_element(),
             None => not_offered(copy::INFERENCE_NOT_OFFERED),
         });
+        // One id per page asked for, so asking for another opens on it.
+        let page = self.screens.page;
+        let settings = Settings::new(("chat-settings", page.index()))
+            .default_selected_index(SelectIndex {
+                page_ix: page.index(),
+                group_ix: None,
+            })
+            .page(self.general_page(cx))
+            .page(
+                SettingPage::new(copy::INFERENCE)
+                    .resettable(false)
+                    .default_open(true)
+                    .group(SettingGroup::new().item(item)),
+            );
         div()
             .id("settings")
             .size_full()
-            .child(
-                Settings::new("chat-settings").page(
-                    SettingPage::new(copy::INFERENCE)
-                        .resettable(false)
-                        .default_open(true)
-                        .group(SettingGroup::new().item(item)),
-                ),
-            )
+            .child(settings)
             .into_any_element()
     }
 

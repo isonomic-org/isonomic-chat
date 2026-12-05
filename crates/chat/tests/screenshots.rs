@@ -364,7 +364,18 @@ mod screenshots {
             width: WIDE,
             live: false,
             before: nothing,
-            setup: |scene| scene.shell(|shell, _, cx| shell.open_settings(cx)),
+            setup: |scene| {
+                scene.shell(|shell, _, cx| {
+                    shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx)
+                })
+            },
+        },
+        State {
+            name: "settings-general",
+            width: WIDE,
+            live: true,
+            before: models,
+            setup: general_settings,
         },
         State {
             name: "settings-inference-test",

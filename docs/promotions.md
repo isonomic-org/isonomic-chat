@@ -2,6 +2,17 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-05 · General settings and the turn context
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `ReasoningDisplay`, `ConversationView::set_reasoning` | `crates/conversation-ui` `reasoning.rs`, `view/reasoning.rs` | Kit | Every surface that shows a conversation (Agents, an in-app assistant, the Activity tab) lets the person choose how reasoning shows; built on Isonomic UI's thinking indicator (`default_expanded`) |
+| `TurnContext`, `TurnContextSource`, `SdkHost::with_turn_context` | `crates/conversation-sdk` `lib.rs` | Kit | Any app that sends turns adds the person's date, language, style and location opt-in the same way; no product terms |
+| `GeneralSettings`, `Style`, the locale to language tag, `turn_context` | `crates/chat` `settings.rs` | Chat | Chat's own settings from the spec; another app picks its own |
+| The General page | `crates/chat` `shell/general.rs` | Chat | Built from Isonomic UI's setting page, dropdowns and switch only |
+| Storing the settings | `crates/chat` `store.rs` (a `settings` table in Chat's schema) | Chat | Only Chat means them; the window's settings store is in memory until the engine keeps settings |
+| The style in a reply, changing a session's location opt-in | the SDK and the engine | Host | Requests O25 |
+
 ## 2026-12-04 · New worker and live status
 
 | Piece | Where | Verdict | Why |

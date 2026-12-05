@@ -248,7 +248,7 @@ const ITINERARY: &str = "Here is a one-day itinerary for Lisbon:\n\n\
 pub(crate) fn inference_form(scene: &mut Scene) {
     use conversation_host::inference::{API_KEY, BASE_URL, EndpointKind};
     scene.shell(|shell, window, cx| {
-        shell.open_settings(cx);
+        shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx);
         let inference = shell.inference().expect("demo mode").clone();
         inference.update(cx, |view, cx| {
             view.add(EndpointKind::Compatible, window, cx);
@@ -272,7 +272,7 @@ pub(crate) fn inference_form(scene: &mut Scene) {
 pub(crate) fn inference_platform(scene: &mut Scene) {
     use conversation_host::inference::EndpointKind;
     scene.shell(|shell, window, cx| {
-        shell.open_settings(cx);
+        shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx);
         let inference = shell.inference().expect("demo mode").clone();
         inference.update(cx, |view, cx| {
             view.add(EndpointKind::Platform("keys".into()), window, cx);
@@ -334,6 +334,26 @@ pub(crate) fn new_worker(scene: &mut Scene) {
 
 /// Settings on a backend that offers no inference settings yet.
 pub(crate) fn settings_not_offered(scene: &mut Scene) {
-    scene.shell(|shell, _, cx| shell.open_settings(cx));
+    scene
+        .shell(|shell, _, cx| shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx));
+    scene.settle();
+}
+
+/// Settings, General, on a backend with models: a default model picked,
+/// reasoning open, concise replies and the location shared.
+pub(crate) fn general_settings(scene: &mut Scene) {
+    use isonomic_chat::settings::{GeneralSettings, Style};
+    scene.shell(|shell, _, cx| {
+        shell.set_general_settings(
+            GeneralSettings {
+                default_model: Some("medium".into()),
+                reasoning: conversation_ui::ReasoningDisplay::Expanded,
+                style: Style::Concise,
+                share_location: true,
+            },
+            cx,
+        );
+        shell.open_settings_page(isonomic_chat::SettingsPage::General, cx);
+    });
     scene.settle();
 }
