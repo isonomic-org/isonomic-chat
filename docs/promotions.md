@@ -2,6 +2,13 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-05 · The assistant panel
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
+| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. It lives beside the panel so the host trait stays as it is; it may move to `conversation-host` with the SDK adapter |
+
 ## 2026-12-04 · New worker and live status
 
 | Piece | Where | Verdict | Why |

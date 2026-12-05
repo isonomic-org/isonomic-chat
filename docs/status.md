@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-05 · The assistant panel, with a fake client tool (gap 10)
+
+- **The kit:** `AssistantPanel` (`conversation-ui/src/assistant.rs`) is a conversation an app keeps beside its own work: a header (title, new conversation, close; Isonomic UI's ghost icon buttons) over the kit's `ConversationView`, unchanged. The app hands it its client tools (`ClientTool`: a `ToolBinding` for the row, the `ToolSpec` and `run`) and a `ClientChannel` (the SDK's `tools.register_client` and `tools.result`). The panel registers the tools when a session starts or opens, hands each client call of the open turn to its tool once, and sends the answer back; it reads the folded thread and nothing else, so the conversation model, the host trait and the view did not change.
+- **Deny-safe:** a call that declares effects, or whose tool does, runs only once an approval for that very call was allowed; a pending or refused one never runs it. A call to a tool the app does not have is answered `tool.unknown`, never guessed at. The person still decides on the view's own approval card; the panel decides nothing.
+- **Not yet:** no SDK adapter implements `ClientChannel`; the SDK client already has `register_client_tools` and `tool_result`, so it is a thin mapping. `ClientChannel` may move into `conversation-host` once that adapter exists (a kit change, so not in this gate). No app mounts the panel yet.
+- Tests: `conversation-ui/tests/assistant.rs` (nine, against a fake host whose model calls the fake `add_note` tool and waits: registration, one run per call, an answer that goes back, approval allowed and denied, effects without an approval, an unknown tool, a failing tool, reopening a session with a call waiting, new conversation and close). Screenshots: `cargo test -p conversation-ui --features test-support --test assistant_shots` draws `assistant-empty`, `assistant-answered` and `assistant-approval`, light and dark.
+
 ## 2026-12-04 · A worker's questions, answered from Chat
 
 - **The kit:** `Worker::question` is what a worker waits on the person for. Its tile shows Waiting (when running or queued) with "Asks you: …" in its line (`WorkersCopy::asks`). `ConversationView::set_answers_questions` lets a read-only view still show the question card and send the person's answer, and nothing else: no message, stop, decision or new version (`may_answer`).
