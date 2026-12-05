@@ -7,7 +7,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | Piece | Where | Verdict | Why |
 | --- | --- | --- | --- |
 | `Workspace::thread`, `WorkersEvent::OpenThread`, `WorkersView::open_thread`, `WorkersCopy::thread` | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers.rs`, `workers/render.rs` | Kit | Any app that hands out work (Agents, the Activity tab) talks to whoever hands it out; the thread is a plain session on the source's host, drawn by the conversation view |
-| `ScriptedHost::standing_reply`, play-through on send | `crates/conversation-host` `scripted/ask.rs`, `scripted.rs` | Kit | Demo and test hosts only |
+| `ScriptedHost::standing_reply`, `ScriptedHost::play_sends_through` | `crates/conversation-host` `scripted/ask.rs`, `scripted/host.rs` | Kit | Demo and test hosts only |
 | The thread's route, header title and composer words | `crates/chat` `shell/screens.rs`, `copy.rs` | Chat | Chat's screens and words |
 
 ## 2026-12-04 · New worker and live status

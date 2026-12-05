@@ -135,9 +135,10 @@ impl Inner {
 }
 
 impl super::ScriptedHost {
-    /// Play a reply to its end as soon as it is sent, or as soon as the
-    /// person answers its question, with no one to pump it: for a demo's
-    /// recorded sessions.
+    /// Play a reply to its end as soon as the person answers its question,
+    /// with no one to pump it: for a demo's recorded sessions. Only the
+    /// answered session plays on; every other open reply waits for its
+    /// own pump.
     pub fn play_through(&self, on: bool) {
         self.inner.borrow_mut().play_through = on;
     }
@@ -148,10 +149,36 @@ impl super::ScriptedHost {
         self.inner.borrow_mut().standing = Some(reply);
     }
 
-    pub(super) fn played_through(&self) {
-        let on = self.inner.borrow().play_through;
-        if on {
-            self.finish();
+    /// Play a reply to its end as soon as it is sent, with no one to pump
+    /// it: for a demo the person writes in. Only the sent session plays
+    /// on, and only once the host took the prompt.
+    pub fn play_sends_through(&self, on: bool) {
+        self.inner.borrow_mut().play_sends = on;
+    }
+
+    /// The person answered in `session`: with play-through on, its reply
+    /// is written to its end, or until it waits for the person again.
+    pub(super) fn played_through(&self, session: &SessionId) {
+        if self.inner.borrow().play_through {
+            self.play_on(session);
+        }
+    }
+
+    /// The person wrote in `session` and the host took it: with sends
+    /// played through, its reply is written to its end, or until it waits
+    /// for the person.
+    pub(super) fn sent_through(&self, session: &SessionId) {
+        if self.inner.borrow().play_sends {
+            self.play_on(session);
+        }
+    }
+
+    fn play_on(&self, session: &SessionId) {
+        loop {
+            let mut inner = self.inner.borrow_mut();
+            if !inner.write_word(session) || inner.waits(session) {
+                break;
+            }
         }
     }
 

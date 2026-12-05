@@ -202,6 +202,7 @@ pub fn worker_transcripts() -> DemoSessions {
     // Once answered, the asking worker finishes its reply at once, and so
     // does the coordinator once written to.
     host.play_through(true);
+    host.play_sends_through(true);
     host.standing_reply(ScriptedReply::text(COORDINATOR_NOTED));
     DemoSessions {
         host,

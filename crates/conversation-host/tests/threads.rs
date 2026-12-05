@@ -43,7 +43,7 @@ fn a_standing_reply_answers_once_the_script_runs_out() {
 
     host.script(ScriptedReply::text("First."));
     host.standing_reply(ScriptedReply::text("Noted."));
-    host.play_through(true);
+    host.play_sends_through(true);
     for prompt in ["One", "Two", "Three"] {
         block_on(host.send(&session, vec![Block::text(prompt)])).expect("sent");
         // Played through: nothing is left open to pump.
@@ -53,10 +53,12 @@ fn a_standing_reply_answers_once_the_script_runs_out() {
 }
 
 #[test]
-fn without_play_through_a_sent_reply_waits_to_be_pumped() {
+fn without_play_sends_through_a_sent_reply_waits_to_be_pumped() {
     let host = ScriptedHost::new();
     let session = block_on(host.create(NewSession::default())).expect("a session");
     host.standing_reply(ScriptedReply::text("Noted."));
+    // Answers playing through leave a sent reply to its pump.
+    host.play_through(true);
     block_on(host.send(&session, vec![Block::text("One")])).expect("sent");
     assert!(host.is_busy());
     host.finish();

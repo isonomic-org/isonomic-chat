@@ -23,6 +23,8 @@ pub(crate) struct Held {
     pub(crate) gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
     pub(crate) refuse: Rc<Flag<bool>>,
     pub(crate) hold_reads: Rc<Flag<bool>>,
+    /// While set, held reads fail once released.
+    pub(crate) fail_reads: Rc<Flag<bool>>,
     /// What held reads answer, in turn: the source as it was.
     pub(crate) answers: Rc<RefCell<VecDeque<Vec<Workspace>>>>,
     /// How many reads were asked for.
@@ -40,6 +42,7 @@ impl Held {
             gates: Rc::default(),
             refuse: Rc::default(),
             hold_reads: Rc::default(),
+            fail_reads: Rc::default(),
             answers: Rc::default(),
             reads: Rc::default(),
             silent: Rc::default(),
@@ -82,8 +85,12 @@ impl WorkerSource for Held {
         }
         let gate = self.gate();
         let answers = self.answers.clone();
+        let fail = self.fail_reads.get();
         Box::pin(async move {
             let _ = gate.await;
+            if fail {
+                return Err(HostError::new("unavailable", "The coordinator is away."));
+            }
             Ok(answers.borrow_mut().pop_front().unwrap_or_default())
         })
     }

@@ -15,6 +15,11 @@ use conversation_model::schema::{
 use conversation_model::{Availability, ModelCatalog, Reply};
 use std::rc::Rc;
 
+/// Forwards every [`ConversationHost`] method to the host it wraps, even
+/// those the trait gives a body: a default here would answer for the
+/// wrapped host without asking it (`decide_remembering` would forget the
+/// person's choice). A method added to the trait is forwarded here too;
+/// `tests/transcripts.rs` calls each and checks the wrapped host saw it.
 pub(super) struct Answers {
     host: Rc<dyn ConversationHost>,
     workers: MemoryWorkers,
