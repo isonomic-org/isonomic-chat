@@ -11,6 +11,13 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Fallback order per picker entry and registered models (W2) | after the SDK carries routes (O22) | waiting |
 | Gallery images of the workers view from recorded fixtures (W8) | kit gallery | next |
 
+## 2026-12-05 · Architecture review
+
+| Task | Where | State |
+| --- | --- | --- |
+| Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | `docs/architecture-review.md`, `docs/architecture-review` | committed |
+| The 2026-12-04 branches below | #73, #74, #76, #77 | merged |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |
