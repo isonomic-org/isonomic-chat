@@ -2,6 +2,16 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-06 · The stress suite
+
+- **What:** `crates/conversation-sdk/tests/stress`, a test target that is not part of `cargo test --workspace` (`test = false`); run it with `cargo test -p conversation-sdk --release --test stress -- --test-threads=1`. `STRESS_SCALE` multiplies every size. It drives the session host, the client and the engine's interfaces through `SdkHost` and `Thread` against the SDK's in-memory engine. No UI changed.
+- **Holds (23 scenarios, 14 s):** 10,518 events in one thread; 300 sessions at once; 8 clients on 8 threads; racing sends, stops and continues; 200 stops mid-stream; 100 reconnects; a restart with a turn open; payloads to 900 KB; 60 approvals, and 50 answers racing for one; a model that keeps failing; memory flat over create and purge.
+- **Breaks (14, each an ignored test that asserts what should happen):** `docs/stress-report.md`, S1 to S6 (isonomic-sdk #78 to #83) and H1 to H8 (isonomic-harness #74 to #81). The high ones: a message or a reply over 1 MiB takes the connection with it (S1, S2); one stalled model request fails the session for good (H1).
+- **Not reached:** isonomic-inference. Nothing here runs a model server; the report says what that would take.
+- **Chat's own, not changed here:** the catalog asks `models.info` once per model; a turn whose events can never arrive shows as running. Both are in the report.
+- **Deviation:** the restart scenarios build the session host themselves over a store that outlives it (`restarts.rs`), since the in-memory engine cannot restart its host; `conversation-sdk` gained `isonomic-testkit` as a dev-dependency for the engine's fault switches (`Cargo.lock` gained that one edge).
+- Tests: the suite itself; nothing else changed.
+
 ## 2026-12-06 · The two-pane shell
 
 - **Frame:** a 44 bar, a 52 rail and two rounded panels. The first joins the sidebar (236) and the conversation; the second pane sits beside it, as wide as the conversation. `shell/panes.rs` draws the frame, `bar.rs` the bar, `rail.rs` the rail.

@@ -2,6 +2,16 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-06 · The stress suite and its report
+
+| Task | Where | State |
+| --- | --- | --- |
+| A stress suite for what Chat stands on, through the kit's host: long threads, sessions and turns at once, stops, reconnects and restarts, large payloads, tools and approvals, errors and timeouts, memory. Opt-in, outside `cargo test --workspace` | `test/stress-platform` (`crates/conversation-sdk/tests/stress`) | committed |
+| The report: 14 breakages with severity, repro, owner and fix; what holds | `docs/stress-report.md` | committed |
+| The breakages, filed | isonomic-sdk #78 to #83, isonomic-harness #74 to #81 | open |
+| The model service under load (needs an engine and a model on a machine) | `docs/stress-report.md`, isonomic-inference | not reached |
+| When a breakage is fixed and the pin moves: drop that test's `#[ignore]` | `crates/conversation-sdk/tests/stress` | waiting |
+
 ## 2026-12-06 · The two-pane shell
 
 | Task | Where | State |
