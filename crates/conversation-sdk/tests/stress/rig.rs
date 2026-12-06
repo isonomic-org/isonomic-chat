@@ -1,0 +1,280 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What every scenario stands on: the in-memory engine, an app with the
+//! agents and models capabilities, the kit's host over it, and waits that
+//! fail instead of hanging.
+
+use conversation_host::{ConversationHost, NewSession, UpdateStream};
+use conversation_model::schema::{
+    ApprovalId, Block, Concurrency, Effect, SessionId, ToolKind, Value,
+};
+use conversation_model::{Thread, TurnState};
+use conversation_sdk::SdkHost;
+use futures::{FutureExt as _, StreamExt as _};
+use isonomic_app::testing::TestHost;
+use isonomic_client::Agents;
+use isonomic_proto::agents::{ClientToolResult, ToolSpec};
+use isonomic_proto::manifest::AgentsAccess;
+use isonomic_testkit::FakeAgents;
+use std::future::Future;
+use std::rc::Rc;
+use std::time::Duration;
+
+/// The app the scenarios run as.
+pub const APP: &str = "com.example.stress";
+
+/// The smallest app with the agents and models capabilities.
+pub struct Probe;
+
+impl isonomic_app::App for Probe {
+    fn manifest() -> isonomic_app::Manifest {
+        isonomic_app::Manifest {
+            id: APP.into(),
+            name: "Stress".into(),
+            version: "0.1.0".into(),
+            icon: "sparkle".into(),
+            capabilities: isonomic_app::Capabilities {
+                agents: Some(AgentsAccess::default()),
+                models: Some(isonomic_app::ModelAccess {
+                    any: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            schemas: vec![],
+        }
+    }
+
+    fn build(_: isonomic_app::AppContext, _: &mut ui::Window, app: &mut ui::App) -> ui::AnyView {
+        use ui::AppContext as _;
+        app.new(|_| ui::Empty).into()
+    }
+}
+
+/// The engine, the app's context and the kit's host over it.
+pub struct Rig {
+    pub host: TestHost,
+    pub app: isonomic_app::AppContext,
+    pub sdk: SdkHost,
+}
+
+/// The kit's host over `agents`, with the engine standing in for the
+/// window's user-action token.
+pub fn sdk_over(agents: Agents, engine: FakeAgents) -> SdkHost {
+    let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
+        let token = engine.user_action(Some(APP), &session, &approval);
+        futures::future::ready(Ok(token)).boxed_local()
+    });
+    SdkHost::new(agents).with_user_actions(mint)
+}
+
+impl Rig {
+    pub fn new() -> Self {
+        let host = TestHost::new();
+        let (app, _) = host.context::<Probe>();
+        let sdk = sdk_over(app.client().agents(), host.engine().agents())
+            .with_models(app.client().models());
+        Self { host, app, sdk }
+    }
+
+    /// Run a scenario on the engine's runtime.
+    pub fn run<T>(&self, scenario: impl Future<Output = T>) -> T {
+        self.host.runtime().block_on(scenario)
+    }
+
+    /// The engine's session host, to script it.
+    pub fn agents(&self) -> FakeAgents {
+        self.host.engine().agents()
+    }
+
+    /// The app's own agents calls, for what the kit's host does not carry.
+    pub fn calls(&self) -> Agents {
+        self.app.client().agents()
+    }
+
+    /// A new session on the built-in preset.
+    pub async fn session(&self) -> SessionId {
+        let new = NewSession {
+            preset: "chat".into(),
+            ..NewSession::default()
+        };
+        within(30, self.sdk.create(new)).await.expect("create")
+    }
+
+    /// A new session and its thread, followed from the start.
+    pub async fn open(&self) -> (SessionId, Thread, UpdateStream) {
+        let session = self.session().await;
+        let (thread, updates) = self.follow(&session, 0).await;
+        (session, thread, updates)
+    }
+
+    /// A thread for `session` and its updates after `from`.
+    pub async fn follow(&self, session: &SessionId, from: u64) -> (Thread, UpdateStream) {
+        let updates = within(30, self.sdk.subscribe(session, from))
+            .await
+            .expect("subscribe");
+        (Thread::for_session(session.clone()), updates)
+    }
+
+    /// Send `prompt` and fold until its turn, the `index`th, is over.
+    pub async fn turn(
+        &self,
+        session: &SessionId,
+        thread: &mut Thread,
+        updates: &mut UpdateStream,
+        prompt: &str,
+    ) {
+        let index = thread.turns().len();
+        within(30, self.sdk.send(session, text(prompt)))
+            .await
+            .expect("send");
+        until(30, thread, updates, |t| over(t, index)).await;
+    }
+
+    /// Offer `session` one client tool that acts outward, so each call to
+    /// it asks the person first.
+    pub async fn offer(&self, session: &SessionId, tool: &str) {
+        let spec = ToolSpec {
+            name: tool.into(),
+            description: "Runs an operation through a connection.".into(),
+            input_schema: Value::object([("type", Value::from("object"))]),
+            kind: ToolKind::Client,
+            effects: vec![Effect::ActsOutward],
+            concurrency: Concurrency::Serial,
+            scope: None,
+        };
+        within(30, self.calls().register_client_tools(session, vec![spec]))
+            .await
+            .expect("register");
+    }
+
+    /// Answer the client tool call `call` as the app, with `content`.
+    pub async fn result(&self, session: &SessionId, call: &str, content: &str) {
+        let result = ClientToolResult {
+            session: session.clone(),
+            call: call.into(),
+            content: vec![Block::text(content)],
+            error: None,
+        };
+        within(30, self.calls().tool_result(result))
+            .await
+            .expect("tool result");
+    }
+
+    /// Forget the requests the scripted model recorded: each holds the
+    /// history it was sent, which is the rig's memory, not the platform's.
+    pub fn forget_requests(&self) {
+        self.agents().with(|memory| {
+            memory
+                .model
+                .requests
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clear()
+        });
+    }
+
+    /// Every durable event the engine stored for `session`, folded.
+    pub fn replay(&self, session: &SessionId) -> Thread {
+        Thread::from_events(self.agents().log(session).iter())
+    }
+
+    /// Whether the engine stored `session`'s events as 1, 2, 3 and so on.
+    pub fn log_is_contiguous(&self, session: &SessionId) -> bool {
+        let log = self.agents().log(session);
+        log.iter().enumerate().all(|(i, e)| e.seq == i as u64 + 1)
+    }
+}
+
+/// `n` times `STRESS_SCALE` (1 by default), at least 1.
+pub fn scaled(n: usize) -> usize {
+    let scale = std::env::var("STRESS_SCALE")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(1.0);
+    ((n as f64 * scale) as usize).max(1)
+}
+
+/// `work`, or a failure after `secs` seconds: nothing here may hang.
+pub async fn within<T>(secs: u64, work: impl Future<Output = T>) -> T {
+    match tokio::time::timeout(Duration::from_secs(secs), work).await {
+        Ok(done) => done,
+        Err(_) => panic!("no answer within {secs} s"),
+    }
+}
+
+/// `work`, or `None` after `secs` seconds.
+pub async fn maybe<T>(secs: u64, work: impl Future<Output = T>) -> Option<T> {
+    tokio::time::timeout(Duration::from_secs(secs), work)
+        .await
+        .ok()
+}
+
+/// Fold updates until `done` holds; fails after `secs` seconds or when the
+/// stream ends first.
+pub async fn until(
+    secs: u64,
+    thread: &mut Thread,
+    updates: &mut UpdateStream,
+    done: impl Fn(&Thread) -> bool,
+) {
+    within(secs, async {
+        while !done(thread) {
+            let update = updates.next().await.expect("the stream ended early");
+            thread.apply(&update);
+        }
+    })
+    .await
+}
+
+/// Fold what arrives until the stream is quiet for `ms` milliseconds;
+/// `false` when the stream ended.
+pub async fn settle(ms: u64, thread: &mut Thread, updates: &mut UpdateStream) -> bool {
+    loop {
+        match tokio::time::timeout(Duration::from_millis(ms), updates.next()).await {
+            Ok(Some(update)) => thread.apply(&update),
+            Ok(None) => return false,
+            Err(_) => return true,
+        }
+    }
+}
+
+/// Whether the thread's `index`th turn exists and is over.
+pub fn over(thread: &Thread, index: usize) -> bool {
+    thread
+        .turns()
+        .get(index)
+        .is_some_and(|t| !t.state.is_open())
+}
+
+/// The state of the thread's last turn.
+pub fn last_state(thread: &Thread) -> Option<TurnState> {
+    thread.turns().last().map(|t| t.state.clone())
+}
+
+/// Whether two folds of one session show the same turns.
+pub fn same_turns(a: &Thread, b: &Thread) -> bool {
+    a.turns().len() == b.turns().len()
+        && a.turns().iter().zip(b.turns()).all(|(a, b)| {
+            a.prompt == b.prompt
+                && a.reply() == b.reply()
+                && a.state == b.state
+                && a.tools.len() == b.tools.len()
+        })
+}
+
+pub fn text(text: &str) -> Vec<Block> {
+    vec![Block::text(text)]
+}
+
+/// This process's resident memory, in KiB (0 where it cannot be read).
+pub fn resident_kib() -> u64 {
+    let read = std::process::Command::new("ps")
+        .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+        .output();
+    read.ok()
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|text| text.trim().parse().ok())
+        .unwrap_or(0)
+}

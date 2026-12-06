@@ -1089,6 +1089,7 @@ dependencies = [
  "isonomic-app",
  "isonomic-client",
  "isonomic-proto",
+ "isonomic-testkit",
  "serde_json",
  "tokio",
  "ui",
