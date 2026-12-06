@@ -1,20 +1,18 @@
 name: build
 
-# Downloadable builds of Chat for macOS, Linux and Windows.
+# Builds of Chat for macOS, Linux and Windows, as workflow artifacts only.
 #
 # Every push to main, and every manual run, builds the standalone Chat window
-# (`examples/dev`) in release mode on the three systems and uploads each as a
-# workflow artifact. A run on main also refreshes the rolling `nightly`
-# prerelease, so the newest build always has the same download links:
+# (`examples/dev`) in release mode on the three systems and uploads each as an
+# artifact of the run (30 days). Nothing is published as a release: the
+# program holds code from private repositories, so it stays behind the
+# repository's own access.
 #
-#   releases/download/nightly/isonomic-chat-macos-universal.tar.gz
-#   releases/download/nightly/isonomic-chat-linux-x86_64.tar.gz
-#   releases/download/nightly/isonomic-chat-windows-x86_64.zip
-#
-# Cost: the macOS leg builds two architectures, because the hosted runner is
-# Apple silicon and the Mac the performance targets are measured on is Intel.
-# A newer push to main cancels the build of the one before it, and the build
-# cache is kept, so a merge pays for one warm build per system.
+# Cost: macOS minutes are the dear ones. The macOS leg builds Intel only (the
+# Mac the performance targets are measured on), a newer push to main cancels
+# the build of the one before it, and the build cache is kept, so a merge pays
+# for at most one warm build per system. A cancelled run is still billed for
+# the minutes it ran.
 
 on:
   push:
@@ -42,15 +40,16 @@ jobs:
         include:
           - name: linux-x86_64
             os: ubuntu-latest
-            targets: x86_64-unknown-linux-gnu
+            target: x86_64-unknown-linux-gnu
             archive: isonomic-chat-linux-x86_64.tar.gz
-          - name: macos-universal
+          # The hosted runner is Apple silicon; the build is for Intel.
+          - name: macos-x86_64
             os: macos-latest
-            targets: aarch64-apple-darwin x86_64-apple-darwin
-            archive: isonomic-chat-macos-universal.tar.gz
+            target: x86_64-apple-darwin
+            archive: isonomic-chat-macos-x86_64.tar.gz
           - name: windows-x86_64
             os: windows-latest
-            targets: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-msvc
             archive: isonomic-chat-windows-x86_64.zip
     defaults:
       run:
@@ -58,7 +57,7 @@ jobs:
         working-directory: ${{ github.event.repository.name }}
     env:
       NAME: ${{ matrix.name }}
-      TARGETS: ${{ matrix.targets }}
+      TARGET: ${{ matrix.target }}
       ARCHIVE: ${{ matrix.archive }}
     steps:
       # The same layout as the checks: this repository, the SDK and Isonomic UI
@@ -82,9 +81,18 @@ jobs:
             echo "::error::Secrets not set:$missing. The sibling repositories cannot be fetched."
             exit 1
           fi
-          echo "sdk=$(tr -d '[:space:]' < SDK_REF)" >> "$GITHUB_OUTPUT"
-          echo "ui=$(tr -d '[:space:]' < UI_REF)" >> "$GITHUB_OUTPUT"
-          echo "toolchain=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+          sdk="$(tr -d '[:space:]' < SDK_REF)"
+          toolchain="$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
+          if [ -z "$sdk" ]; then
+            echo "::error::SDK_REF is missing or empty, so the isonomic-sdk commit is unknown."
+            exit 1
+          fi
+          if [ -z "$toolchain" ]; then
+            echo "::error::rust-toolchain.toml names no channel."
+            exit 1
+          fi
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
@@ -93,10 +101,31 @@ jobs:
           path: isonomic-sdk
           ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
 
+      # As in the checks: this repository's UI_REF while it has one, else the
+      # SDK checkout's. An unknown or empty pin fails the build; Isonomic UI
+      # is never built from its default branch.
+      - name: Read the Isonomic UI pin
+        id: ui
+        run: |
+          if [ -f UI_REF ]; then
+            file=UI_REF
+          elif [ -f ../isonomic-sdk/UI_REF ]; then
+            file=../isonomic-sdk/UI_REF
+          else
+            echo "::error::No UI_REF here or in the isonomic-sdk checkout, so the isonomic-ui commit is unknown."
+            exit 1
+          fi
+          ref="$(tr -d '[:space:]' < "$file")"
+          if [ -z "$ref" ]; then
+            echo "::error::$file is empty, so the isonomic-ui commit is unknown."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
         with:
           repository: isonomic-org/isonomic-ui
-          ref: ${{ steps.pins.outputs.ui }}
+          ref: ${{ steps.ui.outputs.ref }}
           path: isonomic-ui
           ssh-key: ${{ secrets.UI_DEPLOY_KEY }}
 
@@ -119,17 +148,13 @@ jobs:
             libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
             libfontconfig-dev libfreetype-dev libssl-dev
 
-      # The toolchain rust-toolchain.toml pins, with every target this leg builds.
+      # The toolchain rust-toolchain.toml pins, with the target this leg builds.
       - name: Rust toolchain
         env:
           TOOLCHAIN: ${{ steps.pins.outputs.toolchain }}
         run: |
-          if [ -z "$TOOLCHAIN" ]; then
-            echo "::error::rust-toolchain.toml names no channel."
-            exit 1
-          fi
           rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update
-          rustup target add --toolchain "$TOOLCHAIN" $TARGETS
+          rustup target add --toolchain "$TOOLCHAIN" "$TARGET"
           cargo --version
 
       - uses: Swatinem/rust-cache@v2
@@ -140,32 +165,19 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build
-        run: |
-          for target in $TARGETS; do
-            cargo build --release --locked --package dev --target "$target"
-          done
+        run: cargo build --release --locked --package dev --target "$TARGET"
 
       # One folder per system: the program, named for the app, and the licence.
-      # macOS gets one program that runs on both Apple silicon and Intel.
       - name: Package
         run: |
           stage="$RUNNER_TEMP/isonomic-chat-$NAME"
           mkdir -p "$stage" dist
           cp LICENSE "$stage/"
-          case "$RUNNER_OS" in
-            macOS)
-              built=""
-              for target in $TARGETS; do built="$built target/$target/release/dev"; done
-              lipo -create -output "$stage/isonomic-chat" $built
-              lipo -archs "$stage/isonomic-chat"
-              ;;
-            Windows)
-              cp "target/$TARGETS/release/dev.exe" "$stage/isonomic-chat.exe"
-              ;;
-            *)
-              cp "target/$TARGETS/release/dev" "$stage/isonomic-chat"
-              ;;
-          esac
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "target/$TARGET/release/dev.exe" "$stage/isonomic-chat.exe"
+          else
+            cp "target/$TARGET/release/dev" "$stage/isonomic-chat"
+          fi
           out="$PWD/dist/$ARCHIVE"
           cd "$RUNNER_TEMP"
           case "$ARCHIVE" in
@@ -175,60 +187,15 @@ jobs:
           ls -l "$out"
 
       - uses: actions/upload-artifact@v4
+        id: upload
         with:
           name: isonomic-chat-${{ matrix.name }}
           path: ${{ github.event.repository.name }}/dist/${{ matrix.archive }}
           if-no-files-found: error
           retention-days: 30
 
-  # The rolling prerelease: one release, tagged `nightly`, whose files and tag
-  # move to the newest build of main. It runs only when all three builds
-  # passed, so the release never mixes builds of different commits.
-  nightly:
-    name: nightly prerelease
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: Publish
-        working-directory: dist
+      - name: Link the artifact
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
-          sha256sum isonomic-chat-* > SHA256SUMS
-          cat SHA256SUMS
-          {
-            echo "The newest build of main, commit $GITHUB_SHA ($RUN_URL)."
-            echo "This release is replaced on every merge. It is a development build:"
-            echo "the standalone Chat window on its scripted replies, unsigned."
-            echo
-            echo "- macOS (Apple silicon and Intel): isonomic-chat-macos-universal.tar.gz"
-            echo "- Linux (x86_64): isonomic-chat-linux-x86_64.tar.gz"
-            echo "- Windows (x86_64): isonomic-chat-windows-x86_64.zip"
-          } > "$RUNNER_TEMP/notes.md"
-          if gh release view nightly > /dev/null 2>&1; then
-            gh release upload nightly isonomic-chat-* SHA256SUMS --clobber
-            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
-              -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release edit nightly --prerelease --title "Nightly" --notes-file "$RUNNER_TEMP/notes.md"
-          else
-            gh release create nightly isonomic-chat-* SHA256SUMS --prerelease \
-              --target "$GITHUB_SHA" --title "Nightly" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
-          echo "### Downloads" >> "$GITHUB_STEP_SUMMARY"
-          for file in isonomic-chat-*; do
-            echo "- $GITHUB_SERVER_URL/$GH_REPO/releases/download/nightly/$file" >> "$GITHUB_STEP_SUMMARY"
-          done
+          echo "- $NAME: $ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"

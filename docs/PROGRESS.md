@@ -15,7 +15,7 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
 | To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
 | For Omar: the two-pane shell frames against the sidebar components (design-diffs W1 to W3) | the design file | to decide |
-| Builds of every merge for macOS, Linux and Windows, as artifacts and the rolling `nightly` prerelease (`.github/workflows/build.yml`) | `ci/build-artifacts` | committed; the first run on main to confirm macOS and Windows |
+| Builds of every merge for macOS (Intel), Linux and Windows, as artifacts of the run only (`.github/workflows/build.yml`) | `ci/build-artifacts` | committed; the first run on main to confirm macOS and Windows |
 | Next here, needing nobody: the architecture review's F2, F4, F9 | `docs/architecture-review.md` | next |
 
 ## 2026-12-05 · The coordinator's thread
