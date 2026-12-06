@@ -1,18 +1,25 @@
 name: build
 
-# Builds of Chat for macOS, Linux and Windows, as workflow artifacts only.
+# Builds of Chat for macOS, Linux and Windows, kept in a private bucket only.
 #
-# Every push to main, and every manual run, builds the standalone Chat window
-# (`examples/dev`) in release mode on the three systems and uploads each as an
-# artifact of the run (30 days). Nothing is published as a release: the
-# program holds code from private repositories, so it stays behind the
-# repository's own access.
+# Every push to main, and every manual run of main, builds the standalone Chat
+# window (`examples/dev`) in release mode on the three systems, and each leg
+# uploads its package to <bucket>/isonomic-chat/<commit>/. The program holds
+# code from private repositories and this repository is public, so nothing is
+# kept as an artifact of the run or published as a release, and there is no
+# other way out: a leg that cannot upload fails.
+#
+# Access: the run signs in with its OpenID Connect token; no key is stored.
+# Three repository variables say where: BUILDS_ROLE_ARN (the role to take; it
+# must trust this repository's token for main, and allow s3:PutObject on
+# isonomic-chat/* in the bucket), BUILDS_BUCKET and BUILDS_REGION.
 #
 # Cost: macOS minutes are the dear ones. The macOS leg builds Intel only (the
 # Mac the performance targets are measured on), a newer push to main cancels
-# the build of the one before it, and the build cache is kept, so a merge pays
-# for at most one warm build per system. A cancelled run is still billed for
-# the minutes it ran.
+# the push build before it, and the build cache is kept, so a merge pays for
+# at most one warm build per system. A manual run has its own group: it
+# neither cancels a push build nor is cancelled by one. A cancelled run is
+# still billed for the minutes it ran.
 
 on:
   push:
@@ -20,11 +27,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
+  id-token: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -32,6 +40,9 @@ env:
 jobs:
   build:
     name: release build (${{ matrix.name }})
+    # The role trusts main only, so a manual run of another branch could build
+    # but never upload: it is skipped instead.
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -60,6 +71,23 @@ jobs:
       TARGET: ${{ matrix.target }}
       ARCHIVE: ${{ matrix.archive }}
     steps:
+      # Before anything is built: without these the package has nowhere to go.
+      - name: Check where the builds go
+        working-directory: .
+        env:
+          ROLE: ${{ vars.BUILDS_ROLE_ARN }}
+          BUCKET: ${{ vars.BUILDS_BUCKET }}
+          REGION: ${{ vars.BUILDS_REGION }}
+        run: |
+          missing=""
+          [ -n "$ROLE" ] || missing="$missing BUILDS_ROLE_ARN"
+          [ -n "$BUCKET" ] || missing="$missing BUILDS_BUCKET"
+          [ -n "$REGION" ] || missing="$missing BUILDS_REGION"
+          if [ -n "$missing" ]; then
+            echo "::error::Repository variables not set:$missing. The build cannot be uploaded, so it is not built."
+            exit 1
+          fi
+
       # The same layout as the checks: this repository, the SDK and Isonomic UI
       # side by side, each sibling at its pinned commit.
       - uses: actions/checkout@v4
@@ -160,9 +188,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ github.event.repository.name }}
-          # Only main saves, so a manual run on a branch cannot push main's
-          # cache out of the repository's allowance.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build
         run: cargo build --release --locked --package dev --target "$TARGET"
@@ -186,16 +211,18 @@ jobs:
           esac
           ls -l "$out"
 
-      - uses: actions/upload-artifact@v4
-        id: upload
+      # Signed in only now, so the short-lived credentials outlast the upload.
+      - uses: aws-actions/configure-aws-credentials@v4
         with:
-          name: isonomic-chat-${{ matrix.name }}
-          path: ${{ github.event.repository.name }}/dist/${{ matrix.archive }}
-          if-no-files-found: error
-          retention-days: 30
+          role-to-assume: ${{ vars.BUILDS_ROLE_ARN }}
+          aws-region: ${{ vars.BUILDS_REGION }}
+          mask-aws-account-id: true
 
-      - name: Link the artifact
+      - name: Upload to the private bucket
         env:
-          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          BUCKET: ${{ vars.BUILDS_BUCKET }}
+          SHA: ${{ github.sha }}
         run: |
-          echo "- $NAME: $ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+          key="isonomic-chat/$SHA/$ARCHIVE"
+          aws s3 cp "dist/$ARCHIVE" "s3://$BUCKET/$key" --only-show-errors
+          echo "- $NAME: \`$key\`" >> "$GITHUB_STEP_SUMMARY"

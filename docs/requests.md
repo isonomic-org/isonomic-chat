@@ -4,6 +4,20 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O29 · SDK: the rail's slots for the window
+
+**To:** isonomic-sdk. **Status:** to file. Chat now draws a rail under its bar and places `shell_header` at its top, always in the `Sidebar::Collapsed` form; `shell_inset` is taken as the room above it, less the bar's 44. Asked: (1) say in the `Shell` docs that an app with a rail may keep the header collapsed for good; (2) a second slot for the rail's foot (updates, the account), so the window can fill it as it fills the top; (3) the inset as a size (width and height of the window's controls), so the bar can clear them at the left instead of starting at a fixed 88.
+
+### O28 · Isonomic UI: the shell's frame, its tabs and the sidebar's labels
+
+**To:** isonomic-ui, as issues labelled `request`. **Status:** to file. Chat lays the two-pane shell out with plain containers and Isonomic UI's `Sidebar`, `Button`, `TabBar` and `Empty` (`crates/chat/src/shell/panes.rs`, `bar.rs`, `rail.rs`). Asked:
+
+- A shell frame: a bar, a rail and rounded panels with the gaps between them, taking the app's content per slot, so apps stop laying it out by hand. Until then: plain containers on theme tokens.
+- `TabBar`: a variant whose tab is a bordered tile with no track behind it, and a shortcut chip slot on `Tab`. Until then: the segmented variant, no chip.
+- `SidebarGroup`: the label's text size settable (13 / 19). Until then: the component's 12 / 16.
+- `PromptComposer`: a tray under the card for context controls. Until then: no tray.
+- A second pane's content (a page view, a drawer with tabs): nothing yet; Chat shows a labelled placeholder (`Empty`).
+
 ### O27 · SDK: move UI_REF to isonomic-ui 07898bc
 
 **To:** isonomic-sdk. **Status:** not filed yet (this job could not file in other repositories); for the orchestrator. The SDK's `UI_REF` is still `cf92803`; Isonomic UI's main is 68 commits on (`07898bc`). Chat now carries its own `UI_REF` at `07898bc`, which the shared workflow reads before the SDK's; the SDK at `7206373` builds against it unchanged, and `Cargo.lock` needs no change. Asked: move the SDK's `UI_REF` to `07898bc` or later. Chat then moves `SDK_REF` and deletes its own `UI_REF`, so the window and Chat link one copy of Isonomic UI again (O4).

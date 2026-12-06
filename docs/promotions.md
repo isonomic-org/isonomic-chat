@@ -2,6 +2,12 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-06 · The two-pane shell
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| The frame (bar, rail, panels), the second pane's open state and fit | `crates/chat` `shell/panes.rs`, `bar.rs`, `rail.rs`, `layout.rs` | Only Chat | It arranges Chat's own routes and sidebar; a frame other apps could share is asked of Isonomic UI (O28), not built in the kit |
+
 ## 2026-12-06 · The version 1 batch
 
 | Piece | Where | Verdict | Why |
@@ -132,7 +138,7 @@ Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, d
 | --- | --- | --- | --- |
 | Chat screens, models or bindings | none | nothing to move | The desktop has no Chat code yet: its crates are `ui`, `engine-link` and `shell` (rail, Home tab, menu bar icon, lifecycle). Chat appears only as a milestone in `docs/architecture/plan/spec.md` |
 | Agent loop, tools or session storage | none | nothing to drop | None exist in the desktop; the engine's host owns them |
-| The rail and its items (`AppRailItem` in Figma) | `crates/shell` | stays in the desktop | The rail is the window's, not Chat's |
+| The rail and its items (`AppRailItem`) | `crates/shell` | stays in the desktop | The rail is the window's, not Chat's |
 | One `ui` crate re-exporting the component library | `crates/ui` | pattern reused | This repo's `crates/ui` follows it, pointed at Isonomic UI |
 
 ## Decisions

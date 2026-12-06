@@ -40,6 +40,6 @@ cargo test -p isonomic-chat --features test-support --test screenshots
 
 On Linux, GPUI needs `libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libvulkan-dev libx11-xcb-dev libfontconfig-dev libssl-dev`.
 
-## Downloads
+## Builds
 
-Every merge to main builds the standalone Chat window for macOS (Intel), Linux (x86_64) and Windows (x86_64): `.github/workflows/build.yml`. Each build is an artifact of its run, kept 30 days: `isonomic-chat-macos-x86_64`, `isonomic-chat-linux-x86_64` and `isonomic-chat-windows-x86_64`, listed with their links on the run's summary page under Actions › build. Downloading one needs access to this repository's Actions; nothing is published as a release. They are unsigned development builds on the scripted host.
+Every merge to main builds the standalone Chat window for macOS (Intel), Linux (x86_64) and Windows (x86_64): `.github/workflows/build.yml`. The builds are private: each is uploaded to a private storage bucket, under `isonomic-chat/<commit>/`, as `isonomic-chat-macos-x86_64.tar.gz`, `isonomic-chat-linux-x86_64.tar.gz` and `isonomic-chat-windows-x86_64.zip`. Nothing is kept as an artifact of the run or published as a release, so there is no download from this repository; build from source as above. They are unsigned development builds on the scripted host.

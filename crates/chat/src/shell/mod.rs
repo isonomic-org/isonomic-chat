@@ -1,14 +1,16 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Chat's shell (design 0.2 app shell): the app sidebar, which collapses to
-//! a rail, and the main panel with its header and the home or thread view.
-//! The search palette opens over both.
+//! Chat's shell: a bar above a rail and two panels. The first panel joins
+//! the sidebar and the conversation (home, a thread or a screen); the
+//! second pane opens beside it. The frame is drawn in `panes`.
 
+mod bar;
 mod confirm;
 mod general;
-mod header;
 mod layout;
+mod panes;
+mod rail;
 mod screens;
 mod search;
 mod sessions;
@@ -19,7 +21,7 @@ pub use general::SettingsPage;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::{InputEvent, InputState};
-use ui::component::{ActiveTheme as _, h_flex, v_flex};
+use ui::component::{ActiveTheme as _, v_flex};
 use ui::prelude::*;
 use ui::{
     AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription, Window, div,
@@ -31,10 +33,7 @@ use std::collections::{HashMap, HashSet};
 use crate::composer::{Composer, ComposerEvent};
 use crate::copy::{self, DayPart};
 use crate::demo::{self, SessionSummary};
-use crate::{
-    Backend, KEY_CONTEXT, NewChat, NextChat, PreviousChat, SearchChats, ToggleSidebar, home,
-    metrics,
-};
+use crate::{Backend, NewChat, NextChat, PreviousChat, SearchChats, ToggleSidebar, home, metrics};
 
 /// Where the panel is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,7 +66,9 @@ pub struct ChatShell {
     sessions: Vec<SessionSummary>,
     next_id: usize,
     sidebar_collapsed: bool,
-    /// The window, when it hosts Chat with its shell header in the sidebar.
+    /// Whether the second pane is open.
+    second_pane: bool,
+    /// The window, when it hosts Chat with its shell header on the rail.
     window_shell: Option<isonomic_app::AppContext>,
     search: Option<search::Search>,
     /// The chat whose delete the confirm dialog is asking about.
@@ -133,6 +134,7 @@ impl ChatShell {
             sessions,
             next_id: 1,
             sidebar_collapsed: false,
+            second_pane: false,
             window_shell: None,
             search: None,
             confirming: None,
@@ -181,7 +183,7 @@ impl ChatShell {
         &self.sessions
     }
 
-    /// Whether the sidebar is expanded (otherwise it is the rail).
+    /// Whether the sidebar is open beside the conversation.
     pub fn sidebar_open(&self) -> bool {
         !self.sidebar_collapsed
     }
@@ -203,14 +205,15 @@ impl ChatShell {
         self.composer.read(cx).text(cx)
     }
 
-    /// Expands the sidebar, or collapses it to the rail.
-    /// Place the window's shell header at the top of the sidebar, in place
-    /// of Chat's own wordmark, and tell the window when it folds or opens.
+    /// Place the window's shell header at the top of the rail, in place of
+    /// Chat's own icon.
     pub fn host_shell_header(&mut self, app: isonomic_app::AppContext, cx: &mut Context<Self>) {
+        app.set_sidebar(isonomic_app::Sidebar::Collapsed);
         self.window_shell = Some(app);
         cx.notify();
     }
 
+    /// Opens or closes the sidebar.
     pub fn set_sidebar_open(&mut self, open: bool, cx: &mut Context<Self>) {
         self.sidebar_collapsed = !open;
         cx.notify();
@@ -500,39 +503,6 @@ impl ChatShell {
 impl Focusable for ChatShell {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
-    }
-}
-
-impl Render for ChatShell {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.fit_to(window);
-        let body = self.render_body(window, cx);
-        let theme = cx.theme();
-        h_flex()
-            .id("chat")
-            .key_context(KEY_CONTEXT)
-            .track_focus(&self.focus_handle)
-            .on_action(cx.listener(Self::on_new_chat))
-            .on_action(cx.listener(Self::toggle_sidebar))
-            .on_action(cx.listener(Self::on_search))
-            .on_action(cx.listener(Self::on_previous_chat))
-            .on_action(cx.listener(Self::on_next_chat))
-            .size_full()
-            .items_start()
-            .bg(theme.background)
-            .text_color(theme.foreground)
-            .relative()
-            .child(sidebar::render(self, window, cx))
-            .child(
-                v_flex()
-                    .id("chat_panel")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .child(header::render(self, cx))
-                    .child(div().flex_1().min_h_0().w_full().child(body)),
-            )
-            .children(self.render_search(cx))
     }
 }
 

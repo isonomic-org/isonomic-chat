@@ -114,7 +114,7 @@ impl isonomic_app::App for Chat {
             shell.share_settings(settings);
             shell
         });
-        // The window's header sits in Chat's sidebar; its rail goes.
+        // The window's header sits on Chat's rail; its own rail goes.
         shell.update(app, |shell, shell_cx| {
             shell.host_shell_header(cx.clone(), shell_cx)
         });

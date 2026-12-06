@@ -42,8 +42,10 @@ mod screenshots {
         WindowOptions, px, size,
     };
 
-    /// The Figma frames are 1440 x 1024 including the desktop's 40 px rail.
+    /// A wide window.
     const WIDE: f32 = 1400.;
+    /// The widest state: both panes beside the sidebar.
+    const FULL: f32 = 1440.;
     /// A narrow window: the composer wraps and the panels give way.
     const NARROW: f32 = 720.;
     const HEIGHT: f32 = 1024.;
@@ -206,6 +208,18 @@ mod screenshots {
                 scene.shell(|shell, window, cx| {
                     shell.open_session("s2".into(), window, cx);
                     shell.set_sidebar_open(false, cx);
+                })
+            },
+        },
+        State {
+            name: "two-panes",
+            width: FULL,
+            live: false,
+            before: nothing,
+            setup: |scene| {
+                scene.shell(|shell, window, cx| {
+                    shell.open_session("s2".into(), window, cx);
+                    shell.set_second_pane_open(true, cx);
                 })
             },
         },
@@ -482,7 +496,11 @@ mod screenshots {
         for (mode, dir) in [(ThemeMode::Light, "light"), (ThemeMode::Dark, "dark")] {
             let dir = out.join(dir);
             std::fs::create_dir_all(&dir).expect("create the screenshot directory");
-            for state in STATES {
+            // `SCREENSHOT_ONLY=two-panes,search` draws only those states.
+            let only = std::env::var("SCREENSHOT_ONLY").unwrap_or_default();
+            let wanted =
+                |state: &&State| only.is_empty() || only.split(',').any(|n| n == state.name);
+            for state in STATES.iter().filter(wanted) {
                 cx.update(|cx| Theme::change(mode, None, cx));
                 let host = state.live.then(ScriptedHost::new);
                 if let Some(host) = &host {

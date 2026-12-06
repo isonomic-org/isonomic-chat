@@ -1,173 +1,87 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The app sidebar (design 0.2 `AppSidebar`, `AppSidebarRail`): the toggle
-//! and the window's shell header (the wordmark), the nav (New chat,
-//! Search), then the Pinned and Recents groups of chats. Collapsed, it is a
-//! rail of icons: the header (the app's icon), the toggle and the nav stay,
-//! the chats go.
+//! The sidebar, in the first panel beside the conversation: New chat and
+//! the search button, the nav (Projects), then the Pinned and Recents
+//! groups of chats. Closed, it leaves the panel to the conversation; the
+//! rail and the bar's toggle stay.
 
-use isonomic_app::Sidebar as WindowSidebar;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
-use ui::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
-use ui::extra::wordmark::Wordmark;
+use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
-use ui::{Entity, FontWeight, SharedString, StyleRefinement, Window, div};
+use ui::{Entity, SharedString, Window, div};
 
 use super::{ChatShell, Route};
 use crate::demo::SessionSummary;
-use crate::{NewChat, SearchChats, ToggleSidebar, copy, icons, metrics};
+use crate::{NewChat, SearchChats, copy, icons, metrics};
 
 pub(super) fn render(
     shell: &ChatShell,
     window: &mut Window,
     cx: &mut Context<ChatShell>,
 ) -> impl IntoElement {
-    let collapsed = shell.sidebar_collapsed;
-    let toggle_name = if collapsed {
-        copy::EXPAND_SIDEBAR
-    } else {
-        copy::COLLAPSE_SIDEBAR
-    };
-    let toggle = Button::new("sidebar-toggle")
+    // New chat stays selected on home, under the palette too.
+    let home = shell.route() == &Route::Home;
+    let new_chat = SidebarMenu::new().child(
+        row_padding(SidebarMenuItem::new(copy::NEW_CHAT))
+            .icon(icons::new_chat())
+            .active(home)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(NewChat), cx)),
+    );
+    let search = Button::new("chat-search")
         .ghost()
         .small()
         .size(metrics::icon_button())
-        .icon(icons::toggle_sidebar())
-        .tooltip(toggle_name)
-        .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSidebar), cx));
-    let top = match &shell.window_shell {
-        // The window's header: its wordmark or app switcher beside the
-        // toggle; collapsed, the app's icon above it.
-        Some(app) => {
-            app.set_sidebar(if collapsed {
-                WindowSidebar::Collapsed
-            } else {
-                WindowSidebar::Expanded
-            });
-            let header = app.shell_header(window, cx);
-            let row = div().w_full().pt(app.shell_inset()).flex().gap_2();
-            if collapsed {
-                row.flex_col().items_center().child(header).child(toggle)
-            } else {
-                row.flex_row().items_center().child(toggle).child(header)
-            }
-        }
-        // No window around Chat (the demo, tests, screenshots): the same
-        // product wordmark the window would place.
-        None => div()
-            .w_full()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap_2()
-            .when(collapsed, |this| this.justify_center())
-            .child(toggle)
-            .when(!collapsed, |this| {
-                this.child(
-                    div()
-                        .id("wordmark")
-                        .child(Wordmark::product(copy::PRODUCT).size(metrics::wordmark_size())),
-                )
-            }),
-    };
-
-    // New chat stays selected on home, under the palette too; the rail
-    // shows no selection.
-    let home = shell.route() == &Route::Home && !collapsed;
-    let nav_item = |label: &'static str| {
-        let item = SidebarMenuItem::new(label).focusable(true);
-        if collapsed {
-            item.p_1p5().height(metrics::icon_button())
-        } else {
-            row_padding(item)
-        }
-    };
-    let nav = SidebarMenu::new()
-        .child(
-            nav_item(copy::NEW_CHAT)
-                .icon(icons::new_chat())
-                .active(home)
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(NewChat), cx)),
-        )
-        .child(
-            nav_item(copy::SEARCH)
-                .icon(icons::search())
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx)),
-        )
-        .child(
-            nav_item(copy::PROJECTS)
-                .icon(icons::projects())
-                .active(
-                    matches!(
-                        shell.route(),
-                        Route::Projects | Route::Transcript(_) | Route::Thread(_)
-                    ) && !collapsed,
-                )
-                .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
-        )
-        .child(
-            nav_item(copy::SETTINGS)
-                .icon(icons::settings())
-                .active(shell.route() == &Route::Settings && !collapsed)
-                .on_click(cx.listener(|shell, _, _, cx| shell.open_settings(cx))),
-        )
-        .collapsed(collapsed);
-    let nav = if collapsed {
-        nav.gap_1()
-    } else {
-        nav.gap(metrics::row_gap())
-    };
+        .icon(icons::search())
+        .tooltip(copy::SEARCH)
+        .accessibility_label(copy::SEARCH)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx));
+    let nav = SidebarMenu::new().gap(metrics::row_gap()).child(
+        row_padding(SidebarMenuItem::new(copy::PROJECTS))
+            .id("chat-projects")
+            .icon(icons::projects())
+            .active(shell.in_projects())
+            .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+    );
     let header = v_flex()
         .w_full()
-        .map(|this| {
-            if collapsed {
-                this.gap_4()
-            } else {
-                this.gap_2()
-            }
-        })
-        .child(top)
+        .gap(metrics::row_gap())
         .child(
-            div()
-                .when(!collapsed, |this| this.mx(metrics::nav_outset()))
-                .child(nav.render("chat-nav", window, cx)),
-        );
+            h_flex()
+                .w_full()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(new_chat.render("chat-new", window, cx)),
+                )
+                .child(search),
+        )
+        .child(nav.render("chat-nav", window, cx));
 
     let mut sidebar = Sidebar::new("chat_sidebar")
-        .collapsible(SidebarCollapsible::Icon)
-        .collapsed(collapsed)
+        .collapsible(SidebarCollapsible::None)
         .w(metrics::sidebar_width())
         .h_full()
-        .border_r_1()
-        .border_color(cx.theme().sidebar_border)
-        // Design 0.2: header pt 10, px 12 (rail pt 12, px 8); content px 8,
-        // groups 1 apart.
-        .header_padding(if collapsed {
-            metrics::rail_padding()
-        } else {
-            metrics::header_padding()
-        })
+        .header_padding(metrics::header_padding())
         .content_padding(metrics::content_padding())
-        .footer_padding(metrics::header_padding())
+        .footer_padding(metrics::content_padding())
         .content_gap(metrics::row_gap())
         .header(header);
-    if !collapsed {
-        let (pinned, recents): (Vec<_>, Vec<_>) =
-            shell.sessions().iter().partition(|session| session.pinned);
-        if !pinned.is_empty() {
-            sidebar = sidebar.child(group(copy::PINNED, &pinned, shell, cx));
-        }
-        if !recents.is_empty() {
-            sidebar = sidebar.child(group(copy::RECENTS, &recents, shell, cx));
-        }
-        sidebar = sidebar.footer(status(shell, cx));
+    let (pinned, recents): (Vec<_>, Vec<_>) =
+        shell.sessions().iter().partition(|session| session.pinned);
+    if !pinned.is_empty() {
+        sidebar = sidebar.child(group(copy::PINNED, &pinned, shell, cx));
     }
-    sidebar
+    if !recents.is_empty() {
+        sidebar = sidebar.child(group(copy::RECENTS, &recents, shell, cx));
+    }
+    sidebar.footer(status(shell, cx))
 }
 
 /// One group of chat rows.
@@ -193,10 +107,7 @@ fn group(
         };
         row_padding(SidebarMenuItem::new(session.title.clone()))
             .id(SharedString::from(format!("chat-row-{}", session.id)))
-            .icon(icons::chat())
             .accessibility_label(name)
-            // A selected chat keeps its regular weight; only nav rows go medium.
-            .label_style(StyleRefinement::default().font_weight(FontWeight::NORMAL))
             .active(selected.as_ref() == Some(&session.id))
             .suffix(move |_, cx| {
                 h_flex()
@@ -223,23 +134,15 @@ fn group(
                 cx.listener(move |shell, _, window, cx| shell.open_session(id.clone(), window, cx)),
             )
     });
-    let group = SidebarGroup::new(label)
+    SidebarGroup::new(label)
         .padding(metrics::group_padding())
-        .child(SidebarMenu::new().gap(metrics::row_gap()).children(rows));
-    // Pinned folds away with its caret, as the design draws it.
-    if label == copy::PINNED {
-        group.foldable(true).default_open(true)
-    } else {
-        group
-    }
+        .child(SidebarMenu::new().gap(metrics::row_gap()).children(rows))
 }
 
-/// A row's padding: 10 on the left, 6 on the right, 10 between icon and
-/// label (design 0.2 `SidebarNavItem`, `SidebarSessionRow`).
+/// A row's padding: 8 at the sides, 8 between icon and label.
 fn row_padding(item: SidebarMenuItem) -> SidebarMenuItem {
-    item.pl_2p5()
-        .pr_1p5()
-        .gap_x_2p5()
+    item.px_2()
+        .gap_x_2()
         .height(metrics::row_height())
         .focusable(true)
 }
@@ -312,7 +215,7 @@ fn row_menu(
         })
 }
 
-/// The foot of the expanded sidebar: an empty list, a failed list, or a
+/// The foot of the sidebar: an empty list, a failed list, or a
 /// failed write, in words.
 fn status(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
     let muted = cx.theme().muted_foreground;

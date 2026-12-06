@@ -1,12 +1,12 @@
 # Name map
 
-Every component in the Isonomic Chat Figma file (`A0H5z7vRJfA8J7HYFy1aKW`, pages "Start a Basic Chat 0.1" and "Components 0.1"), the Isonomic UI component that draws it, and the kit binding or Chat layout that owns it.
+Every component Chat's screens are made of, the Isonomic UI component that draws it, and the kit binding or Chat layout that owns it.
 
-Verified 15 Nov 2026 against the Figma file and isonomic-ui `main` at `4cf5571` (the commit in `UI_REF`). "UI" means a module of `isonomic-ui` (`component::…`) or `isonomic-ui-extra` (`extra::…`). Requests are issues in isonomic-ui labelled `request`.
+Verified 15 Nov 2026 against isonomic-ui `main` at `4cf5571` (the commit in `UI_REF`). "UI" means a module of `isonomic-ui` (`component::…`) or `isonomic-ui-extra` (`extra::…`). Requests are issues in isonomic-ui labelled `request`.
 
 ## Conversation components
 
-| Figma component | Isonomic UI component | Kit binding or owner | Status |
+| Component | Isonomic UI component | Kit binding or owner | Status |
 | --- | --- | --- | --- |
 | `ChatMessage` (role × state: Thinking, Streaming, Complete) | `component::text::TextView` (Markdown) for bodies; `extra::streamed_answer::StreamedAnswer` for a reply with sources; `component::avatar::Avatar` | `Message` (user, assistant, system, error, refusal) | on main |
 | `PromptComposer` (state: Empty, Filled, Streaming) | `extra::prompt_composer::PromptComposer` | the kit's `ConversationView` (thread) and Chat's `Composer` (home) | on main: home and thread use the same component; the model menu shows the catalog |
@@ -27,11 +27,11 @@ Verified 15 Nov 2026 against the Figma file and isonomic-ui `main` at `4cf5571` 
 
 ## Chat layouts and generic parts
 
-| Figma component or layer | Isonomic UI component | Owner | Status |
+| Component or layer | Isonomic UI component | Owner | Status |
 | --- | --- | --- | --- |
 | `ChatSidebar` | `component::sidebar::{Sidebar, SidebarGroup, SidebarMenu, SidebarMenuItem, SidebarToggleButton}` | Chat `shell::sidebar` layout; the list inside becomes the kit's `SessionList` | on main |
 | `chat_item` (row, pin, selected) | `SidebarMenuItem` (`active`, `suffix`, `context_menu`) | kit `SessionList` | on main; long labels clip without an ellipsis: request #210 |
-| `ChatHeader` (state: Untitled, Titled) | `component::button::Button` (ghost, dropdown caret; outline for Share) | Chat `shell::header` | on main |
+| `ChatHeader` (state: Untitled, Titled) | plain text for the title; `component::button::Button` (ghost, icon) with `component::menu` for More | Chat `shell::bar` | on main |
 | `ChatGreeting` | text with theme tokens; the Isonomic mark from the icon set | Chat `home` | on main |
 | `SuggestionChips` | `Button` (outline, small, with icon) in a row | Chat `home` (content); the row is plain layout | on main |
 | `ContextSidebar` | `component::tab::{TabBar, Tab}` (underline, icon as prefix) | Chat `shell::context_panel` | on main |
@@ -40,9 +40,22 @@ Verified 15 Nov 2026 against the Figma file and isonomic-ui `main` at `4cf5571` 
 | `disclaimer` (under the docked composer) | text with theme tokens | Chat copy | on main |
 | `AppRailItem`, `app_rail` | none | the desktop shell | not Chat's |
 
-## Figma pieces Chat does not build
+## The shell's frame
 
-| Figma layer | Why |
+Asked of Isonomic UI in `docs/requests.md` O28; until each lands, Chat uses the placeholder named here.
+
+| Part | Isonomic UI component | Owner | Status |
+| --- | --- | --- | --- |
+| Shell frame (bar, rail, rounded panels and their gaps) | none yet; plain containers on theme tokens | Chat `shell::panes`, `shell::bar`, `shell::rail` | **missing**: O28; placeholder is plain layout |
+| Bar and rail buttons | `component::button::Button` (ghost, icon) | Chat `shell::bar`, `shell::rail` | on main |
+| The second pane's tab (bordered tile, shortcut chip) | `component::tab::{TabBar, Tab}`, segmented | Chat `shell::bar` | **missing**: O28; placeholder is the segmented tab, no chip |
+| The second pane's content | `component::empty::Empty` | Chat `shell::panes` | **missing**: O28; placeholder is a labelled empty state |
+| The composer's tray | none yet | Chat `home` | **missing**: O28; no tray is drawn |
+| Sidebar group labels at 13 / 19 | `component::sidebar::SidebarGroup` | Chat `shell::sidebar` | **missing**: O28; the component's 12 / 16 |
+
+## Pieces Chat does not build
+
+| Layer | Why |
 | --- | --- |
 | `saved_prompts`, `models_group` in the sidebar | Not in Milestone 0; recorded in `design-diffs.md` |
 | `projects_group` in the sidebar | Projects are out of scope for Milestone 0 |
