@@ -2,6 +2,14 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-06 · Downloadable builds of every merge
+
+- **The workflow:** `.github/workflows/build.yml` runs on every push to main and on a manual run. It builds `examples/dev` in release mode on macOS, Linux and Windows with the pinned toolchain and the same sibling checkouts as the checks, and uploads `isonomic-chat-macos-universal.tar.gz`, `isonomic-chat-linux-x86_64.tar.gz` and `isonomic-chat-windows-x86_64.zip` as artifacts (30 days). Each holds the program, named `isonomic-chat`, and the licence.
+- **The prerelease:** when all three pass on main, the `nightly` prerelease takes the new files and `SHA256SUMS`, and its tag moves to the commit, so the download links never change. No rule here covers tags, so the job's own token can do it.
+- **Cost:** macOS now runs on every merge, which the checks avoid. It builds both architectures (the hosted runner is Apple silicon, Omar's Mac is Intel). A newer push cancels the build before it and main's build cache is kept. If the budget feels it, build Intel only or move the trigger to a schedule.
+- **Not checked here:** only the Linux build and the packaging ran on this machine; the macOS and Windows legs first run on main. Isonomic UI leaves the Windows application manifest to the host program and `examples/dev` embeds none, so the Windows build may start without per-monitor scaling until it does. The builds are unsigned, so macOS and Windows warn on first open.
+- **To decide, for the orchestrator:** the prerelease publishes a program that includes isonomic-harness, whose source is private, from a public GPL repository. If that should wait, delete the `nightly` job; the artifacts stay.
+
 ## 2026-12-06 · The version 1 batch, second round: Isonomic UI only, review fixes
 
 - **Isonomic UI at main:** a `UI_REF` here (`07898bc`) pins Isonomic UI ahead of the SDK's (`cf92803`); the shared workflow reads it first, the SDK at `7206373` builds against it unchanged and `Cargo.lock` did not move. It goes once the SDK moves its own (O27). Locally the sibling checkout sits at `UI_REF`.
