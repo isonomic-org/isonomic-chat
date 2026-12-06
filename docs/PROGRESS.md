@@ -2,6 +2,14 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-06 · The two-pane shell
+
+| Task | Where | State |
+| --- | --- | --- |
+| The shell as a bar, a rail and two panels: the sidebar (236) joined to the conversation, a second pane beside it, Settings on the rail, the chat's title and menu in the bar | `feat/two-pane-shell` (`shell/panes.rs`, `bar.rs`, `rail.rs`, `sidebar.rs`) | committed |
+| Isonomic UI at main (`UI_REF` `99445bd`); `Cargo.lock` unchanged | `feat/two-pane-shell` | committed |
+| The second pane's content, tabs as tiles, the composer's tray, the rail's foot | O28 (isonomic-ui), O29 (isonomic-sdk) | to file |
+
 ## 2026-12-06 · The version 1 batch
 
 | Task | Where | State |
@@ -14,7 +22,6 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design file | part done; the rest waiting |
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
 | To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
-| For Omar: the two-pane shell frames against the sidebar components (design-diffs W1 to W3) | the design file | to decide |
 | Next here, needing nobody: the architecture review's F2, F4, F9 | `docs/architecture-review.md` | next |
 
 ## 2026-12-05 · The coordinator's thread

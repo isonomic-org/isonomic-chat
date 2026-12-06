@@ -6,14 +6,29 @@
 
 use ui::assets::IconName;
 
-/// Expand or collapse the sidebar.
+/// Open or close the sidebar.
 pub fn toggle_sidebar() -> IconName {
     IconName::PanelLeft
 }
 
 /// Start a new chat.
 pub fn new_chat() -> IconName {
-    IconName::Plus
+    IconName::Edit
+}
+
+/// Open or close the second pane.
+pub fn toggle_second_pane() -> IconName {
+    IconName::PanelRight
+}
+
+/// The second pane's tab.
+pub fn pane_tab() -> IconName {
+    IconName::Globe
+}
+
+/// Close the second pane's tab.
+pub fn close() -> IconName {
+    IconName::Close
 }
 
 /// Search chats.
@@ -70,7 +85,7 @@ pub fn install() -> IconName {
 
 /// The projects and their workers.
 pub fn projects() -> IconName {
-    IconName::LayoutDashboard
+    IconName::Folders
 }
 
 /// Settings.
@@ -86,6 +101,8 @@ pub fn inference() -> IconName {
 /// Every icon Chat draws, for a host that registers only the icons in use.
 pub const ALL: &[IconName] = &[
     IconName::PanelLeft,
+    IconName::PanelRight,
+    IconName::Globe,
     IconName::Plus,
     IconName::Search,
     IconName::Chat,
@@ -119,7 +136,7 @@ pub const ALL: &[IconName] = &[
     IconName::CircleX,
     // The projects and settings entries, then what the settings page, the
     // workers' dashboard and a masked key field draw.
-    IconName::LayoutDashboard,
+    IconName::Folders,
     IconName::Settings,
     IconName::Chip,
     IconName::Bot,

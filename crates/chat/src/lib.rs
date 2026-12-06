@@ -55,8 +55,10 @@ ui::actions!(
     [
         /// Start a new chat: go home and focus the composer.
         NewChat,
-        /// Expand the sidebar or collapse it to its rail.
+        /// Open or close the sidebar.
         ToggleSidebar,
+        /// Open or close the second pane.
+        ToggleSecondPane,
         /// Open the search palette.
         SearchChats,
         /// Open the chat above the open one in the sidebar.

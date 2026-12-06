@@ -7,10 +7,56 @@
 
 use ui::{Edges, Pixels, px};
 
-/// Width of the expanded app sidebar, its border included. Collapsed, it is
-/// Isonomic UI's icon rail.
+/// Width of the sidebar, inside the first panel.
 pub(crate) fn sidebar_width() -> Pixels {
-    px(288.)
+    px(236.)
+}
+
+/// Width of the rail at the window's left edge.
+pub(crate) fn rail_width() -> Pixels {
+    px(52.)
+}
+
+/// A button on the rail, and the icon in it.
+pub(crate) fn rail_button() -> Pixels {
+    px(36.)
+}
+
+/// See [`rail_button`].
+pub(crate) fn rail_icon() -> Pixels {
+    px(20.)
+}
+
+/// Height of the bar above the panels.
+pub(crate) fn title_bar_height() -> Pixels {
+    px(44.)
+}
+
+/// Where the bar's first button starts, clear of the window's controls.
+pub(crate) fn title_bar_inset() -> Pixels {
+    px(88.)
+}
+
+/// The space between the rail and the first panel, and above the panels.
+pub(crate) fn panel_inset() -> Pixels {
+    px(4.)
+}
+
+/// The space between the two panels, and around them at the right and
+/// the bottom.
+pub(crate) fn panel_gap() -> Pixels {
+    px(8.)
+}
+
+/// From a pane's edge to its title in the bar.
+pub(crate) fn pane_title_inset() -> Pixels {
+    px(22.)
+}
+
+/// Narrower than this, the second pane closes: two panes beside the rail
+/// and the sidebar would each fall under 480.
+pub(crate) fn second_pane_breakpoint() -> Pixels {
+    px(1280.)
 }
 
 /// Width of the settings' own sidebar (design 0.2 `Settings · General`).
@@ -26,11 +72,6 @@ pub(crate) fn content_max_width() -> Pixels {
 /// Home's bottom padding, which lifts its column above true centre.
 pub(crate) fn home_lift() -> Pixels {
     px(140.)
-}
-
-/// Height of the header above home and the thread.
-pub(crate) fn header_height() -> Pixels {
-    px(52.)
 }
 
 /// A session row's status dot.
@@ -51,9 +92,8 @@ pub(crate) fn palette_top() -> Pixels {
 /// Longest generated title, in characters.
 pub(crate) const TITLE_MAX_CHARS: usize = 48;
 
-/// Narrower than this, the sidebar collapses to its rail: the expanded
-/// sidebar and the 720 column, with 16 on each side, no longer fit. The
-/// design does not show narrow windows; this follows its collapse rule.
+/// Narrower than this, the sidebar closes: the rail, the sidebar and the
+/// 720 column, with 16 on each side, no longer fit.
 pub(crate) fn sidebar_breakpoint() -> Pixels {
     px(1040.)
 }
@@ -93,7 +133,7 @@ pub(crate) fn empty_padding_y() -> Pixels {
     px(28.)
 }
 
-/// An icon button: the sidebar toggle (design 0.2 `IconButton`, 28 × 28).
+/// An icon button in the bar and the sidebar (28 × 28).
 pub(crate) fn icon_button() -> Pixels {
     px(28.)
 }
@@ -147,31 +187,20 @@ fn edges(top: f32, right: f32, bottom: f32, left: f32) -> Edges<Pixels> {
     }
 }
 
-/// The expanded sidebar's header and footer padding: 10 top, 12 sides.
+/// The sidebar's header and footer padding: 10 top, 8 sides.
 pub(crate) fn header_padding() -> Edges<Pixels> {
-    edges(10., 12., 8., 12.)
+    edges(10., 8., 0., 8.)
 }
 
-/// The rail's padding: 12 top, 8 sides.
-pub(crate) fn rail_padding() -> Edges<Pixels> {
-    edges(12., 8., 8., 8.)
-}
-
-/// The sidebar's content padding: 8 at the sides.
+/// The sidebar's content padding: 8 at the sides, 10 under the last row.
 pub(crate) fn content_padding() -> Edges<Pixels> {
-    edges(0., 8., 0., 8.)
+    edges(0., 8., 10., 8.)
 }
 
-/// A sidebar group: 10 above its label. Its rows keep the content's 8
+/// A sidebar group: 8 above its label. Its rows keep the content's 8
 /// from the edge, as the nav rows do; the label's own inset is Isonomic UI's.
 pub(crate) fn group_padding() -> Edges<Pixels> {
-    edges(10., 0., 0., 0.)
-}
-
-/// How far the nav rows reach past the header's padding, so they sit 8
-/// from the edge like the chat rows (design 0.2: rows 8 from the edge).
-pub(crate) fn nav_outset() -> Pixels {
-    content_padding().left - header_padding().left
+    edges(8., 0., 0., 0.)
 }
 
 /// A search palette row's height.
@@ -187,11 +216,6 @@ pub(crate) fn picker_row_padding() -> Edges<Pixels> {
 /// The gap inside a model picker row.
 pub(crate) fn picker_row_gap() -> Pixels {
     px(12.)
-}
-
-/// The wordmark's size (design 0.2: 20).
-pub(crate) fn wordmark_size() -> Pixels {
-    px(20.)
 }
 
 /// The home greeting's size and line height (design 0.2: 34 / 42).

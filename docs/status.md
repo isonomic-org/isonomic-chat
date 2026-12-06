@@ -2,6 +2,17 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-06 · The two-pane shell
+
+- **Frame:** a 44 bar, a 52 rail and two rounded panels. The first joins the sidebar (236) and the conversation; the second pane sits beside it, as wide as the conversation. `shell/panes.rs` draws the frame, `bar.rs` the bar, `rail.rs` the rail.
+- **Bar:** the sidebar's toggle, the open chat's title with More for its menu (pin, rename, delete), the second pane's tab and its toggle. The header inside the panel is gone.
+- **Rail:** the window's shell header in its narrow form at the top (Chat tells the window `Collapsed` for good), Settings at the foot. It stays when the sidebar closes.
+- **Sidebar:** New chat with Search beside it, Projects, then Pinned and Recents; chat rows carry no icon and the selected one is medium. No wordmark; Pinned no longer folds.
+- **Second pane:** closed until asked for (the bar's toggle, `ToggleSecondPane`); it closes under 1,280. Nothing opens in it yet, so it shows a labelled placeholder.
+- **Asked of others:** what Isonomic UI and the SDK lack for the shell is O28 and O29.
+- **Isonomic UI:** `UI_REF` moved to main (`99445bd`); the components Chat links did not change and `Cargo.lock` did not move.
+- Tests: `chat/tests/panes.rs` (the frame, the second pane's toggle, tab and fit, the rail, the bar's title and menu), `app.rs` (the header on the rail); screenshot state `two-panes`, and `SCREENSHOT_ONLY` to draw named states.
+
 ## 2026-12-06 · The version 1 batch, second round: Isonomic UI only, review fixes
 
 - **Isonomic UI at main:** a `UI_REF` here (`07898bc`) pins Isonomic UI ahead of the SDK's (`cf92803`); the shared workflow reads it first, the SDK at `7206373` builds against it unchanged and `Cargo.lock` did not move. It goes once the SDK moves its own (O27). Locally the sibling checkout sits at `UI_REF`.
