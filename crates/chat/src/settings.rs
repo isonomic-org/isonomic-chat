@@ -2,48 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Chat's general settings: the model new chats run on, how reasoning
-//! shows, how replies are written, and whether chats may know where the
-//! person is. Kept in Chat's store; each turn reads them through
-//! [`turn_context`].
+//! shows, and whether chats may know where the person is. Kept in Chat's
+//! store; each turn reads them through [`turn_context`]. A response style
+//! is not among them until the SDK carries one (requests O25): a setting
+//! that changes no reply is not shown.
 
 use conversation_sdk::{TurnContext, TurnContextSource};
 use conversation_ui::ReasoningDisplay;
 use std::cell::RefCell;
 use std::rc::Rc;
-
-/// How replies are written.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Style {
-    /// The preset's own way.
-    #[default]
-    Normal,
-    /// Short and to the point.
-    Concise,
-    /// Thorough, with the reasoning spelled out.
-    Detailed,
-}
-
-impl Style {
-    /// Every style, in the order the menu offers them.
-    pub const ALL: [Self; 3] = [Self::Normal, Self::Concise, Self::Detailed];
-
-    /// A stable id, for the store and the request.
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Normal => "normal",
-            Self::Concise => "concise",
-            Self::Detailed => "detailed",
-        }
-    }
-
-    /// The style an id names; an id not known is the default.
-    pub fn from_id(id: &str) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|style| style.id() == id)
-            .unwrap_or_default()
-    }
-}
 
 /// Chat's general settings. The defaults share nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -52,8 +19,6 @@ pub struct GeneralSettings {
     pub default_model: Option<String>,
     /// How a written reply's reasoning shows.
     pub reasoning: ReasoningDisplay,
-    /// How replies are written.
-    pub style: Style,
     /// Whether new chats may use the person's location. Off until they
     /// turn it on.
     pub share_location: bool,
@@ -71,9 +36,6 @@ impl GeneralSettings {
         if self.reasoning != defaults.reasoning {
             stored.reasoning = self.reasoning;
         }
-        if self.style != defaults.style {
-            stored.style = self.style;
-        }
         if self.share_location != defaults.share_location {
             stored.share_location = self.share_location;
         }
@@ -85,14 +47,13 @@ impl GeneralSettings {
 pub type Shared = Rc<RefCell<GeneralSettings>>;
 
 /// The context of each turn: today's date and the person's language, with
-/// the style and the location opt-in from `settings` as they are now.
+/// the location opt-in from `settings` as it is now.
 pub fn turn_context(settings: Shared) -> TurnContextSource {
     Rc::new(move || {
         let settings = settings.borrow();
         TurnContext {
             date: Some(chrono::Local::now().format("%Y-%m-%d").to_string()),
             language: language(),
-            style: Some(settings.style.id().to_owned()),
             location: settings.share_location,
         }
     })

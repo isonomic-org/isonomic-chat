@@ -31,8 +31,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | Piece | Where | Verdict | Why |
 | --- | --- | --- | --- |
 | `WorkerSource::controls`, `WorkerControl::fits`, `WorkerControl::ALL` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show only what their source can do, by the same rule |
-| `WorkerStatus`, `WorkerAction`, `WorkersView::actions`, `act`, `answer`, `WorkersEvent::Answer`, the status and action words in `WorkersCopy` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work says its statuses in its own words and offers Answer for a question; nothing in it names a product |
-| The board of tiles standing in for the dashboard | `crates/conversation-ui` `workers/board.rs` | Kit (placeholder) | Only Isonomic UI components; replaced by `MultiAgentDashboard` once it takes caller words and actions (O23) |
+| `WorkerStatus` (and its dashboard state), `WorkersView::press`, `answer`, `WorkersEvent::Answer`, `WorkersCopy::queued` and `asks` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work maps its workers onto the dashboard the same way and answers a question from its transcript; nothing in it names a product. `WorkerAction`, `actions`, `act` and the status and action words went on 6 Dec: the dashboard decides both until O23 |
 | `WorkerBrief::repositories`, `WorkerBrief::after`; the form's checkboxes (`set_repository`, `set_after`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers/start.rs` | Kit | The coordinator's task takes several repositories and the tasks it starts after; ordering them stays the coordinator's |
 | Answer opening the transcript | `crates/chat` `shell/screens.rs` | Chat | Chat's navigation only |
 

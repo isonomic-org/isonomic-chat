@@ -21,6 +21,7 @@ use conversation_ui::{ConversationView, InferenceSettings, WorkersEvent, Workers
 use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
+use ui::component::group_box::GroupBoxVariant;
 use ui::component::setting::{
     SelectIndex, SettingField, SettingGroup, SettingItem, SettingPage, Settings,
 };
@@ -30,7 +31,7 @@ use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
 
 use super::general::{General, SettingsPage};
 use super::{ChatShell, Route};
-use crate::{copy, demo};
+use crate::{copy, demo, icons, metrics};
 
 /// The screens' views, made once and kept while Chat is open.
 pub(super) struct Screens {
@@ -265,8 +266,12 @@ impl ChatShell {
             None => not_offered(copy::INFERENCE_NOT_OFFERED),
         });
         let (page, opened) = self.screens.settings;
-        // One id per opening, so each starts on the page asked for.
+        // One id per opening, so each starts on the page asked for. As
+        // the design draws it: a 236 sidebar of pages with their icons,
+        // and each group of settings on a filled card.
         let settings = Settings::new(("chat-settings", opened))
+            .sidebar_width(metrics::settings_sidebar_width())
+            .with_group_variant(GroupBoxVariant::Fill)
             .default_selected_index(SelectIndex {
                 page_ix: page.index(),
                 group_ix: None,
@@ -274,11 +279,13 @@ impl ChatShell {
             .page(self.general_page(cx))
             .page(
                 SettingPage::new(copy::INFERENCE)
+                    .icon(icons::inference())
                     .resettable(false)
                     .group(SettingGroup::new().item(item)),
             )
             .page(
                 SettingPage::new(copy::CHATS_PAGE)
+                    .icon(icons::chat())
                     .resettable(false)
                     .group(SettingGroup::new().item(self.delete_all_item(cx))),
             );

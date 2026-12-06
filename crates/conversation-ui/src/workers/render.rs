@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! How the workers view draws: each workspace's repositories, its thread
-//! and "New worker" buttons, the form, and its board of tiles
-//! ([`super::board`]), on theme tokens.
+//! and "New worker" buttons, the form, and Isonomic UI's dashboard of its
+//! workers' tiles ([`super::tiles`]), on theme tokens.
 
 use super::start::{StartField, StartForm};
 use super::tiles::WorkerStatus;
@@ -19,6 +19,7 @@ use ui::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_
 use ui::extra::card::{Card, CardFooter, CardHeader};
 use ui::extra::common::Tone;
 use ui::extra::labelled_field::LabelledField;
+use ui::extra::multi_agent_dashboard::MultiAgentDashboard;
 use ui::extra::status_badge::StatusBadge;
 use ui::prelude::*;
 use ui::{AnyElement, ElementId, SharedString, Window, div};
@@ -53,7 +54,23 @@ impl WorkersView {
             Tag::secondary().small().child(words)
         });
         let key = workspace.id.clone();
-        let board = self.render_board(workspace, cx);
+        let tiles = workspace.workers.iter().map(|w| self.tile(w)).collect();
+        let filter_key = key.clone();
+        let view = cx.entity().downgrade();
+        let actions = view.clone();
+        let board = MultiAgentDashboard::new(
+            ElementId::from((ElementId::from(WORKERS_ID), key.clone())),
+            tiles,
+        )
+        .title(workspace.name.clone())
+        .filter(self.filter(&key).map(WorkerStatus::fleet))
+        .on_filter(move |state, _, cx| {
+            let status = state.map(WorkerStatus::of_fleet);
+            let _ = view.update(cx, |this, cx| this.set_filter(&filter_key, status, cx));
+        })
+        .on_action(move |id, action, _, cx| {
+            let _ = actions.update(cx, |this, cx| this.press(id, action, cx));
+        });
         let open = self.start.as_ref().filter(|f| f.workspace == workspace.id);
         let form = open.map(|form| self.render_form(form, workspace, cx));
         let adder = (open.is_none() && !self.placements.is_empty()).then(|| {

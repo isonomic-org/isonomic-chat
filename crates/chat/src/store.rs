@@ -10,7 +10,7 @@ use futures::future::LocalBoxFuture;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use crate::settings::{GeneralSettings, Style};
+use crate::settings::GeneralSettings;
 use conversation_ui::ReasoningDisplay;
 
 /// Chat's schema, declared in its manifest.
@@ -43,16 +43,14 @@ pub mod sql {
 mod key {
     pub const MODEL: &str = "default_model";
     pub const REASONING: &str = "reasoning";
-    pub const STYLE: &str = "style";
     pub const LOCATION: &str = "share_location";
 }
 
 /// Settings as stored rows: a key and a value, or no value for the default.
-fn rows(settings: &GeneralSettings) -> [(&'static str, Option<String>); 4] {
+fn rows(settings: &GeneralSettings) -> [(&'static str, Option<String>); 3] {
     [
         (key::MODEL, settings.default_model.clone()),
         (key::REASONING, Some(settings.reasoning.id().to_owned())),
-        (key::STYLE, Some(settings.style.id().to_owned())),
         (key::LOCATION, Some(settings.share_location.to_string())),
     ]
 }
@@ -65,7 +63,6 @@ fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> GeneralSetting
         match key.as_str() {
             key::MODEL => settings.default_model = (!value.is_empty()).then_some(value),
             key::REASONING => settings.reasoning = ReasoningDisplay::from_id(&value),
-            key::STYLE => settings.style = Style::from_id(&value),
             key::LOCATION => settings.share_location = value == "true",
             _ => {}
         }

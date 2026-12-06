@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The coordinator's view: each workspace with its repositories and the
-//! workers spawned in it, as tiles: what each is doing, in the app's words
-//! for its status, how far it got, whether it runs on this machine or a
-//! remote cell. Each tile offers only what applies ([`tiles`]): Answer and
-//! Open ask the owner to show a worker's transcript; pause, resume and stop
-//! go to the [`WorkerSource`], when it takes them. Each workspace can start a new worker
-//! ([`start`]), and the view follows the source's changes as they happen
-//! ([`live`]). A workspace whose coordinator has a thread offers to open
-//! it ([`WorkersEvent::OpenThread`]).
+//! workers spawned in it, as tiles on Isonomic UI's dashboard ([`tiles`]):
+//! what each is doing, how far it got, whether it runs on this machine or a
+//! remote cell. Open asks the owner to show a worker's transcript, where
+//! the person also answers what it asks; pause, resume and stop go to the
+//! [`WorkerSource`]. Each workspace can start a new worker ([`start`]), and
+//! the view follows the source's changes as they happen ([`live`]). A
+//! workspace whose coordinator has a thread offers to open it
+//! ([`WorkersEvent::OpenThread`]).
 
-mod board;
 mod live;
 mod render;
 mod start;
@@ -19,7 +18,7 @@ mod tiles;
 
 pub use render::worker_part_id;
 pub use start::StartField;
-pub use tiles::{WorkerAction, WorkerStatus};
+pub use tiles::WorkerStatus;
 
 use conversation_host::WorkerSource;
 use conversation_host::workers::{Cell, Placement, Worker, WorkerControl, Workspace};
@@ -71,29 +70,9 @@ pub struct WorkersCopy {
     pub asks: SharedString,
     /// The button that opens a workspace's coordinator thread.
     pub thread: SharedString,
-    /// Each [`WorkerStatus`], by name.
+    /// A worker waiting for a cell, on its tile's line: the dashboard
+    /// has no word for it.
     pub queued: SharedString,
-    pub running: SharedString,
-    pub waiting: SharedString,
-    pub paused: SharedString,
-    pub done: SharedString,
-    pub failed: SharedString,
-    /// The filter that shows every worker.
-    pub all: SharedString,
-    /// No worker of a workspace has the status filtered on.
-    pub none_in_status: SharedString,
-    /// Each [`WorkerAction`], by name.
-    pub answer: SharedString,
-    pub open: SharedString,
-    pub pause: SharedString,
-    pub resume: SharedString,
-    pub stop: SharedString,
-    /// A workspace's summary; `{n}` is how many are running.
-    pub running_now: SharedString,
-    /// `{amount}` is what its workers spent.
-    pub spent: SharedString,
-    /// A worker's steps; `{n}` is the count.
-    pub steps: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -127,21 +106,6 @@ impl Default for WorkersCopy {
             asks: "Asks: {question}".into(),
             thread: "Open thread".into(),
             queued: "Queued".into(),
-            running: "Running".into(),
-            waiting: "Waiting".into(),
-            paused: "Paused".into(),
-            done: "Done".into(),
-            failed: "Failed".into(),
-            all: "All".into(),
-            none_in_status: "No workers with this status.".into(),
-            answer: "Answer".into(),
-            open: "Open".into(),
-            pause: "Pause".into(),
-            resume: "Resume".into(),
-            stop: "Stop".into(),
-            running_now: "{n} running now".into(),
-            spent: "{amount} spent".into(),
-            steps: "{n} steps".into(),
         }
     }
 }
@@ -391,7 +355,8 @@ impl WorkersView {
         self.controls.len()
     }
 
-    /// The filter on a workspace's workers; `None` shows them all.
+    /// The filter on a workspace's workers; `None` shows them all. The
+    /// dashboard counts queued workers with the waiting ones.
     pub fn filter(&self, workspace: &str) -> Option<WorkerStatus> {
         self.filters.get(workspace).copied().flatten()
     }

@@ -356,6 +356,7 @@ impl ChatShell {
             view
         });
         self.watch(id.clone(), &thread, cx);
+        self.unnamed.insert(id.clone());
         self.threads.insert(id, thread.clone());
         thread
     }
@@ -380,6 +381,13 @@ impl ChatShell {
                 }
                 ConversationEvent::SessionStarted(session) => {
                     let named = SharedString::from(session.0.clone());
+                    this.unnamed.remove(&current);
+                    *local.borrow_mut() = named.clone();
+                    if this.leaving.remove(&current).is_some() {
+                        // Deleted before the host named it: archived now.
+                        this.archive_left(named, cx);
+                        return;
+                    }
                     if let Some(summary) = this.sessions.iter_mut().find(|s| s.id == current) {
                         summary.id = named.clone();
                     }
@@ -388,14 +396,18 @@ impl ChatShell {
                     if this.route == super::Route::Session(current.clone()) {
                         this.route = super::Route::Session(named.clone());
                     }
-                    *local.borrow_mut() = named;
                 }
                 ConversationEvent::ModelSelected(model) => this.model = Some(model.to_string()),
                 // Downloads belong to the window: ask it to offer this one.
                 ConversationEvent::ModelUnavailable(model) => {
                     this.install_model(model, cx);
                 }
-                ConversationEvent::HostError(_) => {}
+                // A deleted chat the host never named has nothing to archive.
+                ConversationEvent::HostError(_) => {
+                    if thread.read(cx).session().is_none() {
+                        this.leaving.remove(&current);
+                    }
+                }
             }
             cx.notify();
         });
@@ -420,84 +432,6 @@ impl ChatShell {
         }
         cx.notify();
     }
-
-    /// Tell the host about a rename or a delete of a stored chat. A deleted
-    /// chat is archived in the host and loses its pin.
-    pub(super) fn sync(&mut self, id: &SharedString, change: Change, cx: &mut Context<Self>) {
-        let Some(backend) = &self.backend else {
-            return;
-        };
-        let session = SessionId::new(id.to_string());
-        // A delete the host refused is undone; one archived but not unpinned
-        // stays done (an archived chat is not listed, pinned or not).
-        let restore: Vec<_> = matches!(change, Change::Delete)
-            .then(|| id.clone())
-            .into_iter()
-            .collect();
-        let (request, unpin) = match change {
-            Change::Rename(title) => (backend.host.rename(&session, title), None),
-            Change::Delete => (
-                backend.host.archive(&session, true),
-                Some(backend.store.set_pinned(id, false)),
-            ),
-        };
-        self.save(
-            async move {
-                request.await.map_err(|e| (e.message, restore))?;
-                if let Some(unpin) = unpin {
-                    unpin.await.map_err(|e| (e, Vec::new()))?;
-                }
-                Ok(())
-            },
-            cx,
-        );
-    }
-
-    /// Whether a change is still being written.
-    pub fn is_saving(&self) -> bool {
-        self.saving > 0
-    }
-
-    /// The last write that failed, if any; cleared by the next success.
-    pub fn save_error(&self) -> Option<&SharedString> {
-        self.save_error.as_ref()
-    }
-
-    /// Run a write and keep count of the ones in flight. A write that fails
-    /// says why, and the list loads again, so the sidebar shows what the
-    /// host and the store hold rather than the change that did not land; a
-    /// chat whose delete failed comes back.
-    pub(super) fn save(
-        &mut self,
-        write: impl std::future::Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
-        cx: &mut Context<Self>,
-    ) {
-        self.saving += 1;
-        cx.spawn(async move |this, cx| {
-            let result = write.await;
-            let _ = this.update(cx, |this, cx| {
-                this.saving -= 1;
-                match result {
-                    Ok(()) => this.save_error = None,
-                    Err((message, restore)) => {
-                        this.save_error = Some(message.into());
-                        for id in restore {
-                            this.deleted.remove(&id);
-                        }
-                        this.reload(cx);
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-}
-
-/// A change to a stored chat.
-pub(super) enum Change {
-    Rename(String),
-    Delete,
 }
 
 /// The host's list as the version planner reads it.

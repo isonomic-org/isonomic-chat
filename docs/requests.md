@@ -4,9 +4,17 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O27 · SDK: move UI_REF to isonomic-ui 07898bc
+
+**To:** isonomic-sdk. **Status:** not filed yet (this job could not file in other repositories); for the orchestrator. The SDK's `UI_REF` is still `cf92803`; Isonomic UI's main is 68 commits on (`07898bc`). Chat now carries its own `UI_REF` at `07898bc`, which the shared workflow reads before the SDK's; the SDK at `7206373` builds against it unchanged, and `Cargo.lock` needs no change. Asked: move the SDK's `UI_REF` to `07898bc` or later. Chat then moves `SDK_REF` and deletes its own `UI_REF`, so the window and Chat link one copy of Isonomic UI again (O4).
+
+### O26 · Isonomic UI: Settings as the design draws it
+
+**To:** isonomic-ui, as a `request` issue. **Status:** not filed yet; for the orchestrator. The design file now has `Settings · General` (node 172:44623). `component::setting::Settings` gives its 236 sidebar, page icons and filled groups, which Chat uses. Asked, each a row in `docs/design-diffs.md` (S2 to S7): a title above the sidebar's search ("Settings", 16 / 24 semibold); labelled sections of pages in the sidebar ("Personal", "Engine"); the page as a centred column 720 wide; the page title at 24 / 32 semibold with no rule under it, and a group's title at 16 / 24 medium; a group with fill and border together, its rows 12 / 16 padded and a line between them; the selected page as a white row with a border.
+
 ### O25 · SDK: the response style, and a turn's own date and language
 
-**To:** isonomic-sdk (and the engine behind `sessions.*`). **Status:** not filed yet; for the orchestrator. Chat's Settings › General keeps a response style (normal, concise, detailed) and the location opt-in, and Chat reads the person's date and language for each turn (`conversation_sdk::TurnContext`). The SDK carries only `CreateSession::location_opt_in`, which `SdkHost` now sends; the engine adds the date, time zone and language itself from the person's locale (`harness_host::Locale`). Missing, each a `TODO(isonomic-sdk, requests O25)` in `crates/conversation-sdk/src/lib.rs`: (1) a `style` on `CreateSession` or `SendInput`, which the preset turns into its instructions; (2) a call that changes a session's location opt-in, so turning it on or off applies to chats already started, not only new ones; (3) optionally, `date` and `language` on `SendInput` for an app whose language differs from the system's. Until then the style is stored and shown but changes no reply, and a chat keeps the opt-in it was created with (the setting's words say so).
+**To:** isonomic-sdk (and the engine behind `sessions.*`). **Status:** not filed yet; for the orchestrator. Asked: (1) a `style` on `CreateSession` or `SendInput` (normal, concise, detailed), which the preset turns into its instructions; (2) a call that changes a session's location opt-in, so turning it on or off applies to chats already started, not only new ones; (3) optionally, `date` and `language` on `SendInput` for an app whose language differs from the system's. The SDK carries only `CreateSession::location_opt_in`, which `SdkHost` sends; the engine adds the date, time zone and language itself. Until (1) exists Chat has no Style setting at all: it is not shown, stored or sent, since a setting that changes no reply is not offered. It comes back with the field. (2) and (3) are `TODO(isonomic-sdk, requests O25)` in `crates/conversation-sdk/src/lib.rs`; a chat keeps the opt-in it was created with, and the setting's words say so.
 
 ### O24 · Host: where endpoint keys are stored
 
@@ -29,7 +37,7 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 
 ### O23 · Isonomic UI: the dashboard's words and actions
 
-**To:** isonomic-ui, as a `request` issue. **Status:** not filed yet; for the orchestrator. `MultiAgentDashboard` fixes its state words and the actions per state (design-diffs C1, C2). Asked: caller words for each state and a caller-chosen action list per tile, with an Answer action (and an icon for it). Until then the kit draws a placeholder board from Isonomic UI's cards, status badges, progress bars, buttons and segmented switcher (`conversation-ui/src/workers/board.rs`, name-map).
+**To:** isonomic-ui, as a `request` issue. **Status:** not filed yet; for the orchestrator. The kit draws workers on `MultiAgentDashboard` as it is at `07898bc`, which fixes its state words and the buttons per state. Asked: (1) caller words for each state, and a queued state (the kit shows a queued worker as Waiting, with "Queued" on its line); (2) a caller-chosen action list per tile, so a tile offers only what its source takes (`WorkerSource::controls`) and no Open before there is a transcript; today a button the source does not take is refused in words when pressed; (3) an Answer action, with an icon, for a worker that asks the person something; today Open answers; (4) the title of the dashboard's summary ("N running now") and its stat labels from the caller. Design-diffs C1, C2, C8.
 
 ### O21 · Isonomic UI: the icon set in Carbon
 
@@ -79,60 +87,7 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 
 **To:** this repository (conversation kit). **Status:** done: `ConversationHost::availability` (over `models.info`), and Chat asks it every second while a model is downloading or asked of the window, stopping when it settles. The SDK has no models watch; if it gains one, the poll goes.
 
-### O12 · Isonomic UI: a run status bar
-
-**To:** isonomic-ui. **Status:** done at isonomic-ui `b4c9670` (`extra::run_status_bar`), in use; its nine differences from the design went back to the UI worker. Design 0.2 `RunStatusBar` (`thread-states-part-2.md`): a 720 x 44 bar above the composer with an icon, a message and buttons; statuses Running, Stopped, Error and Done. The kit draws a plain placeholder (`conversation-ui/src/status.rs`) on theme tokens until it lands.
-
-### O11 · Isonomic UI: hide the prompt composer's attach button
-
-**To:** isonomic-ui. **Status:** done at isonomic-ui `b4c9670` (`PromptComposer::set_attach`), in use. `PromptComposer` always shows its plus (attach) button; Chat has no attachments in version 1. Add a switch, like `set_dictation`, to leave it out.
-
-### O10 · Isonomic UI: streamed answer with a Markdown body and no question
-
-**To:** isonomic-ui. **Status:** filed as isonomic-ui #376, after version 1. `StreamedAnswer` renders a subset of Markdown and draws the question above the answer. Chat needs the full Markdown text view as its body and a mode without the question, since the prompt is already shown as a bubble. Until then replies use the text view.
-
-### O9 · Isonomic UI: host-rendered code fences that stay tail-only
-
-**To:** isonomic-ui. **Status:** filed as isonomic-ui #375, after version 1. To draw fences with `extra::code_block::CodeBlock`, the text view needs a fence renderer that keeps the streaming re-parse tail-only, with a test. Until then replies keep the text view's own fences, with a copy button in each fence's corner (`code_block_actions`).
-
-### O8 · SDK: re-export the conversation components
-
-**To:** isonomic-sdk. **Status:** done in isonomic-sdk #28 (`isonomic_app::extra`, feature `extra`); the direct path dependency is gone. `isonomic_app::ui` re-exports `isonomic-ui` but not `isonomic-ui-extra`, which holds the prompt composer, thinking indicator, approval card, tool call card and the rest of the conversation components. Add `pub use isonomic_ui_extra as extra;` next to `pub use isonomic_ui as ui;`, so apps take them from the SDK too. Until then `crates/ui` depends on `isonomic-ui-extra` directly, at the SDK's `UI_REF`.
-
-### O7 · Harness: continue skips the title step
-
-**To:** isonomic-harness. **Status:** done in isonomic-harness #37 (`f061211`); tested here. `harness-loop` `machine.rs` (around line 417) takes the turn's last `assistant` to decide whether a reply can be continued. On a session's first turn the title step's `assistant` (purpose `title`, stop `end`) comes after the reply's, so continuing a first reply cut off at the output limit or stopped is refused with "The reply is complete." Skip assistants from steps whose purpose is not `reply`.
-
-### O6 · SDK: tokio's multi-thread runtime for `test-support`
-
-**To:** isonomic-sdk. **Status:** done in isonomic-sdk #22; the workaround is gone. `isonomic-app`'s `testing::TestHost` calls `tokio::runtime::Builder::new_multi_thread()`, but `crates/app/Cargo.toml` enables `rt-multi-thread` only in its dev-dependencies. An app that turns on `isonomic-app/test-support` outside the SDK workspace fails to compile. Add: `test-support = ["dep:isonomic-testkit", "isonomic-ui/test-support", "tokio/rt-multi-thread"]`. Until then `isonomic-chat`'s `test-support` asks tokio for it.
-
-### O5 · Isonomic UI: sidebar labels
-
-isonomic-ui #210. Long `SidebarMenuItem` labels clip without an ellipsis.
-
-### O4 · Desktop: icons and linking
-
-**To:** isonomic-desktop. **Status:** open.
-
-1. Chat draws icons from Isonomic UI's full catalog (`isonomic_ui::assets::IconName`), not only the default set. The window registers `isonomic_ui::assets::AllAssets`, or an asset source that includes the icons in `chat::icons::ALL`.
-2. Chat depends on Isonomic UI through `../isonomic-ui`, pinned by `UI_REF`, like the SDK. Linking `chat` at a pinned revision works when the window and Chat resolve the same `isonomic-ui` checkout; otherwise GPUI is built twice and Chat's views cannot be placed in the window's tabs.
-
-### O3 · Isonomic UI: stacked list item
-
-isonomic-ui #208. For the kit's `ContextItem`.
-
-### O2 · Isonomic UI: Thinking indicator
-
-isonomic-ui #207, from proposal #14. For the kit's `ThinkingIndicator` (story 3).
-
-### O1 · Isonomic UI: Prompt composer
-
-isonomic-ui #206. For the kit's `PromptComposer` (home and thread).
-
-### O0 · `ci.yml`
-
-**Status:** done in #2. The master session's branch `ci/shared-workflow` (issue #1) was merged into the Step 0 branch, and two inputs were added to its call of the shared workflow through the web editor: `ui: true` (Isonomic UI as a sibling checkout at `UI_REF`, which needs the `UI_DEPLOY_KEY` secret) and `features: --all-features --locked`. When `xtask` gains the product-term lint and the boundary check, `xtask: lint boundary` follows the same way.
+Older requests, O0 to O12, done or with their repositories (O4 is still open): `requests-archive.md`.
 
 ## In
 

@@ -11,7 +11,7 @@ extern crate ui as gpui;
 use conversation_host::ScriptedHost;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use conversation_ui::ReasoningDisplay;
-use isonomic_chat::settings::{self, GeneralSettings, Shared, Style};
+use isonomic_chat::settings::{self, GeneralSettings, Shared};
 use isonomic_chat::store::{MemoryStore, Store as _};
 use isonomic_chat::{ChatShell, ConversationHost, Route, SettingsPage};
 use std::rc::Rc;
@@ -54,7 +54,6 @@ fn stored() -> GeneralSettings {
     GeneralSettings {
         default_model: Some("large".into()),
         reasoning: ReasoningDisplay::Expanded,
-        style: Style::Concise,
         share_location: true,
     }
 }
@@ -153,7 +152,7 @@ fn a_refused_write_says_so_until_one_lands(cx: &mut TestAppContext) {
     });
     store.accept_writes();
     let calmer = GeneralSettings {
-        style: Style::Detailed,
+        reasoning: ReasoningDisplay::Hidden,
         ..stored()
     };
     vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(calmer, cx)));
@@ -181,7 +180,7 @@ fn a_change_after_a_failed_read_keeps_the_rest_as_stored(cx: &mut TestAppContext
     let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
     // While the store cannot be read, a change is not written over it.
     let detailed = GeneralSettings {
-        style: Style::Detailed,
+        default_model: Some("small".into()),
         ..GeneralSettings::default()
     };
     vcx.update(|_, cx| {
@@ -201,7 +200,7 @@ fn a_change_after_a_failed_read_keeps_the_rest_as_stored(cx: &mut TestAppContext
     vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(hidden, cx)));
     vcx.run_until_parked();
     let merged = GeneralSettings {
-        style: Style::Detailed,
+        default_model: Some("small".into()),
         reasoning: ReasoningDisplay::Hidden,
         ..stored()
     };
@@ -224,14 +223,12 @@ fn each_turn_reads_the_settings_as_they_are_now(cx: &mut TestAppContext) {
     vcx.update(|_, cx| shell.update(cx, |shell, _| shell.share_settings(shared)));
     let before = context();
     assert!(!before.location, "off until the person opts in");
-    assert_eq!(before.style.as_deref(), Some("normal"));
     let date = before.date.expect("today's date");
     assert_eq!(date.len(), "2026-12-05".len());
 
     vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(stored(), cx)));
     let after = context();
     assert!(after.location);
-    assert_eq!(after.style.as_deref(), Some("concise"));
 }
 
 #[ui::test]
@@ -276,12 +273,4 @@ fn locales_read_as_language_tags() {
     assert_eq!(settings::language_tag("C"), None);
     assert_eq!(settings::language_tag("POSIX.UTF-8"), None);
     assert_eq!(settings::language_tag(""), None);
-}
-
-#[test]
-fn styles_round_trip_by_id() {
-    for style in Style::ALL {
-        assert_eq!(Style::from_id(style.id()), style);
-    }
-    assert_eq!(Style::from_id("loud"), Style::Normal);
 }

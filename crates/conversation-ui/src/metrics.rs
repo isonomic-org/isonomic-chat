@@ -28,16 +28,6 @@ pub(crate) fn wide_width() -> Pixels {
     px(1080.)
 }
 
-/// Narrowest a worker's tile shrinks before the row wraps.
-pub(crate) fn tile_width() -> Pixels {
-    px(232.)
-}
-
-/// Widest a worker's tile grows to fill its row.
-pub(crate) fn tile_max_width() -> Pixels {
-    px(320.)
-}
-
 /// Widest a prompt's bubble grows before its text wraps.
 pub(crate) fn bubble_width() -> Pixels {
     px(560.)

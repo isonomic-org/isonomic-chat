@@ -14,6 +14,7 @@ use ui::component::button::ButtonVariant;
 use ui::prelude::*;
 use ui::{SharedString, Window};
 
+use conversation_host::SessionQuery;
 use conversation_model::schema::SessionId;
 
 use super::{ChatShell, Route};
@@ -115,25 +116,36 @@ impl ChatShell {
     }
 
     /// Drops every chat in the list and, on a backend, archives them all in
-    /// the host and clears the pins. If the host refuses any, the list loads
-    /// again and shows the ones still there. An open chat goes home.
+    /// the host and clears the pins. A chat the host has not named yet is
+    /// archived once it has. If the host refuses any, those it archived
+    /// lose their pins, the rest keep theirs, and the list loads again and
+    /// shows the ones still there. An open chat goes home.
     pub fn delete_all_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<SharedString> = self.sessions.drain(..).map(|s| s.id).collect();
-        for id in &ids {
-            self.threads.remove(id);
-        }
         self.deleted.extend(ids.iter().cloned());
+        let named: Vec<SharedString> = ids.into_iter().filter(|id| self.drop_thread(id)).collect();
         if let Some(backend) = &self.backend {
-            let sessions: Vec<SessionId> = ids
+            let (host, store) = (backend.host.clone(), backend.store.clone());
+            let sessions: Vec<SessionId> = named
                 .iter()
                 .map(|id| SessionId::new(id.to_string()))
                 .collect();
-            let archive = backend.host.archive_many(&sessions);
-            let unpin = backend.store.clear_pins();
+            // Each store call is made only when its turn comes: a refused
+            // archive must not have cleared a pin already.
             self.save(
                 async move {
-                    archive.await.map_err(|e| (e.message, ids))?;
-                    unpin.await.map_err(|e| (e, Vec::new()))
+                    let Err(refused) = host.archive_many(&sessions).await else {
+                        return store.clear_pins().await.map_err(|e| (e, Vec::new()));
+                    };
+                    if let Ok(left) = host.list(SessionQuery::default()).await {
+                        let gone = named
+                            .iter()
+                            .filter(|id| !left.iter().any(|entry| entry.id.0 == id.as_ref()));
+                        for id in gone {
+                            let _ = store.set_pinned(id, false).await;
+                        }
+                    }
+                    Err((refused.message, named))
                 },
                 cx,
             );

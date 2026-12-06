@@ -30,7 +30,7 @@ Size: S is up to a day, M is a few days, L is a week or more. "Independent" mean
 
 ## State on 6 Dec 2026
 
-Built since the audit, on `task/push-v1-batch`: 5 and 17 (on a placeholder board until O23; the real source follows O22), 6, 7, 10, and 18 as far as it goes here (the measures exist and pass on Linux; the Intel Mac's numbers are still to be read, see `PROGRESS.md`). 8 is built as far as the SDK carries it: the location opt-in goes with a new session; style, date and language wait on O25. Still open: 1–4, 9 (Omar's decision), 11–16 and 19.
+Built since the audit, on `task/push-v1-batch`: 5 as far as Isonomic UI's dashboard goes (its own words and buttons until O23) and 17 (the real source follows O22), 6, 7, 10, and 18 as far as it goes here (the measures exist and pass on Linux; the Intel Mac's numbers are still to be read, see `PROGRESS.md`). 8 is built as far as the SDK carries it: the location opt-in goes with a new session; the date and language wait on O25, and there is no Style setting until the SDK carries one. Still open: 1–4, 9 (Omar's decision), 11–16 and 19 (Settings is compared with its new frame; Projects has none).
 
 ## Left out of version 1 by decision
 

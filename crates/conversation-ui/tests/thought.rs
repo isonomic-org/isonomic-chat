@@ -158,6 +158,59 @@ fn a_change_of_display_shows_on_a_reply_already_drawn(cx: &mut TestAppContext) {
     }
 }
 
+/// Whether the reasoning row of the turn at `index` is open, if drawn.
+#[cfg(feature = "test-support")]
+fn open_at(cx: &mut TestAppContext, window: WindowHandle<Root>, index: u64) -> Option<bool> {
+    cx.run_until_parked();
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        ["thought-row", "thought-row-open"]
+            .into_iter()
+            .find_map(|name| {
+                let row = ElementId::NamedInteger(name.into(), index);
+                window
+                    .try_find(ElementId::NamedChild(row.into(), "head".into()))
+                    .map(|head| head.expanded() == Some(true))
+            })
+    })
+    .expect("the window is open")
+}
+
+#[cfg(feature = "test-support")]
+#[ui::test]
+fn a_change_of_display_reaches_replies_off_screen(cx: &mut TestAppContext) {
+    const REPLIES: u64 = 12;
+    let (window, view, host) = open(cx);
+    let reasoning = ["One step, then the next."; 12].join("\n\n");
+    for _ in 0..REPLIES {
+        host.script(ScriptedReply::text("Four.").with_reasoning(&reasoning));
+        cx.update(|cx| view.update(cx, |view, cx| view.send("Two and two?".into(), cx)));
+        cx.run_until_parked();
+        host.finish();
+        // Each is drawn, and so measured, with its reasoning closed.
+        let _ = row_open(cx, window);
+    }
+    // The list follows its end: the first replies are off screen.
+    assert_eq!(open_at(cx, window, 0), None);
+    assert_eq!(open_at(cx, window, REPLIES - 1), Some(false));
+
+    let expanded = ReasoningDisplay::Expanded;
+    cx.update(|cx| view.update(cx, |view, cx| view.set_reasoning(expanded, cx)));
+    assert_eq!(open_at(cx, window, REPLIES - 1), Some(true));
+    // Every reply changed, the ones off screen too: each is open, at the
+    // top of the list, when the person scrolls back to it.
+    for index in [0, 5] {
+        cx.update(|cx| view.update(cx, |view, cx| view.scroll_to_row(index as usize, cx)));
+        assert_eq!(open_at(cx, window, index), Some(true), "reply {index}");
+        assert_eq!(
+            open_at(cx, window, index + 3),
+            None,
+            "reply {index} is open and tall"
+        );
+    }
+}
+
 #[ui::test]
 fn hidden_a_written_reply_has_no_row(cx: &mut TestAppContext) {
     let window = reply_with_reasoning(cx, ReasoningDisplay::Hidden);

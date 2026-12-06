@@ -90,7 +90,7 @@ impl isonomic_app::App for Chat {
             app.set_global(KeysBound);
         }
         // The general settings the shell keeps, read by the host for each
-        // turn: the location opt-in, the style, the date and language.
+        // turn: the location opt-in, the date and language.
         let settings = crate::settings::Shared::default();
         let backend = crate::Backend {
             host: Rc::new(

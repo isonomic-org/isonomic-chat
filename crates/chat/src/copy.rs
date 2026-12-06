@@ -225,9 +225,6 @@ pub const DEFAULT_MODEL_HINT: &str = "New chats run on this model.";
 /// General › how a reply's reasoning shows.
 pub const REASONING: &str = "Reasoning";
 pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the reply is written.";
-/// General › how replies are written.
-pub const STYLE: &str = "Style";
-pub const STYLE_HINT: &str = "How replies are written.";
 /// General › the location opt-in.
 pub const LOCATION: &str = "Share my location";
 pub const LOCATION_HINT: &str =
@@ -247,15 +244,6 @@ pub fn reasoning(display: conversation_ui::ReasoningDisplay) -> &'static str {
     }
 }
 
-/// A style's name in its menu.
-pub fn style(style: crate::settings::Style) -> &'static str {
-    use crate::settings::Style as S;
-    match style {
-        S::Normal => "Normal",
-        S::Concise => "Concise",
-        S::Detailed => "Detailed",
-    }
-}
 /// The header title above a worker's transcript.
 pub const TRANSCRIPT: &str = "Worker transcript";
 /// The header title above a project's coordinator thread.

@@ -1,15 +1,19 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a worker's tile says and offers: its status, in the app's words,
-//! and the actions the source supports for it as it is now, with Answer
-//! for a worker that asks the person something.
+//! What a worker's tile on Isonomic UI's dashboard says and does: its
+//! status, a worker that asks the person something waiting on them, and
+//! where each of the dashboard's buttons goes. The dashboard fixes its
+//! words and its buttons per state (requests O23), so a queued worker
+//! reads as waiting, with the app's word for queued on its line, and Open
+//! on a worker that asks is how the person answers.
 
 use super::{WorkersEvent, WorkersView};
 use conversation_host::workers::{Worker, WorkerControl, WorkerState};
-use ui::SharedString;
-use ui::extra::common::Tone;
+use ui::extra::multi_agent_dashboard::{FleetAction, FleetAgent, FleetState};
 use ui::prelude::*;
+
+use crate::inference::fill;
 
 /// How a worker's tile reads: its state, with a worker at work or queued
 /// that asks the person something waiting on them.
@@ -30,16 +34,6 @@ pub enum WorkerStatus {
 }
 
 impl WorkerStatus {
-    /// Every status, in the order the filter counts them.
-    pub const ALL: [WorkerStatus; 6] = [
-        Self::Running,
-        Self::Waiting,
-        Self::Queued,
-        Self::Paused,
-        Self::Failed,
-        Self::Done,
-    ];
-
     /// A worker's status.
     pub fn of(worker: &Worker) -> Self {
         match worker.state {
@@ -54,87 +48,80 @@ impl WorkerStatus {
         }
     }
 
-    pub(super) fn tone(self) -> Tone {
+    /// The dashboard's state for it. The dashboard has none for queued: a
+    /// queued worker waits, as one that asks does.
+    pub fn fleet(self) -> FleetState {
         match self {
-            Self::Running => Tone::Info,
-            Self::Waiting => Tone::Warning,
-            Self::Queued | Self::Paused => Tone::Neutral,
-            Self::Done => Tone::Success,
-            Self::Failed => Tone::Danger,
+            Self::Queued | Self::Waiting => FleetState::Waiting,
+            Self::Running => FleetState::Working,
+            Self::Paused => FleetState::Paused,
+            Self::Done => FleetState::Done,
+            Self::Failed => FleetState::Failed,
         }
     }
-}
 
-/// Something a tile offers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkerAction {
-    /// Answer what the worker asks, in its transcript.
-    Answer,
-    /// Show its transcript.
-    Open,
-    /// One of the source's controls.
-    Control(WorkerControl),
+    /// The status one of the dashboard's filters stands for.
+    pub(super) fn of_fleet(state: FleetState) -> Self {
+        match state {
+            FleetState::Waiting => Self::Waiting,
+            FleetState::Working => Self::Running,
+            FleetState::Paused => Self::Paused,
+            FleetState::Done => Self::Done,
+            FleetState::Failed => Self::Failed,
+        }
+    }
 }
 
 impl WorkersView {
-    /// A status in the app's words.
-    pub fn status_words(&self, status: WorkerStatus) -> SharedString {
-        let copy = &self.copy;
-        match status {
-            WorkerStatus::Queued => copy.queued.clone(),
-            WorkerStatus::Running => copy.running.clone(),
-            WorkerStatus::Waiting => copy.waiting.clone(),
-            WorkerStatus::Paused => copy.paused.clone(),
-            WorkerStatus::Done => copy.done.clone(),
-            WorkerStatus::Failed => copy.failed.clone(),
+    /// A worker as the dashboard draws it. Its line says whether it is
+    /// queued, its repository, where it runs, what went wrong and what it
+    /// asks.
+    pub(super) fn tile(&self, worker: &Worker) -> FleetAgent {
+        let status = WorkerStatus::of(worker);
+        let mut line = Vec::new();
+        if status == WorkerStatus::Queued {
+            line.push(self.copy.queued.to_string());
+        }
+        line.push(worker.repository.clone());
+        line.push(self.cell_words(&worker.cell).to_string());
+        line.extend(worker.error.clone());
+        line.extend(
+            worker
+                .question
+                .as_ref()
+                .map(|question| fill(&self.copy.asks, "question", question).to_string()),
+        );
+        let tile = FleetAgent::new(worker.id.clone(), worker.task.clone(), line.join(" · "))
+            .state(status.fleet())
+            .usage(
+                worker.steps,
+                worker.spent_cents,
+                self.ago(worker.reported_at),
+            );
+        match worker.progress {
+            Some(progress) => tile.progress(progress),
+            None => tile,
         }
     }
 
-    /// An action in the app's words.
-    pub fn action_words(&self, action: WorkerAction) -> SharedString {
-        let copy = &self.copy;
+    /// One of a tile's buttons was pressed. Open on a worker that asks
+    /// the person something is how they answer; pause, resume and stop go
+    /// to the source, whose refusal is shown.
+    pub fn press(&mut self, worker: &str, action: FleetAction, cx: &mut Context<Self>) {
         match action {
-            WorkerAction::Answer => copy.answer.clone(),
-            WorkerAction::Open => copy.open.clone(),
-            WorkerAction::Control(WorkerControl::Pause) => copy.pause.clone(),
-            WorkerAction::Control(WorkerControl::Resume) => copy.resume.clone(),
-            WorkerAction::Control(WorkerControl::Stop) => copy.stop.clone(),
-        }
-    }
-
-    /// What a worker's tile offers, first the one to press first: Answer
-    /// for a worker asking something, else Open once it has a transcript,
-    /// then the controls the source takes for it now. A source that takes
-    /// none offers none.
-    pub fn actions(&self, worker: &Worker) -> Vec<WorkerAction> {
-        let look = match (&worker.session, &worker.question) {
-            (Some(_), Some(_)) => Some(WorkerAction::Answer),
-            (Some(_), None) => Some(WorkerAction::Open),
-            (None, _) => None,
-        };
-        look.into_iter()
-            .chain(
-                self.source
-                    .controls(worker)
-                    .into_iter()
-                    .map(WorkerAction::Control),
-            )
-            .collect()
-    }
-
-    /// Do what a tile offers. An action the tile does not offer now, as
-    /// the worker changed since it was drawn, does nothing.
-    pub fn act(&mut self, worker: &str, action: WorkerAction, cx: &mut Context<Self>) {
-        let Some(found) = self.worker(worker) else {
-            return;
-        };
-        if !self.actions(found).contains(&action) {
-            return;
-        }
-        match action {
-            WorkerAction::Answer => self.answer(worker, cx),
-            WorkerAction::Open => self.open(worker, cx),
-            WorkerAction::Control(control) => self.control(worker, control, cx),
+            FleetAction::Open => {
+                let asks = self
+                    .worker(worker)
+                    .is_some_and(|w| w.question.is_some() && w.session.is_some());
+                if asks {
+                    self.answer(worker, cx);
+                } else {
+                    self.open(worker, cx);
+                }
+            }
+            FleetAction::Pause => self.control(worker, WorkerControl::Pause, cx),
+            FleetAction::Resume => self.control(worker, WorkerControl::Resume, cx),
+            FleetAction::Stop => self.control(worker, WorkerControl::Stop, cx),
         }
     }
 

@@ -4,11 +4,12 @@
 //! The single re-export of Isonomic UI.
 //!
 //! Every other crate in this repository depends on `ui` for its interface and
-//! never names Isonomic UI or GPUI directly, so moving the UI pin (the SDK's
-//! `UI_REF`) is a change to this crate alone.
+//! never names Isonomic UI or GPUI directly, so moving the UI pin (`UI_REF`
+//! here, or the SDK's when this repository has none) is a change to this
+//! crate alone.
 //!
 //! - `ui::*` is GPUI, through the Isonomic UI facade, which apps reach
-//!   through the SDK (`isonomic_app::ui`) so the SDK's `UI_REF` is the pin.
+//!   through the SDK (`isonomic_app::ui`).
 //! - [`component`], [`base`] and [`assets`] are Isonomic UI's layers.
 //! - [`extra`] holds the conversation components (tool call card, approval
 //!   card, message action bar and the rest of the queue).

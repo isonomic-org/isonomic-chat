@@ -378,13 +378,12 @@ pub(crate) fn settings_not_offered(scene: &mut Scene) {
 /// Settings, General, on a backend with models: a default model picked,
 /// reasoning open, concise replies and the location shared.
 pub(crate) fn general_settings(scene: &mut Scene) {
-    use isonomic_chat::settings::{GeneralSettings, Style};
+    use isonomic_chat::settings::GeneralSettings;
     scene.shell(|shell, _, cx| {
         shell.set_general_settings(
             GeneralSettings {
                 default_model: Some("medium".into()),
                 reasoning: conversation_ui::ReasoningDisplay::Expanded,
-                style: Style::Concise,
                 share_location: true,
             },
             cx,

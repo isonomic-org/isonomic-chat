@@ -1,10 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings › General: the model new chats run on, how reasoning shows,
-//! how replies are written and the location opt-in, in Isonomic UI's
-//! setting fields. Chat keeps them in its store; the kit's view draws
-//! reasoning as set, and the host reads the rest for each turn.
+//! Settings › General: the model new chats run on, how reasoning shows
+//! and the location opt-in, in Isonomic UI's setting fields. Chat keeps
+//! them in its store; the kit's view draws reasoning as set, and the host
+//! reads the opt-in for each new chat. Every setting shown does something:
+//! a response style joins them once the SDK carries one (requests O25).
 
 use conversation_ui::{ConversationView, ReasoningDisplay};
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
@@ -12,13 +13,13 @@ use ui::prelude::*;
 use ui::{App, Entity, SharedString};
 
 use super::ChatShell;
-use crate::settings::{GeneralSettings, Shared, Style};
+use crate::settings::{GeneralSettings, Shared};
 use crate::{Backend, copy};
 
 /// A page of Settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SettingsPage {
-    /// Default model, reasoning, style and location.
+    /// Default model, reasoning and location.
     #[default]
     General,
     /// Where models are served from.
@@ -200,10 +201,6 @@ impl ChatShell {
         let reasoning =
             SettingField::dropdown(displays.into(), read(|s| s.reasoning.id().into()), write);
 
-        let styles = Style::ALL.map(|s| (s.id().into(), copy::style(s).into()));
-        let (read, write) = change(|s, id| s.style = Style::from_id(&id));
-        let style = SettingField::dropdown(styles.into(), read(|s| s.style.id().into()), write);
-
         let (shell, shared) = (
             cx.entity().downgrade(),
             self.screens.general.settings.clone(),
@@ -224,12 +221,12 @@ impl ChatShell {
                 SettingItem::new(copy::DEFAULT_MODEL, model).description(copy::DEFAULT_MODEL_HINT),
             )
             .item(SettingItem::new(copy::REASONING, reasoning).description(copy::REASONING_HINT))
-            .item(SettingItem::new(copy::STYLE, style).description(copy::STYLE_HINT))
             .item(SettingItem::new(copy::LOCATION, location).description(copy::LOCATION_HINT));
         if let Some(error) = self.screens.general.error.clone() {
             group = group.description(error);
         }
         SettingPage::new(copy::GENERAL)
+            .icon(crate::icons::settings())
             .resettable(false)
             .default_open(true)
             .group(group)

@@ -1,0 +1,115 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Writes to the host and to Chat's store: a rename, a delete, a pin. A
+//! write that fails says why and the list loads again. A chat deleted
+//! while the host has not named its session yet is archived once it has.
+
+use conversation_model::schema::SessionId;
+use ui::SharedString;
+use ui::prelude::*;
+
+use super::ChatShell;
+
+impl ChatShell {
+    /// Drop a deleted chat's conversation. `false` for a chat still under
+    /// its local id, which the host does not know: there is nothing to
+    /// tell the host yet. Its conversation is kept, out of sight, until
+    /// the host names its session ([`Self::archive_left`]) or refuses it.
+    pub(super) fn drop_thread(&mut self, id: &SharedString) -> bool {
+        let thread = self.threads.remove(id);
+        if !self.unnamed.remove(id) {
+            return true;
+        }
+        if let Some(thread) = thread.filter(|_| self.backend.is_some()) {
+            self.leaving.insert(id.clone(), thread);
+        }
+        false
+    }
+
+    /// A chat deleted under its local id now has a session: archive it,
+    /// so no reload brings it back.
+    pub(super) fn archive_left(&mut self, named: SharedString, cx: &mut Context<Self>) {
+        self.deleted.insert(named.clone());
+        self.sync(&named, Change::Delete, cx);
+        cx.notify();
+    }
+
+    /// Tell the host about a rename or a delete of a stored chat. A deleted
+    /// chat is archived in the host and loses its pin.
+    pub(super) fn sync(&mut self, id: &SharedString, change: Change, cx: &mut Context<Self>) {
+        let Some(backend) = &self.backend else {
+            return;
+        };
+        let session = SessionId::new(id.to_string());
+        // A delete the host refused is undone; one archived but not unpinned
+        // stays done (an archived chat is not listed, pinned or not).
+        let restore: Vec<_> = matches!(change, Change::Delete)
+            .then(|| id.clone())
+            .into_iter()
+            .collect();
+        let (request, unpin) = match change {
+            Change::Rename(title) => (backend.host.rename(&session, title), None),
+            Change::Delete => (
+                backend.host.archive(&session, true),
+                Some(backend.store.set_pinned(id, false)),
+            ),
+        };
+        self.save(
+            async move {
+                request.await.map_err(|e| (e.message, restore))?;
+                if let Some(unpin) = unpin {
+                    unpin.await.map_err(|e| (e, Vec::new()))?;
+                }
+                Ok(())
+            },
+            cx,
+        );
+    }
+
+    /// Whether a change is still being written.
+    pub fn is_saving(&self) -> bool {
+        self.saving > 0
+    }
+
+    /// The last write that failed, if any; cleared by the next success.
+    pub fn save_error(&self) -> Option<&SharedString> {
+        self.save_error.as_ref()
+    }
+
+    /// Run a write and keep count of the ones in flight. A write that fails
+    /// says why, and the list loads again, so the sidebar shows what the
+    /// host and the store hold rather than the change that did not land; a
+    /// chat whose delete failed comes back.
+    pub(super) fn save(
+        &mut self,
+        write: impl std::future::Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.saving += 1;
+        cx.spawn(async move |this, cx| {
+            let result = write.await;
+            let _ = this.update(cx, |this, cx| {
+                this.saving -= 1;
+                match result {
+                    Ok(()) => this.save_error = None,
+                    Err((message, restore)) => {
+                        this.save_error = Some(message.into());
+                        for id in restore {
+                            this.deleted.remove(&id);
+                        }
+                        this.reload(cx);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+/// A change to a stored chat.
+pub(super) enum Change {
+    Rename(String),
+    Delete,
+}

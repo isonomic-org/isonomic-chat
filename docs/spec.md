@@ -28,7 +28,7 @@ Condensed from the kickoff brief ("Kickoff: Isonomic Chat (app and conversation 
 | Home | Kit `PromptComposer`; a chip row | Greeting, starter suggestions, empty state |
 | Thread | Kit `ConversationView` and default renderers | Wiring and registered message actions |
 | Context panel | Kit `ContextItem` | Panel layout and when it opens |
-| Settings | Isonomic UI form components | Default model, reasoning display, styles, opt-in location, delete all chats |
+| Settings | Isonomic UI form components | Default model, reasoning display, opt-in location, delete all chats; styles once the SDK carries them (requests O25) |
 | Preset | Harness preset schema | Chat's production preset, registered at install |
 
 ## Milestone 0 stories

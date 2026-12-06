@@ -9,8 +9,8 @@
 //! re-export of the harness schema, the same crate the kit folds, so events
 //! pass through unchanged.
 //!
-//! What the app adds to each turn, the person's date, language, response
-//! style and whether they share their location, comes from a
+//! What the app adds to each turn, the person's date, language and
+//! whether they share their location, comes from a
 //! [`TurnContext`] the app hands over with [`SdkHost::with_turn_context`].
 
 use conversation_host::{
@@ -44,8 +44,6 @@ pub struct TurnContext {
     pub date: Option<String>,
     /// The person's language, such as `en` or `en-GB`.
     pub language: Option<String>,
-    /// How replies are written, by the app's own id for the style.
-    pub style: Option<String>,
     /// Whether the person shares their location. Off unless they opted in.
     pub location: bool,
 }
@@ -148,9 +146,10 @@ impl ConversationHost for SdkHost {
         // The engine adds the date, time zone and language to every turn
         // from the person's locale, and their location only in a session
         // created with the opt-in; the opt-in is fixed when it is created.
-        // TODO(isonomic-sdk, requests O25): `sessions.create` takes no
-        // response style, and no call changes a session's location opt-in
-        // later; send `context.style`, and a changed opt-in, once one does.
+        // TODO(isonomic-sdk, requests O25): no call changes a session's
+        // location opt-in later; send a changed opt-in once one does.
+        // `sessions.create` takes no response style either, so the
+        // context carries none and no app shows a setting for one.
         let context = self.turn_context();
         async move {
             // `model` overrides the preset's for this session; `None` keeps it.
@@ -168,7 +167,7 @@ impl ConversationHost for SdkHost {
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
         let (agents, session) = (self.agents.clone(), session.clone());
         // TODO(isonomic-sdk, requests O25): `sessions.send` has no field for
-        // the turn's date, language or style; the engine adds its own date
+        // the turn's date or language; the engine adds its own date
         // and language from the person's locale. Send `self.turn_context()`
         // with the message once it has them.
         async move {

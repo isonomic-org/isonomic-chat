@@ -13,6 +13,7 @@ mod screens;
 mod search;
 mod sessions;
 mod sidebar;
+mod writes;
 
 pub use general::SettingsPage;
 
@@ -85,6 +86,10 @@ pub struct ChatShell {
     loads: u64,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
+    /// Chats started here that the host has not named yet, by local id.
+    unnamed: HashSet<SharedString>,
+    /// Chats deleted while unnamed, kept until the host names them.
+    leaving: HashMap<SharedString, Entity<ConversationView>>,
     saving: usize,
     model: Option<String>,
     catalog: Option<conversation_model::ModelCatalog>,
@@ -141,6 +146,8 @@ impl ChatShell {
             reloading: false,
             loads: 0,
             deleted: HashSet::new(),
+            unnamed: HashSet::new(),
+            leaving: HashMap::new(),
             saving: 0,
             model: None,
             catalog: None,
@@ -317,7 +324,7 @@ impl ChatShell {
             && session.title.as_ref() != title
         {
             session.title = title.clone().into();
-            self.sync(&rename.id, sessions::Change::Rename(title), cx);
+            self.sync(&rename.id, writes::Change::Rename(title), cx);
         }
         window.focus(&self.focus_handle, cx);
         cx.notify();
@@ -339,8 +346,9 @@ impl ChatShell {
     ) {
         self.sessions.retain(|session| &session.id != id);
         self.deleted.insert(id.clone());
-        self.threads.remove(id);
-        self.sync(id, sessions::Change::Delete, cx);
+        if self.drop_thread(id) {
+            self.sync(id, writes::Change::Delete, cx);
+        }
         if self.route == Route::Session(id.clone()) {
             self.new_chat(window, cx);
         }

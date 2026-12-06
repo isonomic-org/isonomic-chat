@@ -11,8 +11,11 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | The Mac's numbers, for the orchestrator: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the Intel Mac and paste back the four `perf:` lines | orchestrator, Omar's Mac | to ask |
 | Gaps 1–4 (O22, O24), 11–16 | other repositories first | waiting |
 | Gap 9 (text attachments) | Omar decides | waiting |
-| Gap 19 (frames for Settings, Projects, the new worker form) | the design file | waiting |
-| Next here, needing nobody: the architecture review's F2, F4, F9, F12 | `docs/architecture-review.md` | next |
+| Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design file | part done; the rest waiting |
+| Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
+| To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
+| For Omar: the two-pane shell frames against the sidebar components (design-diffs W1 to W3) | the design file | to decide |
+| Next here, needing nobody: the architecture review's F2, F4, F9 | `docs/architecture-review.md` | next |
 
 ## 2026-12-05 · The coordinator's thread
 
@@ -88,6 +91,6 @@ Newest first. Updated at every task boundary so a new session can resume from th
 
 **Notes for whoever resumes**
 
-- Check out isonomic-sdk next to this repository at `SDK_REF`, and isonomic-ui at the SDK's `UI_REF`. The harness comes by git over SSH; with HTTPS only, point `ssh://git@github.com/` at `https://github.com/` with git's `insteadOf` and set `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
+- Check out isonomic-sdk next to this repository at `SDK_REF`, and isonomic-ui at this repository's `UI_REF` (the SDK's, once this one is gone; O27). The harness comes by git over SSH; with HTTPS only, point `ssh://git@github.com/` at `https://github.com/` with git's `insteadOf` and set `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
 - Linux needs the xkbcommon development libraries to link, and a Vulkan driver (a software one works) for the gallery and Chat's screenshots.
 - The gallery: `cargo test -p conversation-ui --features test-support --test gallery`. Chat's screens: `cargo test -p isonomic-chat --features test-support --test screenshots`.
