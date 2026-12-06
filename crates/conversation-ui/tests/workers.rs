@@ -21,6 +21,7 @@ use ui::{Entity, TestAppContext, VisualTestContext};
 
 fn workspace() -> Workspace {
     Workspace {
+        thread: None,
         id: "ws".into(),
         name: "Release".into(),
         repositories: vec![Repository {

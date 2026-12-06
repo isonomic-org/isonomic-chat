@@ -43,6 +43,7 @@ fn asking() -> (
         .map(|ask| ask.id.clone())
         .expect("a question waits");
     let source = MemoryWorkers::new(vec![Workspace {
+        thread: None,
         id: "ws".into(),
         name: "Release".into(),
         repositories: vec![Repository {

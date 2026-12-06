@@ -416,6 +416,13 @@ mod screenshots {
             setup: worker_question,
         },
         State {
+            name: "projects-thread",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: coordinator_thread,
+        },
+        State {
             name: "settings-not-offered",
             width: WIDE,
             live: true,

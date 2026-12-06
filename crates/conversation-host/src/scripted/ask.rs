@@ -6,8 +6,8 @@
 //! [`answer`](crate::ConversationHost::answer) or stop, then `answer` and the
 //! call's result.
 
-use super::Inner;
 use super::tools::{ScriptedTool, Waiting, result};
+use super::{Inner, ScriptedReply};
 use crate::HostError;
 use conversation_model::Reply;
 use conversation_model::schema::{
@@ -143,12 +143,37 @@ impl super::ScriptedHost {
         self.inner.borrow_mut().play_through = on;
     }
 
+    /// Answer every prompt with `reply` once the script runs out, instead
+    /// of refusing: for a demo the person can keep writing in.
+    pub fn standing_reply(&self, reply: ScriptedReply) {
+        self.inner.borrow_mut().standing = Some(reply);
+    }
+
+    /// Play a reply to its end as soon as it is sent, with no one to pump
+    /// it: for a demo the person writes in. Only the sent session plays
+    /// on, and only once the host took the prompt.
+    pub fn play_sends_through(&self, on: bool) {
+        self.inner.borrow_mut().play_sends = on;
+    }
+
     /// The person answered in `session`: with play-through on, its reply
     /// is written to its end, or until it waits for the person again.
     pub(super) fn played_through(&self, session: &SessionId) {
-        if !self.inner.borrow().play_through {
-            return;
+        if self.inner.borrow().play_through {
+            self.play_on(session);
         }
+    }
+
+    /// The person wrote in `session` and the host took it: with sends
+    /// played through, its reply is written to its end, or until it waits
+    /// for the person.
+    pub(super) fn sent_through(&self, session: &SessionId) {
+        if self.inner.borrow().play_sends {
+            self.play_on(session);
+        }
+    }
+
+    fn play_on(&self, session: &SessionId) {
         loop {
             let mut inner = self.inner.borrow_mut();
             if !inner.write_word(session) || inner.waits(session) {

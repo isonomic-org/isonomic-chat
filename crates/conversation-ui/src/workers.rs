@@ -7,7 +7,8 @@
 //! Open asks the owner to show a worker's transcript; pause, resume and
 //! stop go to the [`WorkerSource`]. Each workspace can start a new worker
 //! ([`start`]), and the view follows the source's changes as they happen
-//! ([`live`]).
+//! ([`live`]). A workspace whose coordinator has a thread offers to open
+//! it ([`WorkersEvent::OpenThread`]).
 
 mod live;
 mod render;
@@ -62,6 +63,8 @@ pub struct WorkersCopy {
     pub live: SharedString,
     /// A worker waits on the person; `{question}` is what it asks.
     pub asks: SharedString,
+    /// The button that opens a workspace's coordinator thread.
+    pub thread: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -91,6 +94,7 @@ impl Default for WorkersCopy {
             cancel: "Cancel".into(),
             live: "Live".into(),
             asks: "Asks: {question}".into(),
+            thread: "Open thread".into(),
         }
     }
 }
@@ -102,6 +106,13 @@ pub enum WorkersEvent {
     OpenTranscript(SessionId),
     /// A worker was started, by id.
     Started(String),
+    /// Show a workspace's coordinator thread, which the person writes in.
+    OpenThread {
+        /// The workspace, by id.
+        workspace: String,
+        /// Its thread.
+        session: SessionId,
+    },
 }
 
 /// The milliseconds since the epoch, now.
@@ -274,6 +285,22 @@ impl WorkersView {
                 self.show_error(self.copy.no_transcript.clone(), self.reads);
                 cx.notify();
             }
+        }
+    }
+
+    /// Ask to show a workspace's coordinator thread. A workspace with none
+    /// has no button for it, and asking does nothing.
+    pub fn open_thread(&mut self, workspace: &str, cx: &mut Context<Self>) {
+        let session = self
+            .workspaces
+            .iter()
+            .find(|w| w.id == workspace)
+            .and_then(|w| w.thread.clone());
+        if let Some(session) = session {
+            cx.emit(WorkersEvent::OpenThread {
+                workspace: workspace.to_string(),
+                session,
+            });
         }
     }
 

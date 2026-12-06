@@ -12,6 +12,10 @@
 //!
 //! A worker can wait on the person: [`Worker::question`] says what it
 //! asks, and the person answers in its transcript, on the question card.
+//!
+//! Each workspace can name its coordinator's thread
+//! ([`Workspace::thread`]): a session on the same host as the transcripts,
+//! where the person talks to the coordinator and the coordinator reports.
 
 mod answers;
 
@@ -185,6 +189,10 @@ pub struct Workspace {
     pub repositories: Vec<Repository>,
     /// Its workers, newest first.
     pub workers: Vec<Worker>,
+    /// The coordinator's thread, once it has one: the session where the
+    /// person and the coordinator talk about the workspace's work. Unlike
+    /// a worker's transcript, the person writes in it.
+    pub thread: Option<SessionId>,
 }
 
 impl Workspace {

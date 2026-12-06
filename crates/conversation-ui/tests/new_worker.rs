@@ -33,6 +33,7 @@ fn repo(name: &str) -> Repository {
 fn workspaces() -> Vec<Workspace> {
     vec![
         Workspace {
+            thread: None,
             id: "one".into(),
             name: "Solo".into(),
             repositories: vec![repo("engine")],
@@ -42,6 +43,7 @@ fn workspaces() -> Vec<Workspace> {
             }],
         },
         Workspace {
+            thread: None,
             id: "two".into(),
             name: "Pair".into(),
             repositories: vec![repo("sdk"), repo("site")],
