@@ -24,6 +24,13 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | --- | --- | --- |
 | Settings › Chats › Delete all, asking first; the host archives every chat (`archive_many`), the store clears every pin | `feat/delete-all-chats` | committed, not pushed |
 
+## 2026-12-05 · Projects: words, actions, several repositories
+
+| Task | Where | State |
+| --- | --- | --- |
+| Gap 5: status words per state, only the actions a source takes per tile, Answer for a worker that asks (design-diffs C1, C2, C8), on a placeholder board of Isonomic UI components until O23 | `feat/dashboard-states` | committed, not pushed |
+| Gap 17: the new-worker form takes several repositories and the workers to start after (`WorkerBrief::repositories`, `after`) | `feat/dashboard-states` | committed, not pushed; the real source follows O22 |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |

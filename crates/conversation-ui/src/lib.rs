@@ -53,6 +53,6 @@ pub use widgets::{
     widget_id,
 };
 pub use workers::{
-    Clock, StartField, WORKERS_ID, WorkersCopy, WorkersEvent, WorkersView, fleet_state,
-    worker_part_id,
+    Clock, StartField, WORKERS_ID, WorkerAction, WorkerStatus, WorkersCopy, WorkersEvent,
+    WorkersView, worker_part_id,
 };

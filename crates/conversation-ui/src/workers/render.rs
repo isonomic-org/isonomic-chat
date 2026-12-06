@@ -2,22 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! How the workers view draws: each workspace's repositories, its thread
-//! and "New worker" buttons, the form, and Isonomic UI's dashboard of tiles, on theme
-//! tokens.
+//! and "New worker" buttons, the form, and its board of tiles
+//! ([`super::board`]), on theme tokens.
 
 use super::start::{StartField, StartForm};
-use super::{WORKERS_ID, WorkersView, fleet_state};
-use conversation_host::workers::{Placement, Worker, WorkerControl, WorkerState, Workspace};
+use super::tiles::WorkerStatus;
+use super::{WORKERS_ID, WorkersView};
+use conversation_host::workers::{Placement, Workspace};
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::checkbox::Checkbox;
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::Textarea;
 use ui::component::radio::{Radio, RadioGroup};
 use ui::component::tag::Tag;
-use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use ui::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use ui::extra::card::{Card, CardFooter, CardHeader};
 use ui::extra::common::Tone;
 use ui::extra::labelled_field::LabelledField;
-use ui::extra::multi_agent_dashboard::{FleetAction, FleetAgent, FleetState, MultiAgentDashboard};
 use ui::extra::status_badge::StatusBadge;
 use ui::prelude::*;
 use ui::{AnyElement, ElementId, SharedString, Window, div};
@@ -30,47 +31,11 @@ pub fn worker_part_id(part: &str) -> ElementId {
     (ElementId::from(WORKERS_ID), part.to_string()).into()
 }
 
-/// A tile's state: a worker at work, or waiting for a cell, that asks the
-/// person something waits on them.
-fn tile_state(worker: &Worker) -> FleetState {
-    match worker.state {
-        WorkerState::Running | WorkerState::Queued if worker.question.is_some() => {
-            FleetState::Waiting
-        }
-        state => fleet_state(state),
-    }
-}
-
 impl WorkersView {
     fn placement_words(&self, placement: Placement) -> SharedString {
         match placement {
             Placement::Local => self.copy.place_local.clone(),
             Placement::Remote => self.copy.place_remote.clone(),
-        }
-    }
-
-    fn tile(&self, worker: &Worker) -> FleetAgent {
-        let mut line = vec![
-            worker.repository.clone(),
-            self.cell_words(&worker.cell).to_string(),
-        ];
-        line.extend(worker.error.clone());
-        line.extend(
-            worker
-                .question
-                .as_ref()
-                .map(|question| fill(&self.copy.asks, "question", question).to_string()),
-        );
-        let tile = FleetAgent::new(worker.id.clone(), worker.task.clone(), line.join(" · "))
-            .state(tile_state(worker))
-            .usage(
-                worker.steps,
-                worker.spent_cents,
-                self.ago(worker.reported_at),
-            );
-        match worker.progress {
-            Some(progress) => tile.progress(progress),
-            None => tile,
         }
     }
 
@@ -87,31 +52,8 @@ impl WorkersView {
             };
             Tag::secondary().small().child(words)
         });
-        let tiles = workspace.workers.iter().map(|w| self.tile(w)).collect();
         let key = workspace.id.clone();
-        let filter_key = key.clone();
-        let filter = self.filters.get(&key).copied().flatten();
-        let view = cx.entity().downgrade();
-        let actions = view.clone();
-        let dashboard = MultiAgentDashboard::new(
-            ElementId::from((ElementId::from(WORKERS_ID), key.clone())),
-            tiles,
-        )
-        .title(workspace.name.clone())
-        .filter(filter)
-        .on_filter(move |state, _, cx| {
-            let key = filter_key.clone();
-            let _ = view.update(cx, |this, cx| this.set_filter(&key, state, cx));
-        })
-        .on_action(move |id, action, _, cx| {
-            let id = id.to_string();
-            let _ = actions.update(cx, |this, cx| match action {
-                FleetAction::Open => this.open(&id, cx),
-                FleetAction::Pause => this.control(&id, WorkerControl::Pause, cx),
-                FleetAction::Resume => this.control(&id, WorkerControl::Resume, cx),
-                FleetAction::Stop => this.control(&id, WorkerControl::Stop, cx),
-            });
-        });
+        let board = self.render_board(workspace, cx);
         let open = self.start.as_ref().filter(|f| f.workspace == workspace.id);
         let form = open.map(|form| self.render_form(form, workspace, cx));
         let adder = (open.is_none() && !self.placements.is_empty()).then(|| {
@@ -149,7 +91,7 @@ impl WorkersView {
                     .children(thread)
                     .children(adder),
             )
-            .child(dashboard)
+            .child(board)
             .children(form)
             .into_any_element()
     }
@@ -163,28 +105,44 @@ impl WorkersView {
         let danger = cx.theme().danger;
         let missing =
             |field: StartField| (form.missing == Some(field)).then(|| self.copy.required.clone());
-        let chosen = form
-            .repository
-            .as_ref()
-            .and_then(|name| workspace.repositories.iter().position(|r| &r.name == name));
-        let names: Vec<String> = workspace
-            .repositories
+        let repositories =
+            h_flex()
+                .flex_wrap()
+                .gap_4()
+                .children(workspace.repositories.iter().enumerate().map(|(i, repo)| {
+                    let name = repo.name.clone();
+                    let view = cx.entity().downgrade();
+                    Checkbox::new(worker_part_id(&format!("new-repository-{i}")))
+                        .label(repo.name.clone())
+                        .checked(form.repositories.contains(&repo.name))
+                        .disabled(form.starting)
+                        .on_click(move |chosen, _, cx| {
+                            let _ =
+                                view.update(cx, |this, cx| this.set_repository(&name, *chosen, cx));
+                        })
+                }));
+        let waits: Vec<_> = workspace
+            .workers
             .iter()
-            .map(|r| r.name.clone())
-            .collect();
-        let view = cx.entity().downgrade();
-        let repositories = RadioGroup::horizontal(worker_part_id("new-repository"))
-            .children(names.iter().enumerate().map(|(i, name)| {
-                Radio::new(worker_part_id(&format!("new-repository-{i}")))
-                    .label(name.clone())
+            .filter(|w| WorkerStatus::of(w) != WorkerStatus::Done)
+            .enumerate()
+            .map(|(i, worker)| {
+                let id = worker.id.clone();
+                let view = cx.entity().downgrade();
+                Checkbox::new(worker_part_id(&format!("new-after-{i}")))
+                    .label(worker.task.clone())
+                    .checked(form.after.contains(&worker.id))
                     .disabled(form.starting)
-            }))
-            .selected_index(chosen)
-            .on_click(move |index, _, cx| {
-                if let Some(name) = names.get(*index) {
-                    let _ = view.update(cx, |this, cx| this.pick_repository(name, cx));
-                }
-            });
+                    .on_click(move |chosen, _, cx| {
+                        let _ = view.update(cx, |this, cx| this.set_after(&id, *chosen, cx));
+                    })
+            })
+            .collect();
+        let after = (!waits.is_empty()).then(|| {
+            LabelledField::new(worker_part_id("field-after"), self.copy.after.clone())
+                .hint(self.copy.after_hint.clone())
+                .child(v_flex().gap_2().children(waits))
+        });
         let placements = self.placements.clone();
         let chosen = form
             .placement
@@ -233,12 +191,14 @@ impl WorkersView {
                     .child(
                         LabelledField::new(
                             worker_part_id("field-repository"),
-                            self.copy.repository.clone(),
+                            self.copy.repositories.clone(),
                         )
                         .required(true)
+                        .hint(self.copy.repositories_hint.clone())
                         .error(missing(StartField::Repository))
                         .child(repositories),
                     )
+                    .children(after)
                     .child(
                         LabelledField::new(
                             worker_part_id("field-placement"),

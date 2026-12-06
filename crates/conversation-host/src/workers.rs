@@ -7,8 +7,8 @@
 //! [`ConversationHost`] its source names.
 //!
 //! A new worker starts from a [`WorkerBrief`]: the task's brief, the
-//! repository it works in and where it is placed, as the coordinator takes
-//! a task. While it runs, the source reports its state as it changes.
+//! repositories it works in, the workers it waits for and where it is
+//! placed, as the coordinator takes a task. While it runs, the source reports its state as it changes.
 //!
 //! A worker can wait on the person: [`Worker::question`] says what it
 //! asks, and the person answers in its transcript, on the question card.
@@ -66,8 +66,11 @@ pub enum Placement {
 pub struct WorkerBrief {
     /// The workspace it is started in, by id.
     pub workspace: String,
-    /// The repository it works in, by name.
-    pub repository: String,
+    /// The repositories it works in, by name, at least one.
+    pub repositories: Vec<String>,
+    /// The workers of the same workspace it starts after, by id: it waits
+    /// until each is done. Empty starts it as soon as a cell is free.
+    pub after: Vec<String>,
     /// Where it runs.
     pub placement: Placement,
     /// What it is asked to do, in the person's words.
@@ -120,7 +123,8 @@ pub struct Worker {
     pub id: String,
     /// What it was asked to do, in a line.
     pub task: String,
-    /// The repository it works in, by name.
+    /// The repository it works in, by name; with several, their names
+    /// joined as shown.
     pub repository: String,
     /// How far it got.
     pub state: WorkerState,
@@ -178,6 +182,21 @@ pub enum WorkerControl {
     Stop,
 }
 
+impl WorkerControl {
+    /// Every control, in the order a worker's actions show them.
+    pub const ALL: [WorkerControl; 3] = [Self::Pause, Self::Resume, Self::Stop];
+
+    /// Whether the control can be asked of a worker in `state`.
+    pub fn fits(self, state: WorkerState) -> bool {
+        use WorkerState::*;
+        match self {
+            Self::Pause => matches!(state, Running | Queued),
+            Self::Resume => matches!(state, Paused | Failed),
+            Self::Stop => matches!(state, Running | Queued | Paused),
+        }
+    }
+}
+
 /// One workspace: its repositories and the workers spawned in it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Workspace {
@@ -212,6 +231,14 @@ pub trait WorkerSource {
     fn control(&self, worker: &str, control: WorkerControl) -> HostFuture<()> {
         let _ = (worker, control);
         Box::pin(async { Err(HostError::new("unsupported", "This cannot be done here.")) })
+    }
+
+    /// The controls the source takes for `worker` as it is now, in the
+    /// order to offer them. A source that takes none, as by default,
+    /// offers none: only what it supports is shown.
+    fn controls(&self, worker: &Worker) -> Vec<WorkerControl> {
+        let _ = worker;
+        Vec::new()
     }
 
     /// The host that opens workers' transcripts; `None` uses the app's own.
@@ -335,14 +362,27 @@ impl MemoryWorkers {
             let Some(workspace) = workspaces.iter_mut().find(|w| w.id == brief.workspace) else {
                 return Err(HostError::new("not_found", "No such workspace."));
             };
-            if !workspace
+            if brief.repositories.is_empty() {
+                return Err(HostError::new("missing", "A repository is required."));
+            }
+            if !brief
                 .repositories
                 .iter()
-                .any(|r| r.name == brief.repository)
+                .all(|name| workspace.repositories.iter().any(|r| &r.name == name))
             {
                 return Err(HostError::new(
                     "not_found",
                     "That repository is not in this workspace.",
+                ));
+            }
+            if !brief
+                .after
+                .iter()
+                .all(|id| workspace.workers.iter().any(|w| &w.id == id))
+            {
+                return Err(HostError::new(
+                    "not_found",
+                    "A worker to start after is not in this workspace.",
                 ));
             }
             let mut started = self.started.borrow_mut();
@@ -353,7 +393,11 @@ impl MemoryWorkers {
             };
             let worker = Worker {
                 cell,
-                ..Worker::new(format!("started-{}", *started), task, brief.repository)
+                ..Worker::new(
+                    format!("started-{}", *started),
+                    task,
+                    brief.repositories.join(", "),
+                )
             };
             workspace.workers.insert(0, worker.clone());
             worker
@@ -380,32 +424,36 @@ impl WorkerSource for MemoryWorkers {
             .find(|w| w.id == worker);
         let answer = match found {
             None => Err(HostError::new("not_found", "No such worker.")),
-            Some(worker) => match (control, worker.state) {
-                (WorkerControl::Pause, WorkerState::Running | WorkerState::Queued) => {
-                    worker.state = WorkerState::Paused;
-                    Ok(())
+            Some(worker) if !control.fits(worker.state) => {
+                Err(HostError::new("refused", "Not in that state."))
+            }
+            Some(worker) => {
+                match control {
+                    WorkerControl::Pause => worker.state = WorkerState::Paused,
+                    WorkerControl::Resume => {
+                        worker.state = WorkerState::Queued;
+                        worker.error = None;
+                    }
+                    WorkerControl::Stop => {
+                        worker.state = WorkerState::Failed;
+                        worker.error = Some("Stopped.".into());
+                    }
                 }
-                (WorkerControl::Resume, WorkerState::Paused | WorkerState::Failed) => {
-                    worker.state = WorkerState::Queued;
-                    worker.error = None;
-                    Ok(())
-                }
-                (
-                    WorkerControl::Stop,
-                    WorkerState::Running | WorkerState::Queued | WorkerState::Paused,
-                ) => {
-                    worker.state = WorkerState::Failed;
-                    worker.error = Some("Stopped.".into());
-                    Ok(())
-                }
-                _ => Err(HostError::new("refused", "Not in that state.")),
-            },
+                Ok(())
+            }
         };
         drop(workspaces);
         if answer.is_ok() {
             self.report(worker, |_| {});
         }
         Box::pin(async move { answer })
+    }
+
+    fn controls(&self, worker: &Worker) -> Vec<WorkerControl> {
+        WorkerControl::ALL
+            .into_iter()
+            .filter(|control| control.fits(worker.state))
+            .collect()
     }
 
     fn transcripts(&self) -> Option<Rc<dyn ConversationHost>> {
