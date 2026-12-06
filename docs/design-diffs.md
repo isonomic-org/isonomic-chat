@@ -8,47 +8,39 @@ Every visible difference between the version 0.2 design (`docs/design/v0.2/`) an
 
 Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
 
-## Shell (`app-shell.md`)
+## Shell: bar, rail and panes
 
-| # | Design 0.2 | Built | Verdict |
+| # | Part | Built | Verdict |
 | --- | --- | --- | --- |
-| A1 | Rail 56 wide | Isonomic UI's icon rail, 48 | Accepted (component width) |
-| A2 | Rail padding 12 top, 8 sides; expanded header pt 10, px 12; content px 8 | Same (`header_padding`, `content_padding`) | Fixed |
-| A3 | Rail items centred; toggle, 16, then 28 × 28 nav buttons 4 apart | Same | Fixed |
-| A4 | Rail shows no selected item | Same | Fixed |
-| A5 | Toggle is a 28 × 28 icon button | Same | Fixed |
-| A6 | Wordmark serif semibold 20 / 28, beside the toggle | The window's shell header in the sidebar's top row (`hosts_shell_header`): its product wordmark, "Isonomic" in IBM Plex Sans Regular and "Chat" in Light, beside the toggle; collapsed, the app's icon above it. The window's own rail is gone. Without a window (tests, screenshots) Chat draws the same wordmark | Follows Omar's brand rule, not the reference: the wordmark is never in the serif |
-| A7 | Account row and rail avatar; Projects, Artifacts, Scheduled, Customize | Left out | Accepted (version 1; no account ID yet) |
-| A8 | Scrim `gray/900` at 25 % | Theme `overlay` | Accepted (token) |
-| A9 | Narrow windows not shown | Below 1,040 the sidebar collapses to its rail | Accepted (collapse rule) |
+| A1 | Sizes | Bar 44, rail 52, sidebar 236 inside the first rounded panel, a second panel as wide as the conversation | Fixed |
+| A2 | Bar | The sidebar's toggle, the title, More, the tab and the second pane's toggle. No history buttons, one tab | Accepted (version 1) |
+| A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
+| A4 | Tab | Isonomic UI's segmented tab: icon, "New tab", close; no bordered tile and no shortcut chip | Needs UI (O28) |
+| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search and Projects under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
+| A6 | Second pane | A placeholder that says nothing opens there yet | Accepted (version 1) |
+| A7 | Narrow windows | Under 1,280 the second pane closes and its toggle is off; under 1,040 the sidebar closes; the rail stays and takes the sidebar's first rows | Accepted (collapse rule) |
 
-## Sidebar (`sidebar.md`)
+## Sidebar
 
-| # | Design 0.2 | Built | Verdict |
+| # | Part | Built | Verdict |
 | --- | --- | --- | --- |
-| B1 | Rows 8 from the edge, 271 wide | Same: New chat and Search too, the same width as the chat rows (they sat at 12 and 18) | Fixed |
-| B2 | Nav and chat rows 32 high, 1 apart | Same; rows are Tab stops with a focus ring (Enter, Space, Up, Down) | Fixed |
-| B3 | Row padding 10 left (chats 6 right), icon to label 10 | Same | Fixed |
-| B4 | A selected chat row keeps regular weight | Same | Fixed |
-| B5 | Group label 30 high, pt 10, pb 4, with a caret that collapses Pinned | Same; Pinned folds | Fixed |
-| B6 | Groups 1 apart | Same | Fixed |
-| B7 | A row's More shows on hover only | Always shown | Accepted (rows now take focus, but More stays visible so its menu is found without hovering) |
-| B8 | Status dot in a 20 × 20 box, More 10 after it | Same | Fixed |
-| B9 | Dots: running, unread, attention | Running only | Accepted (version 1) |
-| B10 | On home, New chat stays selected under the palette | Same; Search is never shown selected | Fixed |
-| B11 | Empty and failed list not drawn | Footer note "Start a chat and Isonomic will keep track of it here." (the `EmptyState` wording); failed list with its reason and a Try again that hugs its label | Fixed (wording, button) / Accepted (placement: a 360 empty state does not fit 288) |
-| B12 | Selected `gray/200`, hover `gray/100`, `gray/50` background | Sidebar tokens | Accepted (tokens) |
+| B1 | First row | New chat and the search button; no notifications | Accepted (version 1) |
+| B2 | Navigation | Projects only, which opens the workers' dashboard | Accepted (version 1) |
+| B3 | Group labels | Isonomic UI's group label: 12 / 16, medium, the theme's muted colour | Accepted (component and token; O28) |
+| B4 | Chat rows | No icon; the selected row is medium; rows are Tab stops with a focus ring | Fixed |
+| B5 | A row's More | Always shown, so its menu is found without hovering | Accepted |
+| B6 | Status dots | Running only | Accepted (version 1) |
+| B7 | Empty and failed list | A note at the foot ("Start a chat and Isonomic will keep track of it here."); a failed list with its reason and Try again | Accepted (placement: a 360 empty state does not fit 236) |
+| B8 | Selected and hover fills | Sidebar tokens | Accepted (tokens) |
 
-## Header (`app-shell.md` session header)
+## Title, rename and delete
 
-| # | Design 0.2 | Built | Verdict |
+| # | Part | Built | Verdict |
 | --- | --- | --- | --- |
-| C1 | Title button 28 high, 14 / 20 medium; no rule under the header (`app-shell.md`) | Same: medium (the bundled Medium face), no rule | Fixed |
-| C2 | Long titles: no rule | The title truncates with an ellipsis and keeps its caret | Fixed |
-| C3 | Inline rename field 300 × 32 | Same, named "Chat title"; Escape cancels | Fixed |
-| C4 | Title menu (page undecided) | Pin or Unpin, Rename, separator, Delete, with icons, 220 wide; the same order as a row's menu | Fixed (order, icons, width) |
-| C5 | Device, running pill, side panel, Share; incognito on home | Left out | Accepted (version 1) |
-| C6 | Delete asks first (dialog 440 × 240) | Isonomic UI's alert dialog, 440 wide, centred: "Delete chat?", the chat's title in the body ("… will be permanently deleted. This can't be undone."), close button, Cancel and Delete in the danger tone; Enter deletes, Escape keeps. From a row's menu and the title menu. The body drops "and its files" (version 1 chats have no files); the danger button is Isonomic UI's tone, not the reference's solid red; the footer keeps the dialog's padding where the frame has none | Fixed (issue #49) / Accepted (tokens) |
+| C21 | Rename | An inline field, 300 × 32, in the bar where the title was, named "Chat title"; Escape cancels | Fixed |
+| C22 | The title's menu | Behind More: Pin or Unpin, Rename, separator, Delete, with icons, 220 wide; a row's menu has the same order after Open | Fixed |
+| C23 | Delete | Asks first, in Isonomic UI's alert dialog, 440 wide: "Delete chat?", the chat's title in the body, Cancel and Delete in the danger tone; Enter deletes, Escape keeps. The body does not mention files (version 1 chats have none); the footer keeps the dialog's padding | Fixed (issue #49) / Accepted (tokens) |
+| C24 | Composer | No tray under it; home's footer holds the model picker only | Accepted (version 1; O28) |
 
 ## Search palette (`search-and-menus.md`)
 
@@ -169,7 +161,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | C1 | Worker states Queued, Running, Paused, Done, Failed | Isonomic UI's `MultiAgentDashboard`, in its own words: Working, Waiting, Paused, Failed, Done. A queued worker shows as Waiting with "Queued" first on its line; a worker that asks the person shows as Waiting | Needs UI (O23: caller words, a queued state) |
 | C2 | Only the actions a source supports | The dashboard's buttons per state (pause, stop, open; resume), icon only. One the source does not take is refused in the source's words when pressed; Open on a worker with no transcript says so | Needs UI (O23: a caller-chosen action list) |
 | C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |
-| C4 | Projects frame | None in the Figma file (its Projects section draws folders of chats, not workers); laid out with Isonomic UI's dashboard, tags and cards on theme tokens | Recorded (for the design file) |
+| C4 | Projects screen | Laid out with Isonomic UI's dashboard, tags and cards on theme tokens | Recorded |
 | C5 | A worker's transcript | No frame; the conversation view read-only: no composer, approval cards without buttons, Back to projects above | Recorded (for the design file) |
 | C7 | Starting a worker | No frame; a card under the workspace's dashboard, opened from "New worker" beside its repositories: Repositories as checkboxes (one or more), Starts after as checkboxes of the workspace's workers not done (optional; shown when there are any), Runs on as a radio group, the brief as a textarea, Cancel and Start worker; a "Live" status badge above the workspaces while changes are followed | Recorded (for the design file) |
 | C8 | A worker that asks the person | No frame; its tile shows Waiting with "Asks you: …" in its line, and the tile's Open opens its transcript, read-only, with the question card above where the composer would be. The dashboard has no Answer button | Needs UI (O23) / Recorded (for the design file) |
@@ -185,15 +177,3 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | S6 | A group has a fill and a border, radius 8; rows padded 12 / 16 with a line between them | Fill only; rows 16 apart without lines | Needs UI (O26) |
 | S7 | The selected page is a white row with a border; others `gray/700` | The theme's selected fill | Needs UI (O26) / Accepted (token) |
 | S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and Share my location: what version 1 has and the SDK carries. No Style until the SDK carries it (O25) | Accepted (version 1) |
-
-## Shell · two panes (nodes 230:74210 and 172:44228, added after the audit)
-
-These frames redraw the shell and differ from the `AppSidebar` and `SidebarSessionRow` components on the same page, which the rows above follow. Recorded for Omar to decide; nothing was changed for them.
-
-| # | Frame | Built | Verdict |
-| --- | --- | --- | --- |
-| W1 | Sidebar 236 wide inside a rounded panel beside an app rail of 52 | 288 wide, no rail (the window's) | Recorded (Omar; the window owns the rail) |
-| W2 | The sidebar's first row is New chat with a pencil, then a bell and a search button | New chat (plus) and Search as rows; no notifications | Recorded (Omar) |
-| W3 | Chat rows have no icon; group labels 13 / 19 in `#b8b8b8` | Rows carry the chat icon as `SidebarSessionRow` draws them; labels in the theme's muted colour | Recorded (Omar: the frame and the component disagree) |
-| W4 | Projects, Artifacts and Scheduled in the sidebar, a Projects group of folders, a right drawer with tabs | Projects only, as the workers' dashboard | Accepted (version 1) |
-| W5 | The composer sits on a footer strip: Work in a folder, Connect apps | Home's footer holds the model picker only | Accepted (version 1) |

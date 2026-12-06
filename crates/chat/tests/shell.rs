@@ -137,7 +137,7 @@ fn new_chat_from_the_keyboard_goes_home(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn the_sidebar_collapses_to_its_rail_and_back_from_the_keyboard(cx: &mut TestAppContext) {
+fn the_sidebar_closes_and_opens_from_the_keyboard(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     with_window(cx, window, |window, cx| {
         window.render_frame(cx);
@@ -145,7 +145,7 @@ fn the_sidebar_collapses_to_its_rail_and_back_from_the_keyboard(cx: &mut TestApp
         window.press(&format!("{MOD}-."), cx);
         window.render_frame(cx);
         assert!(!shell.read(cx).sidebar_open());
-        // The rail keeps the toggle.
+        // The bar keeps the toggle.
         assert!(window.try_find("sidebar-toggle").is_some());
         window.press(&format!("{MOD}-."), cx);
         window.render_frame(cx);
@@ -438,7 +438,7 @@ fn with_no_model_installed_home_asks_the_window_to_install_the_recommended_one(
 }
 
 #[ui::test]
-fn a_narrow_window_collapses_the_sidebar_to_its_rail(cx: &mut TestAppContext) {
+fn a_narrow_window_closes_the_sidebar(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
     with_window(cx, window, |window, cx| {
         window.render_frame(cx);
@@ -449,7 +449,7 @@ fn a_narrow_window_collapses_the_sidebar_to_its_rail(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert!(!shell.read(cx).sidebar_open());
         assert!(shell.read(cx).is_narrow());
-        // The rail's toggle still expands the sidebar while narrow.
+        // The bar's toggle still opens the sidebar while narrow.
         window.render_frame(cx);
         window.click("sidebar-toggle", cx);
     });

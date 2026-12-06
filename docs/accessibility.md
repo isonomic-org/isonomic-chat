@@ -10,7 +10,8 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | --- | --- |
 | Mod-Shift-O | New chat: home, composer focused |
 | Mod-K | Search: the palette, its field focused |
-| Mod-., Mod-B | Expand or collapse the sidebar: Mod-. is the design's key; Mod-B does the same, since on macOS Cmd-. also means cancel |
+| Mod-., Mod-B | Open or close the sidebar: both do the same, since on macOS Cmd-. also means cancel |
+| Mod-\\ | Open or close the second pane; does nothing under 1,280 wide |
 | Alt-Up, Alt-Down | Open the chat above or below the open one, in sidebar order (from home, Down opens the first); they work with focus in the composer (tested) |
 | Enter, Shift-Enter | In the composer: send, new line |
 | Escape | Composer while a reply is written: stop. Palette: close, focus back where it was. Rename field and edit box: cancel |
@@ -19,8 +20,9 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 ## Path through each screen
 
 - **Opening Chat:** focus starts in home's composer, so the first key typed is the prompt.
-- **Sidebar:** Tab reaches the toggle and the window's shell header beside it (with more than one app, its switcher button; collapsed, the header sits above the toggle), then New chat, Search, then each chat row and its More button. Rows show a focus ring; Enter or Space opens one; Up and Down move between rows. Pinned folds with its caret. More's menu holds Open, Pin or Unpin, Rename and Delete.
-- **Header:** Tab reaches the title button; its menu holds Pin or Unpin, Rename and Delete. Rename opens a field: Enter keeps the new title, Escape leaves it as it was.
+- **Bar and rail:** Tab reaches the sidebar's toggle, the open chat's More (Pin or Unpin, Rename, Delete), the second pane's tab and its close button when the pane is open, the second pane's toggle, then on the rail the window's shell header (with more than one app, its switcher button), with the sidebar closed New chat, Search and Projects, and Settings.
+- **Sidebar:** New chat, Search, Projects, then each chat row and its More button. Rows show a focus ring; Enter or Space opens one; Up and Down move between rows. More's menu holds Open, Pin or Unpin, Rename and Delete.
+- **Title:** in the bar, plain text and not a Tab stop; More beside it holds Pin or Unpin, Rename and Delete. Rename puts a field where the title was, with focus in it: Enter keeps the new title, Escape leaves it as it was. More is hidden while the field is open.
 - **Search palette:** opens on its field with nothing selected; typing or an arrow selects; Enter opens, Escape closes; Tab stays inside while it is open. Focus returns to where it was.
 - **Home:** composer, then Send once there is text, then the model picker. The picker opens with Enter or Space onto the chosen model; Up, Down, Home and End move; Enter picks. When models could not be listed, Try again sits where the picker would be. With no model installed, Tab reaches Install, which then reads Downloading and is disabled.
 - **Thread:** the composer and its Send or Stop; the status bar's buttons (Stop; Dismiss, Retry, Resume; Dismiss, Try again); under each finished reply, Copy, Try again and the pager's arrows; under each prompt, Copy and Edit, which show while one of them has focus; each code block's Copy. Edit opens a field with focus in it; Tab reaches Cancel and Save.
@@ -30,15 +32,18 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 
 | Control | Where | Name |
 | --- | --- | --- |
-| Sidebar toggle | `shell/sidebar.rs` | "Collapse sidebar" or "Expand sidebar", by state |
-| Shell header | The window, placed by `shell/sidebar.rs` | The window's: its wordmark, or its app switcher |
-| New chat, Search | `shell/sidebar.rs` | Their labels |
+| Sidebar toggle | `shell/bar.rs` | "Collapse sidebar" or "Expand sidebar", by state |
+| Shell header | The window, placed by `shell/rail.rs` | The window's: the app's icon, or its app switcher |
+| Settings | `shell/rail.rs` | "Settings" |
+| New chat, Search, Projects on the rail | `shell/rail.rs` | Their labels; shown while the sidebar is closed |
+| Second pane toggle, tab close | `shell/bar.rs` | "Open second pane" or "Close second pane", by state (disabled under 1,280 wide); "Close tab" |
+| New chat, Search, Projects | `shell/sidebar.rs` | Their labels |
 | Chat row | `shell/sidebar.rs` | The title; "{title}, writing a reply" while one runs |
 | Row More | `shell/sidebar.rs` | "More actions for {title}"; id `chat-row-menu-<session id>` |
-| Row and title menu items | `shell/sidebar.rs`, `shell/header.rs` | Open, Pin or Unpin, Rename, Delete |
+| Row and title menu items | `shell/sidebar.rs`, `shell/bar.rs` | Open, Pin or Unpin, Rename, Delete |
 | List Try again | `shell/sidebar.rs` | "Try loading chats again" |
-| Title button | `shell/header.rs` | "{title}, chat options" |
-| Rename field | `shell/header.rs` | "Chat title" |
+| Title More | `shell/bar.rs` | "{title}, chat options" |
+| Rename field | `shell/bar.rs` | "Chat title" |
 | Palette rows | Isonomic UI | The chat's title, or New chat |
 | Composer, Send, Stop | Isonomic UI | "Message", "Send", "Stop the answer" |
 | Model picker | Isonomic UI | "Model: {name}"; rows are list box options named by model and note |
@@ -56,13 +61,18 @@ The four asks from the audit (focusable sidebar rows, focus held in the palette,
 
 ## Test ids
 
-For the window's scripted QA. Found with the test window's `try_find`; all are tested in `crates/chat/tests/ids.rs`.
+Stable ids for automated tests. Found with the test window's `try_find`; tested in `crates/chat/tests/ids.rs`, `panes.rs`, `rail.rs` and `frame.rs`.
 
 | Id | Control | Set by |
 | --- | --- | --- |
 | `chat-row-<session id>` | A chat row in the sidebar | Chat (`SidebarMenuItem::id`) |
 | `chat-row-menu-<session id>` | A chat row's More button | Chat |
 | `chat-row-menu-<session id>-open`, `-pin`, `-rename`, `-delete` | The row menu's items (`-pin` is Pin or Unpin) | Chat (`PopupMenuItem::id`) |
+| `chat-title`, `chat-title-menu`, `chat-title-rename` | The open chat's title in the bar, its More button, the rename field | Chat |
+| `chat-title-menu-pin`, `-rename`, `-delete` | The title menu's items (`-pin` is Pin or Unpin) | Chat (`PopupMenuItem::id`) |
+| `second-pane-toggle`, `second-pane-close`, `rail-settings`, `rail-app` | The second pane's toggle and its tab's close button; Settings and the shell header's box on the rail | Chat |
+| `rail-new-chat`, `rail-search`, `rail-projects` | The rail's buttons while the sidebar is closed | Chat |
+| `chat-projects`, `chat_header`, `second_pane_header` | The sidebar's Projects row; the bar's columns over the conversation and the second pane | Chat |
 | `command-<session id>` | A chat's row in the search palette | Isonomic UI, from the command id |
 | `command-<session id>-meta` | That row's last-active time | Isonomic UI |
 | `command-action:new-chat` | The palette's New chat row | Isonomic UI |

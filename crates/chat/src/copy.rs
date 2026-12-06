@@ -114,10 +114,22 @@ pub fn thread() -> conversation_ui::ConversationCopy {
 }
 
 /// Accessible names for icon-only buttons.
-/// The sidebar toggle's name while the sidebar is expanded.
+/// The sidebar toggle's name while the sidebar is open.
 pub const COLLAPSE_SIDEBAR: &str = "Collapse sidebar";
-/// The sidebar toggle's name while the sidebar is a rail.
+/// The sidebar toggle's name while the sidebar is closed.
 pub const EXPAND_SIDEBAR: &str = "Expand sidebar";
+/// The second pane's toggle, by state.
+pub const OPEN_SECOND_PANE: &str = "Open second pane";
+/// See [`OPEN_SECOND_PANE`].
+pub const CLOSE_SECOND_PANE: &str = "Close second pane";
+/// The second pane's tab.
+pub const PANE_TAB: &str = "New tab";
+/// The tab's close button.
+pub const CLOSE_TAB: &str = "Close tab";
+/// The second pane, while nothing opens in it.
+pub const PANE_PLACEHOLDER: &str = "Second pane (placeholder)";
+/// See [`PANE_PLACEHOLDER`].
+pub const PANE_PLACEHOLDER_NOTE: &str = "Nothing opens here yet.";
 /// A row's menu item that opens the chat.
 pub const OPEN: &str = "Open";
 /// The rename field's name.
