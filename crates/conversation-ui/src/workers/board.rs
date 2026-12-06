@@ -97,7 +97,8 @@ impl WorkersView {
             .filter(|w| filter.is_none_or(|f| WorkerStatus::of(w) == f))
             .map(|w| self.render_tile(w, cx))
             .collect();
-        let none = tiles.is_empty().then(|| {
+        // Only a filter can leave nothing to show for workers there are.
+        let none = (tiles.is_empty() && filter.is_some()).then(|| {
             div()
                 .w_full()
                 .py_6()

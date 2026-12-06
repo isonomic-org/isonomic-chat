@@ -2,6 +2,14 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-06 · The version 1 batch: six branches together, review fixes, the performance gate's measures (gap 18)
+
+- **Together:** `feat/agents-chat-next` (#78), `docs/architecture-review`, `audit/feature-complete`, `feat/delete-all-chats`, `feat/assistant-panel`, `feat/dashboard-states` and `feat/general-settings` are merged into one branch on main. Settings has three pages, General, Inference and Chats (`SettingsPage`, one enum in `shell/general.rs`); `open_settings` opens General, `open_settings_page` the page asked for, each opening afresh (`settings_page` says which). The coordinator's thread shows reasoning as set, like the chats and the transcript. Design-diffs C9 stays the thread; delete all is C10 and the assistant panel C11.
+- **Review fixes:** a setting changed before the stored ones were read (a failed or late read) is laid over what the store holds (`GeneralSettings::over`) instead of writing the defaults over it. A worker that finished after it was ticked is left out of a new worker's `after`. A workspace with no workers no longer says "No workers with this status" unless a filter is on. A change of the reasoning display shows on replies already drawn (an expanded row has its own id, `ReasoningDisplay::row_id`). `tests/app.rs` expects the settings read; `tests/settings.rs` asserts the page opened.
+- **Gap 18:** `conversation-ui/tests/perf.rs` (opt-in, offscreen like the gallery, release only) times opening the 10,000-event thread (budget 300 ms), the slowest frame while wheeling up it (16.7 ms) and switching between two 1,000-message conversations (150 ms); `PERF_GATE=1` fails a measure over budget. It found the open at 16.5 s: every update was folded in and announced on its own. Updates that already wait are now folded in together, up to `metrics::UPDATE_BATCH` (`view/follow.rs`, the architecture review's F3 in part): 249 ms here, on Linux's software renderer; scrolling 3 ms a frame, the first switch 36 ms, later ones 3 ms. The fixture tests went from 41 s to 9 s. The Intel Mac's numbers are still the gate's: the command is in `PROGRESS.md`.
+- **Not yet:** the response style, date and language are still not sent (O25); only the location opt-in goes with a new session. A setting that could not be saved says so but is not tried again. Delete all archives one request per chat on the SDK host (no batch call), and a chat whose create has not answered is refused with the rest (the review's F12). `WorkerSource::controls` is empty unless a source says otherwise, so a real source must name its controls (O22). Gap 9 (attachments) waits on Omar; gap 19 needs frames in the design file.
+- Tests: `conversation-ui/tests/fixtures.rs` (updates that wait together are folded in together), `thought.rs` (a change of display on a drawn reply), `new_worker.rs` (a worker done since it was chosen), `chat/tests/settings.rs` (a change after a failed read keeps the rest as stored; the three pages).
+
 ## 2026-12-05 · The coordinator's thread (W8)
 
 - **The kit:** `Workspace::thread` names the coordinator's session for a workspace: where the person and the coordinator talk about its work. `WorkersView` shows a button for it beside the repositories (`WorkersCopy::thread`) and asks its owner to open it (`WorkersEvent::OpenThread`, `open_thread`); a workspace with none shows no button, and asking does nothing.
@@ -63,27 +71,5 @@ Newest first. Every deviation from the brief is recorded here.
 - **Workers:** a refusal (or "no transcript") shown while a read is on its way stays; only a read started after it clears it.
 - **Conversation view:** a refused send, fork, stop, continue, reply or decision asked for before another load began is not shown on what that load put up, like a late success.
 - Tests: `conversation-ui/tests/inference/late.rs`, `tests/late.rs`, `tests/workers.rs` (each fails without its change).
-
-## 2026-12-04 · Late and side-by-side answers
-
-- **Workers:** each pause, resume or stop runs in its own task, keyed by when it was asked for, so a later one (on the same worker or another) never drops an earlier one; each leaves once answered (`pending_controls`).
-- **Inference settings:** each form opened gets a number, and a save's answer closes or marks only the form it came from; the list still takes the saved endpoint. Saves run side by side. A removal's failure is the section's `notice`, kept apart from a failed read and cleared by the next successful removal or save; asking to remove an endpoint already being removed does nothing. Finished removals, saves and saved-endpoint tests leave their maps, and a save drops a test still running on the settings it replaced.
-- **Conversation view:** sends, stops, continues, forks, approval decisions and replies to questions each run in their own task and leave once answered (`pending_requests`); before, one handle was shared, so a stop could drop a send on its way, and decisions were kept forever. A new session created, or a fork made, for a view loaded on something else since is no longer shown on it.
-- Tests: `conversation-ui/tests/inference/races.rs` (the tested model list, late saves, removal notices, pruning, a test a save replaced), `workers.rs` (actions side by side, filters, how long ago), `permissions.rs` (a stop beside a send, requests leaving).
-
-## 2026-12-04 · Settings › Inference and Projects: review fixes
-
-- **Inference settings:** a save, the form's test and each removal run in their own tasks, so starting one no longer cancels another. A test belongs to the draft it ran on: a field changed after it (or while it runs) clears it, and a save keeps it for the endpoint only when nothing changed since. A saved endpoint's test that lands after its removal is dropped.
-- **Workers:** a real `Paused` state. Pause holds a running or queued worker; Resume queues a paused or failed one; Stop ends a running, queued or paused one.
-- **Demo only in demo mode:** the example sources are mounted only without a backend; on a backend, Settings › Inference and Projects say the connection does not offer them yet until `set_inference_source` or `set_worker_source`. The example workers carry their own scripted transcript host (`demo::worker_transcripts`) and never open on a backend.
-- **Keys:** the copy no longer promises a secret store; where keys are stored is the host's to decide (O24).
-- Tests: `conversation-ui/tests/inference.rs` (side-by-side requests, stale tests), `workers.rs` (pause and resume); `chat/tests/screens.rs` (no example source on a backend, the demo's own transcript host). Screenshots: `projects-transcript` now on the demo's host, new `settings-not-offered`.
-
-## 2026-12-04 · Settings › Inference and the projects' workers
-
-- **The kit:** `InferenceSource` and `WorkerSource` (`conversation-host`), with in-memory sources; `InferenceSettings` and `WorkersView` (`conversation-ui`), built only from Isonomic UI. Chat mounts them on new routes (`Settings`, `Projects`, `Transcript`) from two new sidebar entries, and supplies their words. Until the platform has these sources, Chat reads the example sources in `demo.rs`; `ChatShell::set_inference_source` and `set_worker_source` swap them. The interface asked of the agents repository and the SDK is O22.
-- **No platform is named:** the compatible endpoint (base URL, key, models) is the kit's one built-in kind; every native platform, its name and its credential fields come from the source. The example source names three generic cloud platforms. A key goes to the source once; edits left empty keep it.
-- **Deviations:** the worker transcript opens in the full conversation view, composer included (no read-only mode yet). The dashboard's words and actions are fixed (O23, design-diffs C1 to C4).
-- Tests: `conversation-ui/tests/inference.rs`, `workers.rs`; `chat/tests/screens.rs`. Screenshots: `settings-inference`, `-test`, `-platform`, `projects`, `projects-narrow`, `projects-transcript`.
 
 Older entries are in `status-archive-4.md`.

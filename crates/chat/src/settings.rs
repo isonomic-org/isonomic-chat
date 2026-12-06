@@ -59,6 +59,28 @@ pub struct GeneralSettings {
     pub share_location: bool,
 }
 
+impl GeneralSettings {
+    /// These settings laid over `stored`: each one that is not its default
+    /// replaces the stored one. For a change made before the stored
+    /// settings could be read.
+    pub fn over(self, mut stored: Self) -> Self {
+        let defaults = Self::default();
+        if self.default_model != defaults.default_model {
+            stored.default_model = self.default_model;
+        }
+        if self.reasoning != defaults.reasoning {
+            stored.reasoning = self.reasoning;
+        }
+        if self.style != defaults.style {
+            stored.style = self.style;
+        }
+        if self.share_location != defaults.share_location {
+            stored.share_location = self.share_location;
+        }
+        stored
+    }
+}
+
 /// The settings as the host reads them for each turn.
 pub type Shared = Rc<RefCell<GeneralSettings>>;
 

@@ -191,7 +191,8 @@ impl WorkersView {
         let after: Vec<String> = workspace
             .into_iter()
             .flat_map(|w| w.workers.iter())
-            .filter(|w| form.after.contains(&w.id))
+            // One that finished since it was chosen is no longer waited on.
+            .filter(|w| form.after.contains(&w.id) && w.state != WorkerState::Done)
             .map(|w| w.id.clone())
             .collect();
         let placement = form.placement.ok_or(StartField::Placement)?;

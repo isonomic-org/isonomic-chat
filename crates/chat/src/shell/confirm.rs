@@ -7,7 +7,7 @@
 //! Escape, Cancel or the close button keep the chat.
 //!
 //! Delete all chats (story 12, from Settings) asks the same way, saying how
-//! many chats go, and archives them all in the host in one request.
+//! many chats go, and has the host archive them all.
 
 use ui::component::WindowExt as _;
 use ui::component::button::ButtonVariant;

@@ -46,6 +46,9 @@ pub(super) struct General {
     pub(super) error: Option<SharedString>,
     /// Changed here, so a late read never undoes the change.
     edited: bool,
+    /// Whether what the store holds was read; until then a save writes
+    /// only what changed over it.
+    loaded: bool,
     _save: Option<ui::Task<()>>,
 }
 
@@ -68,7 +71,9 @@ impl ChatShell {
     }
 
     /// Change the general settings, apply them and keep them. A new default
-    /// model is the one the next chat runs on.
+    /// model is the one the next chat runs on. Until the stored settings
+    /// were read, only what changed here is written over them, so a failed
+    /// or late read never resets the rest.
     pub fn set_general_settings(&mut self, settings: GeneralSettings, cx: &mut Context<Self>) {
         let before = self.general_settings();
         if before == settings {
@@ -79,13 +84,27 @@ impl ChatShell {
         let Some(backend) = self.backend.clone() else {
             return;
         };
-        let write = backend.store.save_settings(&settings);
+        let (store, loaded) = (backend.store, self.screens.general.loaded);
+        let write = async move {
+            if loaded {
+                return store.save_settings(&settings).await.map(|()| settings);
+            }
+            let merged = settings.over(store.settings().await?);
+            store.save_settings(&merged).await.map(|()| merged)
+        };
         // A newer save replaces one still on its way: it writes every row.
         self.screens.general._save = Some(cx.spawn(async move |this, cx| {
             let result = write.await;
             let _ = this.update(cx, |this, cx| {
-                this.screens.general.error =
-                    result.err().map(|_| copy::SETTINGS_SAVE_FAILED.into());
+                match result {
+                    Ok(kept) => {
+                        this.screens.general.loaded = true;
+                        this.screens.general.error = None;
+                        let before = this.general_settings();
+                        this.apply_settings(&before, kept, cx);
+                    }
+                    Err(_) => this.screens.general.error = Some(copy::SETTINGS_SAVE_FAILED.into()),
+                }
                 cx.notify();
             });
         }));
@@ -97,11 +116,13 @@ impl ChatShell {
         cx.spawn(async move |this, cx| {
             let read = read.await;
             let _ = this.update(cx, |this, cx| {
+                // Changed meanwhile: that change's save reads the store itself.
                 if this.screens.general.edited {
                     return;
                 }
                 match read {
                     Ok(settings) => {
+                        this.screens.general.loaded = true;
                         let before = this.general_settings();
                         this.apply_settings(&before, settings, cx);
                     }

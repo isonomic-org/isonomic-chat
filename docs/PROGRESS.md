@@ -2,6 +2,18 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-06 · The version 1 batch
+
+| Task | Where | State |
+| --- | --- | --- |
+| The six branches below and the audit, merged together with main; conflicts and review findings fixed | `task/push-v1-batch` | committed; one pull request |
+| Gap 18: the performance gate's measures (`conversation-ui/tests/perf.rs`); waiting updates folded in together | `task/push-v1-batch` | done here; the Mac's numbers to come |
+| The Mac's numbers, for the orchestrator: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the Intel Mac and paste back the four `perf:` lines | orchestrator, Omar's Mac | to ask |
+| Gaps 1–4 (O22, O24), 11–16 | other repositories first | waiting |
+| Gap 9 (text attachments) | Omar decides | waiting |
+| Gap 19 (frames for Settings, Projects, the new worker form) | the design file | waiting |
+| Next here, needing nobody: the architecture review's F2, F4, F9, F12 | `docs/architecture-review.md` | next |
+
 ## 2026-12-05 · The coordinator's thread
 
 | Task | Where | State |

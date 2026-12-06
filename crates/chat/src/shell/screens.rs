@@ -152,6 +152,11 @@ impl ChatShell {
         self.open_settings_page(SettingsPage::General, cx);
     }
 
+    /// The page Settings was last opened on.
+    pub fn settings_page(&self) -> SettingsPage {
+        self.screens.settings.0
+    }
+
     /// Open Settings on `page`.
     pub fn open_settings_page(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.rename = None;

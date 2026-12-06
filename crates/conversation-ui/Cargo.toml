@@ -34,6 +34,14 @@ harness = false
 test = false
 required-features = ["test-support"]
 
+# The performance gate's measures, drawn offscreen like the gallery. Opt-in,
+# and only a release build says anything.
+[[test]]
+name = "perf"
+harness = false
+test = false
+required-features = ["test-support"]
+
 # The assistant panel with the fake client tool, light and dark, drawn
 # offscreen like the gallery. Opt-in for the same reason.
 [[test]]

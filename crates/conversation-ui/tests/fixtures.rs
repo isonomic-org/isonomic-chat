@@ -176,3 +176,40 @@ fn a_recorded_conversation_refuses_writes(cx: &mut TestAppContext) {
             .all(|t| t.2 != TurnState::Done)
     );
 }
+
+#[ui::test]
+fn updates_that_wait_together_are_folded_in_together(cx: &mut TestAppContext) {
+    let fixture = fixtures::all()
+        .into_iter()
+        .find(|fixture| fixture.events.len() <= 2_000 && fixture.events.len() >= 20)
+        .expect("a fixture of some length");
+    let whole = FixtureHost::new(&fixture.events);
+    let host = FixtureHost::new(&fixture.events);
+    host.replay();
+    let session = host.sessions().remove(0);
+    let (_, opened) = open(cx, &whole, &session);
+    let expected = cx.update(|cx| summary(&opened.read(cx).thread()));
+
+    let (window, view) = open(cx, &host, &session);
+    let steps = Rc::new(std::cell::Cell::new(0usize));
+    let counted = steps.clone();
+    let _observed = cx.update(|cx| cx.observe(&view, move |_, _| counted.set(counted.get() + 1)));
+    // Everything that waits at once, as a long session's updates do when
+    // it opens; a view that follows again has more waiting.
+    loop {
+        host.finish();
+        cx.run_until_parked();
+        if !host.advance(0) {
+            break;
+        }
+    }
+    frame(cx, window);
+    let shown = cx.update(|cx| summary(&view.read(cx).thread()));
+    assert_eq!(shown, expected, "{}", fixture.name);
+    let updates = host.events(&session).len();
+    assert!(
+        steps.get() * 10 < updates,
+        "{} steps for {updates} events",
+        steps.get()
+    );
+}

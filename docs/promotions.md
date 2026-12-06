@@ -2,6 +2,15 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-06 · The version 1 batch
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| Folding waiting updates together (`metrics::UPDATE_BATCH`, `view/follow.rs`) | `crates/conversation-ui` | Kit | Every app that opens a long session needs it; nothing in it names a product |
+| The performance measures (`tests/perf.rs`) | `crates/conversation-ui` | Kit | They time the kit's view on recorded and scripted sessions; an app's own shell adds its own on top |
+| `ReasoningDisplay::row_id` | `crates/conversation-ui` `reasoning.rs` | Kit | The view's own row ids |
+| `GeneralSettings::over`, `ChatShell::settings_page`, the one `SettingsPage` (General, Inference, Chats) | `crates/chat` `settings.rs`, `shell/general.rs`, `shell/screens.rs` | Chat | Chat's settings and screens |
+
 ## 2026-12-05 · The coordinator's thread
 
 | Piece | Where | Verdict | Why |

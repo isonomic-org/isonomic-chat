@@ -54,10 +54,15 @@ fn row_open(cx: &mut TestAppContext, window: WindowHandle<Root>) -> Option<bool>
         window.render_frame(cx);
         // The row is a disclosure button; its head is the part a person
         // presses.
-        let row = ElementId::NamedInteger("thought-row".into(), 0);
-        window
-            .try_find(ElementId::NamedChild(row.into(), "head".into()))
-            .map(|head| head.expanded() == Some(true))
+        // A row open from the start goes by its own name.
+        ["thought-row", "thought-row-open"]
+            .into_iter()
+            .find_map(|name| {
+                let row = ElementId::NamedInteger(name.into(), 0);
+                window
+                    .try_find(ElementId::NamedChild(row.into(), "head".into()))
+                    .map(|head| head.expanded() == Some(true))
+            })
     })
     .expect("the window is open")
 }
@@ -133,6 +138,24 @@ fn the_row_starts_closed_by_default(cx: &mut TestAppContext) {
 fn expanded_the_row_starts_open(cx: &mut TestAppContext) {
     let window = reply_with_reasoning(cx, ReasoningDisplay::Expanded);
     assert_eq!(row_open(cx, window), Some(true));
+}
+
+#[ui::test]
+fn a_change_of_display_shows_on_a_reply_already_drawn(cx: &mut TestAppContext) {
+    let (window, view, host) = open(cx);
+    host.script(ScriptedReply::text("Four.").with_reasoning("Two and two make four."));
+    cx.update(|cx| view.update(cx, |view, cx| view.send("Two and two?".into(), cx)));
+    cx.run_until_parked();
+    host.finish();
+    assert_eq!(row_open(cx, window), Some(false));
+    for (display, open) in [
+        (ReasoningDisplay::Expanded, Some(true)),
+        (ReasoningDisplay::Collapsed, Some(false)),
+        (ReasoningDisplay::Hidden, None),
+    ] {
+        cx.update(|cx| view.update(cx, |view, cx| view.set_reasoning(display, cx)));
+        assert_eq!(row_open(cx, window), open, "{display:?}");
+    }
 }
 
 #[ui::test]

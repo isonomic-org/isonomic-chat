@@ -5,8 +5,7 @@
 
 use conversation_host::{ConversationHost, HostError, NewSession};
 use conversation_model::schema::{Block, SessionId};
-use conversation_model::{InputState, ModelCatalog, Thread, Update};
-use futures::StreamExt as _;
+use conversation_model::{InputState, ModelCatalog, Thread};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::component::message_scroller::MessageScrollerState;
@@ -19,6 +18,7 @@ use crate::ConversationCopy;
 mod approvals;
 mod asks;
 mod edit;
+mod follow;
 mod notice;
 mod read_only;
 mod reasoning;
@@ -440,75 +440,14 @@ impl ConversationView {
         cx.emit(ConversationEvent::HostError(message.into()));
     }
 
-    /// Follow the session's updates from the last `seq` seen. When the
-    /// stream ends, follow again from there after a short wait that grows
-    /// with each try, so nothing is missed and nothing is shown twice.
-    fn follow(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        let from = self.thread.borrow().last_seq();
-        let subscribe = self.host.subscribe(&session, from);
-        let wait = crate::metrics::reconnect_wait(self.reconnects);
-        self._follow = Some(cx.spawn(async move |this, cx| {
-            match subscribe.await {
-                Ok(mut updates) => {
-                    let _ = this.update(cx, |this, cx| this.connected(cx));
-                    while let Some(update) = updates.next().await {
-                        if this.update(cx, |this, cx| this.apply(update, cx)).is_err() {
-                            return;
-                        }
-                    }
-                }
-                Err(error) if error.code != "disconnected" => {
-                    let _ = this.update(cx, |this, cx| this.refused(error, cx));
-                    return;
-                }
-                Err(_) => {}
-            }
-            let again = this.update(cx, |this, cx| this.lost(cx)).unwrap_or(false);
-            if !again {
-                return;
-            }
-            cx.background_executor().timer(wait).await;
-            let _ = this.update(cx, |this, cx| this.follow(session, cx));
-        }));
-    }
-
-    fn connected(&mut self, cx: &mut Context<Self>) {
-        if self.reconnecting {
-            self.reconnecting = false;
-            self.reconnects = 0;
-            cx.notify();
-        }
-    }
-
-    /// The stream ended. Follow again unless the session is closed (failed,
-    /// or purged: `Update::Ended` closes it).
-    fn lost(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.thread.borrow().input_state() == InputState::Closed {
-            return false;
-        }
-        self.reconnecting = true;
-        self.reconnects = self.reconnects.saturating_add(1);
-        cx.notify();
-        true
-    }
-
-    /// Fold one update in and re-render only what moved.
-    fn apply(&mut self, update: Update, cx: &mut Context<Self>) {
-        self.thread.borrow_mut().apply(&update);
-        if self.queued.is_some() {
-            self.flush_queued(cx);
-        }
-        let title = self.thread.borrow().title().map(str::to_owned);
-        if title.is_some() && title != self.title {
-            self.title = title.clone();
-            cx.emit(ConversationEvent::TitleChanged(
-                title.unwrap_or_default().into(),
-            ));
-        }
-        self.rows_changed(cx);
-    }
-
+    /// The rows changed: the last one is measured again.
     fn rows_changed(&mut self, cx: &mut Context<Self>) {
+        let last = self.thread.borrow().turns().len().saturating_sub(1);
+        self.rows_changed_from(last, cx);
+    }
+
+    /// The rows from `first` on changed, or are new.
+    fn rows_changed_from(&mut self, first: usize, cx: &mut Context<Self>) {
         let count = self.thread.borrow().turns().len();
         let state = self.input_state();
         // While a question waits, the composer sends: a new message moves on.
@@ -521,8 +460,8 @@ impl ConversationView {
             } else if count < known {
                 scroller.reset(count, cx);
             }
-            if count > 0 {
-                scroller.remeasure_items(count - 1..count, cx);
+            if first < count {
+                scroller.remeasure_items(first..count, cx);
             }
         });
         self.composer.update(cx, |composer, cx| {

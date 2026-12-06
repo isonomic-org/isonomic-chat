@@ -31,6 +31,16 @@ impl ReasoningDisplay {
         }
     }
 
+    /// The name of a reply's row. A row open from the start has its own,
+    /// so its open state starts over when the display changes, and the
+    /// change shows on replies already drawn.
+    pub(crate) fn row_id(self) -> &'static str {
+        match self {
+            Self::Expanded => "thought-row-open",
+            Self::Collapsed | Self::Hidden => "thought-row",
+        }
+    }
+
     /// The choice an id names; an id not known is the default.
     pub fn from_id(id: &str) -> Self {
         Self::ALL

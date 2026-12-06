@@ -275,11 +275,11 @@ fn reply(
     if shown.is_some() && !reasoning.is_empty() && display != crate::ReasoningDisplay::Hidden {
         // Design 0.2: once the words come, the row says how long it thought
         // and opens to the reasoning. Its id is the reply's, so the open
-        // state stays with this reply.
+        // state stays with this reply, per display ([`row_id`]).
         column = column.child(
             div().id("thought").child(
                 ThinkingIndicator::new(
-                    ElementId::NamedInteger("thought-row".into(), index as u64),
+                    ElementId::NamedInteger(display.row_id().into(), index as u64),
                     OrbState::Reasoning,
                 )
                 .finished(true)

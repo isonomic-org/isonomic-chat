@@ -212,8 +212,15 @@ fn a_worker_takes_several_repositories_and_workers_to_start_after(cx: &mut TestA
     act(vcx, &view, |view, _, cx| {
         view.set_repository("sdk", true, cx);
         view.set_after("w2", true, cx);
-        view.start_worker(cx);
     });
+    // One that finishes after it was chosen is no longer waited on.
+    assert!(source.report("w2", |w| w.state = WorkerState::Done));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let brief = view.read(cx).worker_brief(cx).expect("a brief");
+        assert!(brief.after.is_empty());
+    });
+    act(vcx, &view, |view, _, cx| view.start_worker(cx));
     let workers = workers_of(vcx, &view, "two");
     assert_eq!(workers.len(), 3);
     assert_eq!(workers[0].repository, "sdk, site");

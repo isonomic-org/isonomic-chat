@@ -174,6 +174,49 @@ fn unreadable_settings_keep_the_defaults(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn a_change_after_a_failed_read_keeps_the_rest_as_stored(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
+    store.refuse_reads("locked");
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    // While the store cannot be read, a change is not written over it.
+    let detailed = GeneralSettings {
+        style: Style::Detailed,
+        ..GeneralSettings::default()
+    };
+    vcx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_general_settings(detailed.clone(), cx)
+        })
+    });
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert!(shell.read(cx).settings_error().is_some()));
+    store.accept_reads();
+    assert_eq!(futures::executor::block_on(store.settings()), Ok(stored()));
+    // Once it reads, only what was changed here goes over what it holds.
+    let hidden = GeneralSettings {
+        reasoning: ReasoningDisplay::Hidden,
+        ..detailed
+    };
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(hidden, cx)));
+    vcx.run_until_parked();
+    let merged = GeneralSettings {
+        style: Style::Detailed,
+        reasoning: ReasoningDisplay::Hidden,
+        ..stored()
+    };
+    assert_eq!(
+        futures::executor::block_on(store.settings()),
+        Ok(merged.clone())
+    );
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.settings_error(), None);
+        assert_eq!(shell.general_settings(), merged);
+    });
+}
+
+#[ui::test]
 fn each_turn_reads_the_settings_as_they_are_now(cx: &mut TestAppContext) {
     let (shell, vcx) = open(cx, ScriptedHost::new(), Rc::new(MemoryStore::default()));
     let shared = Shared::default();
@@ -196,13 +239,26 @@ fn settings_open_on_general_or_the_page_asked_for(cx: &mut TestAppContext) {
     let host = ScriptedHost::new();
     host.set_models(models());
     let (shell, vcx) = open(cx, host, Rc::new(MemoryStore::default()));
-    for page in [SettingsPage::General, SettingsPage::Inference] {
+    for page in [
+        SettingsPage::Inference,
+        SettingsPage::Chats,
+        SettingsPage::General,
+    ] {
+        vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_settings_page(page, cx)));
+        vcx.run_until_parked();
         vcx.update(|window, cx| {
-            shell.update(cx, |shell, cx| shell.open_settings_page(page, cx));
             window.render_frame(cx);
-            assert!(window.try_find("settings").is_some());
+            assert_eq!(shell.read(cx).settings_page(), page);
         });
     }
+    // Opened with no page asked for, it is on General again.
+    vcx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_settings_page(SettingsPage::Chats, cx);
+            shell.open_settings(cx);
+        });
+        assert_eq!(shell.read(cx).settings_page(), SettingsPage::General);
+    });
     vcx.update(|_, cx| assert_eq!(shell.read(cx).route(), &Route::Settings));
 }
 

@@ -28,6 +28,10 @@ Size: S is up to a day, M is a few days, L is a week or more. "Independent" mean
 | 18 | The performance gate on the Intel Mac: a 10,000-event thread opens in under 300 ms and scrolls at 60 fps, and switching between two 1,000-message chats takes under 150 ms. The Linux replay numbers are not the gate. | S | `conversation-ui` replay tests, plus one command for the orchestrator | y | none (Omar's Mac) |
 | 19 | Figma frames for Settings, Projects and the new worker form (design-diffs C4, C7); then compare the screenshots with them. | S | `docs/design-diffs.md` | y | design file (not a repository) |
 
+## State on 6 Dec 2026
+
+Built since the audit, on `task/push-v1-batch`: 5 and 17 (on a placeholder board until O23; the real source follows O22), 6, 7, 10, and 18 as far as it goes here (the measures exist and pass on Linux; the Intel Mac's numbers are still to be read, see `PROGRESS.md`). 8 is built as far as the SDK carries it: the location opt-in goes with a new session; style, date and language wait on O25. Still open: 1–4, 9 (Omar's decision), 11–16 and 19.
+
 ## Left out of version 1 by decision
 
 These are not counted as gaps: the full Markdown streamed answer (isonomic-ui #376) and code blocks from fences (isonomic-ui #375, O9), both after version 1; the usage meter and the context usage grid (`components-v1.md`); device, the running pill, the side panel, Share and incognito (design-diffs C5); model taglines and ratings (M8); switching the model inside a chat.
