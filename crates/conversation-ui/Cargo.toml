@@ -33,3 +33,11 @@ name = "gallery"
 harness = false
 test = false
 required-features = ["test-support"]
+
+# The assistant panel with the fake client tool, light and dark, drawn
+# offscreen like the gallery. Opt-in for the same reason.
+[[test]]
+name = "assistant_shots"
+harness = false
+test = false
+required-features = ["test-support"]
