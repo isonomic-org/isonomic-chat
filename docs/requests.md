@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O25 · SDK: the response style, and a turn's own date and language
+
+**To:** isonomic-sdk (and the engine behind `sessions.*`). **Status:** not filed yet; for the orchestrator. Chat's Settings › General keeps a response style (normal, concise, detailed) and the location opt-in, and Chat reads the person's date and language for each turn (`conversation_sdk::TurnContext`). The SDK carries only `CreateSession::location_opt_in`, which `SdkHost` now sends; the engine adds the date, time zone and language itself from the person's locale (`harness_host::Locale`). Missing, each a `TODO(isonomic-sdk, requests O25)` in `crates/conversation-sdk/src/lib.rs`: (1) a `style` on `CreateSession` or `SendInput`, which the preset turns into its instructions; (2) a call that changes a session's location opt-in, so turning it on or off applies to chats already started, not only new ones; (3) optionally, `date` and `language` on `SendInput` for an app whose language differs from the system's. Until then the style is stored and shown but changes no reply, and a chat keeps the opt-in it was created with (the setting's words say so).
+
 ### O24 · Host: where endpoint keys are stored
 
 **To:** isonomic-agents and isonomic-sdk (the host behind O22). **Status:** not filed yet; for the orchestrator. Key storage belongs to the host, not to Chat or the kit: the kit hands an `ApiKey` to `InferenceSource::save` and only reads back which fields are set. No host stores one yet (`MemoryInference` keeps keys in memory, demo mode only), so the copy says only that a saved key is never shown again, not where it is kept. Asked: the host stores `secrets` from `inference.endpoints.save` in its secret store, removes them on `inference.endpoints.remove`, never returns them, and says in `inference.platforms` (or a capability) that it does; Chat's copy then names the secret store again.

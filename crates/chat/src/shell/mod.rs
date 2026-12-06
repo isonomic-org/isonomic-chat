@@ -6,6 +6,7 @@
 //! The search palette opens over both.
 
 mod confirm;
+mod general;
 mod header;
 mod layout;
 mod screens;
@@ -13,7 +14,7 @@ mod search;
 mod sessions;
 mod sidebar;
 
-pub use screens::SettingsPage;
+pub use general::SettingsPage;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::{InputEvent, InputState};
@@ -156,6 +157,7 @@ impl ChatShell {
             _subscriptions: vec![subscription],
         };
         if let Some(backend) = backend {
+            shell.load_settings(&backend, cx);
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
         }

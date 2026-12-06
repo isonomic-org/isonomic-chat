@@ -31,6 +31,14 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Gap 5: status words per state, only the actions a source takes per tile, Answer for a worker that asks (design-diffs C1, C2, C8), on a placeholder board of Isonomic UI components until O23 | `feat/dashboard-states` | committed, not pushed |
 | Gap 17: the new-worker form takes several repositories and the workers to start after (`WorkerBrief::repositories`, `after`) | `feat/dashboard-states` | committed, not pushed; the real source follows O22 |
 
+## 2026-12-05 · Settings › General and the turn context (gaps 6 and 8)
+
+| Task | Where | State |
+| --- | --- | --- |
+| Settings › General: default model, reasoning display, style, location opt-in, kept in Chat's store | `feat/general-settings` | committed, not pushed |
+| The turn context: the location opt-in sent at `sessions.create`; style, date and language left as TODOs | `feat/general-settings` | committed, not pushed |
+| Style in replies; changing a chat's opt-in after it starts (O25) | SDK, engine | to file |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |

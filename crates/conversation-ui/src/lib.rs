@@ -27,6 +27,7 @@ mod copy;
 mod inference;
 mod metrics;
 mod permission;
+mod reasoning;
 mod status;
 mod tools;
 mod turn;
@@ -45,6 +46,7 @@ pub use inference::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
 };
 pub use permission::permission_prompt_id;
+pub use reasoning::ReasoningDisplay;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{approval_card_id, tool_row_id};
 pub use view::{ASKS_DRAWN, ConversationEvent, ConversationView};

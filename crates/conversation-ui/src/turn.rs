@@ -56,6 +56,8 @@ pub(crate) struct ReplyControls {
     pub(crate) tool_rows: Option<std::rc::Rc<crate::ToolRegistry>>,
     /// The display widgets the view knows, and how the person sorted them.
     pub(crate) widgets: Option<crate::widgets::Shelf>,
+    /// How a written reply's reasoning shows.
+    pub(crate) reasoning: crate::ReasoningDisplay,
 }
 
 /// An open edit field on a prompt.
@@ -269,7 +271,8 @@ fn reply(
         .gap_3();
     let text = turn.reply();
     let reasoning = turn.thinking();
-    if shown.is_some() && !reasoning.is_empty() {
+    let display = controls.reasoning;
+    if shown.is_some() && !reasoning.is_empty() && display != crate::ReasoningDisplay::Hidden {
         // Design 0.2: once the words come, the row says how long it thought
         // and opens to the reasoning. Its id is the reply's, so the open
         // state stays with this reply.
@@ -280,6 +283,7 @@ fn reply(
                     OrbState::Reasoning,
                 )
                 .finished(true)
+                .default_expanded(display == crate::ReasoningDisplay::Expanded)
                 .label(copy.thought_for(turn.thought_ms))
                 .reasoning(
                     div()
@@ -306,7 +310,7 @@ fn reply(
         && turn.pending_approval().is_none()
         && turn.open_ask().is_none()
     {
-        let label = if reasoning.is_empty() {
+        let label = if reasoning.is_empty() || display == crate::ReasoningDisplay::Hidden {
             copy.thinking.clone()
         } else {
             SharedString::from(last_line(&reasoning))

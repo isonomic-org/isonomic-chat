@@ -1,9 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The screens beside the chats: Settings, whose Inference page mounts the
-//! kit's inference settings and whose Chats page deletes every chat (story
-//! 12, after the same confirm as one chat's delete), and Projects, which mounts the kit's workers
+//! The screens beside the chats: Settings, whose General page is Chat's own
+//! ([`general`](super::general)), whose Inference page mounts the kit's
+//! inference settings and whose Chats page deletes every chat (story 12,
+//! after the same confirm as one chat's delete), and Projects, which mounts
+//! the kit's workers
 //! view; from it, a worker's transcript opens, read-only, in the kit's
 //! conversation view, where the person answers what the worker asks, and
 //! each project's coordinator thread opens in it too, written in.
@@ -26,18 +28,9 @@ use ui::component::{Disableable as _, Sizable as _, v_flex};
 use ui::prelude::*;
 use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
 
+use super::general::{General, SettingsPage};
 use super::{ChatShell, Route};
 use crate::{copy, demo};
-
-/// A page of Settings.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum SettingsPage {
-    /// The inference endpoints.
-    #[default]
-    Inference,
-    /// The chats themselves: delete all.
-    Chats,
-}
 
 /// The screens' views, made once and kept while Chat is open.
 pub(super) struct Screens {
@@ -48,9 +41,10 @@ pub(super) struct Screens {
     workers: Option<(Entity<WorkersView>, Subscription)>,
     /// Whether the workers are the demo's, whose sessions no backend has.
     demo_workers: bool,
-    transcript: Option<(SharedString, Entity<ConversationView>)>,
+    pub(super) transcript: Option<(SharedString, Entity<ConversationView>)>,
     /// A coordinator's thread, by its session id.
-    thread: Option<(SharedString, Entity<ConversationView>)>,
+    pub(super) thread: Option<(SharedString, Entity<ConversationView>)>,
+    pub(super) general: General,
 }
 
 impl Screens {
@@ -64,6 +58,7 @@ impl Screens {
                 demo_workers: false,
                 transcript: None,
                 thread: None,
+                general: General::default(),
             };
         }
         let inference: Rc<dyn InferenceSource> = Rc::new(demo::inference());
@@ -76,6 +71,7 @@ impl Screens {
             demo_workers: true,
             transcript: None,
             thread: None,
+            general: General::default(),
         }
     }
 }
@@ -151,9 +147,9 @@ impl ChatShell {
         self.screens.thread.as_ref().map(|(_, view)| view)
     }
 
-    /// Open Settings, on its Inference page.
+    /// Open Settings, on its General page.
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
-        self.open_settings_page(SettingsPage::Inference, cx);
+        self.open_settings_page(SettingsPage::General, cx);
     }
 
     /// Open Settings on `page`.
@@ -202,6 +198,7 @@ impl ChatShell {
             return;
         };
         let id = SharedString::from(session.as_str().to_string());
+        let reasoning = self.general_settings().reasoning;
         let view = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::conversation(), window, cx);
             view.set_model_menu(false, cx);
@@ -210,6 +207,7 @@ impl ChatShell {
             // What it asks the person is still theirs to answer.
             view.set_read_only(true, cx);
             view.set_answers_questions(true, cx);
+            view.set_reasoning(reasoning, cx);
             view
         });
         self.rename = None;
@@ -227,9 +225,11 @@ impl ChatShell {
             return;
         };
         let id = SharedString::from(session.as_str().to_string());
+        let reasoning = self.general_settings().reasoning;
         let view = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::thread(), window, cx);
             view.set_model_menu(false, cx);
+            view.set_reasoning(reasoning, cx);
             view
         });
         self.rename = None;
@@ -260,31 +260,27 @@ impl ChatShell {
             None => not_offered(copy::INFERENCE_NOT_OFFERED),
         });
         let (page, opened) = self.screens.settings;
-        let page_ix = match page {
-            SettingsPage::Inference => 0,
-            SettingsPage::Chats => 1,
-        };
+        // One id per opening, so each starts on the page asked for.
+        let settings = Settings::new(("chat-settings", opened))
+            .default_selected_index(SelectIndex {
+                page_ix: page.index(),
+                group_ix: None,
+            })
+            .page(self.general_page(cx))
+            .page(
+                SettingPage::new(copy::INFERENCE)
+                    .resettable(false)
+                    .group(SettingGroup::new().item(item)),
+            )
+            .page(
+                SettingPage::new(copy::CHATS_PAGE)
+                    .resettable(false)
+                    .group(SettingGroup::new().item(self.delete_all_item(cx))),
+            );
         div()
             .id("settings")
             .size_full()
-            .child(
-                Settings::new(("chat-settings", opened))
-                    .default_selected_index(SelectIndex {
-                        page_ix,
-                        group_ix: None,
-                    })
-                    .page(
-                        SettingPage::new(copy::INFERENCE)
-                            .resettable(false)
-                            .default_open(true)
-                            .group(SettingGroup::new().item(item)),
-                    )
-                    .page(
-                        SettingPage::new(copy::CHATS_PAGE)
-                            .resettable(false)
-                            .group(SettingGroup::new().item(self.delete_all_item(cx))),
-                    ),
-            )
+            .child(settings)
             .into_any_element()
     }
 
