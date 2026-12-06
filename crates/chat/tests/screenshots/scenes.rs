@@ -6,7 +6,7 @@
 use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
-use isonomic_chat::Route;
+use isonomic_chat::{Route, SettingsPage};
 
 use crate::screenshots::Scene;
 
@@ -242,6 +242,19 @@ const ITINERARY: &str = "Here is a one-day itinerary for Lisbon:\n\n\
     1. **Morning:** coffee and a pastry in Belem, then the monastery.\n\
     2. **Afternoon:** the tram up to Alfama and the castle walls.\n\
     3. **Evening:** dinner in Bairro Alto and the view from a miradouro.";
+
+/// Settings, Chats: Delete all chats.
+pub(crate) fn settings_chats(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.open_settings_page(SettingsPage::Chats, cx));
+    scene.settle();
+}
+
+/// Settings, Chats: the dialog that asks before every chat is deleted.
+pub(crate) fn delete_all_confirm(scene: &mut Scene) {
+    settings_chats(scene);
+    scene.shell(|shell, window, cx| shell.confirm_delete_all(window, cx));
+    scene.settle();
+}
 
 /// Settings, Inference: a compatible endpoint being added, its connection
 /// tested.

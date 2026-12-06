@@ -18,6 +18,12 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | `docs/architecture-review.md`, `docs/architecture-review` | committed |
 | The 2026-12-04 branches below | #73, #74, #76, #77 | merged |
 
+## 2026-12-05 · Delete all chats (gap 7, story 12)
+
+| Task | Where | State |
+| --- | --- | --- |
+| Settings › Chats › Delete all, asking first; the host archives every chat (`archive_many`), the store clears every pin | `feat/delete-all-chats` | committed, not pushed |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |

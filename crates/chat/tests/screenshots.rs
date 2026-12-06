@@ -367,6 +367,20 @@ mod screenshots {
             setup: |scene| scene.shell(|shell, _, cx| shell.open_settings(cx)),
         },
         State {
+            name: "settings-chats",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: settings_chats,
+        },
+        State {
+            name: "delete-all-confirm",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: delete_all_confirm,
+        },
+        State {
             name: "settings-inference-test",
             width: WIDE,
             live: false,

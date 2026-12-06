@@ -5,13 +5,18 @@
 //! version 1 in issue #49): Isonomic UI's alert dialog, 440 wide, titled
 //! "Delete chat?", naming the chat, with Cancel and a destructive Delete.
 //! Escape, Cancel or the close button keep the chat.
+//!
+//! Delete all chats (story 12, from Settings) asks the same way, saying how
+//! many chats go, and archives them all in the host in one request.
 
 use ui::component::WindowExt as _;
 use ui::component::button::ButtonVariant;
 use ui::prelude::*;
 use ui::{SharedString, Window};
 
-use super::ChatShell;
+use conversation_model::schema::SessionId;
+
+use super::{ChatShell, Route};
 use crate::{copy, metrics};
 
 impl ChatShell {
@@ -60,6 +65,82 @@ impl ChatShell {
                         .ok();
                 })
         });
+        cx.notify();
+    }
+
+    /// Ask before deleting every chat; they are deleted only on Delete all.
+    /// With no chats there is nothing to ask.
+    pub fn confirm_delete_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sessions.is_empty() {
+            return;
+        }
+        let body: SharedString = copy::delete_all_body(self.sessions.len()).into();
+        let shell = cx.entity().downgrade();
+        self.confirming_all = true;
+        let cleared = shell.clone();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let shell = shell.clone();
+            let cleared = cleared.clone();
+            alert
+                .width(metrics::confirm_width())
+                .centered()
+                .title(copy::DELETE_ALL_TITLE)
+                .description(body.clone())
+                .show_cancel(true)
+                .cancel_text(copy::CANCEL)
+                .ok_text(copy::DELETE_ALL)
+                .ok_variant(ButtonVariant::Danger)
+                .close_button(true)
+                .on_ok(move |_, window, cx| {
+                    shell
+                        .update(cx, |shell, cx| shell.delete_all_sessions(window, cx))
+                        .ok();
+                    true
+                })
+                .on_close(move |_, _, cx| {
+                    cleared
+                        .update(cx, |shell, cx| {
+                            shell.confirming_all = false;
+                            cx.notify();
+                        })
+                        .ok();
+                })
+        });
+        cx.notify();
+    }
+
+    /// Whether the dialog is asking about deleting every chat.
+    pub fn confirming_delete_all(&self) -> bool {
+        self.confirming_all
+    }
+
+    /// Drops every chat in the list and, on a backend, archives them all in
+    /// the host and clears the pins. If the host refuses any, the list loads
+    /// again and shows the ones still there. An open chat goes home.
+    pub fn delete_all_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<SharedString> = self.sessions.drain(..).map(|s| s.id).collect();
+        for id in &ids {
+            self.threads.remove(id);
+        }
+        self.deleted.extend(ids.iter().cloned());
+        if let Some(backend) = &self.backend {
+            let sessions: Vec<SessionId> = ids
+                .iter()
+                .map(|id| SessionId::new(id.to_string()))
+                .collect();
+            let archive = backend.host.archive_many(&sessions);
+            let unpin = backend.store.clear_pins();
+            self.save(
+                async move {
+                    archive.await.map_err(|e| (e.message, ids))?;
+                    unpin.await.map_err(|e| (e, Vec::new()))
+                },
+                cx,
+            );
+        }
+        if matches!(self.route, Route::Session(_)) {
+            self.new_chat(window, cx);
+        }
         cx.notify();
     }
 
