@@ -8,6 +8,40 @@ Every visible difference between the version 0.2 design (`docs/design/v0.2/`) an
 
 Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
 
+## Shell: bar, rail and panes
+
+| # | Part | Built | Verdict |
+| --- | --- | --- | --- |
+| A1 | Sizes | Bar 44, rail 52, sidebar 236 inside the first rounded panel, a second panel as wide as the conversation | Fixed |
+| A2 | Bar | The sidebar's toggle, the title, More, the tab and the second pane's toggle. No history buttons, one tab | Accepted (version 1) |
+| A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
+| A4 | Tab | Isonomic UI's segmented tab: icon, "New tab", close; no bordered tile and no shortcut chip | Needs UI (O28) |
+| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search and Projects under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
+| A6 | Second pane | A placeholder that says nothing opens there yet | Accepted (version 1) |
+| A7 | Narrow windows | Under 1,280 the second pane closes and its toggle is off; under 1,040 the sidebar closes; the rail stays and takes the sidebar's first rows | Accepted (collapse rule) |
+
+## Sidebar
+
+| # | Part | Built | Verdict |
+| --- | --- | --- | --- |
+| B1 | First row | New chat and the search button; no notifications | Accepted (version 1) |
+| B2 | Navigation | Projects only, which opens the workers' dashboard | Accepted (version 1) |
+| B3 | Group labels | Isonomic UI's group label: 12 / 16, medium, the theme's muted colour | Accepted (component and token; O28) |
+| B4 | Chat rows | No icon; the selected row is medium; rows are Tab stops with a focus ring | Fixed |
+| B5 | A row's More | Always shown, so its menu is found without hovering | Accepted |
+| B6 | Status dots | Running only | Accepted (version 1) |
+| B7 | Empty and failed list | A note at the foot ("Start a chat and Isonomic will keep track of it here."); a failed list with its reason and Try again | Accepted (placement: a 360 empty state does not fit 236) |
+| B8 | Selected and hover fills | Sidebar tokens | Accepted (tokens) |
+
+## Title, rename and delete
+
+| # | Part | Built | Verdict |
+| --- | --- | --- | --- |
+| C21 | Rename | An inline field, 300 × 32, in the bar where the title was, named "Chat title"; Escape cancels | Fixed |
+| C22 | The title's menu | Behind More: Pin or Unpin, Rename, separator, Delete, with icons, 220 wide; a row's menu has the same order after Open | Fixed |
+| C23 | Delete | Asks first, in Isonomic UI's alert dialog, 440 wide: "Delete chat?", the chat's title in the body, Cancel and Delete in the danger tone; Enter deletes, Escape keeps. The body does not mention files (version 1 chats have none); the footer keeps the dialog's padding | Fixed (issue #49) / Accepted (tokens) |
+| C24 | Composer | No tray under it; home's footer holds the model picker only | Accepted (version 1; O28) |
+
 ## Search palette (`search-and-menus.md`)
 
 | # | Design 0.2 | Built | Verdict |

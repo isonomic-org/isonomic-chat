@@ -81,7 +81,7 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Tool bindings in the kit (#57) | #68 | merged |
 | Scoped approvals, write rows (#58, part 1) | #69 | open |
 | Ask widgets (#65) part 2 | after harness #57 and isonomic-ui #425, #426 | waiting |
-| Figma: display and ask widgets in-thread, Milestone 0 flows wired, Carbon icons | Figma file | done |
+| Display and ask widgets in-thread, Milestone 0 flows wired, the icon set | — | done |
 
 ## 2026-11-27 · The gallery, after the launch decisions
 

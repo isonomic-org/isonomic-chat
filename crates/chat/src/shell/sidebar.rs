@@ -42,11 +42,9 @@ pub(super) fn render(
         .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx));
     let nav = SidebarMenu::new().gap(metrics::row_gap()).child(
         row_padding(SidebarMenuItem::new(copy::PROJECTS))
+            .id("chat-projects")
             .icon(icons::projects())
-            .active(matches!(
-                shell.route(),
-                Route::Projects | Route::Transcript(_) | Route::Thread(_)
-            ))
+            .active(shell.in_projects())
             .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
     );
     let header = v_flex()

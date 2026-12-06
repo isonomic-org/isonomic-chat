@@ -19,15 +19,15 @@ impl ChatShell {
         self.second_pane
     }
 
-    /// Opens or closes the second pane.
+    /// Opens or closes the second pane. It stays closed in a window too
+    /// narrow for two panes.
     pub fn set_second_pane_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        self.second_pane = open;
+        self.second_pane = open && self.second_pane_fits();
         cx.notify();
     }
 
     fn toggle_second_pane(&mut self, _: &ToggleSecondPane, _: &mut Window, cx: &mut Context<Self>) {
-        self.second_pane = !self.second_pane;
-        cx.notify();
+        self.set_second_pane_open(!self.second_pane, cx);
     }
 
     /// The second pane's content. Nothing opens in it yet: a placeholder
@@ -53,14 +53,15 @@ impl ChatShell {
 }
 
 /// A rounded, bordered panel on the window's ground. Panels share the
-/// width left after `basis`, so the first, which starts from its sidebar,
-/// gives the conversation as much as the second pane gets.
-fn panel(basis: Pixels, cx: &Context<ChatShell>) -> Div {
+/// width left after their borders and `fixed`, so the first, which starts
+/// from its sidebar, gives the conversation as much as the second pane
+/// gets.
+fn panel(fixed: Pixels, cx: &Context<ChatShell>) -> Div {
     let theme = cx.theme();
     div()
         .flex_grow(1.)
         .flex_shrink(1.)
-        .flex_basis(basis)
+        .flex_basis(fixed + metrics::panel_border() * 2.)
         .min_w_0()
         .h_full()
         .overflow_hidden()

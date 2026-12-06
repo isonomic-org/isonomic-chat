@@ -42,6 +42,12 @@ pub(crate) fn panel_inset() -> Pixels {
     px(4.)
 }
 
+/// A panel's border. It counts in the panel's width, so each panel's
+/// share starts from both of its borders.
+pub(crate) fn panel_border() -> Pixels {
+    px(1.)
+}
+
 /// The space between the two panels, and around them at the right and
 /// the bottom.
 pub(crate) fn panel_gap() -> Pixels {

@@ -3,7 +3,8 @@
 
 //! The rail at the window's left edge, under the bar: the window's shell
 //! header at the top (the app's icon, or its app switcher) and Settings at
-//! the foot. It stays when the sidebar closes.
+//! the foot. It stays when the sidebar closes, and then also carries New
+//! chat, Search and Projects, which the sidebar no longer shows.
 
 use isonomic_app::Sidebar as WindowSidebar;
 use ui::component::button::{Button, ButtonVariants as _};
@@ -12,7 +13,17 @@ use ui::prelude::*;
 use ui::{TestSupportExt as _, Window, div, px};
 
 use super::{ChatShell, Route};
-use crate::{copy, icons, metrics};
+use crate::{NewChat, SearchChats, copy, icons, metrics};
+
+/// An icon button on the rail, named by its tooltip.
+fn button(id: &'static str, icon: ui::assets::IconName, name: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .size(metrics::rail_button())
+        .icon(Icon::new(icon).with_size(metrics::rail_icon()))
+        .tooltip(name)
+        .accessibility_label(name)
+}
 
 pub(super) fn render(
     shell: &ChatShell,
@@ -37,14 +48,22 @@ pub(super) fn render(
             px(0.),
         ),
     };
-    let settings = Button::new("rail-settings")
-        .ghost()
-        .size(metrics::rail_button())
-        .icon(Icon::new(icons::settings()).with_size(metrics::rail_icon()))
+    let settings = button("rail-settings", icons::settings(), copy::SETTINGS)
         .selected(shell.route() == &Route::Settings)
-        .tooltip(copy::SETTINGS)
-        .accessibility_label(copy::SETTINGS)
         .on_click(cx.listener(|shell, _, _, cx| shell.open_settings(cx)));
+    // With the sidebar closed, what its first rows did moves here.
+    let actions = (!shell.sidebar_open()).then(|| {
+        [
+            button("rail-new-chat", icons::new_chat(), copy::NEW_CHAT)
+                .selected(shell.route() == &Route::Home)
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(NewChat), cx)),
+            button("rail-search", icons::search(), copy::SEARCH)
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx)),
+            button("rail-projects", icons::projects(), copy::PROJECTS)
+                .selected(shell.in_projects())
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+        ]
+    });
     v_flex()
         .id("chat_rail")
         .test_support()
@@ -55,13 +74,20 @@ pub(super) fn render(
         .justify_between()
         .pt(metrics::panel_inset() + inset)
         .child(
-            div()
-                .id("rail-app")
-                .size(metrics::rail_button())
-                .flex()
+            v_flex()
                 .items_center()
-                .justify_center()
-                .child(top),
+                .gap_1()
+                .child(
+                    div()
+                        .id("rail-app")
+                        .test_support()
+                        .size(metrics::rail_button())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(top),
+                )
+                .children(actions.into_iter().flatten()),
         )
         .child(settings)
 }

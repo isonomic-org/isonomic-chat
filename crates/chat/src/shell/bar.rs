@@ -10,7 +10,7 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::input::Input;
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab, TabBar};
-use ui::component::{Icon, Sizable as _, StyledExt as _, h_flex};
+use ui::component::{Disableable as _, Icon, Sizable as _, StyledExt as _, h_flex};
 use ui::prelude::*;
 use ui::{AnyElement, TestSupportExt as _, div};
 
@@ -20,16 +20,18 @@ use crate::{ToggleSecondPane, ToggleSidebar, copy, icons, metrics};
 pub(super) fn render(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
     let sidebar = shell.sidebar_open();
     let second = shell.second_pane_open();
+    let toggle_name = if sidebar {
+        copy::COLLAPSE_SIDEBAR
+    } else {
+        copy::EXPAND_SIDEBAR
+    };
     let toggle = Button::new("sidebar-toggle")
         .ghost()
         .small()
         .size(metrics::icon_button())
         .icon(icons::toggle_sidebar())
-        .tooltip(if sidebar {
-            copy::COLLAPSE_SIDEBAR
-        } else {
-            copy::EXPAND_SIDEBAR
-        })
+        .tooltip(toggle_name)
+        .accessibility_label(toggle_name)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSidebar), cx));
     // The bar's columns follow the panels under it: the rail and the
     // sidebar, the conversation, then the second pane.
@@ -66,12 +68,10 @@ pub(super) fn render(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl Int
                 .items_center()
                 .child(toggle),
         )
-        .child(
+        .child(column(
+            "chat_header",
             h_flex()
-                .id("chat_header")
-                .flex_1()
-                .min_w_0()
-                .h_full()
+                .size_full()
                 .pl(title_inset)
                 .pr_1()
                 .gap_2()
@@ -83,37 +83,53 @@ pub(super) fn render(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl Int
                         .children(title(shell, cx)),
                 )
                 .children(title_menu(shell, cx))
-                .when(!second, |this| this.child(second_toggle(false))),
-        )
+                .when(!second, |this| {
+                    // Too narrow for two panes: the toggle is there, off.
+                    this.child(second_toggle(false).disabled(!shell.second_pane_fits()))
+                }),
+        ))
         .when(second, |this| {
             this.child(div().w(metrics::panel_gap()).flex_shrink_0())
-                .child(
+                .child(column(
+                    "second_pane_header",
                     h_flex()
-                        .id("second_pane_header")
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
+                        .size_full()
                         .pr_1()
                         .gap_2()
                         .child(div().flex_none().child(tabs()))
                         .child(div().flex_1())
                         .child(second_toggle(true)),
-                )
+                ))
         })
+}
+
+/// A column of the bar, over a pane. It carries no padding of its own, so
+/// the columns share the bar's width exactly as the panes share the row
+/// under it.
+fn column(id: &'static str, content: impl IntoElement) -> impl IntoElement {
+    div()
+        .id(id)
+        .test_support()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .child(content)
 }
 
 /// The second pane's toggle, at the bar's right end.
 fn second_toggle(open: bool) -> Button {
+    let name = if open {
+        copy::CLOSE_SECOND_PANE
+    } else {
+        copy::OPEN_SECOND_PANE
+    };
     Button::new("second-pane-toggle")
         .ghost()
         .small()
         .size(metrics::icon_button())
         .icon(icons::toggle_second_pane())
-        .tooltip(if open {
-            copy::CLOSE_SECOND_PANE
-        } else {
-            copy::OPEN_SECOND_PANE
-        })
+        .tooltip(name)
+        .accessibility_label(name)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSecondPane), cx))
 }
 
@@ -222,6 +238,7 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                 menu.min_w(metrics::menu_width())
                     .item(
                         PopupMenuItem::new(pin_label)
+                            .id("chat-title-menu-pin")
                             .icon(pin_icon)
                             .on_click(move |_, _, cx| {
                                 pin.update(cx, |shell, cx| shell.set_pinned(&pin_id, !pinned, cx))
@@ -229,6 +246,7 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                     )
                     .item(
                         PopupMenuItem::new(copy::RENAME)
+                            .id("chat-title-menu-rename")
                             .icon(icons::rename())
                             .on_click(move |_, window, cx| {
                                 rename.update(cx, |shell, cx| shell.begin_rename(window, cx))
@@ -237,6 +255,7 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                     .separator()
                     .item(
                         PopupMenuItem::new(copy::DELETE)
+                            .id("chat-title-menu-delete")
                             .destructive()
                             .icon(icons::delete())
                             .on_click(move |_, window, cx| {
