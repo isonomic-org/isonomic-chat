@@ -1,14 +1,15 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Starting a worker in a workspace: a form for the repository it works
-//! in, where it runs and its brief, handed to the source as a
-//! [`WorkerBrief`]. Nothing starts until each is chosen and the brief has
-//! words; a start already on its way is not asked for twice.
+//! Starting a worker in a workspace: a form for the repositories it works
+//! in, the workers it starts after, where it runs and its brief, handed to
+//! the source as a [`WorkerBrief`]. Nothing starts until a repository and a
+//! placement are chosen and the brief has words; a start already on its
+//! way is not asked for twice.
 
 use super::{WorkersEvent, WorkersView};
 use conversation_host::HostError;
-use conversation_host::workers::{Placement, Worker, WorkerBrief};
+use conversation_host::workers::{Placement, Worker, WorkerBrief, WorkerState};
 use ui::component::input::{InputEvent, TextareaState};
 use ui::prelude::*;
 use ui::{App, Entity, SharedString, Subscription, Window};
@@ -29,7 +30,10 @@ pub(crate) struct StartForm {
     /// Which form this is: each one opened gets the next number.
     pub(crate) generation: u64,
     pub(crate) workspace: String,
-    pub(crate) repository: Option<String>,
+    /// The repositories chosen, by name.
+    pub(crate) repositories: Vec<String>,
+    /// The workers it starts after, by id.
+    pub(crate) after: Vec<String>,
     pub(crate) placement: Option<Placement>,
     pub(crate) brief: Entity<TextareaState>,
     pub(crate) missing: Option<StartField>,
@@ -55,9 +59,9 @@ impl WorkersView {
         if self.placements.is_empty() {
             return;
         }
-        let repository = match found.repositories.as_slice() {
-            [only] => Some(only.name.clone()),
-            _ => None,
+        let repositories = match found.repositories.as_slice() {
+            [only] => vec![only.name.clone()],
+            _ => Vec::new(),
         };
         let placeholder = self.copy.brief_placeholder.clone();
         let brief = cx.new(|cx| {
@@ -80,7 +84,8 @@ impl WorkersView {
         self.start = Some(StartForm {
             generation,
             workspace: workspace.to_string(),
-            repository,
+            repositories,
+            after: Vec::new(),
             placement: self.placements.first().copied(),
             brief,
             missing: None,
@@ -96,10 +101,10 @@ impl WorkersView {
         self.start.as_ref().map(|f| f.workspace.as_str())
     }
 
-    /// Choose the repository the new worker works in, by name. A name the
-    /// workspace does not hold changes nothing, nor does any choice while
-    /// the form's start is on its way.
-    pub fn pick_repository(&mut self, name: &str, cx: &mut Context<Self>) {
+    /// Choose a repository the new worker works in, by name, or leave it
+    /// out. A name the workspace does not hold changes nothing, nor does
+    /// any choice while the form's start is on its way.
+    pub fn set_repository(&mut self, name: &str, chosen: bool, cx: &mut Context<Self>) {
         let Some(form) = self.start.as_mut().filter(|f| !f.starting) else {
             return;
         };
@@ -108,13 +113,40 @@ impl WorkersView {
             .iter()
             .find(|w| w.id == form.workspace)
             .is_some_and(|w| w.repositories.iter().any(|r| r.name == name));
-        if held {
-            form.repository = Some(name.to_string());
+        if !held {
+            return;
+        }
+        form.repositories.retain(|r| r != name);
+        if chosen {
+            form.repositories.push(name.to_string());
             if form.missing == Some(StartField::Repository) {
                 form.missing = None;
             }
-            cx.notify();
         }
+        cx.notify();
+    }
+
+    /// Have the new worker start after another of its workspace, by id,
+    /// or not. A worker the workspace does not hold, or one already done,
+    /// changes nothing, nor does any choice while the start is on its way.
+    pub fn set_after(&mut self, worker: &str, chosen: bool, cx: &mut Context<Self>) {
+        let Some(form) = self.start.as_mut().filter(|f| !f.starting) else {
+            return;
+        };
+        let waits = self
+            .workspaces
+            .iter()
+            .find(|w| w.id == form.workspace)
+            .and_then(|w| w.workers.iter().find(|w| w.id == worker))
+            .is_some_and(|w| w.state != WorkerState::Done);
+        if !waits {
+            return;
+        }
+        form.after.retain(|id| id != worker);
+        if chosen {
+            form.after.push(worker.to_string());
+        }
+        cx.notify();
     }
 
     /// Choose where the new worker runs. A placement the source does not
@@ -145,7 +177,24 @@ impl WorkersView {
     /// The form as a brief, its words trimmed, once everything is chosen.
     pub fn worker_brief(&self, cx: &App) -> Result<WorkerBrief, StartField> {
         let form = self.start.as_ref().ok_or(StartField::Brief)?;
-        let repository = form.repository.clone().ok_or(StartField::Repository)?;
+        let workspace = self.workspaces.iter().find(|w| w.id == form.workspace);
+        // In the workspace's order, whatever order they were chosen in.
+        let repositories: Vec<String> = workspace
+            .into_iter()
+            .flat_map(|w| w.repositories.iter())
+            .filter(|r| form.repositories.contains(&r.name))
+            .map(|r| r.name.clone())
+            .collect();
+        if repositories.is_empty() {
+            return Err(StartField::Repository);
+        }
+        let after: Vec<String> = workspace
+            .into_iter()
+            .flat_map(|w| w.workers.iter())
+            // One that finished since it was chosen is no longer waited on.
+            .filter(|w| form.after.contains(&w.id) && w.state != WorkerState::Done)
+            .map(|w| w.id.clone())
+            .collect();
         let placement = form.placement.ok_or(StartField::Placement)?;
         let brief = form.brief.read(cx).value().trim().to_string();
         if brief.is_empty() {
@@ -153,7 +202,8 @@ impl WorkersView {
         }
         Ok(WorkerBrief {
             workspace: form.workspace.clone(),
-            repository,
+            repositories,
+            after,
             placement,
             brief,
         })

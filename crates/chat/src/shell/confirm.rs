@@ -5,13 +5,19 @@
 //! version 1 in issue #49): Isonomic UI's alert dialog, 440 wide, titled
 //! "Delete chat?", naming the chat, with Cancel and a destructive Delete.
 //! Escape, Cancel or the close button keep the chat.
+//!
+//! Delete all chats (story 12, from Settings) asks the same way, saying how
+//! many chats go, and has the host archive them all.
 
 use ui::component::WindowExt as _;
 use ui::component::button::ButtonVariant;
 use ui::prelude::*;
 use ui::{SharedString, Window};
 
-use super::ChatShell;
+use conversation_host::SessionQuery;
+use conversation_model::schema::SessionId;
+
+use super::{ChatShell, Route};
 use crate::{copy, metrics};
 
 impl ChatShell {
@@ -60,6 +66,93 @@ impl ChatShell {
                         .ok();
                 })
         });
+        cx.notify();
+    }
+
+    /// Ask before deleting every chat; they are deleted only on Delete all.
+    /// With no chats there is nothing to ask.
+    pub fn confirm_delete_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sessions.is_empty() {
+            return;
+        }
+        let body: SharedString = copy::delete_all_body(self.sessions.len()).into();
+        let shell = cx.entity().downgrade();
+        self.confirming_all = true;
+        let cleared = shell.clone();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let shell = shell.clone();
+            let cleared = cleared.clone();
+            alert
+                .width(metrics::confirm_width())
+                .centered()
+                .title(copy::DELETE_ALL_TITLE)
+                .description(body.clone())
+                .show_cancel(true)
+                .cancel_text(copy::CANCEL)
+                .ok_text(copy::DELETE_ALL)
+                .ok_variant(ButtonVariant::Danger)
+                .close_button(true)
+                .on_ok(move |_, window, cx| {
+                    shell
+                        .update(cx, |shell, cx| shell.delete_all_sessions(window, cx))
+                        .ok();
+                    true
+                })
+                .on_close(move |_, _, cx| {
+                    cleared
+                        .update(cx, |shell, cx| {
+                            shell.confirming_all = false;
+                            cx.notify();
+                        })
+                        .ok();
+                })
+        });
+        cx.notify();
+    }
+
+    /// Whether the dialog is asking about deleting every chat.
+    pub fn confirming_delete_all(&self) -> bool {
+        self.confirming_all
+    }
+
+    /// Drops every chat in the list and, on a backend, archives them all in
+    /// the host and clears the pins. A chat the host has not named yet is
+    /// archived once it has. If the host refuses any, those it archived
+    /// lose their pins, the rest keep theirs, and the list loads again and
+    /// shows the ones still there. An open chat goes home.
+    pub fn delete_all_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<SharedString> = self.sessions.drain(..).map(|s| s.id).collect();
+        self.deleted.extend(ids.iter().cloned());
+        let named: Vec<SharedString> = ids.into_iter().filter(|id| self.drop_thread(id)).collect();
+        if let Some(backend) = &self.backend {
+            let (host, store) = (backend.host.clone(), backend.store.clone());
+            let sessions: Vec<SessionId> = named
+                .iter()
+                .map(|id| SessionId::new(id.to_string()))
+                .collect();
+            // Each store call is made only when its turn comes: a refused
+            // archive must not have cleared a pin already.
+            self.save(
+                async move {
+                    let Err(refused) = host.archive_many(&sessions).await else {
+                        return store.clear_pins().await.map_err(|e| (e, Vec::new()));
+                    };
+                    if let Ok(left) = host.list(SessionQuery::default()).await {
+                        let gone = named
+                            .iter()
+                            .filter(|id| !left.iter().any(|entry| entry.id.0 == id.as_ref()));
+                        for id in gone {
+                            let _ = store.set_pinned(id, false).await;
+                        }
+                    }
+                    Err((refused.message, named))
+                },
+                cx,
+            );
+        }
+        if matches!(self.route, Route::Session(_)) {
+            self.new_chat(window, cx);
+        }
         cx.notify();
     }
 

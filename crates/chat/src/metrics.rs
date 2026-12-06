@@ -13,6 +13,11 @@ pub(crate) fn sidebar_width() -> Pixels {
     px(288.)
 }
 
+/// Width of the settings' own sidebar (design 0.2 `Settings · General`).
+pub(crate) fn settings_sidebar_width() -> Pixels {
+    px(236.)
+}
+
 /// Width of the home column, the thread column and the composer.
 pub(crate) fn content_max_width() -> Pixels {
     px(720.)

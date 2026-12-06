@@ -1,0 +1,276 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Settings › General: what the store keeps comes back at the start, a new
+//! default model runs the next chat, reasoning shows as set in every open
+//! conversation, a write the store refuses says so, and each turn reads the
+//! settings as they are now.
+
+extern crate ui as gpui;
+
+use conversation_host::ScriptedHost;
+use conversation_model::{Availability, ModelCatalog, ModelOption};
+use conversation_ui::ReasoningDisplay;
+use isonomic_chat::settings::{self, GeneralSettings, Shared};
+use isonomic_chat::store::{MemoryStore, Store as _};
+use isonomic_chat::{ChatShell, ConversationHost, Route, SettingsPage};
+use std::rc::Rc;
+use ui::test::TestWindowExt as _;
+use ui::{Entity, TestAppContext, VisualTestContext};
+
+fn open(
+    cx: &mut TestAppContext,
+    host: ScriptedHost,
+    store: Rc<MemoryStore>,
+) -> (Entity<ChatShell>, &mut VisualTestContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        isonomic_chat::init(cx);
+    });
+    let backend = isonomic_chat::Backend {
+        host: Rc::new(host) as Rc<dyn ConversationHost>,
+        store,
+        install_model: None,
+    };
+    let (shell, vcx) = cx.add_window_view(|window, cx| ChatShell::new(Some(backend), window, cx));
+    vcx.run_until_parked();
+    (shell, vcx)
+}
+
+fn models() -> ModelCatalog {
+    let option = |id: &str, name: &str| ModelOption {
+        id: id.into(),
+        name: name.into(),
+        remote: false,
+        availability: Availability::Installed,
+    };
+    ModelCatalog::new(
+        vec![option("small", "Small"), option("large", "Large")],
+        Some("small".into()),
+    )
+}
+
+fn stored() -> GeneralSettings {
+    GeneralSettings {
+        default_model: Some("large".into()),
+        reasoning: ReasoningDisplay::Expanded,
+        share_location: true,
+    }
+}
+
+#[test]
+fn the_memory_store_keeps_the_settings() {
+    let store = MemoryStore::default();
+    let read = |store: &MemoryStore| futures::executor::block_on(store.settings());
+    assert_eq!(read(&store), Ok(GeneralSettings::default()));
+    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
+    assert_eq!(read(&store), Ok(stored()));
+    // The recommended model is no row at all.
+    let recommended = GeneralSettings {
+        default_model: None,
+        ..stored()
+    };
+    futures::executor::block_on(store.save_settings(&recommended)).expect("saved");
+    assert_eq!(read(&store), Ok(recommended));
+}
+
+#[ui::test]
+fn stored_settings_apply_at_the_start(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    host.set_models(models());
+    let store = Rc::new(MemoryStore::default());
+    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
+    let (shell, vcx) = open(cx, host.clone(), store);
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.general_settings(), stored());
+        assert_eq!(shell.model(), Some("large"));
+        assert_eq!(shell.settings_error(), None);
+    });
+
+    // The next chat runs on the default model and shows reasoning open.
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| shell.set_draft("Hello", window, cx));
+    });
+    vcx.simulate_keystrokes("enter");
+    vcx.run_until_parked();
+    assert_eq!(host.created()[0].model.as_deref(), Some("large"));
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        let Route::Session(id) = shell.route().clone() else {
+            panic!("the chat opened");
+        };
+        let thread = shell.thread(&id).expect("its conversation").read(cx);
+        assert_eq!(thread.reasoning(), ReasoningDisplay::Expanded);
+    });
+}
+
+#[ui::test]
+fn a_change_applies_and_is_kept(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    host.set_models(models());
+    let store = Rc::new(MemoryStore::default());
+    let (shell, vcx) = open(cx, host, store.clone());
+    vcx.update(|window, cx| {
+        shell.update(cx, |shell, cx| shell.set_draft("Hello", window, cx));
+    });
+    vcx.simulate_keystrokes("enter");
+    vcx.run_until_parked();
+
+    vcx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_settings_page(SettingsPage::General, cx);
+            shell.set_general_settings(stored(), cx);
+        })
+    });
+    vcx.run_until_parked();
+    let kept = futures::executor::block_on(store.settings());
+    assert_eq!(kept, Ok(stored()));
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.route(), &Route::Settings);
+        assert_eq!(shell.model(), Some("large"));
+        // The chat already open shows reasoning as set now.
+        let id = shell.sessions()[0].id.clone();
+        let thread = shell.thread(&id).expect("its conversation").read(cx);
+        assert_eq!(thread.reasoning(), ReasoningDisplay::Expanded);
+    });
+}
+
+#[ui::test]
+fn a_refused_write_says_so_until_one_lands(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    store.refuse_writes("disk full");
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(stored(), cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert!(shell.settings_error().is_some());
+        // The change still applies here.
+        assert_eq!(shell.general_settings(), stored());
+    });
+    store.accept_writes();
+    let calmer = GeneralSettings {
+        reasoning: ReasoningDisplay::Hidden,
+        ..stored()
+    };
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(calmer, cx)));
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).settings_error(), None));
+}
+
+#[ui::test]
+fn unreadable_settings_keep_the_defaults(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    store.refuse_reads("locked");
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store);
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert!(shell.settings_error().is_some());
+        assert_eq!(shell.general_settings(), GeneralSettings::default());
+    });
+}
+
+#[ui::test]
+fn a_change_after_a_failed_read_keeps_the_rest_as_stored(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
+    store.refuse_reads("locked");
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    // While the store cannot be read, a change is not written over it.
+    let detailed = GeneralSettings {
+        default_model: Some("small".into()),
+        ..GeneralSettings::default()
+    };
+    vcx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_general_settings(detailed.clone(), cx)
+        })
+    });
+    vcx.run_until_parked();
+    vcx.update(|_, cx| assert!(shell.read(cx).settings_error().is_some()));
+    store.accept_reads();
+    assert_eq!(futures::executor::block_on(store.settings()), Ok(stored()));
+    // Once it reads, only what was changed here goes over what it holds.
+    let hidden = GeneralSettings {
+        reasoning: ReasoningDisplay::Hidden,
+        ..detailed
+    };
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(hidden, cx)));
+    vcx.run_until_parked();
+    let merged = GeneralSettings {
+        default_model: Some("small".into()),
+        reasoning: ReasoningDisplay::Hidden,
+        ..stored()
+    };
+    assert_eq!(
+        futures::executor::block_on(store.settings()),
+        Ok(merged.clone())
+    );
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        assert_eq!(shell.settings_error(), None);
+        assert_eq!(shell.general_settings(), merged);
+    });
+}
+
+#[ui::test]
+fn each_turn_reads_the_settings_as_they_are_now(cx: &mut TestAppContext) {
+    let (shell, vcx) = open(cx, ScriptedHost::new(), Rc::new(MemoryStore::default()));
+    let shared = Shared::default();
+    let context = settings::turn_context(shared.clone());
+    vcx.update(|_, cx| shell.update(cx, |shell, _| shell.share_settings(shared)));
+    let before = context();
+    assert!(!before.location, "off until the person opts in");
+    let date = before.date.expect("today's date");
+    assert_eq!(date.len(), "2026-12-05".len());
+
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(stored(), cx)));
+    let after = context();
+    assert!(after.location);
+}
+
+#[ui::test]
+fn settings_open_on_general_or_the_page_asked_for(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    host.set_models(models());
+    let (shell, vcx) = open(cx, host, Rc::new(MemoryStore::default()));
+    for page in [
+        SettingsPage::Inference,
+        SettingsPage::Chats,
+        SettingsPage::General,
+    ] {
+        vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.open_settings_page(page, cx)));
+        vcx.run_until_parked();
+        vcx.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(shell.read(cx).settings_page(), page);
+        });
+    }
+    // Opened with no page asked for, it is on General again.
+    vcx.update(|_, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.open_settings_page(SettingsPage::Chats, cx);
+            shell.open_settings(cx);
+        });
+        assert_eq!(shell.read(cx).settings_page(), SettingsPage::General);
+    });
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).route(), &Route::Settings));
+}
+
+#[test]
+fn locales_read_as_language_tags() {
+    assert_eq!(
+        settings::language_tag("en_GB.UTF-8").as_deref(),
+        Some("en-GB")
+    );
+    assert_eq!(settings::language_tag("fr").as_deref(), Some("fr"));
+    assert_eq!(
+        settings::language_tag("de_DE@euro").as_deref(),
+        Some("de-DE")
+    );
+    assert_eq!(settings::language_tag("C"), None);
+    assert_eq!(settings::language_tag("POSIX.UTF-8"), None);
+    assert_eq!(settings::language_tag(""), None);
+}

@@ -27,6 +27,7 @@ use conversation_model::schema::{
     ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId, TurnId,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
+use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use futures::stream::LocalBoxStream;
 use std::fmt;
@@ -147,6 +148,33 @@ pub trait ConversationHost {
 
     /// Archive a session, or bring it back.
     fn archive(&self, session: &SessionId, archived: bool) -> HostFuture<()>;
+
+    /// Archive several sessions, such as every one an app lists. Each is
+    /// tried, even after one fails: those that could be archived stay
+    /// archived. The answer is the first refusal, if any, saying how many
+    /// were refused. Hosts with no batch call archive them one at a time.
+    fn archive_many(&self, sessions: &[SessionId]) -> HostFuture<()> {
+        let requests: Vec<_> = sessions
+            .iter()
+            .map(|session| self.archive(session, true))
+            .collect();
+        async move {
+            let refused: Vec<HostError> = futures::future::join_all(requests)
+                .await
+                .into_iter()
+                .filter_map(Result::err)
+                .collect();
+            match refused.first() {
+                None => Ok(()),
+                Some(first) if refused.len() == 1 => Err(first.clone()),
+                Some(first) => Err(HostError::new(
+                    first.code.clone(),
+                    format!("{} ({} sessions refused)", first.message, refused.len()),
+                )),
+            }
+        }
+        .boxed_local()
+    }
 
     /// The chat models the caller may use, with whether each can answer now.
     fn models(&self) -> HostFuture<ModelCatalog>;

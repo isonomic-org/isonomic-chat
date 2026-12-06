@@ -6,7 +6,7 @@ Every visible difference between the version 0.2 design (`docs/design/v0.2/`) an
 - **Needs UI**: Isonomic UI's component cannot do it; the ask is in the row.
 - **Accepted**: Isonomic UI's tokens, type and icons, or outside version 1.
 
-Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (32 states, light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
+Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
 
 ## Shell (`app-shell.md`)
 
@@ -162,15 +162,38 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | Q2 | Question card: Skip; multiple picks; no own-words field when the question wants none | Not now only; one pick; the field always shows | Recorded (isonomic-ui #425, #426) |
 | I1 | Carbon icons throughout (chosen by Omar, 28 Nov) | Isonomic UI's current set (Phosphor drawings), in Chat and inside every component | Recorded (isonomic-ui #436); Chat switches its own picks through `IconName` once it lands |
 
-## Settings and Projects (no frame in the design file yet)
+## Settings and Projects (`Settings · General`, node 172:44623; Projects has no frame yet)
 
 | # | Design | Built | Verdict |
 | --- | --- | --- | --- |
-| C1 | Worker states Queued, Running, Paused, Done, Failed | The dashboard's words: Waiting, Working, Paused, Done, Failed | Recorded (needs caller words on `MultiAgentDashboard`) |
-| C2 | Only the actions a source supports | The dashboard always offers Pause, Resume, Stop and Open by state; a source that cannot answers with a refusal, shown above the dashboard | Recorded (needs a caller-chosen action list) |
+| C1 | Worker states Queued, Running, Paused, Done, Failed | Isonomic UI's `MultiAgentDashboard`, in its own words: Working, Waiting, Paused, Failed, Done. A queued worker shows as Waiting with "Queued" first on its line; a worker that asks the person shows as Waiting | Needs UI (O23: caller words, a queued state) |
+| C2 | Only the actions a source supports | The dashboard's buttons per state (pause, stop, open; resume), icon only. One the source does not take is refused in the source's words when pressed; Open on a worker with no transcript says so | Needs UI (O23: a caller-chosen action list) |
 | C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |
-| C4 | Settings and Projects frames | None in the Figma file; laid out with Isonomic UI's settings page and cards on theme tokens | Recorded (for the design file) |
+| C4 | Projects frame | None in the Figma file (its Projects section draws folders of chats, not workers); laid out with Isonomic UI's dashboard, tags and cards on theme tokens | Recorded (for the design file) |
 | C5 | A worker's transcript | No frame; the conversation view read-only: no composer, approval cards without buttons, Back to projects above | Recorded (for the design file) |
-| C7 | Starting a worker | No frame; a card under the workspace's dashboard, opened from "New worker" beside its repositories: Repository and Runs on as radio groups, the brief as a textarea, Cancel and Start worker; a "Live" status badge above the workspaces while changes are followed | Recorded (for the design file) |
-| C8 | A worker that asks the person | No frame; its tile shows Waiting with "Asks you: …" in its line, and Open (the dashboard has no Answer action, O23) opens its transcript, read-only, with the question card above where the composer would be | Recorded (for the design file) |
+| C7 | Starting a worker | No frame; a card under the workspace's dashboard, opened from "New worker" beside its repositories: Repositories as checkboxes (one or more), Starts after as checkboxes of the workspace's workers not done (optional; shown when there are any), Runs on as a radio group, the brief as a textarea, Cancel and Start worker; a "Live" status badge above the workspaces while changes are followed | Recorded (for the design file) |
+| C8 | A worker that asks the person | No frame; its tile shows Waiting with "Asks you: …" in its line, and the tile's Open opens its transcript, read-only, with the question card above where the composer would be. The dashboard has no Answer button | Needs UI (O23) / Recorded (for the design file) |
+| C9 | A project's coordinator thread | No frame; "Coordinator thread" beside the workspace's repositories opens the conversation view, written in, with no model menu (the model is the coordinator's), "Back to projects" above and "Coordinator thread" as the header's title | Recorded (for the design file) |
 | C6 | A message that could not go out | No frame; the status bar's Stopped look with the notice and Dismiss, the words back in the composer | Recorded (for the design file) |
+| C10 | Delete all chats | No frame; a Chats page in Settings with one item, Delete all chats, and a destructive Delete all button (disabled with no chats). It asks with the same 440-wide dialog as one chat’s delete: "Delete all chats?", how many go, Cancel and Delete all | Recorded (for the design file) |
+| C11 | The assistant panel | No frame; a header with the title and two ghost icon buttons (new conversation, close) over the conversation view, at whatever width the app gives it | Recorded (for the design file) |
+| S1 | Settings sidebar 236 wide, pages with their icons, each group of settings on a filled card | Same: `Settings::sidebar_width`, `SettingPage::icon` (General, Inference, Chats), `GroupBoxVariant::Fill` | Fixed |
+| S2 | "Settings" (16 / 24 semibold) above the sidebar's search; the search reads "Search" | No title; the search reads "Search..." | Needs UI (O26) |
+| S3 | Pages in labelled sections (Personal, Engine, Integrations, Coding) | Three pages, no sections | Needs UI (O26); Chat has three pages |
+| S4 | The page is a centred column 720 wide, 40 from the top | The page fills the panel | Needs UI (O26) |
+| S5 | Page title 24 / 32 semibold, no rule; group title 16 / 24 medium above its card | Page title at the body size over a rule; the one group has no title | Needs UI (O26) |
+| S6 | A group has a fill and a border, radius 8; rows padded 12 / 16 with a line between them | Fill only; rows 16 apart without lines | Needs UI (O26) |
+| S7 | The selected page is a white row with a border; others `gray/700` | The theme's selected fill | Needs UI (O26) / Accepted (token) |
+| S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and Share my location: what version 1 has and the SDK carries. No Style until the SDK carries it (O25) | Accepted (version 1) |
+
+## Shell · two panes (nodes 230:74210 and 172:44228, added after the audit)
+
+These frames redraw the shell and differ from the `AppSidebar` and `SidebarSessionRow` components on the same page, which the rows above follow. Recorded for Omar to decide; nothing was changed for them.
+
+| # | Frame | Built | Verdict |
+| --- | --- | --- | --- |
+| W1 | Sidebar 236 wide inside a rounded panel beside an app rail of 52 | 288 wide, no rail (the window's) | Recorded (Omar; the window owns the rail) |
+| W2 | The sidebar's first row is New chat with a pencil, then a bell and a search button | New chat (plus) and Search as rows; no notifications | Recorded (Omar) |
+| W3 | Chat rows have no icon; group labels 13 / 19 in `#b8b8b8` | Rows carry the chat icon as `SidebarSessionRow` draws them; labels in the theme's muted colour | Recorded (Omar: the frame and the component disagree) |
+| W4 | Projects, Artifacts and Scheduled in the sidebar, a Projects group of folders, a right drawer with tabs | Projects only, as the workers' dashboard | Accepted (version 1) |
+| W5 | The composer sits on a footer strip: Work in a folder, Connect apps | Home's footer holds the model picker only | Accepted (version 1) |

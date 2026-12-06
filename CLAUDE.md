@@ -41,5 +41,5 @@ These rules win over anything below that contradicts them.
 - One task per branch and pull request. End every pull request with `ready`, `blocked: …`, `failed: …` or `waiting: …`.
 - Merge your own pull request once every required check is green (see Standing rules). Before each new task, handle open issues labelled `master` first.
 - Before pushing: `cargo fmt --all`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, `cargo test --workspace --all-features --locked`.
-- Isonomic UI comes through the SDK; its pin is the SDK's `UI_REF`, and the sibling checkout (`../isonomic-ui`) sits at that commit. Moving `SDK_REF` can move it, so regenerate `Cargo.lock` in the same pull request.
+- Isonomic UI comes through the SDK; its pin is `UI_REF` here while that file exists (it is ahead of the SDK's until `docs/requests.md` O27 lands), else the SDK's `UI_REF`, and the sibling checkout (`../isonomic-ui`) sits at that commit. Moving `SDK_REF` or `UI_REF` can move it, so regenerate `Cargo.lock` in the same pull request.
 - Requests to other repositories go in their `docs/requests.md` or as isonomic-ui issues labelled `request`; this repo's are in `docs/requests.md`.

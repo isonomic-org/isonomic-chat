@@ -78,6 +78,11 @@ pub fn settings() -> IconName {
     IconName::Settings
 }
 
+/// Settings › Inference, in the settings' sidebar.
+pub fn inference() -> IconName {
+    IconName::Chip
+}
+
 /// Every icon Chat draws, for a host that registers only the icons in use.
 pub const ALL: &[IconName] = &[
     IconName::PanelLeft,
@@ -116,6 +121,7 @@ pub const ALL: &[IconName] = &[
     // workers' dashboard and a masked key field draw.
     IconName::LayoutDashboard,
     IconName::Settings,
+    IconName::Chip,
     IconName::Bot,
     IconName::Close,
     IconName::ExternalLink,

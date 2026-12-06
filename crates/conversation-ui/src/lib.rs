@@ -12,18 +12,22 @@
 //!
 //! Beside it, two settings and status screens any app can mount:
 //! [`InferenceSettings`] (where models are served from) and [`WorkersView`]
-//! (the work a coordinator handed out).
+//! (the work a coordinator handed out), and [`AssistantPanel`], a
+//! conversation beside an app's own work whose model calls the app's
+//! [`ClientTool`]s.
 //!
 //! The app that mounts it supplies the words ([`ConversationCopy`]) and the
 //! preset; the kit carries no product terms.
 
 extern crate ui as gpui;
 
+mod assistant;
 mod bindings;
 mod copy;
 mod inference;
 mod metrics;
 mod permission;
+mod reasoning;
 mod status;
 mod tools;
 mod turn;
@@ -31,6 +35,10 @@ mod view;
 mod widgets;
 mod workers;
 
+pub use assistant::{
+    ASSISTANT_ID, AssistantCopy, AssistantEvent, AssistantPanel, ClientChannel, ClientOutcome,
+    ClientTool, assistant_part_id,
+};
 pub use bindings::{ToolBinding, ToolRegistry, ToolRow};
 pub use copy::ConversationCopy;
 pub use inference::render::INFERENCE_ID;
@@ -38,6 +46,7 @@ pub use inference::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
 };
 pub use permission::permission_prompt_id;
+pub use reasoning::ReasoningDisplay;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{approval_card_id, tool_row_id};
 pub use view::{ASKS_DRAWN, ConversationEvent, ConversationView};
@@ -46,6 +55,6 @@ pub use widgets::{
     widget_id,
 };
 pub use workers::{
-    Clock, StartField, WORKERS_ID, WorkersCopy, WorkersEvent, WorkersView, fleet_state,
+    Clock, StartField, WORKERS_ID, WorkerStatus, WorkersCopy, WorkersEvent, WorkersView,
     worker_part_id,
 };

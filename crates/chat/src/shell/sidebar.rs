@@ -103,7 +103,10 @@ pub(super) fn render(
             nav_item(copy::PROJECTS)
                 .icon(icons::projects())
                 .active(
-                    matches!(shell.route(), Route::Projects | Route::Transcript(_)) && !collapsed,
+                    matches!(
+                        shell.route(),
+                        Route::Projects | Route::Transcript(_) | Route::Thread(_)
+                    ) && !collapsed,
                 )
                 .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
         )

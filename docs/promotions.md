@@ -2,6 +2,50 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-06 · The version 1 batch
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| Folding waiting updates together (`metrics::UPDATE_BATCH`, `view/follow.rs`) | `crates/conversation-ui` | Kit | Every app that opens a long session needs it; nothing in it names a product |
+| The performance measures (`tests/perf.rs`) | `crates/conversation-ui` | Kit | They time the kit's view on recorded and scripted sessions; an app's own shell adds its own on top |
+| `ReasoningDisplay::row_id` | `crates/conversation-ui` `reasoning.rs` | Kit | The view's own row ids |
+| `GeneralSettings::over`, `ChatShell::settings_page`, the one `SettingsPage` (General, Inference, Chats) | `crates/chat` `settings.rs`, `shell/general.rs`, `shell/screens.rs` | Chat | Chat's settings and screens |
+
+## 2026-12-05 · The coordinator's thread
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Workspace::thread`, `WorkersEvent::OpenThread`, `WorkersView::open_thread`, `WorkersCopy::thread` | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers.rs`, `workers/render.rs` | Kit | Any app that hands out work (Agents, the Activity tab) talks to whoever hands it out; the thread is a plain session on the source's host, drawn by the conversation view |
+| `ScriptedHost::standing_reply`, `ScriptedHost::play_sends_through` | `crates/conversation-host` `scripted/ask.rs`, `scripted/host.rs` | Kit | Demo and test hosts only |
+| The thread's route, header title and composer words | `crates/chat` `shell/screens.rs`, `copy.rs` | Chat | Chat's screens and words |
+
+## 2026-12-05 · The assistant panel
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
+| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. It lives beside the panel so the host trait stays as it is; it may move to `conversation-host` with the SDK adapter |
+
+## 2026-12-05 · Dashboard words and actions; several repositories
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `WorkerSource::controls`, `WorkerControl::fits`, `WorkerControl::ALL` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show only what their source can do, by the same rule |
+| `WorkerStatus` (and its dashboard state), `WorkersView::press`, `answer`, `WorkersEvent::Answer`, `WorkersCopy::queued` and `asks` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work maps its workers onto the dashboard the same way and answers a question from its transcript; nothing in it names a product. `WorkerAction`, `actions`, `act` and the status and action words went on 6 Dec: the dashboard decides both until O23 |
+| `WorkerBrief::repositories`, `WorkerBrief::after`; the form's checkboxes (`set_repository`, `set_after`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers/start.rs` | Kit | The coordinator's task takes several repositories and the tasks it starts after; ordering them stays the coordinator's |
+| Answer opening the transcript | `crates/chat` `shell/screens.rs` | Chat | Chat's navigation only |
+
+## 2026-12-05 · General settings and the turn context
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `ReasoningDisplay`, `ConversationView::set_reasoning` | `crates/conversation-ui` `reasoning.rs`, `view/reasoning.rs` | Kit | Every surface that shows a conversation (Agents, an in-app assistant, the Activity tab) lets the person choose how reasoning shows; built on Isonomic UI's thinking indicator (`default_expanded`) |
+| `TurnContext`, `TurnContextSource`, `SdkHost::with_turn_context` | `crates/conversation-sdk` `lib.rs` | Kit | Any app that sends turns adds the person's date, language, style and location opt-in the same way; no product terms |
+| `GeneralSettings`, `Style`, the locale to language tag, `turn_context` | `crates/chat` `settings.rs` | Chat | Chat's own settings from the spec; another app picks its own |
+| The General page | `crates/chat` `shell/general.rs` | Chat | Built from Isonomic UI's setting page, dropdowns and switch only |
+| Storing the settings | `crates/chat` `store.rs` (a `settings` table in Chat's schema) | Chat | Only Chat means them; the window's settings store is in memory until the engine keeps settings |
+| The style in a reply, changing a session's location opt-in | the SDK and the engine | Host | Requests O25 |
+
 ## 2026-12-04 · New worker and live status
 
 | Piece | Where | Verdict | Why |
@@ -10,7 +54,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | The memory source's transcript host clearing an answered question (`MemoryWorkers::answered_in`), `ScriptedHost::play_through` | `crates/conversation-host` `workers/answers.rs`, `scripted/ask.rs` | Kit | Demo and test sources only; a real coordinator clears the question itself and reports it |
 | `Placement`, `WorkerBrief`, `WorkerChange`, `WorkerChanges`; `WorkerSource::placements`, `start`, `changes` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab start and follow the same work; shaped on the engine coordinator's task, no product terms |
 | The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
-| Which remote cell a worker gets; dependencies between tasks | the coordinator | Host | Placement policy is the coordinator's; the kit asks only local or remote |
+| Which remote cell a worker gets; when a worker's dependencies let it start | the coordinator | Host | Placement and scheduling are the coordinator's; the kit asks only local or remote, and names the workers to start after |
 | The project words and the `Started` event | `crates/chat` `copy.rs`, `shell/screens.rs` | Chat | Chat's words only |
 
 ## 2026-12-04 · Follow-ups
@@ -110,4 +154,5 @@ Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, d
 | Offscreen screenshots | `crates/chat/tests/screenshots.rs` | Chat's states only; `xtask screenshots` will cover the gallery and every binding |
 | Session list and archive (`SessionEntry`, `SessionQuery`, `list`, `archive`) | `crates/conversation-host` | Any app with sessions lists them the same way; mirrors `sessions.list` and `sessions.archive` |
 | Pins and the `chat` schema (`store.rs`) | `crates/chat` | Only Chat pins chats; storage is Chat's own schema through the SDK |
+| Archiving several sessions at once (`archive_many`) | `crates/conversation-host`, a default method over `archive` | Any app that clears its sessions needs it; a host with a batch call can override it. Chat's Delete all chats uses it, and clears its pins with `Store::clear_pins` in its own schema |
 | The component catalog (`CATALOG`, `ComponentKind`, `instructions()`) | `crates/conversation-model` `catalog.rs`; kept in step with the registries by `conversation-ui/tests/catalog.rs` | Every app that mounts the kit shows the same components, so the model learns them once. No app sends model instructions today: the session's instructions come from its preset in the host. The host should append `instructions()` to the preset's system text for presets that offer these tools (a request to the harness, not filed yet) |

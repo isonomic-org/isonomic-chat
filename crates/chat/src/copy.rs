@@ -48,6 +48,25 @@ pub const CANCEL: &str = "Cancel";
 pub fn delete_body(title: &str) -> String {
     format!("\u{201c}{title}\u{201d} will be permanently deleted. This can\u{2019}t be undone.")
 }
+/// The Settings page for the chats themselves.
+pub const CHATS_PAGE: &str = "Chats";
+/// The Settings item that deletes every chat.
+pub const DELETE_ALL_ITEM: &str = "Delete all chats";
+/// Under the Settings item.
+pub const DELETE_ALL_HINT: &str = "Permanently delete every chat in the sidebar, pinned ones too.";
+/// The Settings button that asks before every chat is deleted.
+pub const DELETE_ALL: &str = "Delete all";
+/// The title of the dialog that asks before every chat is deleted.
+pub const DELETE_ALL_TITLE: &str = "Delete all chats?";
+
+/// The body of the dialog that asks before every chat is deleted.
+pub fn delete_all_body(count: usize) -> String {
+    let which = match count {
+        1 => "Your only chat".to_owned(),
+        n => format!("All {n} chats"),
+    };
+    format!("{which} will be permanently deleted. This can\u{2019}t be undone.")
+}
 /// Shown where the conversation view will be.
 pub const NO_CHATS: &str = "Start a chat and Isonomic will keep track of it here.";
 pub const LIST_FAILED: &str = "Chats couldn't load.";
@@ -85,6 +104,15 @@ pub fn conversation() -> conversation_ui::ConversationCopy {
         ..Default::default()
     }
 }
+
+/// Chat's words for a project's coordinator thread.
+pub fn thread() -> conversation_ui::ConversationCopy {
+    conversation_ui::ConversationCopy {
+        placeholder: COMPOSER_COORDINATOR.into(),
+        ..Default::default()
+    }
+}
+
 /// Accessible names for icon-only buttons.
 /// The sidebar toggle's name while the sidebar is expanded.
 pub const COLLAPSE_SIDEBAR: &str = "Collapse sidebar";
@@ -189,8 +217,39 @@ pub const PROJECTS: &str = "Projects";
 pub const SETTINGS: &str = "Settings";
 /// The settings page for where models are served from.
 pub const INFERENCE: &str = "Inference";
+/// The settings page for how Chat behaves.
+pub const GENERAL: &str = "General";
+/// General › the model new chats run on.
+pub const DEFAULT_MODEL: &str = "Default model";
+pub const DEFAULT_MODEL_HINT: &str = "New chats run on this model.";
+/// General › how a reply's reasoning shows.
+pub const REASONING: &str = "Reasoning";
+pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the reply is written.";
+/// General › the location opt-in.
+pub const LOCATION: &str = "Share my location";
+pub const LOCATION_HINT: &str =
+    "Let new chats use your approximate location. A chat keeps the choice it started with.";
+/// General, when the settings could not be read or kept.
+pub const SETTINGS_LOAD_FAILED: &str =
+    "Your settings couldn\u{2019}t load. Chat is using the defaults.";
+pub const SETTINGS_SAVE_FAILED: &str = "A setting couldn\u{2019}t be saved.";
+
+/// A reasoning display's name in its menu.
+pub fn reasoning(display: conversation_ui::ReasoningDisplay) -> &'static str {
+    use conversation_ui::ReasoningDisplay as D;
+    match display {
+        D::Collapsed => "Collapsed",
+        D::Expanded => "Expanded",
+        D::Hidden => "Hidden",
+    }
+}
+
 /// The header title above a worker's transcript.
 pub const TRANSCRIPT: &str = "Worker transcript";
+/// The header title above a project's coordinator thread.
+pub const THREAD: &str = "Coordinator thread";
+/// Where the person writes to a project's coordinator.
+pub const COMPOSER_COORDINATOR: &str = "Write to the coordinator";
 /// The button back from a transcript to the projects.
 pub const BACK_TO_PROJECTS: &str = "Back to projects";
 /// Settings › Inference on a backend whose host offers no inference
@@ -217,6 +276,7 @@ pub fn workers() -> conversation_ui::WorkersCopy {
         brief_hint: "What the worker should do for this project. Its first line names the task."
             .into(),
         asks: "Asks you: {question}".into(),
+        thread: "Coordinator thread".into(),
         ..Default::default()
     }
 }

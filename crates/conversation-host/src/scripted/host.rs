@@ -55,12 +55,12 @@ impl ConversationHost for ScriptedHost {
     }
 
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
-        let session = session.clone();
-        self.call(move |inner| {
-            if inner.session(&session)?.open.is_some() {
+        let sent = (|| {
+            let inner = &mut *self.inner.borrow_mut();
+            if inner.session(session)?.open.is_some() {
                 return Err(HostError::new("busy", "A reply is still being written."));
             }
-            let Some(reply) = inner.script.pop_front() else {
+            let Some(reply) = inner.script.pop_front().or_else(|| inner.standing.clone()) else {
                 return Err(HostError::new("no_script", "Nothing is scripted to reply."));
             };
             let turn = inner.turn_id();
@@ -68,13 +68,13 @@ impl ConversationHost for ScriptedHost {
                 cause: Cause::User,
                 wake: None,
             });
-            inner.emit(&session, Some(&turn), None, start);
-            inner.emit(&session, Some(&turn), None, Event::User(User { content }));
+            inner.emit(session, Some(&turn), None, start);
+            inner.emit(session, Some(&turn), None, Event::User(User { content }));
             if let Some(reason) = reply.too_large {
-                inner.emit(&session, Some(&turn), None, too_large(reason));
+                inner.emit(session, Some(&turn), None, too_large(reason));
                 return Ok(());
             }
-            let step = inner.start_step(&session, &turn);
+            let step = inner.start_step(session, &turn);
             let mut text = words(&reply.text);
             let cut = reply.cut_after.map(|n| text.split_off(n.min(text.len())));
             let open = Open {
@@ -92,11 +92,15 @@ impl ConversationHost for ScriptedHost {
                 tools: reply.tools.into(),
                 waiting: None,
             };
-            let state = inner.session(&session)?;
+            let state = inner.session(session)?;
             state.leftover = None;
             state.open = Some(open);
             Ok(())
-        })
+        })();
+        if sent.is_ok() {
+            self.sent_through(session);
+        }
+        future::ready(sent).boxed_local()
     }
 
     fn resume(&self, session: &SessionId) -> HostFuture<()> {

@@ -6,12 +6,16 @@
 //! The search palette opens over both.
 
 mod confirm;
+mod general;
 mod header;
 mod layout;
 mod screens;
 mod search;
 mod sessions;
 mod sidebar;
+mod writes;
+
+pub use general::SettingsPage;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::input::{InputEvent, InputState};
@@ -39,12 +43,14 @@ pub enum Route {
     Home,
     /// An existing chat, by id.
     Session(SharedString),
-    /// Settings, on its Inference page.
+    /// Settings, on the page it was opened on.
     Settings,
     /// The projects and the workers they spawned.
     Projects,
     /// A worker's transcript, by its session id.
     Transcript(SharedString),
+    /// A project's coordinator thread, by its session id.
+    Thread(SharedString),
 }
 
 /// An inline rename of the open chat's title, in the header.
@@ -66,6 +72,8 @@ pub struct ChatShell {
     search: Option<search::Search>,
     /// The chat whose delete the confirm dialog is asking about.
     confirming: Option<SharedString>,
+    /// Whether the confirm dialog is asking about deleting every chat.
+    confirming_all: bool,
     composer: Entity<Composer>,
     backend: Option<Backend>,
     threads: HashMap<SharedString, Entity<ConversationView>>,
@@ -78,6 +86,10 @@ pub struct ChatShell {
     loads: u64,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
+    /// Chats started here that the host has not named yet, by local id.
+    unnamed: HashSet<SharedString>,
+    /// Chats deleted while unnamed, kept until the host names them.
+    leaving: HashMap<SharedString, Entity<ConversationView>>,
     saving: usize,
     model: Option<String>,
     catalog: Option<conversation_model::ModelCatalog>,
@@ -124,6 +136,7 @@ impl ChatShell {
             window_shell: None,
             search: None,
             confirming: None,
+            confirming_all: false,
             composer,
             backend: backend.clone(),
             threads: HashMap::new(),
@@ -133,6 +146,8 @@ impl ChatShell {
             reloading: false,
             loads: 0,
             deleted: HashSet::new(),
+            unnamed: HashSet::new(),
+            leaving: HashMap::new(),
             saving: 0,
             model: None,
             catalog: None,
@@ -149,6 +164,7 @@ impl ChatShell {
             _subscriptions: vec![subscription],
         };
         if let Some(backend) = backend {
+            shell.load_settings(&backend, cx);
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
         }
@@ -308,7 +324,7 @@ impl ChatShell {
             && session.title.as_ref() != title
         {
             session.title = title.clone().into();
-            self.sync(&rename.id, sessions::Change::Rename(title), cx);
+            self.sync(&rename.id, writes::Change::Rename(title), cx);
         }
         window.focus(&self.focus_handle, cx);
         cx.notify();
@@ -330,8 +346,9 @@ impl ChatShell {
     ) {
         self.sessions.retain(|session| &session.id != id);
         self.deleted.insert(id.clone());
-        self.threads.remove(id);
-        self.sync(id, sessions::Change::Delete, cx);
+        if self.drop_thread(id) {
+            self.sync(id, writes::Change::Delete, cx);
+        }
         if self.route == Route::Session(id.clone()) {
             self.new_chat(window, cx);
         }
@@ -410,7 +427,9 @@ impl ChatShell {
                 None => self.render_thread(cx),
             },
             // Drawn by `render_screen`.
-            Route::Settings | Route::Projects | Route::Transcript(_) => div().into_any_element(),
+            Route::Settings | Route::Projects | Route::Transcript(_) | Route::Thread(_) => {
+                div().into_any_element()
+            }
         }
     }
 

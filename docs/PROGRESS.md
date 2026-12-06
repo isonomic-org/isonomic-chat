@@ -2,6 +2,58 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-06 · The version 1 batch
+
+| Task | Where | State |
+| --- | --- | --- |
+| The six branches below and the audit, merged together with main; conflicts and review findings fixed | `task/push-v1-batch` | committed; one pull request |
+| Gap 18: the performance gate's measures (`conversation-ui/tests/perf.rs`); waiting updates folded in together | `task/push-v1-batch` | done here; the Mac's numbers to come |
+| The Mac's numbers, for the orchestrator: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the Intel Mac and paste back the four `perf:` lines | orchestrator, Omar's Mac | to ask |
+| Gaps 1–4 (O22, O24), 11–16 | other repositories first | waiting |
+| Gap 9 (text attachments) | Omar decides | waiting |
+| Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design file | part done; the rest waiting |
+| Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
+| To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
+| For Omar: the two-pane shell frames against the sidebar components (design-diffs W1 to W3) | the design file | to decide |
+| Next here, needing nobody: the architecture review's F2, F4, F9 | `docs/architecture-review.md` | next |
+
+## 2026-12-05 · The coordinator's thread
+
+| Task | Where | State |
+| --- | --- | --- |
+| A project's coordinator thread (W8): `Workspace::thread`, the kit's button and event, Chat's route, the demo's coordinator | `feat/agents-chat-next` | committed, not pushed |
+| `thread` per workspace on the SDK (O22) | agents, SDK | to file |
+| Fallback order per picker entry and registered models (W2) | after the SDK carries routes (O22) | waiting |
+| Gallery images of the workers view from recorded fixtures (W8) | kit gallery | next |
+
+## 2026-12-05 · Architecture review
+
+| Task | Where | State |
+| --- | --- | --- |
+| Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | `docs/architecture-review.md`, `docs/architecture-review` | committed |
+| The 2026-12-04 branches below | #73, #74, #76, #77 | merged |
+
+## 2026-12-05 · Delete all chats (gap 7, story 12)
+
+| Task | Where | State |
+| --- | --- | --- |
+| Settings › Chats › Delete all, asking first; the host archives every chat (`archive_many`), the store clears every pin | `feat/delete-all-chats` | committed, not pushed |
+
+## 2026-12-05 · Projects: words, actions, several repositories
+
+| Task | Where | State |
+| --- | --- | --- |
+| Gap 5: status words per state, only the actions a source takes per tile, Answer for a worker that asks (design-diffs C1, C2, C8), on a placeholder board of Isonomic UI components until O23 | `feat/dashboard-states` | committed, not pushed |
+| Gap 17: the new-worker form takes several repositories and the workers to start after (`WorkerBrief::repositories`, `after`) | `feat/dashboard-states` | committed, not pushed; the real source follows O22 |
+
+## 2026-12-05 · Settings › General and the turn context (gaps 6 and 8)
+
+| Task | Where | State |
+| --- | --- | --- |
+| Settings › General: default model, reasoning display, style, location opt-in, kept in Chat's store | `feat/general-settings` | committed, not pushed |
+| The turn context: the location opt-in sent at `sessions.create`; style, date and language left as TODOs | `feat/general-settings` | committed, not pushed |
+| Style in replies; changing a chat's opt-in after it starts (O25) | SDK, engine | to file |
+
 ## 2026-12-04 · Settings › Inference and Projects
 
 | Task | Where | State |
@@ -39,6 +91,6 @@ Newest first. Updated at every task boundary so a new session can resume from th
 
 **Notes for whoever resumes**
 
-- Check out isonomic-sdk next to this repository at `SDK_REF`, and isonomic-ui at the SDK's `UI_REF`. The harness comes by git over SSH; with HTTPS only, point `ssh://git@github.com/` at `https://github.com/` with git's `insteadOf` and set `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
+- Check out isonomic-sdk next to this repository at `SDK_REF`, and isonomic-ui at this repository's `UI_REF` (the SDK's, once this one is gone; O27). The harness comes by git over SSH; with HTTPS only, point `ssh://git@github.com/` at `https://github.com/` with git's `insteadOf` and set `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
 - Linux needs the xkbcommon development libraries to link, and a Vulkan driver (a software one works) for the gallery and Chat's screenshots.
 - The gallery: `cargo test -p conversation-ui --features test-support --test gallery`. Chat's screens: `cargo test -p isonomic-chat --features test-support --test screenshots`.

@@ -8,6 +8,10 @@
 //! stream into the kit's [`Update`]s. The event types are the SDK's
 //! re-export of the harness schema, the same crate the kit folds, so events
 //! pass through unchanged.
+//!
+//! What the app adds to each turn, the person's date, language and
+//! whether they share their location, comes from a
+//! [`TurnContext`] the app hands over with [`SdkHost::with_turn_context`].
 
 use conversation_host::{
     ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionQuery,
@@ -33,12 +37,27 @@ use std::rc::Rc;
 pub type UserActions =
     Rc<dyn Fn(SessionId, ApprovalId) -> LocalBoxFuture<'static, Result<String, HostError>>>;
 
+/// What the app adds to each turn it sends, as the person set it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TurnContext {
+    /// The person's local date, `YYYY-MM-DD`.
+    pub date: Option<String>,
+    /// The person's language, such as `en` or `en-GB`.
+    pub language: Option<String>,
+    /// Whether the person shares their location. Off unless they opted in.
+    pub location: bool,
+}
+
+/// The context of the turn being sent, read when it is sent.
+pub type TurnContextSource = Rc<dyn Fn() -> TurnContext>;
+
 /// A conversation host on the SDK's agents interface.
 #[derive(Clone)]
 pub struct SdkHost {
     agents: Agents,
     models: Option<Models>,
     user_actions: Option<UserActions>,
+    context: Option<TurnContextSource>,
 }
 
 impl SdkHost {
@@ -48,7 +67,21 @@ impl SdkHost {
             agents,
             models: None,
             user_actions: None,
+            context: None,
         }
+    }
+
+    /// Read the person's turn context from `context` for each session
+    /// created and each message sent. Without it, a session never shares
+    /// the person's location.
+    pub fn with_turn_context(mut self, context: TurnContextSource) -> Self {
+        self.context = Some(context);
+        self
+    }
+
+    /// The context for the turn being sent now.
+    fn turn_context(&self) -> TurnContext {
+        self.context.as_ref().map(|read| read()).unwrap_or_default()
     }
 
     /// Ask for the window's user-action token when the person decides an
@@ -110,12 +143,20 @@ pub fn update(update: SessionUpdate) -> Option<Update> {
 impl ConversationHost for SdkHost {
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
         let agents = self.agents.clone();
+        // The engine adds the date, time zone and language to every turn
+        // from the person's locale, and their location only in a session
+        // created with the opt-in; the opt-in is fixed when it is created.
+        // TODO(isonomic-sdk, requests O25): no call changes a session's
+        // location opt-in later; send a changed opt-in once one does.
+        // `sessions.create` takes no response style either, so the
+        // context carries none and no app shows a setting for one.
+        let context = self.turn_context();
         async move {
             // `model` overrides the preset's for this session; `None` keeps it.
             let request = CreateSession {
                 preset: PresetId::new(request.preset),
                 title: request.title,
-                location_opt_in: false,
+                location_opt_in: context.location,
                 model: request.model,
             };
             agents.create_with(request).await.map_err(host_error)
@@ -125,6 +166,10 @@ impl ConversationHost for SdkHost {
 
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
         let (agents, session) = (self.agents.clone(), session.clone());
+        // TODO(isonomic-sdk, requests O25): `sessions.send` has no field for
+        // the turn's date or language; the engine adds its own date
+        // and language from the person's locale. Send `self.turn_context()`
+        // with the message once it has them.
         async move {
             agents
                 .send(&session, content)

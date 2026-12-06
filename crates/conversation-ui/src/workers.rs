@@ -2,26 +2,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The coordinator's view: each workspace with its repositories and the
-//! workers spawned in it, as Isonomic UI's dashboard of tiles: what each is
-//! doing, how far it got, whether it runs on this machine or a remote cell.
-//! Open asks the owner to show a worker's transcript; pause, resume and
-//! stop go to the [`WorkerSource`]. Each workspace can start a new worker
-//! ([`start`]), and the view follows the source's changes as they happen
-//! ([`live`]).
+//! workers spawned in it, as tiles on Isonomic UI's dashboard ([`tiles`]):
+//! what each is doing, how far it got, whether it runs on this machine or a
+//! remote cell. Open asks the owner to show a worker's transcript, where
+//! the person also answers what it asks; pause, resume and stop go to the
+//! [`WorkerSource`]. Each workspace can start a new worker ([`start`]), and
+//! the view follows the source's changes as they happen ([`live`]). A
+//! workspace whose coordinator has a thread offers to open it
+//! ([`WorkersEvent::OpenThread`]).
 
 mod live;
 mod render;
 mod start;
+mod tiles;
 
 pub use render::worker_part_id;
 pub use start::StartField;
+pub use tiles::WorkerStatus;
 
 use conversation_host::WorkerSource;
-use conversation_host::workers::{Cell, Placement, Worker, WorkerControl, WorkerState, Workspace};
+use conversation_host::workers::{Cell, Placement, Worker, WorkerControl, Workspace};
 use conversation_model::schema::SessionId;
 use std::collections::HashMap;
 use std::rc::Rc;
-use ui::extra::multi_agent_dashboard::FleetState;
 use ui::prelude::*;
 use ui::{EventEmitter, SharedString, Task};
 
@@ -48,7 +51,10 @@ pub struct WorkersCopy {
     pub new_worker: SharedString,
     /// The form's title; `{name}` is the workspace's.
     pub new_worker_title: SharedString,
-    pub repository: SharedString,
+    pub repositories_hint: SharedString,
+    /// The workers a new one starts after.
+    pub after: SharedString,
+    pub after_hint: SharedString,
     pub placement: SharedString,
     pub place_local: SharedString,
     pub place_remote: SharedString,
@@ -62,6 +68,11 @@ pub struct WorkersCopy {
     pub live: SharedString,
     /// A worker waits on the person; `{question}` is what it asks.
     pub asks: SharedString,
+    /// The button that opens a workspace's coordinator thread.
+    pub thread: SharedString,
+    /// A worker waiting for a cell, on its tile's line: the dashboard
+    /// has no word for it.
+    pub queued: SharedString,
 }
 
 impl Default for WorkersCopy {
@@ -79,7 +90,9 @@ impl Default for WorkersCopy {
             no_transcript: "This worker has no transcript yet.".into(),
             new_worker: "New worker".into(),
             new_worker_title: "New worker in {name}".into(),
-            repository: "Repository".into(),
+            repositories_hint: "Choose one or more.".into(),
+            after: "Starts after".into(),
+            after_hint: "Optional. It waits until each of these is done.".into(),
             placement: "Runs on".into(),
             place_local: "This machine".into(),
             place_remote: "A remote cell".into(),
@@ -91,6 +104,8 @@ impl Default for WorkersCopy {
             cancel: "Cancel".into(),
             live: "Live".into(),
             asks: "Asks: {question}".into(),
+            thread: "Open thread".into(),
+            queued: "Queued".into(),
         }
     }
 }
@@ -100,8 +115,17 @@ impl Default for WorkersCopy {
 pub enum WorkersEvent {
     /// Show this worker's transcript.
     OpenTranscript(SessionId),
+    /// Show this worker's transcript to answer what it asks there.
+    Answer(SessionId),
     /// A worker was started, by id.
     Started(String),
+    /// Show a workspace's coordinator thread, which the person writes in.
+    OpenThread {
+        /// The workspace, by id.
+        workspace: String,
+        /// Its thread.
+        session: SessionId,
+    },
 }
 
 /// The milliseconds since the epoch, now.
@@ -119,7 +143,7 @@ pub struct WorkersView {
     /// The newest read started when `error` was set. Only a read started
     /// after it, a later count, clears or replaces the error.
     error_since: u64,
-    filters: HashMap<String, Option<FleetState>>,
+    filters: HashMap<String, Option<WorkerStatus>>,
     clock: Clock,
     _load: Option<Task<()>>,
     /// Each pause, resume or stop runs in its own task, keyed by when it
@@ -277,6 +301,22 @@ impl WorkersView {
         }
     }
 
+    /// Ask to show a workspace's coordinator thread. A workspace with none
+    /// has no button for it, and asking does nothing.
+    pub fn open_thread(&mut self, workspace: &str, cx: &mut Context<Self>) {
+        let session = self
+            .workspaces
+            .iter()
+            .find(|w| w.id == workspace)
+            .and_then(|w| w.thread.clone());
+        if let Some(session) = session {
+            cx.emit(WorkersEvent::OpenThread {
+                workspace: workspace.to_string(),
+                session,
+            });
+        }
+    }
+
     /// Pause, resume or stop a worker, then read the workspaces again. A
     /// refusal changes nothing: it is shown, and kept, until the next read.
     /// Actions run side by side, on one worker or several.
@@ -315,8 +355,9 @@ impl WorkersView {
         self.controls.len()
     }
 
-    /// The filter on a workspace's workers; `None` shows them all.
-    pub fn filter(&self, workspace: &str) -> Option<FleetState> {
+    /// The filter on a workspace's workers; `None` shows them all. The
+    /// dashboard counts queued workers with the waiting ones.
+    pub fn filter(&self, workspace: &str) -> Option<WorkerStatus> {
         self.filters.get(workspace).copied().flatten()
     }
 
@@ -329,7 +370,7 @@ impl WorkersView {
     pub fn set_filter(
         &mut self,
         workspace: &str,
-        state: Option<FleetState>,
+        state: Option<WorkerStatus>,
         cx: &mut Context<Self>,
     ) {
         self.filters.insert(workspace.to_string(), state);
@@ -355,17 +396,6 @@ impl WorkersView {
             Cell::Local => self.copy.local.clone(),
             Cell::Remote(name) => fill(&self.copy.remote, "name", name),
         }
-    }
-}
-
-/// The dashboard's state for a worker's.
-pub fn fleet_state(state: WorkerState) -> FleetState {
-    match state {
-        WorkerState::Queued => FleetState::Waiting,
-        WorkerState::Running => FleetState::Working,
-        WorkerState::Paused => FleetState::Paused,
-        WorkerState::Done => FleetState::Done,
-        WorkerState::Failed => FleetState::Failed,
     }
 }
 

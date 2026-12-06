@@ -6,7 +6,7 @@
 use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
-use isonomic_chat::Route;
+use isonomic_chat::{Route, SettingsPage};
 
 use crate::screenshots::Scene;
 
@@ -243,12 +243,25 @@ const ITINERARY: &str = "Here is a one-day itinerary for Lisbon:\n\n\
     2. **Afternoon:** the tram up to Alfama and the castle walls.\n\
     3. **Evening:** dinner in Bairro Alto and the view from a miradouro.";
 
+/// Settings, Chats: Delete all chats.
+pub(crate) fn settings_chats(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.open_settings_page(SettingsPage::Chats, cx));
+    scene.settle();
+}
+
+/// Settings, Chats: the dialog that asks before every chat is deleted.
+pub(crate) fn delete_all_confirm(scene: &mut Scene) {
+    settings_chats(scene);
+    scene.shell(|shell, window, cx| shell.confirm_delete_all(window, cx));
+    scene.settle();
+}
+
 /// Settings, Inference: a compatible endpoint being added, its connection
 /// tested.
 pub(crate) fn inference_form(scene: &mut Scene) {
     use conversation_host::inference::{API_KEY, BASE_URL, EndpointKind};
     scene.shell(|shell, window, cx| {
-        shell.open_settings(cx);
+        shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx);
         let inference = shell.inference().expect("demo mode").clone();
         inference.update(cx, |view, cx| {
             view.add(EndpointKind::Compatible, window, cx);
@@ -272,7 +285,7 @@ pub(crate) fn inference_form(scene: &mut Scene) {
 pub(crate) fn inference_platform(scene: &mut Scene) {
     use conversation_host::inference::EndpointKind;
     scene.shell(|shell, window, cx| {
-        shell.open_settings(cx);
+        shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx);
         let inference = shell.inference().expect("demo mode").clone();
         inference.update(cx, |view, cx| {
             view.add(EndpointKind::Platform("keys".into()), window, cx);
@@ -312,6 +325,27 @@ pub(crate) fn worker_question(scene: &mut Scene) {
     scene.settle();
 }
 
+/// Projects: the engine project's coordinator thread, written in: the
+/// person's note and the coordinator's answer below its plan.
+pub(crate) fn coordinator_thread(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| {
+        shell.open_projects(cx);
+        shell
+            .workers()
+            .expect("demo mode")
+            .clone()
+            .update(cx, |view, cx| view.open_thread("engine", cx));
+    });
+    scene.settle();
+    scene.shell(|shell, _, cx| {
+        let thread = shell.coordinator_thread().expect("opened").clone();
+        thread.update(cx, |view, cx| {
+            view.send("Hold the harness pin until Monday.".into(), cx)
+        });
+    });
+    scene.settle();
+}
+
 /// Projects: a new worker's form, filled in, in the engine workspace.
 pub(crate) fn new_worker(scene: &mut Scene) {
     scene.shell(|shell, _, cx| shell.open_projects(cx));
@@ -320,7 +354,9 @@ pub(crate) fn new_worker(scene: &mut Scene) {
         let workers = shell.workers().expect("demo mode").clone();
         workers.update(cx, |view, cx| {
             view.new_worker("engine", window, cx);
-            view.pick_repository("sdk", cx);
+            view.set_repository("engine", true, cx);
+            view.set_repository("sdk", true, cx);
+            view.set_after("w3", true, cx);
             view.pick_placement(conversation_host::workers::Placement::Remote, cx);
             view.fill_brief(
                 "Document the coordinator calls\nList each call, its fields and its refusals.",
@@ -334,6 +370,25 @@ pub(crate) fn new_worker(scene: &mut Scene) {
 
 /// Settings on a backend that offers no inference settings yet.
 pub(crate) fn settings_not_offered(scene: &mut Scene) {
-    scene.shell(|shell, _, cx| shell.open_settings(cx));
+    scene
+        .shell(|shell, _, cx| shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx));
+    scene.settle();
+}
+
+/// Settings, General, on a backend with models: a default model picked,
+/// reasoning open, concise replies and the location shared.
+pub(crate) fn general_settings(scene: &mut Scene) {
+    use isonomic_chat::settings::GeneralSettings;
+    scene.shell(|shell, _, cx| {
+        shell.set_general_settings(
+            GeneralSettings {
+                default_model: Some("medium".into()),
+                reasoning: conversation_ui::ReasoningDisplay::Expanded,
+                share_location: true,
+            },
+            cx,
+        );
+        shell.open_settings_page(isonomic_chat::SettingsPage::General, cx);
+    });
     scene.settle();
 }

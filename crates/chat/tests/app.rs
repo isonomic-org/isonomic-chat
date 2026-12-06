@@ -108,7 +108,16 @@ fn the_window_mounts_chat_on_home_with_the_hosts_chats(cx: &mut TestAppContext) 
         .filter(|s| s.app.as_deref() == Some(APP_ID))
         .map(|s| s.sql)
         .collect();
-    assert_eq!(statements, [sql::CREATE, sql::LOAD]);
+    // The settings are read first, then the pins.
+    assert_eq!(
+        statements,
+        [
+            sql::CREATE_SETTINGS,
+            sql::LOAD_SETTINGS,
+            sql::CREATE,
+            sql::LOAD
+        ]
+    );
 }
 
 #[ui::test]

@@ -113,6 +113,11 @@ pub(crate) fn reconnect_wait(tries: u32) -> Duration {
     Duration::from_millis(millis.min(8_000))
 }
 
+/// The most updates folded into a thread in one step. Updates that
+/// already wait, as a long session's do when it opens, are folded
+/// together up to this many.
+pub(crate) const UPDATE_BATCH: usize = 512;
+
 /// How tall a chart the model shows is drawn, at full column width.
 pub(crate) fn widget_chart_height() -> Pixels {
     px(220.)

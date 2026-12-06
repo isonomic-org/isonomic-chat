@@ -364,7 +364,32 @@ mod screenshots {
             width: WIDE,
             live: false,
             before: nothing,
-            setup: |scene| scene.shell(|shell, _, cx| shell.open_settings(cx)),
+            setup: |scene| {
+                scene.shell(|shell, _, cx| {
+                    shell.open_settings_page(isonomic_chat::SettingsPage::Inference, cx)
+                })
+            },
+        },
+        State {
+            name: "settings-general",
+            width: WIDE,
+            live: true,
+            before: models,
+            setup: general_settings,
+        },
+        State {
+            name: "settings-chats",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: settings_chats,
+        },
+        State {
+            name: "delete-all-confirm",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: delete_all_confirm,
         },
         State {
             name: "settings-inference-test",
@@ -414,6 +439,13 @@ mod screenshots {
             live: false,
             before: nothing,
             setup: worker_question,
+        },
+        State {
+            name: "projects-thread",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: coordinator_thread,
         },
         State {
             name: "settings-not-offered",
