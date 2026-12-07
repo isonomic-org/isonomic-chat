@@ -5,15 +5,15 @@ What breaks under load in what Chat stands on: the session host (isonomic-harnes
 ## How it was run
 
 - The suite runs against the SDK's in-memory engine, which links the real session host and speaks the real protocol to the real client. Its model is scripted and its clock is moved by hand. No model server runs here, so nothing below measures isonomic-inference itself (see the last section).
-- Versions: isonomic-sdk `7206373` (`SDK_REF`), isonomic-harness `67c2c14`. Every finding's code was read again on each repository's `main` of 2026-12-06 and is unchanged there.
+- Versions: isonomic-sdk at `SDK_REF` and the session host at the revision `Cargo.lock` pins.
 - Machine: Linux, aarch64, 16 cores, release build. Times are for comparison with each other, not targets.
 
 ```text
-cargo test -p conversation-sdk --release --test stress -- --test-threads=1            # what holds (23 scenarios)
-cargo test -p conversation-sdk --release --test stress -- --ignored <name> --nocapture  # one breakage
+ISONOMIC_STRESS=1 cargo test -p conversation-sdk --release --test stress -- --test-threads=1  # what holds (23 scenarios)
+cargo test -p conversation-sdk --release --test stress -- --ignored <name> --nocapture                   # one breakage
 ```
 
-`STRESS_SCALE` multiplies every size. A breakage is an ignored test that asserts what should happen; it fails until the platform is fixed, and then loses its `#[ignore]`.
+Without `ISONOMIC_STRESS=1` the target is still built and linted with the workspace, and each scenario says it was skipped. `STRESS_SCALE` multiplies every size; `STRESS_PRESET` names the preset sessions run (the in-memory engine's built-in one by default). A breakage is an ignored test that asserts what should happen; it fails until the platform is fixed, and then loses its `#[ignore]`.
 
 Severity: **high**, a person loses a chat or the app stops answering; **medium**, wrong or wasteful under load, with a way around; **low**, an edge.
 
@@ -40,17 +40,17 @@ Severity: **high**, a person loses a chat or the app stops answering; **medium**
 
 ### S1 · A message over 1 MiB drops the connection for every app (high)
 
-- **Seen:** `sessions.send` with 1.1 MB of text answers `disconnected`. Every open stream of every app on the window's connection ends, and every call in flight fails. The message never reached the engine, and nothing says it was too large.
-- **Repro:** `-- --ignored a_message_over_the_frame_limit_is_refused_alone`. By hand: open two sessions and follow both; send `"a".repeat(1_100_000)` to one; the other's stream ends.
-- **Why:** `client/src/actor.rs`, `serve`: `write_message` fails with `FrameError::TooLarge` before a byte is written, and the actor treats any failure as a lost connection (`break false`).
-- **Fix:** encode first. On `TooLarge` answer that one call with the existing `too_large` code and keep the connection. Say the limit in the guide so an app can check before sending.
+- **Seen:** a message over the protocol's frame limit is refused with `disconnected`, and every open stream and call in flight on that connection ends with it. Nothing says the message was too large.
+- **Test:** `a_message_over_the_frame_limit_is_refused_alone`.
+- **Wanted:** that one call is refused as too large and the connection stays up. Details and a proposed fix are in the issue.
+
 
 ### S2 · An event or a reply over 1 MiB stops the connection for good (high)
 
-- **Seen:** when the engine has to send a frame over the limit, nothing arrives, and from then on no call on that connection is ever answered. Two ways in: a reply of 1.1 MB (the turn shows as running for ever, and each new stream of that session meets the same event), and three sessions renamed to 400 KB titles (`sessions.list` never answers; neither does anything after it).
-- **Repro:** `-- --ignored a_reply_over_the_frame_limit_does_not_take_the_connection_with_it` and `-- --ignored long_titles_do_not_stop_the_list`.
-- **Why:** `testkit/src/conn.rs`, `serve`: the writing task returns on the first message it cannot encode, while the reader keeps taking requests. Seen on the in-memory engine; the engine's own writer needs the same check, since the limit is the protocol's.
-- **Fix:** never let one message end the writer. For a reply, answer the call with `too_large`. For a stream event, send the event with its oversize blocks replaced by a marker and a way to read them in parts (as artifacts and blobs are read), or end that one stream with an error the client turns into `Gap`. Page `sessions.list` by bytes as well as by count.
+- **Seen:** when an answer or an event over the frame limit has to be sent, nothing arrives, and later calls on that connection are not answered.
+- **Tests:** `a_reply_over_the_frame_limit_does_not_take_the_connection_with_it` and `long_titles_do_not_stop_the_list`.
+- **Wanted:** one oversize message never ends the connection; the call or the stream concerned says what happened. Details and a proposed fix are in the issue.
+
 
 ### S3 · A call never gives up on a silent engine (medium)
 
@@ -83,10 +83,10 @@ Severity: **high**, a person loses a chat or the app stops answering; **medium**
 
 ### H1 · One stalled model request fails the session for good (high)
 
-- **Seen:** a model request that says nothing for `policy.hang_ms` (five minutes) ends its turn as failed, which is right, and marks the session failed, which is not: every later `send` and `continue` answers `session_failed`, and the chat can only be read. A stop before the limit recovers fully; so does a model error.
-- **Repro:** `-- --ignored a_model_that_stalls_fails_its_turn_not_the_session`. By hand: `inject_hang`, send, advance the clock 300,001 ms and one watchdog tick, send again.
-- **Why:** `harness-host/src/watch.rs`, `tick`: `Fail` and `failed = true` for a hang, the same as for a panic in the loop.
-- **Fix:** treat a silent model as a model error: cancel the request, end the turn `failed` with a transient error so the kit offers to send again, and leave the session open. Keep the failed state for a loop that panicked or a store that refused.
+- **Seen:** a model request that stays silent past the host's limit ends its turn as failed, which is right, and leaves the whole session failed, which is not: the chat can then only be read. A stop before the limit, or a model error, recovers fully.
+- **Test:** `a_model_that_stalls_fails_its_turn_not_the_session`.
+- **Wanted:** a silent model is treated as a model error: the turn fails with an error the kit can offer to send again, and the session stays open. Details and a proposed fix are in the issue.
+
 
 ### H2 · A tool call its app never answers keeps the turn open for ever (medium)
 

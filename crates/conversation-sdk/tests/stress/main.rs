@@ -5,14 +5,16 @@
 //! through the kit's own host (`SdkHost`) and model (`Thread`) against the
 //! in-memory engine, which runs the real session host and the real client.
 //!
-//! Opt-in, and not part of `cargo test --workspace`:
+//! Built and linted with the workspace, so it moves with the SDK's pin, but
+//! opt-in to run: without `ISONOMIC_STRESS=1` each scenario says it was
+//! skipped and returns.
 //!
 //! ```text
-//! cargo test -p conversation-sdk --release --test stress -- --test-threads=1
+//! ISONOMIC_STRESS=1 cargo test -p conversation-sdk --release --test stress -- --test-threads=1
 //! ```
 //!
 //! `STRESS_SCALE` multiplies every size (1 by default; 0.1 for a quick
-//! look, 10 for a soak). One thread, because the memory scenarios read the
+//! look, 10 for a soak). `STRESS_PRESET` names the preset the sessions run. One thread, because the memory scenarios read the
 //! process's resident size. Lines that start with `stress:` are measures.
 //!
 //! A scenario that passes holds the platform to what the kit relies on. A

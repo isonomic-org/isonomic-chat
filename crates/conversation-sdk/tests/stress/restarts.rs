@@ -50,9 +50,9 @@ fn boot(store: &Arc<MemoryStore>) -> Boot {
 
 impl Boot {
     fn create(&self, caller: &Caller) -> SessionId {
-        let create = self
-            .host
-            .create_session(caller, &"chat".into(), Default::default());
+        let create =
+            self.host
+                .create_session(caller, &preset().as_str().into(), Default::default());
         self.spawner.block_on(create).expect("create")
     }
 
@@ -69,6 +69,9 @@ impl Boot {
 
 #[test]
 fn a_restart_ends_the_open_turn_and_the_thread_goes_on() {
+    if !opted_in("a_restart_ends_the_open_turn_and_the_thread_goes_on") {
+        return;
+    }
     let store = Arc::new(MemoryStore::new());
     let caller = Caller::app(APP, AppKind::FirstParty);
     let first = boot(&store);

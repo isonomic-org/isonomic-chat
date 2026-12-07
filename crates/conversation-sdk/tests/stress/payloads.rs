@@ -11,7 +11,11 @@ use conversation_model::schema::Block;
 
 #[test]
 fn long_messages_arrive_whole_and_one_too_long_for_the_model_fails_alone() {
-    let rig = Rig::new();
+    let Some(rig) =
+        Rig::opted_in("long_messages_arrive_whole_and_one_too_long_for_the_model_fails_alone")
+    else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         // Each fits a frame; the last two do not fit the model.
@@ -39,7 +43,9 @@ fn long_messages_arrive_whole_and_one_too_long_for_the_model_fails_alone() {
 
 #[test]
 fn long_replies_and_long_tool_results_arrive_whole() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("long_replies_and_long_tool_results_arrive_whole") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let long = "b".repeat(700_000);
@@ -83,7 +89,9 @@ fn long_replies_and_long_tool_results_arrive_whole() {
 
 #[test]
 fn text_that_is_hard_to_carry_comes_back_unchanged() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("text_that_is_hard_to_carry_comes_back_unchanged") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let odd = [

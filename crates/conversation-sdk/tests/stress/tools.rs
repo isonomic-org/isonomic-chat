@@ -39,7 +39,10 @@ async fn ask(rig: &Rig, session: &SessionId, calls: usize, answer: &str) {
 
 #[test]
 fn every_call_of_a_long_run_asks_and_only_the_allowed_ones_run() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("every_call_of_a_long_run_asks_and_only_the_allowed_ones_run")
+    else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.offer(&session, "act").await;
@@ -90,7 +93,9 @@ fn every_call_of_a_long_run_asks_and_only_the_allowed_ones_run() {
 
 #[test]
 fn one_answer_wins_when_many_race_for_an_approval() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("one_answer_wins_when_many_race_for_an_approval") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.offer(&session, "act").await;
@@ -125,7 +130,10 @@ fn one_answer_wins_when_many_race_for_an_approval() {
 
 #[test]
 fn an_approval_nobody_answers_is_denied_when_its_time_is_up() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("an_approval_nobody_answers_is_denied_when_its_time_is_up")
+    else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.offer(&session, "act").await;
@@ -149,7 +157,11 @@ fn an_approval_nobody_answers_is_denied_when_its_time_is_up() {
 
 #[test]
 fn a_model_that_only_calls_tools_is_stopped_and_bad_calls_are_answered() {
-    let rig = Rig::new();
+    let Some(rig) =
+        Rig::opted_in("a_model_that_only_calls_tools_is_stopped_and_bad_calls_are_answered")
+    else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         // A tool that does not exist and input that is not JSON.

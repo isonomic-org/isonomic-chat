@@ -27,7 +27,9 @@ async fn check(sdk: &conversation_sdk::SdkHost, session: &conversation_model::sc
 
 #[test]
 fn many_sessions_take_turns_at_once_on_one_connection() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("many_sessions_take_turns_at_once_on_one_connection") else {
+        return;
+    };
     rig.run(async {
         let count = scaled(300);
         let started = Instant::now();
@@ -74,23 +76,25 @@ fn many_sessions_take_turns_at_once_on_one_connection() {
 
 #[test]
 fn several_clients_drive_their_own_sessions_from_their_own_threads() {
-    let rig = Rig::new();
+    let Some(rig) =
+        Rig::opted_in("several_clients_drive_their_own_sessions_from_their_own_threads")
+    else {
+        return;
+    };
     let (clients, each) = (8, scaled(25));
     let started = Instant::now();
     std::thread::scope(|scope| {
         for _ in 0..clients {
             let (agents, engine) = (rig.calls(), rig.agents());
             let runtime = rig.host.runtime().clone();
+            let new = rig.new_session();
             scope.spawn(move || {
                 let sdk = sdk_over(agents, engine);
                 runtime.block_on(async {
                     let mut sessions = Vec::new();
                     for _ in 0..each {
-                        let new = conversation_host::NewSession {
-                            preset: "chat".into(),
-                            ..Default::default()
-                        };
-                        sessions.push(within(60, sdk.create(new)).await.expect("create"));
+                        let create = sdk.create(new.clone());
+                        sessions.push(within(60, create).await.expect("create"));
                     }
                     for round in 0..ROUNDS {
                         for session in &sessions {
@@ -119,7 +123,9 @@ fn several_clients_drive_their_own_sessions_from_their_own_threads() {
 
 #[test]
 fn sends_stops_and_continues_race_on_one_session() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("sends_stops_and_continues_race_on_one_session") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let count = scaled(400);

@@ -16,22 +16,24 @@ fn long() -> String {
     "memory ".repeat(2_858)
 }
 
-/// `count` sessions, each with one turn of a long prompt and a long reply.
+/// `count` sessions, each with one turn of a long prompt and a long reply,
+/// each turn over before the next session starts, so that nothing is still
+/// running when a scenario purges or reads the resident size.
 async fn fill(rig: &Rig, count: usize) {
     let long = long();
     for _ in 0..count {
-        let session = rig.session().await;
+        let (session, mut thread, mut updates) = rig.open().await;
         rig.agents().with(|memory| memory.model.text(&long));
-        within(30, rig.sdk.send(&session, text(&long)))
-            .await
-            .expect("send");
+        rig.turn(&session, &mut thread, &mut updates, &long).await;
         rig.forget_requests();
     }
 }
 
 #[test]
 fn sessions_that_come_and_go_leave_nothing_behind() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("sessions_that_come_and_go_leave_nothing_behind") else {
+        return;
+    };
     rig.run(async {
         let count = scaled(400);
         let mut after = Vec::new();
@@ -60,11 +62,16 @@ fn sessions_that_come_and_go_leave_nothing_behind() {
 
 #[test]
 fn streams_that_come_and_go_are_all_closed_on_the_engine() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("streams_that_come_and_go_are_all_closed_on_the_engine") else {
+        return;
+    };
     rig.run(async {
         let session = rig.session().await;
         fill(&rig, 1).await;
         let count = scaled(5_000);
+        // The stream `fill` followed its turn on closes too; count after it.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let already = unsubscribes(&rig);
         let before = resident_kib();
         for _ in 0..count {
             let mut updates = within(30, rig.sdk.subscribe(&session, 0))
@@ -73,7 +80,7 @@ fn streams_that_come_and_go_are_all_closed_on_the_engine() {
             within(30, updates.next()).await.expect("an event");
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
-        let closed = unsubscribes(&rig);
+        let closed = unsubscribes(&rig) - already;
         assert_eq!(closed, count, "streams opened one at a time");
         let grew = resident_kib().saturating_sub(before);
         println!("stress: {count} streams opened and dropped in turn: {grew} KiB");
@@ -125,6 +132,7 @@ fn a_stream_nobody_reads_holds_a_bounded_amount() {
                     within(30, rig.sdk.send(&session, text("More")))
                         .await
                         .expect("send");
+                    rig.idle(&session).await;
                     rig.forget_requests();
                 }
             }

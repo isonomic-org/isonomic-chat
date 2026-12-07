@@ -26,9 +26,9 @@ ui = { workspace = true, features = ["test-support"] }
 workspace = true
 
 # The stress suite: long threads, many sessions, stops, reconnects, large
-# payloads, tools, errors and memory, against the in-memory engine. Opt-in:
-# `cargo test -p conversation-sdk --release --test stress`.
+# payloads, tools, errors and memory, against the in-memory engine. Built,
+# linted and listed with the workspace; its scenarios run only when asked:
+# `ISONOMIC_STRESS=1 cargo test -p conversation-sdk --release --test stress`.
 [[test]]
 name = "stress"
 path = "tests/stress/main.rs"
-test = false

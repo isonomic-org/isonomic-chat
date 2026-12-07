@@ -21,7 +21,9 @@ impl Rig {
 
 #[test]
 fn a_thread_loses_and_repeats_nothing_across_reconnects() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("a_thread_loses_and_repeats_nothing_across_reconnects") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let cycles = scaled(100);
@@ -70,7 +72,9 @@ fn a_thread_loses_and_repeats_nothing_across_reconnects() {
 
 #[test]
 fn a_call_asked_before_a_drop_is_answered_after_it() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("a_call_asked_before_a_drop_is_answered_after_it") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.offer(&session, "act").await;

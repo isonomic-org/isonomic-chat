@@ -11,7 +11,9 @@ use conversation_model::{InputState, TurnState};
 
 #[test]
 fn a_stop_mid_stream_ends_the_turn_and_the_next_one_runs() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("a_stop_mid_stream_ends_the_turn_and_the_next_one_runs") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let rounds = scaled(200);
@@ -47,7 +49,11 @@ fn a_stop_mid_stream_ends_the_turn_and_the_next_one_runs() {
 
 #[test]
 fn a_stop_while_a_call_waits_denies_it_and_queued_messages_follow_in_order() {
-    let rig = Rig::new();
+    let Some(rig) =
+        Rig::opted_in("a_stop_while_a_call_waits_denies_it_and_queued_messages_follow_in_order")
+    else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.offer(&session, "act").await;
@@ -103,7 +109,9 @@ fn a_stop_while_a_call_waits_denies_it_and_queued_messages_follow_in_order() {
 
 #[test]
 fn stops_with_nothing_running_are_safe() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("stops_with_nothing_running_are_safe") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         for _ in 0..scaled(500) {

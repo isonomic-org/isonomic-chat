@@ -57,6 +57,32 @@ pub struct Rig {
     pub host: TestHost,
     pub app: isonomic_app::AppContext,
     pub sdk: SdkHost,
+    /// The preset every session runs: `STRESS_PRESET`, else the in-memory
+    /// engine's built-in one. An app that mounts the kit names its own.
+    pub preset: String,
+}
+
+/// The preset the scenarios run when `STRESS_PRESET` names none.
+pub const DEFAULT_PRESET: &str = "chat";
+
+/// The preset named by `STRESS_PRESET`, else [`DEFAULT_PRESET`].
+pub fn preset() -> String {
+    std::env::var("STRESS_PRESET")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| DEFAULT_PRESET.into())
+}
+
+/// Whether the suite was asked for (`ISONOMIC_STRESS=1`). The target is
+/// built and linted with the workspace, so it moves with the SDK's pin, but
+/// its scenarios only run when asked: without it each one says so and
+/// returns. Known breakages are `#[ignore]`d and run whenever named.
+pub fn opted_in(scenario: &str) -> bool {
+    let on = std::env::var("ISONOMIC_STRESS").is_ok_and(|v| v == "1");
+    if !on {
+        println!("stress: {scenario} skipped; set ISONOMIC_STRESS=1 to run it");
+    }
+    on
 }
 
 /// The kit's host over `agents`, with the engine standing in for the
@@ -75,7 +101,25 @@ impl Rig {
         let (app, _) = host.context::<Probe>();
         let sdk = sdk_over(app.client().agents(), host.engine().agents())
             .with_models(app.client().models());
-        Self { host, app, sdk }
+        Self {
+            host,
+            app,
+            sdk,
+            preset: preset(),
+        }
+    }
+
+    /// A rig for `scenario` when the suite was asked for, else `None`.
+    pub fn opted_in(scenario: &str) -> Option<Self> {
+        opted_in(scenario).then(Self::new)
+    }
+
+    /// The request for a new session on the rig's preset.
+    pub fn new_session(&self) -> NewSession {
+        NewSession {
+            preset: self.preset.clone(),
+            ..NewSession::default()
+        }
     }
 
     /// Run a scenario on the engine's runtime.
@@ -93,13 +137,11 @@ impl Rig {
         self.app.client().agents()
     }
 
-    /// A new session on the built-in preset.
+    /// A new session on the rig's preset.
     pub async fn session(&self) -> SessionId {
-        let new = NewSession {
-            preset: "chat".into(),
-            ..NewSession::default()
-        };
-        within(30, self.sdk.create(new)).await.expect("create")
+        within(30, self.sdk.create(self.new_session()))
+            .await
+            .expect("create")
     }
 
     /// A new session and its thread, followed from the start.
@@ -173,6 +215,21 @@ impl Rig {
                 .unwrap_or_else(|e| e.into_inner())
                 .clear()
         });
+    }
+
+    /// Wait, without following the session, until the engine says no turn
+    /// is open in it (`sessions.open`).
+    pub async fn idle(&self, session: &SessionId) {
+        within(30, async {
+            loop {
+                let snapshot = self.calls().open(session).await.expect("open");
+                if snapshot.turn_open.is_none() {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        })
+        .await
     }
 
     /// Every durable event the engine stored for `session`, folded.
@@ -268,13 +325,29 @@ pub fn text(text: &str) -> Vec<Block> {
     vec![Block::text(text)]
 }
 
-/// This process's resident memory, in KiB (0 where it cannot be read).
+/// This process's resident memory, in KiB. Fails when it cannot be read,
+/// so that a memory scenario never passes on a reading of nothing.
 pub fn resident_kib() -> u64 {
+    if let Some(kib) = std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix("VmRSS:"))
+                .and_then(|rest| rest.trim().trim_end_matches("kB").trim().parse().ok())
+        })
+    {
+        return kib;
+    }
     let read = std::process::Command::new("ps")
         .args(["-o", "rss=", "-p", &std::process::id().to_string()])
         .output();
-    read.ok()
+    match read
+        .ok()
         .and_then(|out| String::from_utf8(out.stdout).ok())
-        .and_then(|text| text.trim().parse().ok())
-        .unwrap_or(0)
+        .and_then(|text| text.trim().parse::<u64>().ok())
+    {
+        Some(kib) if kib > 0 => kib,
+        _ => panic!("this process's resident size cannot be read here"),
+    }
 }

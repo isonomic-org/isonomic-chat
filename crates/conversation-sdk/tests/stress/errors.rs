@@ -25,7 +25,10 @@ fn busy() -> Result<ModelChunk, ErrorInfo> {
 
 #[test]
 fn a_model_that_keeps_failing_fails_turns_and_never_the_thread() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("a_model_that_keeps_failing_fails_turns_and_never_the_thread")
+    else {
+        return;
+    };
     rig.run(async {
         // Forty rounds a session: a longer one outgrows the model's window,
         // and the summary the engine then asks for would take a script.
@@ -91,7 +94,10 @@ async fn failing_rounds(rig: &Rig, rounds: usize) {
 
 #[test]
 fn an_engine_that_refuses_says_why_and_takes_calls_again_after() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("an_engine_that_refuses_says_why_and_takes_calls_again_after")
+    else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let down = WireError::new(ErrorCode::Internal, "The session service is restarting.");
@@ -118,7 +124,9 @@ fn an_engine_that_refuses_says_why_and_takes_calls_again_after() {
 
 #[test]
 fn ids_that_do_not_exist_are_not_found_by_every_call() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("ids_that_do_not_exist_are_not_found_by_every_call") else {
+        return;
+    };
     rig.run(async {
         let nowhere = SessionId::from("ses_0_0000");
         let turn = TurnId::from("trn_0000");
@@ -160,7 +168,9 @@ fn ids_that_do_not_exist_are_not_found_by_every_call() {
 
 #[test]
 fn a_long_catalog_lists_every_chat_model() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("a_long_catalog_lists_every_chat_model") else {
+        return;
+    };
     let count = scaled(500);
     for n in 0..count {
         rig.host.engine().models().add(ModelInfo {

@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 
 #[test]
 fn ten_thousand_events_fold_the_same_live_and_replayed() {
-    let rig = Rig::new();
+    let Some(rig) = Rig::opted_in("ten_thousand_events_fold_the_same_live_and_replayed") else {
+        return;
+    };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         let turns = scaled(1_500);
