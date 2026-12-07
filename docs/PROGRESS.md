@@ -2,11 +2,22 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-07 · Feature coverage, end to end
+
+| Task | Where | State |
+| --- | --- | --- |
+| Every Chat feature listed with what covers it: 125 features, 64 end to end on the in-memory engine, 5 more written for a real engine only, 37 by view tests, 10 with no test, 9 not offered on a backend | `docs/feature-coverage.md` | committed |
+| A feature suite through `SdkHost` and `Thread`: sessions, turns, versions, approvals, questions, models, the request context, recovery, connections. In every workspace run on the in-memory engine; on a real engine with `ISONOMIC_ENGINE_SOCKET` | `crates/conversation-sdk/tests/features` | committed |
+| Chat's pins and settings through the SDK's `sql` interface, on a real database when given | `crates/chat/tests/store_engine.rs` | committed |
+| A run on a real engine, every catalogue chat model and the connections | `docs/feature-coverage.md`, Running on a real engine | waiting (no engine here) |
+| The stress suite: built and linted with the workspace, run with `ISONOMIC_STRESS=1`; memory scenarios wait for each turn and fail on an unreadable resident size; the preset is a parameter | `crates/conversation-sdk/tests/stress` | committed |
+| The 10 features with no test (all drawn only: the running dot, untitled rows, copy buttons and the like) | `docs/feature-coverage.md` | open (UI work on hold) |
+
 ## 2026-12-06 · The stress suite and its report
 
 | Task | Where | State |
 | --- | --- | --- |
-| A stress suite for what Chat stands on, through the kit's host: long threads, sessions and turns at once, stops, reconnects and restarts, large payloads, tools and approvals, errors and timeouts, memory. Opt-in, outside `cargo test --workspace` | `test/stress-platform` (`crates/conversation-sdk/tests/stress`) | committed |
+| A stress suite for what Chat stands on, through the kit's host: long threads, sessions and turns at once, stops, reconnects and restarts, large payloads, tools and approvals, errors and timeouts, memory. Opt-in (`ISONOMIC_STRESS=1`) | `test/stress-platform` (`crates/conversation-sdk/tests/stress`) | committed |
 | The report: 14 breakages with severity, repro, owner and fix; what holds | `docs/stress-report.md` | committed |
 | The breakages, filed | isonomic-sdk #78 to #83, isonomic-harness #74 to #81 | open |
 | The model service under load (needs an engine and a model on a machine) | `docs/stress-report.md`, isonomic-inference | not reached |
