@@ -28,14 +28,25 @@ async fn asked(rig: &Rig, model: Option<&str>, then: &str) -> (SessionId, Thread
     within(rig.wait(), rig.sdk.send(&session, text(prompt)))
         .await
         .expect("send");
+    // A real model that cannot ask may reach for another tool instead,
+    // one that waits for an approval: that is a failure to ask too.
     rig.until(&mut thread, &mut updates, |t| {
-        open_ask(t).is_some() || over(t, 0)
+        open_ask(t).is_some()
+            || over(t, 0)
+            || t.turns()
+                .first()
+                .is_some_and(|t| t.pending_approval().is_some())
     })
     .await;
     assert!(
         open_ask(&thread).is_some(),
-        "the model did not ask; it answered {:?}",
-        thread.turns()[0].reply()
+        "the model did not ask; it answered {:?} and called {:?}",
+        thread.turns()[0].reply(),
+        thread.turns()[0]
+            .tools
+            .iter()
+            .map(|t| t.tool.as_str())
+            .collect::<Vec<_>>()
     );
     (session, thread, updates)
 }

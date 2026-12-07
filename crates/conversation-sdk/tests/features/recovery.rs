@@ -174,3 +174,53 @@ fn after_the_engine_restarts_chats_are_whole_and_go_on() {
         assert_eq!(last_state(&again), Some(TurnState::Done));
     });
 }
+
+/// recovery.model-died: the model server dies part way through a reply.
+/// The turn ends (failed, or done after the host tries again) and never
+/// stays open; the next turn answers. `ISONOMIC_FEATURE_KILL_MODEL` is a
+/// command that kills the engine's model server processes.
+#[test]
+fn a_model_server_that_dies_mid_reply_ends_the_turn_and_the_next_one_answers() {
+    let rig = Rig::new();
+    if rig.in_memory() {
+        crate::skip!("the in-memory engine's model is scripted; model errors are in `turns`");
+    }
+    let Some(kill) = setting("ISONOMIC_FEATURE_KILL_MODEL") else {
+        crate::skip!("set ISONOMIC_FEATURE_KILL_MODEL to a command that kills the model server");
+    };
+    rig.run(async {
+        let (session, mut thread, mut updates) = rig.open().await;
+        let prompt = "Write a long story, at least two thousand words, about a lighthouse.";
+        within(rig.wait(), rig.sdk.send(&session, text(prompt)))
+            .await
+            .expect("send");
+        rig.until(&mut thread, &mut updates, |t| {
+            t.turns()
+                .first()
+                .is_some_and(|t| !t.reply().trim().is_empty())
+        })
+        .await;
+        let status = std::process::Command::new("sh")
+            .args(["-c", &kill])
+            .status()
+            .expect("run the kill command");
+        assert!(status.success(), "the kill command failed: {status}");
+        rig.until(&mut thread, &mut updates, |t| over(t, 0)).await;
+        let turn = &thread.turns()[0];
+        println!(
+            "feature: after the model server died: {:?} {:?}, {} chars kept",
+            turn.state,
+            turn.error_code,
+            turn.reply().len()
+        );
+        assert!(!turn.reply().trim().is_empty(), "what was written is kept");
+        rig.turn(
+            &session,
+            &mut thread,
+            &mut updates,
+            "Say hello in one word.",
+        )
+        .await;
+        assert_eq!(last_state(&thread), Some(TurnState::Done));
+    });
+}

@@ -29,6 +29,7 @@ mod backend;
 mod connectors;
 mod context;
 mod install;
+mod load;
 mod models;
 mod recovery;
 mod servers;

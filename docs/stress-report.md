@@ -136,6 +136,8 @@ Severity: **high**, a person loses a chat or the app stops answering; **medium**
 
 ## isonomic-inference
 
+Reached since, on a real engine: every catalogue chat model, chats asking at once and a model server killed mid-reply are in `docs/real-engine-run.md`, with what they found. What follows was written before that run.
+
 Not reached. Chat touches the model service only through the SDK's `models` interface (`models.list`, `models.info`) and through the session host's model client, and the in-memory engine fakes both. What a real model server does under these loads (many sessions asking at once, a cancel mid-stream reaching the server, a request that stalls, memory while several models load) needs the engine and a model on a machine, and is not in this report. H1 is where a stalled server would show today.
 
 ## Chat's own

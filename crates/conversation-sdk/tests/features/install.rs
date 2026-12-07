@@ -216,10 +216,11 @@ fn every_chat_model_of_the_catalogue_installs_and_answers() {
                 failed.push(format!("{id}: {:?}", turn.state));
             }
             let _ = within(rig.wait(), rig.app.agents().archive(&session, true)).await;
-            if installed_here && !keep {
-                if let Err(e) = within(120, shell.models().remove(&id)).await {
-                    failed.push(format!("{id}: remove: {e}"));
-                }
+            if installed_here
+                && !keep
+                && let Err(e) = within(120, shell.models().remove(&id)).await
+            {
+                failed.push(format!("{id}: remove: {e}"));
             }
         }
         assert!(failed.is_empty(), "models that did not answer: {failed:#?}");

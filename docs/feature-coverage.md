@@ -17,15 +17,16 @@ Places: a bare `module::scenario` is in `crates/conversation-sdk/tests/features`
 
 | | Features |
 | --- | --- |
-| Listed | 125 |
+| Listed | 135 |
 | End to end, run here on the in-memory engine (e2e, e2e-mem) | 64 |
-| End to end, written for a real engine only (e2e-real) | 5 |
+| End to end, written for a real engine only (e2e-real) | 14 |
 | View and shell tests only (view) | 37 |
 | No test (none) | 10 |
-| Not offered on a backend (n/a) | 9 |
+| Not offered on a backend (n/a) | 10 |
 
-End to end through the SDK: 69 of the 116 features offered on a backend have a scenario, and 64 of them run in every workspace test run. With the view tests, 101 of 125 features are covered by a test that runs here. The 52 e2e and 5 e2e-real scenarios have not yet run on a real engine; that run needs what is listed below.
+End to end through the SDK: 78 of the 125 features offered on a backend have a scenario; 64 of them run in every workspace test run, on the in-memory engine. With the view tests, 115 of 135 features are covered by a test.
 
+On a real engine (2026-12-07, `docs/real-engine-run.md`): the 66 e2e and e2e-real features ran, and **61 passed**. The 5 that failed are engine faults, filed: `approvals.allow` (isonomic-capsule #117) and the four `asks.*` (isonomic-capsule #118). The 12 e2e-mem features need a scripted model and ran in memory only.
 
 ## Sessions and the sidebar
 
@@ -79,6 +80,7 @@ End to end through the SDK: 69 of the 116 features offered on a backend have a s
 | `home.models-failed` | Models that could not load say so, with Try again | none | — |
 | `composer.thread` | Under a chat the composer reads Reply to…, with no model menu | none | — |
 | `home.disclaimer` | The note under a chat that answers can be wrong | none | — |
+| `composer.attachments` | Text attachments (story 5) | n/a | not in version 1: the attach button is hidden until Omar decides (feature-gaps 9) |
 
 ## The thread
 
@@ -124,6 +126,7 @@ End to end through the SDK: 69 of the 116 features offered on a backend have a s
 | `thread.late-answers` | Answers for an earlier load are not shown on a later one | view | ui `late.rs` |
 | `thread.load-failed` | A chat that cannot load says so, with Reload | view | ui `status.rs` |
 | `thread.long-message` | A long message arrives whole | e2e | `turns::a_long_message_arrives…`; stress `payloads` |
+| `thread.many-at-once` | Several chats write at once, each its own reply; a stop ends only its own | e2e-real | `load::several_chats_asking_at_once…`; stress `sessions` |
 
 ## Models
 
@@ -133,8 +136,11 @@ End to end through the SDK: 69 of the 116 features offered on a backend have a s
 | `models.display-name` | Names without their file tags | view | model `models.rs` unit |
 | `models.availability` | Each model says whether it can answer now | e2e | `models::each_model_says` |
 | `models.unknown` | An unknown model is refused at create and in availability | e2e | `models::a_chat_on_a…`, `each_model_says…` |
-| `models.every-catalogue` | Every chat model of the catalogue is installed and answers | e2e-real | `models::every_chat_model_in…`, `ISONOMIC_FEATURE_MODELS=all` |
+| `models.every-catalogue` | Every chat model of the catalogue is installed and answers | e2e-real | `install::every_chat_model_of_the_catalogue…`; `models::every_chat_model_in…` with `ISONOMIC_FEATURE_MODELS=all` |
 | `models.unavailable-in-thread` | A thread whose model is unavailable asks the window to install it | none | — |
+| `models.download` | A model picked before it is installed downloads with progress, then answers | e2e-real | `install::a_cancelled_download…` |
+| `models.download-cancel` | A cancelled download leaves nothing half installed; the next one finishes | e2e-real | `install::a_cancelled_download…` |
+| `models.install-refusals` | A model nobody has, or a removal with no file, is refused | e2e-real | `install::installing_a_model_nobody_has…` |
 
 ## Settings
 
@@ -188,6 +194,8 @@ End to end through the SDK: 69 of the 116 features offered on a backend have a s
 | `recovery.purge` | A purged chat ends its stream and cannot continue | e2e | `recovery::a_purged_session`; sdk `turn.rs` |
 | `recovery.awaiting-client` | Waiting for an app the chat needs to come back | view | model `fixtures.rs` (the in-memory engine cannot reach it: stress S6) |
 | `recovery.engine-restart` | After the engine restarts, chats are whole and go on; an open turn is ended | e2e-real | `recovery::after_the_engine_restarts`; stress `restarts` (the session host over its store) |
+| `recovery.model-died` | A model server that dies mid-reply: the host tries again, the next turn answers | e2e-real | `recovery::a_model_server_that_dies…` |
+| `recovery.engine-crash` | The same after the engine is killed outright | e2e-real | `recovery::after_the_engine_restarts` with a restart command that kills it |
 
 ## Tool server connections
 
@@ -196,26 +204,14 @@ End to end through the SDK: 69 of the 116 features offered on a backend have a s
 | `connectors.row` | A call through a connection names it and its operation | e2e-mem | `connectors::a_call_through_a…` |
 | `connectors.list-read` | Every ready connection is listed and read without asking | e2e-real | `connectors::every_ready_connection` |
 | `connectors.act` | Acting through a connection asks first; a denial does nothing | e2e-real | `connectors::acting_through_a_connection` |
+| `connectors.add` | A local tool server added comes ready and lists its tools | e2e-real | `servers::a_local_server_is_added…` |
+| `connectors.failed` | A server that cannot start fails in plain words; it can be removed | e2e-real | `servers::a_server_that_cannot_start…` |
+| `connectors.restart` | Connections come back, ready, after the engine restarts | e2e-real | `servers::connections_come_back…` |
 
 ## Running on a real engine
 
-Every e2e scenario also runs on a real engine, on its own models and connections. Use a test engine, never a person's: the scenarios create, archive and purge sessions of their own app (`com.isonomic.features`), and `store_engine` clears Chat's pins.
-
-```text
-ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock \
-ISONOMIC_FEATURE_MODELS=all \
-ISONOMIC_ENGINE_RESTART='<command that restarts the engine and returns once it is up>' \
-ISONOMIC_FEATURE_CONNECTORS='<id>,<id>:<operation that changes something>' \
-cargo test -p conversation-sdk --test features -- --test-threads=1 --nocapture
-ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock cargo test -p isonomic-chat --test store_engine --all-features
-```
-
-- `ISONOMIC_FEATURE_MODELS`: `all` runs each per-model scenario on every chat model the engine lists as able to answer; or name ids, separated by commas. Unset: the preset's model.
-- `ISONOMIC_FEATURE_CONNECTORS`: unset, every connection the engine lists, each of which must be ready. An `id:operation` entry also runs the scenario that acts through it and denies the call.
-- On a real model, tool calls and questions are asked for in plain words. A model that does not call the tool fails the scenario with what it answered instead.
-- The real-engine path itself is checked in every run over a Unix socket in front of the test engine (`socket::*`). The other settings are in `features` `backend::env`.
+How to run the scenarios on a real engine, and what the last run found: `docs/real-engine-run.md`.
 
 ## Known breakages
 
-What breaks under load is in `docs/stress-report.md`, each with its issue. None of the scenarios here found a new one on the in-memory engine.
-
+Under load: `docs/stress-report.md`. On a real engine: `docs/real-engine-run.md`. Each has its issue.

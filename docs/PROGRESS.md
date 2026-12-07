@@ -2,6 +2,17 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-07 · Chat's features on a real engine
+
+| Task | Where | State |
+| --- | --- | --- |
+| Every end-to-end scenario on a real engine, every catalogue chat model, four local tool servers, restarts and crashes: 61 of 66 features pass, 26 of 30 models answer | `docs/real-engine-run.md` | done |
+| New scenarios: model installs, local tool servers, chats at once, a model server that dies | `crates/conversation-sdk/tests/features` | committed |
+| 135 features listed (10 new) | `docs/feature-coverage.md` | committed |
+| New engine faults filed | isonomic-capsule #117, #118, #119, #121; isonomic-harness #85; isonomic-inference #57 | open |
+| When #117 and #118 are fixed and the pin moves: run `approvals` and `asks` on a real engine again | `docs/real-engine-run.md` | waiting |
+| Remote models; connections that need an account; the Intel Mac | `docs/real-engine-run.md`, What could not run here | waiting |
+
 ## 2026-12-07 · Builds of every merge
 
 | Task | Where | State |
