@@ -2,6 +2,26 @@
 
 Newest first. Every deviation from the brief is recorded here.
 
+## 2026-12-07 · Feature coverage, end to end
+
+- **What:** `docs/feature-coverage.md` lists every Chat feature (125) with its status and what covers it. `crates/conversation-sdk/tests/features` drives each one the platform carries through `SdkHost` and `Thread`, over the SDK's client and protocol, to an engine's session host and models; `crates/chat/tests/store_engine.rs` does the same for Chat's pins and settings in its own schema.
+- **Where it runs:** on the in-memory engine with a scripted model, in every `cargo test --workspace` (45 scenarios, under a second, and 4 for the store). With `ISONOMIC_ENGINE_SOCKET` the same scenarios run on a real engine: on every chat model it lists (`ISONOMIC_FEATURE_MODELS=all`), its connections (`ISONOMIC_FEATURE_CONNECTORS`) and its restart (`ISONOMIC_ENGINE_RESTART`), asking for tool calls and questions in plain words. Real-engine scenarios run one at a time. The real-engine path is checked in every run over a Unix socket in front of the test engine.
+- **Coverage:** 64 of 125 end to end here, 5 more written for a real engine only (the whole catalogue, connections read and acted through, an engine restart, the store on a real database), 37 by view tests only, 10 with no test, 9 not offered on a backend (Projects, Settings › Inference).
+- **Found:** nothing new on the in-memory engine. A client tool's approval offers no remembering, so "for this chat" is held to once there; the scenario follows what each request offers.
+- **Not run:** no engine, model server or tool server runs here, so nothing ran on a real engine yet.
+- **Stress suite, fixes:** the target is built and linted with the workspace again and its scenarios run with `ISONOMIC_STRESS=1` (each says it was skipped otherwise); the memory scenarios wait for every turn before they purge or read the resident size, which now fails loudly when it cannot be read; `STRESS_PRESET` names the preset; the report keeps S1, S2 and H1 to what is seen and wanted, with the detail in their issues.
+- **Deviation:** `isonomic-chat` gained `tokio` as a dev-dependency for the real-engine store scenario (one `Cargo.lock` edge).
+
+## 2026-12-06 · The stress suite
+
+- **What:** `crates/conversation-sdk/tests/stress`, a test target built with the workspace whose scenarios run on request: `ISONOMIC_STRESS=1 cargo test -p conversation-sdk --release --test stress -- --test-threads=1`. `STRESS_SCALE` multiplies every size. It drives the session host, the client and the engine's interfaces through `SdkHost` and `Thread` against the SDK's in-memory engine. No UI changed.
+- **Holds (23 scenarios, 14 s):** 10,518 events in one thread; 300 sessions at once; 8 clients on 8 threads; racing sends, stops and continues; 200 stops mid-stream; 100 reconnects; a restart with a turn open; payloads to 900 KB; 60 approvals, and 50 answers racing for one; a model that keeps failing; memory flat over create and purge.
+- **Breaks (14, each an ignored test that asserts what should happen):** `docs/stress-report.md`, S1 to S6 (isonomic-sdk #78 to #83) and H1 to H8 (isonomic-harness #74 to #81). The high ones: a message or a reply over 1 MiB takes the connection with it (S1, S2); one stalled model request fails the session for good (H1).
+- **Not reached:** isonomic-inference. Nothing here runs a model server; the report says what that would take.
+- **Chat's own, not changed here:** the catalog asks `models.info` once per model; a turn whose events can never arrive shows as running. Both are in the report.
+- **Deviation:** the restart scenarios build the session host themselves over a store that outlives it (`restarts.rs`), since the in-memory engine cannot restart its host; `conversation-sdk` gained `isonomic-testkit` as a dev-dependency for the engine's fault switches (`Cargo.lock` gained that one edge).
+- Tests: the suite itself; nothing else changed.
+
 ## 2026-12-06 · The two-pane shell
 
 - **Frame:** a 44 bar, a 52 rail and two rounded panels. The first joins the sidebar (236) and the conversation; the second pane sits beside it, as wide as the conversation. `shell/panes.rs` draws the frame, `bar.rs` the bar, `rail.rs` the rail.

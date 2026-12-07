@@ -1,0 +1,283 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where a feature runs: the SDK's in-memory engine, which links the real
+//! session host behind the real protocol and the real client, or a real
+//! engine on its socket.
+//!
+//! On the in-memory engine the model is scripted, so a scenario can say
+//! what the model answers and check every word. On a real engine the model
+//! is whatever the engine runs; a scenario then checks what holds for any
+//! model (a turn opens and ends, a call asks first, a denial is not run)
+//! and asks for tool calls in plain words.
+
+use conversation_model::schema::{ApprovalId, SessionId};
+use conversation_sdk::SdkHost;
+use futures::FutureExt as _;
+use isonomic_app::testing::TestHost;
+use isonomic_client::{AppClient, Client, Options, unix_connector};
+use isonomic_proto::manifest::AgentsAccess;
+use isonomic_testkit::FakeAgents;
+use std::future::Future;
+use std::rc::Rc;
+use std::time::Duration;
+
+/// The app every scenario runs as: a first-party id, which may decide its
+/// own approvals, and its own, so that on a real engine the scenarios see
+/// and purge only the sessions they made. Run them against a test engine,
+/// never a person's.
+pub const APP: &str = "com.isonomic.features";
+
+/// The settings a run reads, each from the environment.
+pub mod env {
+    /// The real engine's socket. Unset: the in-memory engine.
+    pub const SOCKET: &str = "ISONOMIC_ENGINE_SOCKET";
+    /// The preset sessions run. Unset: `chat`.
+    pub const PRESET: &str = "ISONOMIC_FEATURE_PRESET";
+    /// The models to run each per-model scenario on: `all` for every chat
+    /// model the engine lists as installed, or ids separated by commas.
+    /// Unset: the preset's own model only.
+    pub const MODELS: &str = "ISONOMIC_FEATURE_MODELS";
+    /// A command that restarts the engine and returns once it is up again.
+    /// Unset: the restart scenarios say so and return.
+    pub const RESTART: &str = "ISONOMIC_ENGINE_RESTART";
+    /// Tool server connections to drive, as `id` or `id:operation`,
+    /// separated by commas. Unset: every connection the engine lists.
+    pub const CONNECTORS: &str = "ISONOMIC_FEATURE_CONNECTORS";
+    /// Seconds any one wait may take on a real engine. Unset: 300.
+    pub const WAIT: &str = "ISONOMIC_FEATURE_WAIT";
+}
+
+fn var(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+/// The smallest app with the agents and models capabilities.
+pub struct Probe;
+
+impl isonomic_app::App for Probe {
+    fn manifest() -> isonomic_app::Manifest {
+        manifest()
+    }
+
+    fn build(_: isonomic_app::AppContext, _: &mut ui::Window, app: &mut ui::App) -> ui::AnyView {
+        use ui::AppContext as _;
+        app.new(|_| ui::Empty).into()
+    }
+}
+
+fn manifest() -> isonomic_app::Manifest {
+    isonomic_app::Manifest {
+        id: APP.into(),
+        name: "Features".into(),
+        version: "0.1.0".into(),
+        icon: "sparkle".into(),
+        capabilities: isonomic_app::Capabilities {
+            agents: Some(AgentsAccess::default()),
+            models: Some(isonomic_app::ModelAccess {
+                any: true,
+                remote: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+        schemas: vec![],
+    }
+}
+
+/// The engine a scenario runs on.
+pub enum Engine {
+    /// The in-memory engine, with its scripted model.
+    Memory(TestHost),
+    /// A real engine on its socket, through the shell's connection.
+    Real {
+        runtime: tokio::runtime::Runtime,
+        shell: Client,
+        socket: String,
+        /// Held while the scenario runs.
+        _turn: std::sync::MutexGuard<'static, ()>,
+    },
+}
+
+/// The engine, the app's scoped client on it and the kit's host over that.
+pub struct Rig {
+    pub engine: Engine,
+    pub app: AppClient,
+    pub sdk: SdkHost,
+    pub preset: String,
+}
+
+impl Rig {
+    /// The engine this run asked for.
+    pub fn new() -> Self {
+        let preset = var(env::PRESET).unwrap_or_else(|| "chat".into());
+        match var(env::SOCKET) {
+            None => Self::in_memory_engine(preset),
+            Some(socket) => Self::real(&socket, preset),
+        }
+    }
+
+    fn in_memory_engine(preset: String) -> Self {
+        let host = TestHost::new();
+        let (context, _) = host.context::<Probe>();
+        let app = context.client().clone();
+        let engine = host.engine().agents();
+        let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
+            let token = engine.user_action(Some(APP), &session, &approval);
+            futures::future::ready(Ok(token)).boxed_local()
+        });
+        let sdk = SdkHost::new(app.agents())
+            .with_models(app.models())
+            .with_user_actions(mint);
+        Self {
+            engine: Engine::Memory(host),
+            app,
+            sdk,
+            preset,
+        }
+    }
+
+    pub fn real(socket: &str, preset: String) -> Self {
+        // Scenarios share the app on a real engine, and one purges its
+        // sessions: they run one at a time, whatever the test threads.
+        static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let mut options = Options::new("conversation-features");
+        options.reconnect_min = Duration::from_millis(50);
+        let shell = Client::start(runtime.handle(), unix_connector(socket), options);
+        let app = runtime.block_on(async {
+            connected(&shell, 30).await;
+            let token = shell.grant(manifest()).await.expect("grant the app");
+            shell.scoped(token)
+        });
+        let agents = shell.agents();
+        let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
+            let agents = agents.clone();
+            async move {
+                agents
+                    .user_action(&session, &approval, Some(APP))
+                    .await
+                    .map_err(conversation_sdk::host_error)
+            }
+            .boxed_local()
+        });
+        let sdk = SdkHost::new(app.agents())
+            .with_models(app.models())
+            .with_user_actions(mint);
+        Self {
+            engine: Engine::Real {
+                runtime,
+                shell,
+                socket: socket.to_owned(),
+                _turn: turn,
+            },
+            app,
+            sdk,
+            preset,
+        }
+    }
+
+    /// Run a scenario to its end.
+    pub fn run<T>(&self, scenario: impl Future<Output = T>) -> T {
+        match &self.engine {
+            Engine::Memory(host) => host.runtime().block_on(scenario),
+            Engine::Real { runtime, .. } => runtime.block_on(scenario),
+        }
+    }
+
+    /// Whether this is the in-memory engine.
+    pub fn in_memory(&self) -> bool {
+        matches!(self.engine, Engine::Memory(_))
+    }
+
+    /// The in-memory engine's host, to script its model; `None` on a real
+    /// engine.
+    pub fn memory(&self) -> Option<&TestHost> {
+        match &self.engine {
+            Engine::Memory(host) => Some(host),
+            Engine::Real { .. } => None,
+        }
+    }
+
+    /// The in-memory engine's session host; `None` on a real engine.
+    pub fn agents(&self) -> Option<FakeAgents> {
+        self.memory().map(|host| host.engine().agents())
+    }
+
+    /// Script the model on the in-memory engine; on a real engine nothing
+    /// happens and the scenario relies on what it asks in words. `true`
+    /// when the model was scripted, so exact words can be checked.
+    pub fn script(&self, f: impl FnOnce(&harness_host::MemoryHost)) -> bool {
+        match self.agents() {
+            Some(agents) => {
+                agents.with(f);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The shell's connection to the real engine; `None` in memory.
+    pub fn shell(&self) -> Option<&Client> {
+        match &self.engine {
+            Engine::Real { shell, .. } => Some(shell),
+            Engine::Memory(_) => None,
+        }
+    }
+
+    /// The app's client on a new connection, as when the app starts again.
+    pub async fn reconnect_app(&self) -> AppClient {
+        match &self.engine {
+            Engine::Memory(host) => host.context::<Probe>().0.client().clone(),
+            Engine::Real {
+                runtime, socket, ..
+            } => {
+                let options = Options::new("conversation-features-again");
+                let shell =
+                    Client::start(runtime.handle(), unix_connector(socket.as_str()), options);
+                connected(&shell, 30).await;
+                let token = shell.grant(manifest()).await.expect("grant the app");
+                shell.scoped(token)
+            }
+        }
+    }
+
+    /// How long one wait may take: 30 s in memory, longer for a real model.
+    pub fn wait(&self) -> u64 {
+        if self.in_memory() {
+            30
+        } else {
+            var(env::WAIT).and_then(|s| s.parse().ok()).unwrap_or(300)
+        }
+    }
+}
+
+/// Wait until `client` is connected, or fail after `secs`.
+pub async fn connected(client: &Client, secs: u64) {
+    let mut live = client.live();
+    let waiting = tokio::time::timeout(
+        Duration::from_secs(secs),
+        live.wait_for(|live| live.connected),
+    );
+    // Never hold the borrow `wait_for` returns.
+    let up = matches!(waiting.await, Ok(Ok(_)));
+    assert!(up, "the engine did not answer within {secs} s");
+}
+
+/// A scenario that cannot run here says why and returns.
+#[macro_export]
+macro_rules! skip {
+    ($($why:tt)*) => {{
+        println!("feature: skipped: {}", format!($($why)*));
+        return;
+    }};
+}
+
+/// The value of `name`, if set and not empty.
+pub fn setting(name: &str) -> Option<String> {
+    var(name)
+}
