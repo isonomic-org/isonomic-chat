@@ -129,11 +129,21 @@ fn the_first_turn_gives_the_session_a_title_from_the_host() {
         if scripted {
             assert_eq!(title, "Three days in Lisbon");
         }
-        let entry = listed(&rig, SessionQuery::default())
-            .await
-            .into_iter()
-            .find(|e| e.id == session)
-            .expect("listed");
+        // The list may trail the title event by a moment on a real engine.
+        let entry = within(rig.wait(), async {
+            loop {
+                let entry = listed(&rig, SessionQuery::default())
+                    .await
+                    .into_iter()
+                    .find(|e| e.id == session)
+                    .expect("listed");
+                if entry.title.is_some() || rig.in_memory() {
+                    return entry;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        })
+        .await;
         assert_eq!(entry.title.as_deref(), Some(title.as_str()));
     });
 }

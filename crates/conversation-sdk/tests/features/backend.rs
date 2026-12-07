@@ -41,8 +41,10 @@ pub mod env {
     /// A command that restarts the engine and returns once it is up again.
     /// Unset: the restart scenarios say so and return.
     pub const RESTART: &str = "ISONOMIC_ENGINE_RESTART";
-    /// Tool server connections to drive, as `id` or `id:operation`,
-    /// separated by commas. Unset: every connection the engine lists.
+    /// Tool server connections to drive, by id or name, as `id` or `id:operation`,
+    /// separated by commas. Unset: every connection the engine lists. An
+    /// `id:operation!` entry is a server with no operation that only reads:
+    /// it is acted on and not read.
     pub const CONNECTORS: &str = "ISONOMIC_FEATURE_CONNECTORS";
     /// Seconds any one wait may take on a real engine. Unset: 300.
     pub const WAIT: &str = "ISONOMIC_FEATURE_WAIT";

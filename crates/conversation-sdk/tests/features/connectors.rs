@@ -36,7 +36,10 @@ async fn connectors(rig: &Rig) -> Vec<(String, String, Option<String>)> {
     let mut out = Vec::new();
     for connection in listed {
         let op = match &wanted {
-            Some(wanted) => match wanted.iter().find(|(id, _)| id == &connection.id) {
+            Some(wanted) => match wanted
+                .iter()
+                .find(|(id, _)| id == &connection.id || id == &connection.name)
+            {
                 Some((_, op)) => op.clone(),
                 None => continue,
             },
@@ -54,7 +57,7 @@ async fn connectors(rig: &Rig) -> Vec<(String, String, Option<String>)> {
     if let Some(wanted) = &wanted {
         for (id, _) in wanted {
             assert!(
-                out.iter().any(|(have, ..)| have == id),
+                out.iter().any(|(have, name, _)| have == id || name == id),
                 "no connection {id}"
             );
         }
@@ -117,15 +120,18 @@ fn every_ready_connection_is_listed_and_read_without_asking() {
             !connectors.is_empty(),
             "the engine lists no tool server connection"
         );
+        // A named operation is one that changes something (the scenario
+        // below acts with it), so a read never asks for it.
         for (id, name, op) in connectors {
+            if op.as_deref().is_some_and(|op| op.ends_with('!')) {
+                println!("feature: connection {id}: it has no operation that only reads");
+                continue;
+            }
             let (session, mut thread, mut updates) = rig.open().await;
-            let what = op
-                .as_deref()
-                .map(|op| format!("run its `{op}` operation"))
-                .unwrap_or_else(|| "read something small from it".into());
             let prompt = format!(
                 "Use the connections tool to find my connection \"{name}\", then use \
-                 connection_read on it to {what}. Tell me in one line what you found."
+                 connection_read on it to read something small from it with an \
+                 operation that only reads. Tell me in one line what you found."
             );
             rig.turn(&session, &mut thread, &mut updates, &prompt).await;
             let listed = calls_to(&thread, "connections");
@@ -171,6 +177,7 @@ fn acting_through_a_connection_asks_first_and_a_denial_does_nothing() {
         }
         for (id, name, op) in acting {
             let op = op.expect("an operation");
+            let op = op.trim_end_matches('!');
             let (session, mut thread, mut updates) = rig.open().await;
             let prompt = format!(
                 "Use connection_act on my connection \"{name}\" to run `{op}` with \
@@ -180,7 +187,10 @@ fn acting_through_a_connection_asks_first_and_a_denial_does_nothing() {
                 .await
                 .expect("send");
             rig.until(&mut thread, &mut updates, |t| {
-                t.turns()[0].pending_approval().is_some() || over(t, 0)
+                t.turns()
+                    .first()
+                    .is_some_and(|t| t.pending_approval().is_some())
+                    || over(t, 0)
             })
             .await;
             let approval = thread.turns()[0]
