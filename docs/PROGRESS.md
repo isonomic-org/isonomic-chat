@@ -2,6 +2,12 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-07 · Builds of every merge
+
+| Task | Where | State |
+| --- | --- | --- |
+| Builds of every merge for macOS (Intel), Linux and Windows, not published | `.github/workflows/build.yml` | committed; the first run on main follows the merge |
+
 ## 2026-12-07 · Feature coverage, end to end
 
 | Task | Where | State |

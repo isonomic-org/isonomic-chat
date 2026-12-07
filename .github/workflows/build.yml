@@ -1,0 +1,225 @@
+name: build
+
+# Builds of Chat for macOS, Linux and Windows, never published.
+#
+# Every push to main, and every manual run of main, builds the standalone Chat
+# window (`examples/dev`) in release mode on the three systems, and each leg
+# uploads its package to private storage. The program holds code from private
+# repositories and this repository is public, so nothing is kept as an artifact
+# of the run or published as a release, and there is no other way out: a leg
+# that cannot upload fails.
+#
+# Where it goes comes from repository variables; no key is stored here.
+#
+# Cost: macOS minutes are the dear ones. The macOS leg builds Intel only (the
+# Mac the performance targets are measured on), a newer push to main cancels
+# the push build before it, and the build cache is kept, so a merge pays for
+# at most one warm build per system. A manual run has its own group: it
+# neither cancels a push build nor is cancelled by one. A cancelled run is
+# still billed for the minutes it ran.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: release build (${{ matrix.name }})
+    # Only main uploads, so a manual run of another branch could build
+    # but never upload: it is skipped instead.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: isonomic-chat-linux-x86_64.tar.gz
+          # The hosted runner is Apple silicon; the build is for Intel.
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            archive: isonomic-chat-macos-x86_64.tar.gz
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: isonomic-chat-windows-x86_64.zip
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    env:
+      NAME: ${{ matrix.name }}
+      TARGET: ${{ matrix.target }}
+      ARCHIVE: ${{ matrix.archive }}
+    steps:
+      # Before anything is built: without these the package has nowhere to go.
+      - name: Check where the builds go
+        working-directory: .
+        env:
+          ROLE: ${{ vars.BUILDS_ROLE_ARN }}
+          BUCKET: ${{ vars.BUILDS_BUCKET }}
+          REGION: ${{ vars.BUILDS_REGION }}
+        run: |
+          missing=""
+          [ -n "$ROLE" ] || missing="$missing BUILDS_ROLE_ARN"
+          [ -n "$BUCKET" ] || missing="$missing BUILDS_BUCKET"
+          [ -n "$REGION" ] || missing="$missing BUILDS_REGION"
+          if [ -n "$missing" ]; then
+            echo "::error::Repository variables not set:$missing. The build cannot be uploaded, so it is not built."
+            exit 1
+          fi
+
+      # The same layout as the checks: this repository, the SDK and Isonomic UI
+      # side by side, each sibling at its pinned commit.
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ github.event.repository.name }}
+
+      - name: Read the pinned commits
+        id: pins
+        env:
+          SDK_KEY: ${{ secrets.SDK_DEPLOY_KEY }}
+          UI_KEY: ${{ secrets.UI_DEPLOY_KEY }}
+          HARNESS_KEY: ${{ secrets.HARNESS_DEPLOY_KEY }}
+        run: |
+          missing=""
+          [ -n "$SDK_KEY" ] || missing="$missing SDK_DEPLOY_KEY"
+          [ -n "$UI_KEY" ] || missing="$missing UI_DEPLOY_KEY"
+          [ -n "$HARNESS_KEY" ] || missing="$missing HARNESS_DEPLOY_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets not set:$missing. The sibling repositories cannot be fetched."
+            exit 1
+          fi
+          sdk="$(tr -d '[:space:]' < SDK_REF)"
+          toolchain="$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
+          if [ -z "$sdk" ]; then
+            echo "::error::SDK_REF is missing or empty, so the isonomic-sdk commit is unknown."
+            exit 1
+          fi
+          if [ -z "$toolchain" ]; then
+            echo "::error::rust-toolchain.toml names no channel."
+            exit 1
+          fi
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: isonomic-org/isonomic-sdk
+          ref: ${{ steps.pins.outputs.sdk }}
+          path: isonomic-sdk
+          ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
+
+      # As in the checks: this repository's UI_REF while it has one, else the
+      # SDK checkout's. An unknown or empty pin fails the build; Isonomic UI
+      # is never built from its default branch.
+      - name: Read the Isonomic UI pin
+        id: ui
+        run: |
+          if [ -f UI_REF ]; then
+            file=UI_REF
+          elif [ -f ../isonomic-sdk/UI_REF ]; then
+            file=../isonomic-sdk/UI_REF
+          else
+            echo "::error::No UI_REF here or in the isonomic-sdk checkout, so the isonomic-ui commit is unknown."
+            exit 1
+          fi
+          ref="$(tr -d '[:space:]' < "$file")"
+          if [ -z "$ref" ]; then
+            echo "::error::$file is empty, so the isonomic-ui commit is unknown."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: isonomic-org/isonomic-ui
+          ref: ${{ steps.ui.outputs.ref }}
+          path: isonomic-ui
+          ssh-key: ${{ secrets.UI_DEPLOY_KEY }}
+
+      - name: Git access to isonomic-harness
+        env:
+          KEY: ${{ secrets.HARNESS_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/isonomic_harness
+          chmod 600 ~/.ssh/isonomic_harness
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host github.com\n  IdentityFile ~/.ssh/isonomic_harness\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libasound2-dev \
+            libfontconfig-dev libfreetype-dev libssl-dev
+
+      # The toolchain rust-toolchain.toml pins, with the target this leg builds.
+      - name: Rust toolchain
+        env:
+          TOOLCHAIN: ${{ steps.pins.outputs.toolchain }}
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update
+          rustup target add --toolchain "$TOOLCHAIN" "$TARGET"
+          cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ github.event.repository.name }}
+
+      - name: Build
+        run: cargo build --release --locked --package dev --target "$TARGET"
+
+      # One folder per system: the program, named for the app, and the licence.
+      - name: Package
+        run: |
+          stage="$RUNNER_TEMP/isonomic-chat-$NAME"
+          mkdir -p "$stage" dist
+          cp LICENSE "$stage/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "target/$TARGET/release/dev.exe" "$stage/isonomic-chat.exe"
+          else
+            cp "target/$TARGET/release/dev" "$stage/isonomic-chat"
+          fi
+          out="$PWD/dist/$ARCHIVE"
+          cd "$RUNNER_TEMP"
+          case "$ARCHIVE" in
+            *.zip) 7z a -tzip "$out" "isonomic-chat-$NAME" ;;
+            *) tar -czf "$out" "isonomic-chat-$NAME" ;;
+          esac
+          ls -l "$out"
+
+      # Signed in only now, just before the upload.
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.BUILDS_ROLE_ARN }}
+          aws-region: ${{ vars.BUILDS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Upload
+        env:
+          BUCKET: ${{ vars.BUILDS_BUCKET }}
+          SHA: ${{ github.sha }}
+        run: |
+          key="isonomic-chat/$SHA/$ARCHIVE"
+          aws s3 cp "dist/$ARCHIVE" "s3://$BUCKET/$key" --only-show-errors
+          echo "- $NAME: \`$key\`" >> "$GITHUB_STEP_SUMMARY"

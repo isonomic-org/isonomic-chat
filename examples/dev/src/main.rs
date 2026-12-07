@@ -5,6 +5,9 @@
 //! the kit's scripted host, which streams a few canned replies word by word
 //! until the SDK adapter lands.
 
+// A release build on Windows is a window program: it opens no console.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::rc::Rc;
 use std::time::Duration;
 
