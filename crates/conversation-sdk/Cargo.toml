@@ -32,3 +32,9 @@ workspace = true
 [[test]]
 name = "stress"
 path = "tests/stress/main.rs"
+
+# Every feature, end to end: on the in-memory engine by default, on a real
+# engine with `ISONOMIC_ENGINE_SOCKET` (see `tests/features/main.rs`).
+[[test]]
+name = "features"
+path = "tests/features/main.rs"

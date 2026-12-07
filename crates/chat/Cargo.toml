@@ -29,6 +29,7 @@ ui.workspace = true
 futures = { workspace = true, features = ["executor"] }
 isonomic-app = { workspace = true, features = ["test-support"] }
 isonomic-testkit.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 ui = { workspace = true, features = ["test-support"] }
 
 [lints]

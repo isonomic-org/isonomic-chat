@@ -3809,6 +3809,7 @@ dependencies = [
  "isonomic-client",
  "isonomic-proto",
  "isonomic-testkit",
+ "tokio",
  "ui",
 ]
 
