@@ -42,4 +42,4 @@ On Linux, GPUI needs `libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libas
 
 ## Builds
 
-Every merge to main builds the standalone Chat window for macOS (Intel), Linux (x86_64) and Windows (x86_64): `.github/workflows/build.yml`. The builds are private: each is uploaded to a private storage bucket, under `isonomic-chat/<commit>/`, as `isonomic-chat-macos-x86_64.tar.gz`, `isonomic-chat-linux-x86_64.tar.gz` and `isonomic-chat-windows-x86_64.zip`. Nothing is kept as an artifact of the run or published as a release, so there is no download from this repository; build from source as above. They are unsigned development builds on the scripted host.
+Every merge to main builds the standalone Chat window for macOS (Intel), Linux (x86_64) and Windows (x86_64): `.github/workflows/build.yml`. The builds are not public: nothing is kept as an artifact of the run or published as a release, so there is no download from this repository; build from source as above. They are unsigned development builds on the scripted host.

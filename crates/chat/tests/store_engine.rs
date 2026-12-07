@@ -1,0 +1,189 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Chat's own data, pins and general settings, end to end through the
+//! SDK's `sql` interface in Chat's own schema.
+//!
+//! On the in-memory engine, whose database is scripted, this checks every
+//! statement Chat sends and how it reads the rows that come back. With
+//! `ISONOMIC_ENGINE_SOCKET` set it runs on a real engine's database
+//! instead: pins and settings written, read back, changed and cleared.
+//! Use a test engine, never a person's: it clears Chat's pins there.
+
+use conversation_ui::ReasoningDisplay;
+use isonomic_app::App as _;
+use isonomic_app::testing::TestHost;
+use isonomic_chat::settings::GeneralSettings;
+use isonomic_chat::store::{SCHEMA, SqlStore, Store, sql};
+use isonomic_proto::SqlValue;
+use isonomic_proto::sql::{Column, Rows};
+
+fn text_rows(columns: &[&str], rows: &[&[&str]]) -> Rows {
+    Rows {
+        columns: columns
+            .iter()
+            .map(|name| Column {
+                name: (*name).into(),
+                kind: "text".into(),
+            })
+            .collect(),
+        rows: rows
+            .iter()
+            .map(|row| row.iter().map(|v| SqlValue::Text((*v).into())).collect())
+            .collect(),
+    }
+}
+
+fn changed() -> GeneralSettings {
+    GeneralSettings {
+        default_model: Some("chat-small".into()),
+        reasoning: ReasoningDisplay::Expanded,
+        share_location: true,
+    }
+}
+
+/// store.pins, store.pins-order, store.pin, store.unpin, store.clear-pins
+#[test]
+fn pins_are_written_read_in_pin_order_and_cleared_in_chats_schema() {
+    let host = TestHost::new();
+    let (app, _) = host.context::<isonomic_chat::Chat>();
+    let store = SqlStore::new(app.client().sql());
+    let db = host.engine().sql();
+    db.respond(
+        SCHEMA,
+        sql::LOAD,
+        text_rows(&["session"], &[&["b"], &["a"], &["b"]]),
+    );
+    host.runtime().block_on(async {
+        assert_eq!(store.pins().await, Ok(vec!["b".into(), "a".into()]));
+        store.set_pinned("c", true).await.expect("pin");
+        store.set_pinned("a", false).await.expect("unpin");
+        store.clear_pins().await.expect("clear");
+    });
+    let sent: Vec<_> = db
+        .statements()
+        .into_iter()
+        .filter(|s| s.schema == SCHEMA)
+        .map(|s| (s.sql, s.params))
+        .collect();
+    let has = |statement: &str, params: Vec<SqlValue>| {
+        sent.iter()
+            .any(|(sql, p)| sql.as_str() == statement && *p == params)
+    };
+    assert!(has(sql::CREATE, vec![]), "the table is made if missing");
+    assert!(has(sql::PIN, vec![SqlValue::Text("c".into())]));
+    assert!(has(sql::UNPIN, vec![SqlValue::Text("a".into())]));
+    assert!(has(sql::CLEAR, vec![]));
+}
+
+/// store.settings, store.settings-defaults, store.settings-unknown
+#[test]
+fn settings_are_kept_one_row_each_and_unknown_rows_are_skipped() {
+    let host = TestHost::new();
+    let (app, _) = host.context::<isonomic_chat::Chat>();
+    let store = SqlStore::new(app.client().sql());
+    let db = host.engine().sql();
+    db.respond(
+        SCHEMA,
+        sql::LOAD_SETTINGS,
+        text_rows(
+            &["key", "value"],
+            &[
+                &["default_model", "chat-small"],
+                &["reasoning", "expanded"],
+                &["share_location", "true"],
+                &["from_a_later_version", "x"],
+            ],
+        ),
+    );
+    host.runtime().block_on(async {
+        assert_eq!(store.settings().await, Ok(changed()));
+        store
+            .save_settings(&GeneralSettings::default())
+            .await
+            .expect("save");
+    });
+    let sent: Vec<_> = db
+        .statements()
+        .into_iter()
+        .filter(|s| s.schema == SCHEMA)
+        .collect();
+    // The default model is the recommended one: no row, so it is forgotten.
+    assert!(
+        sent.iter()
+            .any(|s| s.sql == sql::UNSET && s.params == [SqlValue::Text("default_model".into())])
+    );
+    assert!(sent.iter().any(|s| s.sql == sql::SET
+        && s.params
+            == [
+                SqlValue::Text("share_location".into()),
+                SqlValue::Text("false".into())
+            ]));
+}
+
+/// store.refused
+#[test]
+fn a_store_the_engine_refuses_says_why() {
+    let host = TestHost::new();
+    let (app, _) = host.context::<isonomic_chat::Chat>();
+    let store = SqlStore::new(app.client().sql());
+    host.engine().sql().fail(sql::PIN, "the disk is full");
+    let refused = host.runtime().block_on(store.set_pinned("a", true));
+    assert!(refused.is_err_and(|why| why.contains("the disk is full")));
+}
+
+/// store.engine-round-trip
+#[test]
+fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
+    let Ok(socket) = std::env::var("ISONOMIC_ENGINE_SOCKET") else {
+        println!("feature: skipped: set ISONOMIC_ENGINE_SOCKET to run on a real engine");
+        return;
+    };
+    let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+    let connect = || {
+        let options = isonomic_client::Options::new("chat-store-features");
+        let shell = isonomic_client::Client::start(
+            runtime.handle(),
+            isonomic_client::unix_connector(socket.as_str()),
+            options,
+        );
+        runtime.block_on(async {
+            let mut live = shell.live();
+            let up = tokio::time::timeout(
+                std::time::Duration::from_secs(30),
+                live.wait_for(|l| l.connected),
+            );
+            assert!(matches!(up.await, Ok(Ok(_))), "the engine did not answer");
+            let token = shell
+                .grant(isonomic_chat::Chat::manifest())
+                .await
+                .expect("grant");
+            SqlStore::new(shell.scoped(token).sql())
+        })
+    };
+    let store = connect();
+    runtime.block_on(async {
+        store.clear_pins().await.expect("clear");
+        store.set_pinned("first", true).await.expect("pin");
+        store.set_pinned("second", true).await.expect("pin");
+        store.set_pinned("first", true).await.expect("pin twice");
+        store.save_settings(&changed()).await.expect("save");
+    });
+    let again = connect();
+    runtime.block_on(async {
+        assert_eq!(
+            again.pins().await,
+            Ok(vec!["first".into(), "second".into()])
+        );
+        assert_eq!(again.settings().await, Ok(changed()));
+        again.set_pinned("first", false).await.expect("unpin");
+        assert_eq!(again.pins().await, Ok(vec!["second".into()]));
+        again.clear_pins().await.expect("clear");
+        assert_eq!(again.pins().await, Ok(vec![]));
+        again
+            .save_settings(&GeneralSettings::default())
+            .await
+            .expect("defaults");
+        assert_eq!(again.settings().await, Ok(GeneralSettings::default()));
+    });
+}

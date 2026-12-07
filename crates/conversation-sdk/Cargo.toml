@@ -18,8 +18,23 @@ serde_json.workspace = true
 harness-host.workspace = true
 harness-log.workspace = true
 isonomic-app = { workspace = true, features = ["test-support"] }
+isonomic-testkit.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ui = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true
+
+# The stress suite: long threads, many sessions, stops, reconnects, large
+# payloads, tools, errors and memory, against the in-memory engine. Built,
+# linted and listed with the workspace; its scenarios run only when asked:
+# `ISONOMIC_STRESS=1 cargo test -p conversation-sdk --release --test stress`.
+[[test]]
+name = "stress"
+path = "tests/stress/main.rs"
+
+# Every feature, end to end: on the in-memory engine by default, on a real
+# engine with `ISONOMIC_ENGINE_SOCKET` (see `tests/features/main.rs`).
+[[test]]
+name = "features"
+path = "tests/features/main.rs"

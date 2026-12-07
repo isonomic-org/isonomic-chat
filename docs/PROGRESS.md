@@ -2,6 +2,33 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-07 · Builds of every merge
+
+| Task | Where | State |
+| --- | --- | --- |
+| Builds of every merge for macOS (Intel), Linux and Windows, not published | `.github/workflows/build.yml` | committed; the first run on main follows the merge |
+
+## 2026-12-07 · Feature coverage, end to end
+
+| Task | Where | State |
+| --- | --- | --- |
+| Every Chat feature listed with what covers it: 125 features, 64 end to end on the in-memory engine, 5 more written for a real engine only, 37 by view tests, 10 with no test, 9 not offered on a backend | `docs/feature-coverage.md` | committed |
+| A feature suite through `SdkHost` and `Thread`: sessions, turns, versions, approvals, questions, models, the request context, recovery, connections. In every workspace run on the in-memory engine; on a real engine with `ISONOMIC_ENGINE_SOCKET` | `crates/conversation-sdk/tests/features` | committed |
+| Chat's pins and settings through the SDK's `sql` interface, on a real database when given | `crates/chat/tests/store_engine.rs` | committed |
+| A run on a real engine, every catalogue chat model and the connections | `docs/feature-coverage.md`, Running on a real engine | waiting (no engine here) |
+| The stress suite: built and linted with the workspace, run with `ISONOMIC_STRESS=1`; memory scenarios wait for each turn and fail on an unreadable resident size; the preset is a parameter | `crates/conversation-sdk/tests/stress` | committed |
+| The 10 features with no test (all drawn only: the running dot, untitled rows, copy buttons and the like) | `docs/feature-coverage.md` | open (UI work on hold) |
+
+## 2026-12-06 · The stress suite and its report
+
+| Task | Where | State |
+| --- | --- | --- |
+| A stress suite for what Chat stands on, through the kit's host: long threads, sessions and turns at once, stops, reconnects and restarts, large payloads, tools and approvals, errors and timeouts, memory. Opt-in (`ISONOMIC_STRESS=1`) | `test/stress-platform` (`crates/conversation-sdk/tests/stress`) | committed |
+| The report: 14 breakages with severity, repro, owner and fix; what holds | `docs/stress-report.md` | committed |
+| The breakages, filed | isonomic-sdk #78 to #83, isonomic-harness #74 to #81 | open |
+| The model service under load (needs an engine and a model on a machine) | `docs/stress-report.md`, isonomic-inference | not reached |
+| When a breakage is fixed and the pin moves: drop that test's `#[ignore]` | `crates/conversation-sdk/tests/stress` | waiting |
+
 ## 2026-12-06 · The two-pane shell
 
 | Task | Where | State |
@@ -22,7 +49,6 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design file | part done; the rest waiting |
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
 | To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
-| Builds of every merge for macOS (Intel), Linux and Windows, uploaded to a private bucket and kept nowhere else (`.github/workflows/build.yml`) | `ci/build-artifacts` | committed; needs the bucket, its role and three repository variables (`docs/status.md`), then the first run on main |
 | Next here, needing nobody: the architecture review's F2, F4, F9 | `docs/architecture-review.md` | next |
 
 ## 2026-12-05 · The coordinator's thread

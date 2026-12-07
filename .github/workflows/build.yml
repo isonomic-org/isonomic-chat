@@ -1,18 +1,15 @@
 name: build
 
-# Builds of Chat for macOS, Linux and Windows, kept in a private bucket only.
+# Builds of Chat for macOS, Linux and Windows, never published.
 #
 # Every push to main, and every manual run of main, builds the standalone Chat
 # window (`examples/dev`) in release mode on the three systems, and each leg
-# uploads its package to <bucket>/isonomic-chat/<commit>/. The program holds
-# code from private repositories and this repository is public, so nothing is
-# kept as an artifact of the run or published as a release, and there is no
-# other way out: a leg that cannot upload fails.
+# uploads its package to private storage. The program holds code from private
+# repositories and this repository is public, so nothing is kept as an artifact
+# of the run or published as a release, and there is no other way out: a leg
+# that cannot upload fails.
 #
-# Access: the run signs in with its OpenID Connect token; no key is stored.
-# Three repository variables say where: BUILDS_ROLE_ARN (the role to take; it
-# must trust this repository's token for main, and allow s3:PutObject on
-# isonomic-chat/* in the bucket), BUILDS_BUCKET and BUILDS_REGION.
+# Where it goes comes from repository variables; no key is stored here.
 #
 # Cost: macOS minutes are the dear ones. The macOS leg builds Intel only (the
 # Mac the performance targets are measured on), a newer push to main cancels
@@ -40,7 +37,7 @@ env:
 jobs:
   build:
     name: release build (${{ matrix.name }})
-    # The role trusts main only, so a manual run of another branch could build
+    # Only main uploads, so a manual run of another branch could build
     # but never upload: it is skipped instead.
     if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
@@ -211,14 +208,14 @@ jobs:
           esac
           ls -l "$out"
 
-      # Signed in only now, so the short-lived credentials outlast the upload.
+      # Signed in only now, just before the upload.
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.BUILDS_ROLE_ARN }}
           aws-region: ${{ vars.BUILDS_REGION }}
           mask-aws-account-id: true
 
-      - name: Upload to the private bucket
+      - name: Upload
         env:
           BUCKET: ${{ vars.BUILDS_BUCKET }}
           SHA: ${{ github.sha }}
