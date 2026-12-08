@@ -61,7 +61,7 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design file | part done; the rest waiting |
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
 | To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
-| Next here, needing nobody: the architecture review's F2, F4, F9 | `docs/architecture-review.md` | next |
+| Next here, needing nobody: the architecture review's F2, F4, F9 | the architecture documentation, kept outside this repository (#83) | next |
 
 ## 2026-12-05 · The coordinator's thread
 
@@ -76,7 +76,7 @@ Newest first. Updated at every task boundary so a new session can resume from th
 
 | Task | Where | State |
 | --- | --- | --- |
-| Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | `docs/architecture-review.md`, `docs/architecture-review` | committed |
+| Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | kept outside this repository since #83 | committed |
 | The 2026-12-04 branches below | #73, #74, #76, #77 | merged |
 
 ## 2026-12-05 · Delete all chats (gap 7, story 12)
