@@ -270,7 +270,9 @@ fn a_purge_ends_the_stream_and_closes_the_thread() {
         let session = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&session, 0).await.expect("subscribe");
         let mut thread = Thread::for_session(session.clone());
-        app.client().agents().purge(None).await.expect("purge");
+        // Only the shell may purge, naming the app.
+        let shell = host.engine().client().agents();
+        shell.purge(Some("com.example.probe")).await.expect("purge");
         while let Some(update) = updates.next().await {
             thread.apply(&update);
         }

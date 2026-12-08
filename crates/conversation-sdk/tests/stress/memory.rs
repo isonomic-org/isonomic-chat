@@ -41,7 +41,7 @@ fn sessions_that_come_and_go_leave_nothing_behind() {
             let before = resident_kib();
             fill(&rig, count).await;
             let full = resident_kib();
-            let report = within(60, rig.calls().purge(None)).await.expect("purge");
+            let report = within(60, rig.purge_app()).await.expect("purge");
             assert_eq!(report.sessions, count as u64);
             after.push(resident_kib());
             println!(

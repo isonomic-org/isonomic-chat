@@ -40,6 +40,7 @@ fn boot(store: &Arc<MemoryStore>) -> Boot {
         locale: Arc::new(FixedLocale),
         grants: None,
         files: None,
+        skills: None,
     };
     Boot {
         host: Host::new(deps, memory_config()),

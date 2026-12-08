@@ -137,6 +137,14 @@ impl Rig {
         self.app.client().agents()
     }
 
+    /// Purge every session of the app, as only the shell may.
+    pub async fn purge_app(
+        &self,
+    ) -> Result<isonomic_proto::agents::PurgeReport, isonomic_client::ClientError> {
+        let shell = self.host.engine().client().agents();
+        shell.purge(Some(APP)).await
+    }
+
     /// A new session on the rig's preset.
     pub async fn session(&self) -> SessionId {
         within(30, self.sdk.create(self.new_session()))

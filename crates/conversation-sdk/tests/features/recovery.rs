@@ -106,9 +106,7 @@ fn a_purged_session_ends_its_stream_and_cannot_continue() {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.turn(&session, &mut thread, &mut updates, "Short-lived")
             .await;
-        let report = within(rig.wait(), rig.app.agents().purge(None))
-            .await
-            .expect("purge");
+        let report = within(rig.wait(), rig.purge_app()).await.expect("purge");
         assert!(report.sessions >= 1);
         let ended = within(rig.wait(), async {
             while let Some(update) = updates.next().await {
