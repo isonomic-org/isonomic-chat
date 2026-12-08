@@ -15,7 +15,8 @@ use conversation_model::schema::{ApprovalId, SessionId};
 use conversation_sdk::SdkHost;
 use futures::FutureExt as _;
 use isonomic_app::testing::TestHost;
-use isonomic_client::{AppClient, Client, Options, unix_connector};
+use isonomic_client::{AppClient, Client, ClientError, Options, unix_connector};
+use isonomic_proto::agents::PurgeReport;
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
 use std::future::Future;
@@ -266,6 +267,15 @@ impl Rig {
         match &self.engine {
             Engine::Real { shell, .. } => Some(shell),
             Engine::Memory(_) => None,
+        }
+    }
+
+    /// Purge every session of the app. Only the shell may purge, naming
+    /// the app; the app's own purge is refused.
+    pub async fn purge_app(&self) -> Result<PurgeReport, ClientError> {
+        match &self.engine {
+            Engine::Memory(host) => host.engine().client().agents().purge(Some(APP)).await,
+            Engine::Real { shell, .. } => shell.agents().purge(Some(APP)).await,
         }
     }
 
