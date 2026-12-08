@@ -19,6 +19,7 @@ use isonomic_client::{AppClient, Client, Options, unix_connector};
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
 use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -41,8 +42,10 @@ pub mod env {
     /// A command that restarts the engine and returns once it is up again.
     /// Unset: the restart scenarios say so and return.
     pub const RESTART: &str = "ISONOMIC_ENGINE_RESTART";
-    /// Tool server connections to drive, as `id` or `id:operation`,
-    /// separated by commas. Unset: every connection the engine lists.
+    /// Tool server connections to drive, by id or name, as `id` or `id:operation`,
+    /// separated by commas. Unset: every connection the engine lists. An
+    /// `id:operation!` entry is a server with no operation that only reads:
+    /// it is acted on and not read.
     pub const CONNECTORS: &str = "ISONOMIC_FEATURE_CONNECTORS";
     /// Seconds any one wait may take on a real engine. Unset: 300.
     pub const WAIT: &str = "ISONOMIC_FEATURE_WAIT";
@@ -83,6 +86,30 @@ fn manifest() -> isonomic_app::Manifest {
         },
         schemas: vec![],
     }
+}
+
+/// Run `scenario`, which must fail with `expect` in its message, for a
+/// fault filed as `issue`: the judgement behind [`Rig::run_known`] on a
+/// real engine. A matching failure says `feature: known failure` and
+/// returns; a pass panics, asking for the mark to go; any other failure is
+/// raised again as it was.
+pub fn known_failure(issue: &str, expect: &str, scenario: impl FnOnce()) {
+    let outcome = std::panic::catch_unwind(AssertUnwindSafe(scenario));
+    let Err(panic) = outcome else {
+        panic!("this passes now: remove the known-failure mark for {issue} and close it");
+    };
+    let message = panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or_default();
+    if !message.contains(expect) {
+        std::panic::resume_unwind(panic);
+    }
+    println!(
+        "feature: known failure: {issue}: {}",
+        message.replace('\n', " ")
+    );
 }
 
 /// The engine a scenario runs on.
@@ -189,6 +216,19 @@ impl Rig {
         }
     }
 
+    /// Run a scenario that a real engine is known to fail, for a fault
+    /// filed on that engine as `issue`. In memory it runs as usual. On a
+    /// real engine it must still fail, with `expect` in its message: it
+    /// then says `feature: known failure` and passes. A failure of any
+    /// other kind fails as usual, and so does a pass, so that the mark goes
+    /// once the engine is fixed.
+    pub fn run_known(&self, issue: &str, expect: &str, scenario: impl Future<Output = ()>) {
+        if self.in_memory() {
+            return self.run(scenario);
+        }
+        known_failure(issue, expect, || self.run(scenario));
+    }
+
     /// Whether this is the in-memory engine.
     pub fn in_memory(&self) -> bool {
         matches!(self.engine, Engine::Memory(_))
@@ -280,4 +320,41 @@ macro_rules! skip {
 /// The value of `name`, if set and not empty.
 pub fn setting(name: &str) -> Option<String> {
     var(name)
+}
+
+#[cfg(test)]
+mod known_failure_tests {
+    use super::known_failure;
+
+    #[test]
+    #[should_panic(expected = "this passes now: remove the known-failure mark for engine#1")]
+    fn a_scenario_that_passes_fails_the_mark() {
+        known_failure("engine#1", "did not run", || {});
+    }
+
+    #[test]
+    fn a_failure_with_the_expected_message_passes() {
+        let call = "call-7";
+        known_failure("engine#1", "did not run", || {
+            panic!("the tool call {call} did not run");
+        });
+        known_failure("engine#1", "did not run", || panic!("it did not run"));
+    }
+
+    #[test]
+    #[should_panic(expected = "the turn ended in error")]
+    fn any_other_failure_is_raised_again() {
+        known_failure("engine#1", "did not run", || {
+            panic!("the turn ended in error");
+        });
+    }
+
+    #[test]
+    fn a_failure_without_words_is_raised_again_as_it_was() {
+        let raised = std::panic::catch_unwind(|| {
+            known_failure("engine#1", "did not run", || std::panic::panic_any(7_u32));
+        })
+        .expect_err("raised again");
+        assert_eq!(raised.downcast_ref::<u32>(), Some(&7));
+    }
 }

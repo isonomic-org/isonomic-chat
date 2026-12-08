@@ -127,8 +127,13 @@ async fn start_long(
     within(rig.wait(), rig.sdk.send(session, text(prompt)))
         .await
         .expect("send");
+    // A real model takes a while before its first word, and a stop before
+    // it leaves nothing to continue: wait for some text there.
+    let words = !rig.in_memory();
     rig.until(thread, updates, |t| {
-        t.turns().len() > index && t.input_state() == InputState::Busy
+        t.turns().len() > index
+            && t.input_state() == InputState::Busy
+            && (!words || !t.turns()[index].reply().trim().is_empty())
     })
     .await;
     index

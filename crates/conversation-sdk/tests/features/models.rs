@@ -116,6 +116,12 @@ fn every_chat_model_in_the_catalogue_is_installed_and_answers() {
         crate::skip!("the catalogue of a real engine; in memory it is the scripted list");
     };
     let shell = shell.clone();
+    if crate::backend::setting(crate::backend::env::MODELS).as_deref() != Some("all") {
+        crate::skip!(
+            "set {}=all once every chat model is installed; `install` installs them",
+            crate::backend::env::MODELS
+        );
+    }
     rig.run(async {
         let entries = within(rig.wait(), shell.models().catalogue())
             .await

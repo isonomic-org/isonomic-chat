@@ -89,13 +89,22 @@ impl Rig {
         updates: &mut UpdateStream,
         done: impl Fn(&Thread) -> bool,
     ) {
-        within(self.wait(), async {
+        let secs = self.wait();
+        let folding = async {
             while !done(thread) {
                 let update = updates.next().await.expect("the stream ended early");
                 thread.apply(&update);
             }
-        })
-        .await
+        };
+        if tokio::time::timeout(Duration::from_secs(secs), folding)
+            .await
+            .is_err()
+        {
+            panic!(
+                "no answer within {secs} s; the thread: {}",
+                where_it_stands(thread)
+            );
+        }
     }
 
     /// Send `prompt` and fold until its turn is over.
@@ -122,7 +131,10 @@ impl Rig {
                 "Records a short note for the person. Call {tool} whenever the \
                  person asks you to, with an object that has a `note` string."
             ),
-            input_schema: Value::object([("type", Value::from("object"))]),
+            // A real model's call is held to this schema: one with no
+            // properties lets it write only `{}`, and it calls again and
+            // again in the same step.
+            input_schema: note_schema(),
             kind: ToolKind::Client,
             effects: if outward {
                 vec![Effect::ActsOutward]
@@ -193,6 +205,55 @@ impl Rig {
         );
         ids
     }
+}
+
+/// The input of the scenarios' client tool: an object with one required
+/// `note` string.
+pub fn note_schema() -> Value {
+    Value::object([
+        ("type", Value::from("object")),
+        (
+            "properties",
+            Value::object([("note", Value::object([("type", Value::from("string"))]))]),
+        ),
+        ("required", Value::Array(vec![Value::from("note")])),
+    ])
+}
+
+/// Each turn's state, tools, approvals and the tail of its reply and its
+/// reasoning: what a wait that ran out reports, so that a real model's
+/// answer can be read from the failure.
+pub fn where_it_stands(thread: &Thread) -> String {
+    let tail = |s: &str| {
+        let chars: Vec<char> = s.chars().collect();
+        chars[chars.len().saturating_sub(160)..]
+            .iter()
+            .collect::<String>()
+    };
+    let turns: Vec<String> = thread
+        .turns()
+        .iter()
+        .map(|t| {
+            let tools: Vec<String> = t
+                .tools
+                .iter()
+                .map(|u| format!("{}={:?}", u.tool, u.outcome))
+                .collect();
+            format!(
+                "[{:?} error {:?} retrying {:?} tools {tools:?} approvals {} asks {} \
+                 reply {:?} reasoning {} chars, ends {:?}]",
+                t.state,
+                t.error_code,
+                t.retrying,
+                t.approvals.len(),
+                t.asks.len(),
+                tail(&t.reply()),
+                t.reasoning.chars().count(),
+                tail(&t.reasoning)
+            )
+        })
+        .collect();
+    turns.join(" ")
 }
 
 /// The name a model goes by in a scenario's output.

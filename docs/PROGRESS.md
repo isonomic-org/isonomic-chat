@@ -2,6 +2,18 @@
 
 Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
 
+## 2026-12-07 · Chat's features on a real engine
+
+| Task | Where | State |
+| --- | --- | --- |
+| Every end-to-end scenario on a real engine, every catalogue chat model, four local tool servers, restarts and crashes: 61 of 66 features pass, 26 of 30 models answer | `docs/real-engine-run.md` | done |
+| New scenarios: model installs, local tool servers, chats at once, a model server that dies | `crates/conversation-sdk/tests/features` | committed |
+| 135 features listed (10 new) | `docs/feature-coverage.md` | committed |
+| New engine faults filed | isonomic-capsule #117, #118, #119, #121; isonomic-harness #85; isonomic-inference #57 | open |
+| The five failures marked known, each with its issue: they pass on a real engine while the fault stands and fail once it is fixed | `docs/real-engine-run.md`, Known failures | done |
+| When #117 and #118 are fixed and the pin moves: run `approvals` and `asks` on a real engine again and remove their marks | `docs/real-engine-run.md` | waiting |
+| Remote models; connections that need an account; the Intel Mac | `docs/real-engine-run.md`, What could not run here | waiting |
+
 ## 2026-12-07 · Builds of every merge
 
 | Task | Where | State |
@@ -15,7 +27,7 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Every Chat feature listed with what covers it: 125 features, 64 end to end on the in-memory engine, 5 more written for a real engine only, 37 by view tests, 10 with no test, 9 not offered on a backend | `docs/feature-coverage.md` | committed |
 | A feature suite through `SdkHost` and `Thread`: sessions, turns, versions, approvals, questions, models, the request context, recovery, connections. In every workspace run on the in-memory engine; on a real engine with `ISONOMIC_ENGINE_SOCKET` | `crates/conversation-sdk/tests/features` | committed |
 | Chat's pins and settings through the SDK's `sql` interface, on a real database when given | `crates/chat/tests/store_engine.rs` | committed |
-| A run on a real engine, every catalogue chat model and the connections | `docs/feature-coverage.md`, Running on a real engine | waiting (no engine here) |
+| A run on a real engine, every catalogue chat model and the connections | `docs/real-engine-run.md` | done (2026-12-07) |
 | The stress suite: built and linted with the workspace, run with `ISONOMIC_STRESS=1`; memory scenarios wait for each turn and fail on an unreadable resident size; the preset is a parameter | `crates/conversation-sdk/tests/stress` | committed |
 | The 10 features with no test (all drawn only: the running dot, untitled rows, copy buttons and the like) | `docs/feature-coverage.md` | open (UI work on hold) |
 
