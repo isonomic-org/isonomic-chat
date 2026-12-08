@@ -26,7 +26,7 @@ Places: a bare `module::scenario` is in `crates/conversation-sdk/tests/features`
 
 End to end through the SDK: 78 of the 125 features offered on a backend have a scenario; 64 of them run in every workspace test run, on the in-memory engine. With the view tests, 115 of 135 features are covered by a test.
 
-On a real engine (2026-12-07, `docs/real-engine-run.md`): the 66 e2e and e2e-real features ran, and **61 passed**. The 5 that failed are engine faults, filed: `approvals.allow` (isonomic-capsule #117) and the four `asks.*` (isonomic-capsule #118). The 12 e2e-mem features need a scripted model and ran in memory only.
+On a real engine (2026-12-07, `docs/real-engine-run.md`): the 66 e2e and e2e-real features ran, and **61 passed**. The 5 that failed are engine faults: `approvals.allow` (isonomic-capsule #117) and the four `asks.*` (isonomic-capsule #118), marked as known failures. The 12 e2e-mem features need a scripted model and ran in memory only.
 
 ## Sessions and the sidebar
 

@@ -13,6 +13,7 @@ use conversation_model::schema::{ApprovalId, Basis, Decision, Remember, SessionI
 use conversation_model::{Thread, TurnState};
 
 const TOOL: &str = "record_note";
+const CALL_NOT_RUN: &str = "the app's tool call did not run";
 
 fn waiting(thread: &Thread) -> Option<ApprovalId> {
     let turn = thread.turns().last()?;
@@ -52,7 +53,8 @@ async fn asking(rig: &Rig, model: Option<&str>, reply: &str) -> (SessionId, Thre
 #[test]
 fn an_allowed_call_runs_and_the_reply_follows() {
     let rig = Rig::new();
-    rig.run(async {
+    // A real engine does not hand app tool calls to the app yet.
+    rig.run_known("isonomic-capsule#117", CALL_NOT_RUN, async {
         for model in rig.models_under_test().await {
             let (session, mut thread, mut updates) = asking(&rig, model.as_deref(), "Noted.").await;
             let approval = waiting(&thread).expect("waits");
@@ -67,7 +69,11 @@ fn an_allowed_call_runs_and_the_reply_follows() {
             rig.until(&mut thread, &mut updates, |t| over(t, 0)).await;
             let turn = &thread.turns()[0];
             assert_eq!(turn.state, TurnState::Done, "{}", label(&model));
-            assert_eq!(turn.tools[0].outcome, Some(ToolOutcome::Ok));
+            assert_eq!(
+                turn.tools[0].outcome,
+                Some(ToolOutcome::Ok),
+                "{CALL_NOT_RUN}"
+            );
             assert_eq!(
                 turn.approvals[0].decision,
                 Some((Decision::Allow, Basis::User))

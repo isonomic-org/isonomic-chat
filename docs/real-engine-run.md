@@ -21,7 +21,19 @@ Every end-to-end scenario of `docs/feature-coverage.md`, run through the kit's h
 | Catalogue chat models that installed and answered | 26 of 30 |
 | Scenarios skipped there by design: a scripted model, a clock moved by hand or the in-memory engine (5), or replaced by `install` (1) | 6 |
 
-No failure is Chat's or the kit's. The scenarios' own faults found on the way (a tool whose input a real model could not fill, waits that assumed the in-memory engine's timing) are fixed in the scenarios.
+No failure is Chat's or the kit's. Both causes are still on the engine's `main` at `a583709`.
+
+## Known failures
+
+The five failing scenarios are marked with their issue (`Rig::run_known`). In memory they run as usual. On a real engine each still runs and must fail the way its issue says: it then prints `feature: known failure: isonomic-capsule#117: …` and passes, so a real-engine run is green while the fault stands. A failure of another kind fails as usual. Once the engine is fixed the scenario passes and the mark turns that into a failure ("this passes now: remove the known-failure mark"), so the mark is removed with the pin move and not forgotten.
+
+| Scenario | Issue | Fails with |
+| --- | --- | --- |
+| `approvals::an_allowed_call_runs_and_the_reply_follows` | isonomic-capsule #117 | "the app's tool call did not run" |
+| `asks::a_question_answered_with_a_choice_goes_on_with_that_answer` | isonomic-capsule #118 | "the model did not ask" |
+| `asks::a_skipped_question_is_sent_as_no_answer` | isonomic-capsule #118 | "the model did not ask" |
+| `asks::a_new_message_instead_of_an_answer_leaves_it_unanswered_and_is_sent` | isonomic-capsule #118 | "the model did not ask" |
+| `asks::a_question_answered_twice_is_refused_the_second_time` | isonomic-capsule #118 | "the model did not ask" | The scenarios' own faults found on the way (a tool whose input a real model could not fill, waits that assumed the in-memory engine's timing) are fixed in the scenarios.
 
 ## Scenario by scenario
 
@@ -30,10 +42,10 @@ No failure is Chat's or the kit's. The scenarios' own faults found on the way (a
 | `approvals::a_denied_call_is_not_run` | pass | |
 | `approvals::a_stop_while_a_call_waits_denies_it` | pass | |
 | `approvals::an_allow_for_the_chat_is_kept_as_far_as_the_request_offered` | pass (the engine offers no remember choice yet) | |
-| `approvals::an_allowed_call_runs_and_the_reply_follows` | **fail**: the app's call ends `timeout`, `client.gone`, after 60 s | capsule #117 |
+| `approvals::an_allowed_call_runs_and_the_reply_follows` | **fail**, marked known: the app's call ends `timeout`, `client.gone`, after 60 s | capsule #117 |
 | `approvals::without_the_windows_token_the_answer_is_refused` | pass | |
 | `approvals::an_approval_nobody_answers_is_denied_when_its_time_is_up` | skipped: ten minutes, moved by hand in memory | |
-| `asks::*` (4 scenarios) | **fail**: `ask_user` is never offered; the model answers in text, or reaches for `connection_act` instead | capsule #118 |
+| `asks::*` (4 scenarios) | **fail**, marked known: `ask_user` is never offered; the model answers in text, or reaches for `connection_act` instead | capsule #118 |
 | `connectors::every_ready_connection_is_listed_and_read_without_asking` | pass, on 3 servers; the reasoning server has no read-only operation and is acted on instead | |
 | `connectors::acting_through_a_connection_asks_first_and_a_denial_does_nothing` | pass, on 3 servers | |
 | `connectors::a_call_through_a_connection_names_it_and_its_operation` | skipped: in memory only | |

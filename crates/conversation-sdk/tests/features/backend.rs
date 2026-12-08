@@ -19,6 +19,7 @@ use isonomic_client::{AppClient, Client, Options, unix_connector};
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
 use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -189,6 +190,34 @@ impl Rig {
             Engine::Memory(host) => host.runtime().block_on(scenario),
             Engine::Real { runtime, .. } => runtime.block_on(scenario),
         }
+    }
+
+    /// Run a scenario that a real engine is known to fail, for a fault
+    /// filed on that engine as `issue`. In memory it runs as usual. On a
+    /// real engine it must still fail, with `expect` in its message: it
+    /// then says `feature: known failure` and passes. A failure of any
+    /// other kind fails as usual, and so does a pass, so that the mark goes
+    /// once the engine is fixed.
+    pub fn run_known(&self, issue: &str, expect: &str, scenario: impl Future<Output = ()>) {
+        if self.in_memory() {
+            return self.run(scenario);
+        }
+        let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| self.run(scenario)));
+        let Err(panic) = outcome else {
+            panic!("this passes now: remove the known-failure mark for {issue} and close it");
+        };
+        let message = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied())
+            .unwrap_or_default();
+        if !message.contains(expect) {
+            std::panic::resume_unwind(panic);
+        }
+        println!(
+            "feature: known failure: {issue}: {}",
+            message.replace('\n', " ")
+        );
     }
 
     /// Whether this is the in-memory engine.
