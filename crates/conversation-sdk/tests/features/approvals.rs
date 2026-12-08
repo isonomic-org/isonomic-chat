@@ -68,7 +68,12 @@ fn an_allowed_call_runs_and_the_reply_follows() {
             rig.result(&session, &call.0, "Recorded.").await;
             rig.until(&mut thread, &mut updates, |t| over(t, 0)).await;
             let turn = &thread.turns()[0];
-            assert_eq!(turn.state, TurnState::Done, "{}", label(&model));
+            assert_eq!(
+                turn.state,
+                TurnState::Done,
+                "{}: {CALL_NOT_RUN}",
+                label(&model)
+            );
             assert_eq!(
                 turn.tools[0].outcome,
                 Some(ToolOutcome::Ok),

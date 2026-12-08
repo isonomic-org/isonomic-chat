@@ -88,6 +88,30 @@ fn manifest() -> isonomic_app::Manifest {
     }
 }
 
+/// Run `scenario`, which must fail with `expect` in its message, for a
+/// fault filed as `issue`: the judgement behind [`Rig::run_known`] on a
+/// real engine. A matching failure says `feature: known failure` and
+/// returns; a pass panics, asking for the mark to go; any other failure is
+/// raised again as it was.
+pub fn known_failure(issue: &str, expect: &str, scenario: impl FnOnce()) {
+    let outcome = std::panic::catch_unwind(AssertUnwindSafe(scenario));
+    let Err(panic) = outcome else {
+        panic!("this passes now: remove the known-failure mark for {issue} and close it");
+    };
+    let message = panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or_default();
+    if !message.contains(expect) {
+        std::panic::resume_unwind(panic);
+    }
+    println!(
+        "feature: known failure: {issue}: {}",
+        message.replace('\n', " ")
+    );
+}
+
 /// The engine a scenario runs on.
 pub enum Engine {
     /// The in-memory engine, with its scripted model.
@@ -202,22 +226,7 @@ impl Rig {
         if self.in_memory() {
             return self.run(scenario);
         }
-        let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| self.run(scenario)));
-        let Err(panic) = outcome else {
-            panic!("this passes now: remove the known-failure mark for {issue} and close it");
-        };
-        let message = panic
-            .downcast_ref::<String>()
-            .map(String::as_str)
-            .or_else(|| panic.downcast_ref::<&str>().copied())
-            .unwrap_or_default();
-        if !message.contains(expect) {
-            std::panic::resume_unwind(panic);
-        }
-        println!(
-            "feature: known failure: {issue}: {}",
-            message.replace('\n', " ")
-        );
+        known_failure(issue, expect, || self.run(scenario));
     }
 
     /// Whether this is the in-memory engine.
@@ -311,4 +320,41 @@ macro_rules! skip {
 /// The value of `name`, if set and not empty.
 pub fn setting(name: &str) -> Option<String> {
     var(name)
+}
+
+#[cfg(test)]
+mod known_failure_tests {
+    use super::known_failure;
+
+    #[test]
+    #[should_panic(expected = "this passes now: remove the known-failure mark for engine#1")]
+    fn a_scenario_that_passes_fails_the_mark() {
+        known_failure("engine#1", "did not run", || {});
+    }
+
+    #[test]
+    fn a_failure_with_the_expected_message_passes() {
+        let call = "call-7";
+        known_failure("engine#1", "did not run", || {
+            panic!("the tool call {call} did not run");
+        });
+        known_failure("engine#1", "did not run", || panic!("it did not run"));
+    }
+
+    #[test]
+    #[should_panic(expected = "the turn ended in error")]
+    fn any_other_failure_is_raised_again() {
+        known_failure("engine#1", "did not run", || {
+            panic!("the turn ended in error");
+        });
+    }
+
+    #[test]
+    fn a_failure_without_words_is_raised_again_as_it_was() {
+        let raised = std::panic::catch_unwind(|| {
+            known_failure("engine#1", "did not run", || std::panic::panic_any(7_u32));
+        })
+        .expect_err("raised again");
+        assert_eq!(raised.downcast_ref::<u32>(), Some(&7));
+    }
 }

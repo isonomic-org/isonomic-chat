@@ -5,8 +5,8 @@ Every end-to-end scenario of `docs/feature-coverage.md`, run through the kit's h
 ## What ran
 
 - **The engine**, built from isonomic-capsule `main` at `773817d` (0.9.0), with isonomic-inference at its pin `6f71866` and the SDK at the engine's pin `acacbbb`. Profile `high`, on a scratch Capsule.
-- **Its bundled services**, for Linux arm64: the database (18.4), the cache (9.1.1), the vector database (1.20.1) and the model server (b12387). The engine declares none of them for this platform yet (isonomic-capsule #111), so they were fetched by hand at the pinned versions and laid out as its bundle expects.
-- **The machine:** 16 processor cores, 61 GB of memory, no graphics processor. Times below are for that machine, often with a second engine working beside it, so they are not the Intel Mac's.
+- **Its bundled services**, for Linux arm64: the database (18.4), the cache (9.1.1), the vector database (1.20.1) and the model server (b12387), at the versions the engine pins (isonomic-capsule #111).
+- **The machine:** 16 processor cores, 61 GB of memory, no graphics processor. Times below are for that machine, not the Intel Mac.
 - **Models:** all 30 chat models of the catalogue, installed one at a time through `models.download`, each asked one question and removed again; the three smallest were kept for the rest of the run.
 - **Tool servers:** four local servers added through `connections.add`: a file server on a scratch folder (14 tools), a memory graph (9), a protocol test server (13) and a step-by-step reasoning server (1).
 - **Restarts:** an orderly stop and start, and the engine killed outright (`SIGKILL`) and started again; the model server killed in the middle of a reply.
@@ -33,7 +33,9 @@ The five failing scenarios are marked with their issue (`Rig::run_known`). In me
 | `asks::a_question_answered_with_a_choice_goes_on_with_that_answer` | isonomic-capsule #118 | "the model did not ask" |
 | `asks::a_skipped_question_is_sent_as_no_answer` | isonomic-capsule #118 | "the model did not ask" |
 | `asks::a_new_message_instead_of_an_answer_leaves_it_unanswered_and_is_sent` | isonomic-capsule #118 | "the model did not ask" |
-| `asks::a_question_answered_twice_is_refused_the_second_time` | isonomic-capsule #118 | "the model did not ask" | The scenarios' own faults found on the way (a tool whose input a real model could not fill, waits that assumed the in-memory engine's timing) are fixed in the scenarios.
+| `asks::a_question_answered_twice_is_refused_the_second_time` | isonomic-capsule #118 | "the model did not ask" |
+
+The scenarios' own faults found on the way (a tool whose input a real model could not fill, waits that assumed the in-memory engine's timing) are fixed in the scenarios.
 
 ## Scenario by scenario
 
@@ -73,40 +75,40 @@ The five failing scenarios are marked with their issue (`Rig::run_known`). In me
 
 ## The catalogue
 
-Each model installed through `models.download`, then asked "Say hello in one word." in a new chat on it. "Reply after" includes loading the model.
+Each model installed through `models.download`, then asked "Say hello in one word." in a new chat on it. "Reply after" includes loading the model. Models are numbered in the order the run took them; sizes are parameter counts, all four-bit.
 
-| Model | Installed in | Result | Reply after |
-| --- | --- | --- | --- |
-| `qwen3.5-0.8b-q4-k-m` | 5 s | answered | 5.3 s |
-| `qwen3.5-2b-q4-k-m` | 13 s | answered | 5.4 s |
-| `smollm3-3b-q4-k-m` | 20 s | answered | 6.1 s |
-| `ministral-3-3b-instruct-2512-q4-k-m` | 23 s | answered | 7.0 s |
-| `granite-4.2-3b-q4-k-m` | 24 s | answered | 6.2 s |
-| `phi-4-mini-instruct-q4-k-m` | 27 s | answered | 6.2 s |
-| `qwen3.5-4b-q4-k-m` | 33 s | answered | 11.3 s |
-| `gemma-4-e2b-it-qat-q4-0` | 36 s | answered | 6.8 s |
-| `olmo-3-7b-instruct-q4-k-m` | 49 s | failed (fails to load: inference #56) | 5.0 s |
-| `deepseek-r1-0528-qwen3-8b-q4-k-m` | 54 s | answered | 10.4 s |
-| `gemma-4-e4b-it-qat-q4-0` | 57 s | answered | 11.5 s |
-| `ministral-3-8b-instruct-2512-q4-k-m` | 64 s | answered | 13.0 s |
-| `granite-4.2-8b-q4-k-m` | 60 s | answered | 7.3 s |
-| `qwen3.5-9b-q4-k-m` | 67 s | answered | 18.6 s |
-| `gemma-4-12b-it-qat-q4-0` | 77 s | answered | 20.6 s |
-| `ministral-3-14b-instruct-2512-q4-k-m` | 85 s | answered | 18.0 s |
-| `phi-4-q4-k` | 88 s | answered | 13.8 s |
-| `gpt-oss-20b-mxfp4` | 113 s | answered | 72.9 s |
-| `mistral-small-3.2-24b-instruct-2506-q4-k-m` | 129 s | answered | 26.4 s |
-| `magistral-small-2509-q4-k-m` | 135 s | cut at the limit (never sees the prompt: inference #58) | 144.5 s |
-| `devstral-small-2-24b-instruct-2512-q4-k-m` | 126 s | answered | 19.1 s |
-| `gemma-4-26b-a4b-it-qat-q4-0` | 126 s | answered | 11.1 s |
-| `qwen3.6-27b-q4-k-m` | 144 s | answered | 20.5 s |
-| `gemma-4-31b-it-qat-q4-0` | 151 s | answered | 13.7 s |
-| `granite-4.2-30b-q4-k-m` | 155 s | answered | 20.6 s |
-| `glm-4.7-flash-q4-k-m` | 155 s | answered | 17.4 s |
-| `qwen3-coder-30b-a3b-instruct-q4-k-m` | 157 s | answered | 23.0 s |
-| `qwen3.8-27b-q4-k-m` | — | failed (download refused, file changed: inference #57, capsule #121) | — |
-| `olmo-3.1-32b-instruct-q4-k-m` | 178 s | failed (every request answered 400: inference #56) | 20.1 s |
-| `qwen3.6-35b-a3b-ud-q4-k-xl` | 199 s | answered | 26.2 s |
+| Model | Size | Installed in | Result | Reply after |
+| --- | --- | --- | --- | --- |
+| Chat model 1 | 0.8 B | 5 s | answered | 5.3 s |
+| Chat model 2 | 2 B | 13 s | answered | 5.4 s |
+| Chat model 3 | 3 B | 20 s | answered | 6.1 s |
+| Chat model 4 | 3 B | 23 s | answered | 7.0 s |
+| Chat model 5 | 3 B | 24 s | answered | 6.2 s |
+| Chat model 6 | 3.8 B | 27 s | answered | 6.2 s |
+| Chat model 7 | 4 B | 33 s | answered | 11.3 s |
+| Chat model 8 | 2 B active | 36 s | answered | 6.8 s |
+| Chat model 9 | 7 B | 49 s | failed (fails to load: inference #56) | 5.0 s |
+| Chat model 10 | 8 B | 54 s | answered | 10.4 s |
+| Chat model 11 | 4 B active | 57 s | answered | 11.5 s |
+| Chat model 12 | 8 B | 64 s | answered | 13.0 s |
+| Chat model 13 | 8 B | 60 s | answered | 7.3 s |
+| Chat model 14 | 9 B | 67 s | answered | 18.6 s |
+| Chat model 15 | 12 B | 77 s | answered | 20.6 s |
+| Chat model 16 | 14 B | 85 s | answered | 18.0 s |
+| Chat model 17 | 14 B | 88 s | answered | 13.8 s |
+| Chat model 18 | 20 B | 113 s | answered | 72.9 s |
+| Chat model 19 | 24 B | 129 s | answered | 26.4 s |
+| Chat model 20 | 24 B | 135 s | cut at the limit (never sees the prompt: inference #58) | 144.5 s |
+| Chat model 21 | 24 B | 126 s | answered | 19.1 s |
+| Chat model 22 | 26 B, 4 B active | 126 s | answered | 11.1 s |
+| Chat model 23 | 27 B | 144 s | answered | 20.5 s |
+| Chat model 24 | 31 B | 151 s | answered | 13.7 s |
+| Chat model 25 | 30 B | 155 s | answered | 20.6 s |
+| Chat model 26 | 30 B, 3 B active | 155 s | answered | 17.4 s |
+| Chat model 27 | 30 B, 3 B active | 157 s | answered | 23.0 s |
+| Chat model 28 | 27 B | — | failed (download refused, file changed: inference #57, capsule #121) | — |
+| Chat model 29 | 32 B | 178 s | failed (every request answered 400: inference #56) | 20.1 s |
+| Chat model 30 | 35 B, 3 B active | 199 s | answered | 26.2 s |
 
 ## Found on the way, not failing a scenario
 
