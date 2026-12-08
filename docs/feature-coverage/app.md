@@ -1,0 +1,83 @@
+# Feature coverage: models, settings and the app
+
+Part of `docs/feature-coverage.md`, which says how to read the tables and sums them up.
+
+## Models
+
+| Id | Feature | Status | Covered by |
+| --- | --- | --- | --- |
+| `models.chat-only` | Chat models only, the recommended one first | e2e | `models::the_catalog_offers_chat…` |
+| `models.display-name` | Names without their file tags | view | model `models.rs` unit |
+| `models.availability` | Each model says whether it can answer now | e2e | `models::each_model_says` |
+| `models.unknown` | An unknown model is refused at create and in availability | e2e | `models::a_chat_on_a…`, `each_model_says…` |
+| `models.every-catalogue` | Every chat model of the catalogue is installed and answers | e2e-real | `install::every_chat_model_of_the_catalogue…`; `models::every_chat_model_in…` with `ISONOMIC_FEATURE_MODELS=all` |
+| `models.unavailable-in-thread` | A thread whose model is unavailable asks the window to install it | none | — |
+| `models.download` | A model picked before it is installed downloads with progress, then answers | e2e-real | `install::a_cancelled_download…` |
+| `models.download-cancel` | A cancelled download leaves nothing half installed; the next one finishes | e2e-real | `install::a_cancelled_download…` |
+| `models.install-refusals` | A model nobody has, or a removal with no file, is refused | e2e-real | `install::installing_a_model_nobody_has…` |
+
+## Settings
+
+| Id | Feature | Status | Covered by |
+| --- | --- | --- | --- |
+| `settings.pages` | General, Inference and Chats, opened on the page asked for | view | chat `settings.rs`, `panes.rs` |
+| `settings.default-model` | The default model, kept in Chat's schema | e2e | store `settings_are_kept…`, `on_a_real_engine…`; chat `settings.rs` |
+| `settings.reasoning` | Reasoning collapsed, expanded or hidden, in every open chat | e2e | store; chat `settings.rs`; ui `thought.rs` |
+| `settings.location` | Share my location: off by default, sent when a chat is created | e2e | `context::the_location_goes_only…`; store |
+| `context.date-language` | The date and language go with every turn | e2e | `context::*` |
+| `context.location-kept` | A chat keeps the choice it started with | e2e | `context::*` |
+| `settings.errors` | Unreadable settings keep the defaults; a refused write says so | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |
+| `settings.inference` | Inference endpoints: add, test, save, remove | n/a | not offered on a backend yet; ui `inference.rs` on the example source |
+
+## Projects
+
+| Id | Feature | Status | Covered by |
+| --- | --- | --- | --- |
+| `projects.view` | Workspaces, repositories and workers with their state | n/a | chat `screens.rs`, `threads.rs`; ui `workers*` |
+| `projects.controls` | Pause, Resume and Stop where they fit | n/a | as `projects.view` |
+| `projects.new-worker` | The new worker form | n/a | as `projects.view` |
+| `projects.live` | Workers change live | n/a | as `projects.view` |
+| `projects.transcript` | A worker's transcript, read only | n/a | as `projects.view` |
+| `projects.answer` | A worker's question answered from its transcript | n/a | as `projects.view` |
+| `projects.thread` | The projects' own thread, written in | n/a | as `projects.view` |
+| `projects.source-swap` | A new source closes the old one's views | n/a | as `projects.view` |
+
+## Shell, keys and the app
+
+| Id | Feature | Status | Covered by |
+| --- | --- | --- | --- |
+| `bar.title-menu` | The bar shows the chat's title and its menu | view | chat `panes.rs` |
+| `bar.sidebar-toggle` | Collapse and expand the sidebar | view | chat `frame.rs`, `shell.rs` |
+| `pane.second` | A second pane beside the conversation | view | chat `panes.rs`, `frame.rs` |
+| `layout.narrow` | The sidebar closes in a narrow window and comes back | view | chat `shell.rs`, `frame.rs` |
+| `rail` | The rail: the window's header, app switcher and Settings | view | chat `rail.rs`, `frame.rs`, `app.rs` |
+| `keys` | New chat, sidebar, search, second pane, rename and dialog keys | view | chat `shell.rs`, `keys.rs`, `frame.rs`, `panes.rs`, `confirm.rs` |
+| `keys.focus` | Every row and tool call can be reached by keyboard | view | ui `bindings.rs` |
+| `app.manifest` | Chat asks for agents, local models and its own schema | view | chat `app.rs` |
+| `assistant.panel` | The assistant panel hands client calls to an app's tools | view | ui `assistant.rs` (kit only, not mounted by Chat) |
+
+## Persistence, connection loss and restarts
+
+| Id | Feature | Status | Covered by |
+| --- | --- | --- | --- |
+| `persist.chats` | Chats, titles and history come back when the app starts again | e2e | `recovery::an_app_that_starts…` |
+| `persist.pins-settings` | Pins and settings survive a new connection | e2e-real | store `on_a_real_engine_pins_and_settings…` |
+| `recovery.follow-from-last` | A dropped stream is followed again from the last event: nothing missed or doubled | e2e | `recovery::following_again`; ui `view.rs`; stress `reconnects` |
+| `recovery.offline` | Calls fail at once while the engine is away, and work after | e2e-mem | `recovery::calls_fail_at_once` |
+| `recovery.gap` | A gap ends the stream so the view follows again | e2e-mem | sdk `turn.rs` `a_gap_ends_the_stream…` |
+| `recovery.purge` | A purged chat ends its stream and cannot continue | e2e | `recovery::a_purged_session`; sdk `turn.rs` |
+| `recovery.awaiting-client` | Waiting for an app the chat needs to come back | view | model `fixtures.rs` (the in-memory engine cannot reach it: stress S6) |
+| `recovery.engine-restart` | After the engine restarts, chats are whole and go on; an open turn is ended | e2e-real | `recovery::after_the_engine_restarts`; stress `restarts` (the session host over its store) |
+| `recovery.model-died` | A model server that dies mid-reply: the host tries again, the next turn answers | e2e-real | `recovery::a_model_server_that_dies…` |
+| `recovery.engine-crash` | The same after the engine is killed outright | e2e-real | `recovery::after_the_engine_restarts` with a restart command that kills it |
+
+## Tool server connections
+
+| Id | Feature | Status | Covered by |
+| --- | --- | --- | --- |
+| `connectors.row` | A call through a connection names it and its operation | e2e-mem | `connectors::a_call_through_a…` |
+| `connectors.list-read` | Every ready connection is listed and read without asking | e2e-real | `connectors::every_ready_connection` |
+| `connectors.act` | Acting through a connection asks first; a denial does nothing | e2e-real | `connectors::acting_through_a_connection` |
+| `connectors.add` | A local tool server added comes ready and lists its tools | e2e-real | `servers::a_local_server_is_added…` |
+| `connectors.failed` | A server that cannot start fails in plain words; it can be removed | e2e-real | `servers::a_server_that_cannot_start…` |
+| `connectors.restart` | Connections come back, ready, after the engine restarts | e2e-real | `servers::connections_come_back…` |
