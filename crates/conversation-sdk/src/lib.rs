@@ -125,18 +125,57 @@ pub fn host_error(error: ClientError) -> HostError {
             "unexpected_reply",
             "The engine sent a reply of the wrong kind.",
         ),
+        ClientError::Unencodable => HostError::new(
+            "unencodable",
+            "The request holds a value that cannot be sent.",
+        ),
+        ClientError::TooLarge { .. } => {
+            HostError::new("too_large", "The request is too large to send.")
+        }
+        ClientError::TimedOut => HostError::new("timed_out", "The engine did not answer in time."),
+        ClientError::Overflowed => HostError::new(
+            "overflowed",
+            "The updates were not read fast enough and stopped.",
+        ),
+        // A kind a later SDK adds: its own text, under a generic code.
+        other => HostError::new("client", other.to_string()),
     }
 }
 
 /// An SDK session update as a kit update, or `None` to end the stream. A
 /// gap ends it, so the view follows again from its last `seq` and reads the
-/// events that were skipped; a purge ends it for good.
+/// events that were skipped; a purge ends it for good. A stream that fell
+/// behind never gets here: [`SdkHost`] opens it again from where it stopped
+/// (see [`Next::Again`]). A kind a later SDK adds ends the stream as well,
+/// so the view follows again rather than miss what it carried.
 pub fn update(update: SessionUpdate) -> Option<Update> {
+    match next(update) {
+        Next::Update(update) => Some(update),
+        Next::Again(_) | Next::Stop => None,
+    }
+}
+
+/// What a session stream does with one SDK update.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Next {
+    /// Deliver this update.
+    Update(Update),
+    /// The stream ended after delivering everything up to this `seq`:
+    /// subscribe again from it, missing nothing.
+    Again(Seq),
+    /// End the stream.
+    Stop,
+}
+
+/// Sort one SDK update for a session stream.
+pub fn next(update: SessionUpdate) -> Next {
     match update {
-        SessionUpdate::Event(event) => Some(Update::Event(event)),
-        SessionUpdate::Delta(delta) => Some(Update::Delta(delta)),
-        SessionUpdate::Ended(_) => Some(Update::Ended),
-        SessionUpdate::Gap { .. } => None,
+        SessionUpdate::Event(event) => Next::Update(Update::Event(event)),
+        SessionUpdate::Delta(delta) => Next::Update(Update::Delta(delta)),
+        SessionUpdate::Ended(_) => Next::Update(Update::Ended),
+        SessionUpdate::Behind { after } => Next::Again(after),
+        SessionUpdate::Gap { .. } => Next::Stop,
+        _ => Next::Stop,
     }
 }
 
@@ -374,12 +413,26 @@ impl ConversationHost for SdkHost {
                 .subscribe(&session, from_seq)
                 .await
                 .map_err(host_error)?;
-            let updates = stream::unfold(Some(stream), |stream| async move {
-                let mut stream = stream?;
-                let next = update(stream.next().await?)?;
-                // Nothing follows an end.
-                let rest = (next != Update::Ended).then_some(stream);
-                Some((next, rest))
+            let updates = stream::unfold(Some((stream, agents, session)), |state| async move {
+                let (mut stream, agents, session) = state?;
+                loop {
+                    match next(stream.next().await?) {
+                        Next::Update(update) => {
+                            // Nothing follows an end.
+                            let rest =
+                                (update != Update::Ended).then_some((stream, agents, session));
+                            return Some((update, rest));
+                        }
+                        // The stream fell behind and closed after its last
+                        // event: read on from there on a new one. If that
+                        // fails, end, and the view follows again.
+                        Next::Again(after) => {
+                            drop(stream);
+                            stream = agents.subscribe(&session, after).await.ok()?;
+                        }
+                        Next::Stop => return None,
+                    }
+                }
             });
             Ok(updates.boxed_local())
         }

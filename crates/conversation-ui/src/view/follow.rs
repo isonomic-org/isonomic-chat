@@ -31,7 +31,9 @@ impl ConversationView {
                         }
                     }
                 }
-                Err(error) if error.code != "disconnected" => {
+                // A dropped connection or a call that went unanswered is
+                // tried again; any other refusal is final.
+                Err(error) if !matches!(error.code.as_str(), "disconnected" | "timed_out") => {
                     let _ = this.update(cx, |this, cx| this.refused(error, cx));
                     return;
                 }

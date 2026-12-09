@@ -144,3 +144,16 @@ impl isonomic_app::App for Modeler {
         app.new(|_| ui::Empty).into()
     }
 }
+
+#[test]
+fn each_new_client_error_has_its_own_code() {
+    use isonomic_client::ClientError;
+    let code = |error| conversation_sdk::host_error(error).code;
+    assert_eq!(code(ClientError::Unencodable), "unencodable");
+    assert_eq!(
+        code(ClientError::TooLarge { bytes: 2, limit: 1 }),
+        "too_large"
+    );
+    assert_eq!(code(ClientError::TimedOut), "timed_out");
+    assert_eq!(code(ClientError::Overflowed), "overflowed");
+}

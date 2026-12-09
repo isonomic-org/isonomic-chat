@@ -41,6 +41,8 @@ fn boot(store: &Arc<MemoryStore>) -> Boot {
         grants: None,
         files: None,
         skills: None,
+        web: harness_host::WebDeps::default(),
+        exec: None,
     };
     Boot {
         host: Host::new(deps, memory_config()),
