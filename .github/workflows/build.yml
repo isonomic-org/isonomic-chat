@@ -151,7 +151,7 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: isonomic-org/isonomic-ui
+          repository: isonomic-org/isonomic-ui-kit
           ref: ${{ steps.ui.outputs.ref }}
           path: isonomic-ui
           ssh-key: ${{ secrets.UI_DEPLOY_KEY }}

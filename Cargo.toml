@@ -54,7 +54,8 @@ gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 
 # The editor takes Isonomic UI by git and Chat takes it by path; both
 # must be one package, or Cargo refuses the two `links` of its assets. The
-# library is reached by its old address and by its new one; both are patched.
+# editor uses the library's old address today; the new one is patched too,
+# for when it moves.
 [patch."https://github.com/isonomic-org/isonomic-ui"]
 isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 [patch."https://github.com/isonomic-org/isonomic-ui-kit"]

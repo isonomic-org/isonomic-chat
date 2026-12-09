@@ -4,7 +4,7 @@ Newest first. Every deviation from the plan is recorded here.
 
 ## 2026-12-09 · Editor v1.0.0-rc.6 and Isonomic UI at ef4cf32
 
-- **What:** the editor moved to `v1.0.0-rc.6` and `UI_REF` to `ef4cf32` (Isonomic UI's main, the commit the editor needs). The library is reached at its old address and at its new one, and both are patched to the same sibling checkout. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are at the versions the editor pins.
+- **What:** the editor moved to `v1.0.0-rc.6` and `UI_REF` to `ef4cf32` (Isonomic UI's main, the commit the editor needs). The editor still uses the library's old address; the new one is patched to the same sibling checkout too, and the build workflow checks the library out by its new name. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are at the versions the editor pins.
 - **Blocks of unknown types:** the editor now draws a block of a type that is not registered as one read-only row. Chat links the editor but edits no documents with it yet, so nothing here changes. The extension API stays off.
 - **Tests:** 395 pass, 14 ignored.
 
