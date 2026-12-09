@@ -145,13 +145,13 @@ Rows by state (label / meta / icon):
 | State | Group | Rows |
 | --- | --- | --- |
 | 02 | "Needs attention" | "AIOS second setup run" / "Waiting for you" / `chat-circle` |
-| 02 | "Active" | "Agentic UI design reference" / "Running" / `chat-circle`; "Isonomic Desktop prototype" / "Running" / `chat-circle` |
+| 02 | "Active" | "Palette refresh" / "Running" / `chat-circle`; "Isonomic Desktop prototype" / "Running" / `chat-circle` |
 | 02 | "Recents" | "Visual answer formats demo" / "14m" / `chat-circle`; "Isonomic palette note" / "22m" / `file-text`; "Isonomic" / "1h" / `folder-simple`; "Daily autobrief" / "11h" / `clock` |
 | 02 | "Actions" | "New chat" / "⇧⌘O" / `plus`; "Open settings" / "⇧⌘," / `gear` |
-| 03, 04 | "Chats" | "Isonomic UI buildout" / "2h" (selected); "Isonomic UI agentic components build" / "3h"; "Isonomic UI QA session" / "Yesterday"; all `chat-circle` |
+| 03, 04 | "Chats" | "Isonomic UI buildout" / "2h" (selected); "Isonomic UI agentic components build" / "3h"; "Weekly planning" / "Yesterday"; all `chat-circle` |
 | 03 | "Artifacts" | "Isonomic UI QA" / "Data · 34m" / `squares-four` |
 | 03 | "Projects" | "Isonomic" / "9 files" / `folder-simple` |
-| 05 | "Recent artifacts" | "Isonomic palette note" / "Docs" / `file-text` (selected); "Isonomic Devices V0 Look Gate" / "Page" / `browser`; "Dashboard" / "Data" / `chart-bar`; "Isonomic Cells: per-agent machines" / "Docs" / `file-text`; "Design System" / "Design system" / `swatches` |
+| 05 | "Recent artifacts" | "Isonomic palette note" / "Docs" / `file-text` (selected); "Launch checklist" / "Page" / `browser`; "Dashboard" / "Data" / `chart-bar`; "Isonomic Cells: per-agent machines" / "Docs" / `file-text`; "Design System" / "Design system" / `swatches` |
 | 06 | "Filters" | "Owner" / "owner:" / `user` (selected); "Date" / "date:" / `calendar`; "Project" / "project:" / `folder-simple`; "Type" / "type:" / `squares-four`; "Archived" / "archived:" / `archive` |
 | 06 | "Actions" | "Clear filters" / empty / `x` |
 | 07 | "Type" | "Chats" / `chat-circle` (selected); "Projects" / `folder-simple`; "Artifacts" / `squares-four`; "Scheduled tasks" / `clock`; "Files" / `file`; all with empty meta |

@@ -2,7 +2,7 @@
 
 Outside version 1. Recorded so the design is not lost.
 
-Page "Agentic Work and the Side Panel 0.2", 14 frames of 1440 x 900. One session ("Agentic UI design reference") is followed from the first tool call to the finished task. Values marked "seen" are judged from the picture, not measured.
+Page "Agentic Work and the Side Panel 0.2", 14 frames of 1440 x 900. One session ("Palette refresh") is followed from the first tool call to the finished task. Values marked "seen" are judged from the picture, not measured.
 
 ## Shared layout
 

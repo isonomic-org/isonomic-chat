@@ -178,7 +178,7 @@ Description: one change the agent made in a connected app, with Undo. 680 x 48 b
 | Default | small outline button `Undo` with a 16 px `arrow-clockwise` icon |
 | Undone | tag `Undone`: background `#F3F4F6`, text `#4B5563`, radius 6, padding 6 x 2, 12/16 medium |
 
-Default meta: `Mail · 10:04 PM · from Agentic UI design reference`.
+Default meta: `Mail · 10:04 PM · from Palette refresh`.
 
 | Row | Title | Meta | State |
 | --- | --- | --- | --- |

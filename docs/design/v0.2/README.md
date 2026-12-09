@@ -26,17 +26,9 @@ Version 1 of the product is plain streamed chat: home, a thread with a composer,
 
 The written files use `[model name]`, `[third-party service]` or `[older name]` where the design's sample text names a model or an outside service.
 
-## How the latest version is identified
+## Versions
 
-The design is organised as pages, in two blocks: nineteen pages whose names end in "0.2", listed first, and sixteen whose names end in "0.1". Version 0.2 is the latest:
-
-- No page carries a version above 0.2.
-- The 0.2 block comes first, above the 0.1 block.
-- Every 0.2 page has a 0.1 page of the same name, except three that exist only in 0.2: "Run Control and Approvals", "Context and Memory", "Home, Onboarding and Library".
-- Sections inside 0.2 pages are named "... / Flow v2"; the older docs cite "Flow v1".
-- A note in the design says: "Versions are kept per whole flow as version pages."
-
-The section the older docs describe, "Start a Basic Chat / Flow v1", is not on any 0.2 page, so it belongs to version 0.1.
+Version 0.2 is the latest design; version 0.1 is the older one that `docs/design-diffs-v01.md` describes. Three areas exist only in 0.2: "Run Control and Approvals", "Context and Memory", "Home, Onboarding and Library".
 
 ## Pages of version 0.2
 
@@ -126,6 +118,6 @@ The repository's `docs/name-map.md` and `docs/design-diffs.md` describe version 
 
 - The pictures named in these files are not kept in this repository; every layout is written out in words and numbers.
 - Where a value was judged from a picture rather than measured, the screen file says "seen" or names the gap.
-- Screen states on "index only" pages are taken from screen and layer names and were mostly not checked against the pictures.
-- The loose component sheets are drawn on a dark canvas, so the two orb sheets are nearly unreadable.
+- Screen states on "index only" pages are not checked in detail.
+- The two orb component sheets are barely visible in their pictures.
 - No animation data is recorded.

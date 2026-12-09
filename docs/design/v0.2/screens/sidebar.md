@@ -117,7 +117,7 @@ Text is written exactly as in the design, with third-party names replaced by pla
 | `pinned_04` | "Write grant document assets" | `chat-circle` | None |
 | `pinned_05` | "Isonomic website rebuild" | `chat-circle` | None |
 | `recent_01` | "Visual answer formats demo" | `chat-circle` | None |
-| `recent_02` | "Agentic UI design reference" | `chat-circle` | Running |
+| `recent_02` | "Palette refresh" | `chat-circle` | Running |
 | `recent_03` | "Isonomic UI buildout" | `chat-circle` | Unread |
 | `recent_04` | "Isonomic Desktop prototype" | `chat-circle` | Running |
 | `recent_05` | "Daily autobrief" | `clock` | Unread |

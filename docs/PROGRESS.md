@@ -135,7 +135,7 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | Tool bindings in the kit (#57) | after harness #50 brings `kits-files-read` | next |
 | Display widgets (#51) | after the harness display specs and fixture merge | queued |
 
-**Notes for whoever resumes**
+**Building from source**
 
 - Check out isonomic-sdk next to this repository at `SDK_REF`, and isonomic-ui at this repository's `UI_REF` (the SDK's, once this one is gone; O27). The harness comes by git over SSH; with HTTPS only, point `ssh://git@github.com/` at `https://github.com/` with git's `insteadOf` and set `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
 - Linux needs the xkbcommon development libraries to link, and a Vulkan driver (a software one works) for the gallery and Chat's screenshots.

@@ -1,6 +1,6 @@
 # Screen index, part 2 of 4
 
-Every screen of version 0.2: screen name, size, the state it shows, and its picture name. States on pages outside version 1 come from screen and layer names and were mostly not checked against the pictures. See `README.md` for the page list.
+Every screen of version 0.2: screen name, size, the state it shows, and its picture name. States on pages outside version 1 are not checked in detail. See `README.md` for the page list.
 
 ## Agentic Work and the Side Panel
 

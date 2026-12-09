@@ -1,6 +1,6 @@
 # Screen index, part 4 of 4
 
-Every screen of version 0.2: screen name, size, the state it shows, and its picture name. States on pages outside version 1 come from screen and layer names and were mostly not checked against the pictures. See `README.md` for the page list.
+Every screen of version 0.2: screen name, size, the state it shows, and its picture name. States on pages outside version 1 are not checked in detail. See `README.md` for the page list.
 
 ## Session Management
 
@@ -70,8 +70,8 @@ Every screen of version 0.2: screen name, size, the state it shows, and its pict
 | PromptComposer (frame) | 850 x 530 | `PromptComposer`: `state=Empty`, `state=Filled`, `state=Streaming` (800 x 144) | `components-prompt-composer.png` |
 | ChatGreeting (symbol) | 340 x 36 | `ChatGreeting`, no variants | `components-chat-greeting.png` |
 | SuggestionChips (symbol) | 505 x 34 | `SuggestionChips`, no variants | `components-suggestion-chips.png` |
-| ThinkingOrb (frame) | 896 x 180 | `ThinkingOrb`; no child variants. Image shows a row of about 9 orb states, dark on a dark canvas and barely visible | `components-thinking-orb.png` |
-| AgentOrb (frame) | 396 x 500 | `AgentOrb`; no child variants. Image shows a column of about 9 rows, dark on a dark canvas and barely visible | `components-agent-orb.png` |
+| ThinkingOrb (frame) | 896 x 180 | `ThinkingOrb`; no child variants. Image shows a row of about 9 orb states, barely visible in the picture | `components-thinking-orb.png` |
+| AgentOrb (frame) | 396 x 500 | `AgentOrb`; no child variants. Image shows a column of about 9 rows, barely visible in the picture | `components-agent-orb.png` |
 | Shell (section) | 1768 x 1060 | `SidebarNavItem`: `state=Default`, `state=Hover`, `state=Selected` (256 x 32). `SidebarGroupLabel` (256 x 30). `SidebarSessionRow`: `state` = Default, Hover, Selected x `status` = None, Running, Unread, Attention (12 variants, 256 x 32). `SidebarAccount` (272 x 45). `AppSidebar` (288 x 900) | `components-section-shell.png` |
 | Session (section) | 2376 x 1128 | `SessionHeader`: `kind=Session`, `kind=Home` (1152 x 52). `Composer`: `state=Empty`, `state=Filled`, `state=Working` (720 x 96). `ComposerFooter` (720 x 28). `HomeGreeting` (326 x 42). `UsageBanner` (720 x 48). `Kbd` (32 x 20). `Tooltip` (54 x 26) | `components-section-session.png` |
 | Menus & Messages (section) | 1424 x 1771 | `MenuItem`: `state=Default, tone=Default`; `state=Hover, tone=Default`; `state=Default, tone=Destructive`; `state=Hover, tone=Destructive` (232 x 32). `MenuSeparator` (232 x 9). `MenuHeader` (232 x 26). `SearchPaletteRow`: `state=Default`, `state=Highlighted` (616 x 36). `TabPill`: `selected=False`, `selected=True` (44 x 30). `TextField`: `state=Default`, `state=Focus` (320 x 38). `UserMessage`: `state=Default, size=Short`; `state=Hover, size=Short` (454 x 78); `state=Default, size=Long`; `state=Hover, size=Long` (560 x 78). `ReplyActions` (196 x 28). `ThinkingRow` (frame 1044 x 70, no child variants). `ToolCallRow` (640 x 38) | `components-section-menus-and-messages.png` |
