@@ -36,7 +36,9 @@ use std::fmt;
 pub type HostFuture<T> = LocalBoxFuture<'static, Result<T, HostError>>;
 
 /// A session's updates: first the durable events after the requested `seq`,
-/// then new events and live deltas as they happen, with no gap or duplicate.
+/// then new events and live deltas as they happen, with no duplicate. An
+/// event the host can never deliver (too large to send, or malformed) is
+/// passed over, so `seq` may skip it; every other event arrives in order.
 pub type UpdateStream = LocalBoxStream<'static, Update>;
 
 /// Why a host refused a request.

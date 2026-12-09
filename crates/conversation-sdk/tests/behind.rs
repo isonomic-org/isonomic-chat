@@ -51,10 +51,6 @@ fn a_stream_that_fell_behind_is_read_again_from_where_it_stopped() {
         conversation_sdk::next(SessionUpdate::Behind { after: 7 }),
         Next::Again(7)
     );
-    assert_eq!(
-        conversation_sdk::update(SessionUpdate::Behind { after: 7 }),
-        None
-    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

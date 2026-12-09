@@ -329,17 +329,18 @@ fn a_session_keeps_the_model_it_was_created_with() {
 }
 
 #[test]
-fn a_gap_ends_the_stream_so_the_view_follows_again() {
+fn a_gap_is_passed_over_and_a_purge_ends_the_thread() {
+    use conversation_sdk::Next;
     use isonomic_client::SessionUpdate;
     assert_eq!(
-        conversation_sdk::update(SessionUpdate::Gap { after: 3, next: 5 }),
-        None
+        conversation_sdk::next(SessionUpdate::Gap { after: 3, next: 5 }),
+        Next::Skip
     );
     assert_eq!(
-        conversation_sdk::update(SessionUpdate::Ended(
+        conversation_sdk::next(SessionUpdate::Ended(
             isonomic_proto::agents::EndReason::Purged
         )),
-        Some(conversation_model::Update::Ended)
+        Next::Update(conversation_model::Update::Ended)
     );
 }
 
