@@ -22,6 +22,7 @@ conversation-ui.workspace = true
 futures.workspace = true
 isonomic-app.workspace = true
 isonomic-client.workspace = true
+isonomic-editor.workspace = true
 isonomic-proto.workspace = true
 ui.workspace = true
 
