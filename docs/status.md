@@ -2,6 +2,11 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-09 · A tool with no result ends with its turn
+
+- **What:** a tool call whose result never came (passed over as a gap, #105) kept its card running after the turn had ended. The card now shows the existing failed state once its turn is no longer open; while the turn is open, or after it is continued, it shows running as before. No new text or component.
+- **Tests:** 395 pass, 14 ignored.
+
 ## 2026-12-09 · A gap in a session's events is passed over
 
 - **What:** an event the engine can never send (too large for one frame, or malformed) used to end the session stream, and the view followed again from just before it, met the same gap and kept reconnecting, so nothing after it showed (#103). `SdkHost` now passes over a gap and reads on, as the SDK's stream does: the view keeps following, and later turns arrive.
