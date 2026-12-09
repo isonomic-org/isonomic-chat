@@ -14,7 +14,7 @@ use std::rc::Rc;
 use ui::assets::IconName;
 use ui::component::bubble::{Bubble, BubbleContent, BubbleVariant};
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::clipboard::Clipboard;
+use ui::component::copy_button::CopyButton;
 use ui::component::input::{Textarea, TextareaState};
 use ui::component::message::{Message, MessageAlignment, MessageContent};
 use ui::component::text::{TextView, TextViewState, TextViewStyle};
@@ -173,7 +173,7 @@ fn prompt(
                     this.track_focus(&focus).in_focus(|this| this.opacity(1.))
                 })
                 .child(
-                    Clipboard::new(ElementId::NamedInteger("prompt-copy".into(), index as u64))
+                    CopyButton::new(ElementId::NamedInteger("prompt-copy".into(), index as u64))
                         .value(turn.prompt.clone())
                         .tooltip(copy.copy_prompt.clone())
                         .accessibility_label(copy.copy_prompt.clone())
@@ -346,7 +346,7 @@ fn reply(
                         .ordered_list_marker_gap(metrics::ordered_gap())
                         .code_block_actions(move |block, _, _| {
                             let code = block.code();
-                            Clipboard::new(ElementId::Name(
+                            CopyButton::new(ElementId::Name(
                                 format!("code-copy-{}", fingerprint(&code)).into(),
                             ))
                             .tooltip(copy_code.clone())

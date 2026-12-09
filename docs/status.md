@@ -2,6 +2,10 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-09 · Isonomic UI renames
+
+- **What:** `UI_REF` moved to `c10e09e`. The copy control is now `CopyButton` (was `Clipboard`); `turn.rs` uses it for the prompt and code-block copy actions. Chat links no key-hint or drawer component, so nothing else changed. `Cargo.lock` is unchanged (Isonomic UI is a path dependency) and holds one `isonomic-ui`; the editor patch still builds. No visual change.
+
 ## 2026-12-07 · Chat's features on a real engine
 
 - **What:** every end-to-end scenario ran against a real engine (isonomic-capsule `main` at `773817d`) with its database, cache, vector database and model server, all 30 catalogue chat models, four local tool servers, an orderly restart, a `SIGKILL` and a model server killed mid-reply. The run, scenario by scenario, is `docs/real-engine-run.md`.
