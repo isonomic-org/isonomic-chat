@@ -43,7 +43,7 @@ isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
 # The editor engine. It takes Isonomic UI by git: see the patch below.
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.5" }
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.6" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
@@ -53,8 +53,11 @@ serde_json = "1"
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 
 # The editor takes Isonomic UI by git and Chat takes it by path; both
-# must be one package, or Cargo refuses the two `links` of its assets.
+# must be one package, or Cargo refuses the two `links` of its assets. The
+# library is reached by its old address and by its new one; both are patched.
 [patch."https://github.com/isonomic-org/isonomic-ui"]
+isonomic-ui = { path = "../isonomic-ui/crates/ui" }
+[patch."https://github.com/isonomic-org/isonomic-ui-kit"]
 isonomic-ui = { path = "../isonomic-ui/crates/ui" }
 
 [workspace.lints.rust]
