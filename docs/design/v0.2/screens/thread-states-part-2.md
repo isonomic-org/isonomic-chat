@@ -6,7 +6,7 @@ Continues `thread-states.md`. Sources: page "Session Lifecycle 0.2", page "Run C
 
 Opened from the thumbs-down button of `ReplyActions`. The thread behind is frame 03 unchanged.
 
-| Layer | Spec |
+| Element | Spec |
 | --- | --- |
 | `scrim` | 1440 x 900, covers the whole window including the sidebar. Fill not recorded |
 | `dialog` | 520 x 390 at (460, 255): centred in the window. Fill white, border 1 `#E5E7EB` (`gray/200`), radius 12, shadow 0 25 50 -12 at 25% black (`shadow/2xl`), clips content |
@@ -60,7 +60,7 @@ Rows in order:
 
 Row 5 refers to web search, which is outside version 1. A thumbs-up flow, a confirmation after Submit and validation are not shown in the design.
 
-## RunStatusBar (component set)
+## RunStatusBar (component)
 
 Note: "Run controls above the composer: Stop / Steer while running; Resume, Retry, Dismiss after." Property `status`, property `message` (default "Working · 0:14").
 
@@ -81,7 +81,7 @@ The style list also carries `red/600` (`#DC2626`) and `green/600` (`#059669`), m
 
 In `AgentRun/05_ToolError` and `AgentRun/06_Stopped` the bar is the first child of `composer_dock`:
 
-| Layer | y in dock | Size |
+| Element | y in dock | Size |
 | --- | --- | --- |
 | `RunStatusBar` | 0 | 720 x 44, x = 216 |
 | `Composer` | 52 (8 gap) | 720 x 96 |
@@ -132,7 +132,7 @@ Screenshot `../images/lifecycle-13-image-sent-retitled.png`.
 
 Full-window overlay above the thread.
 
-| Layer | Spec |
+| Element | Spec |
 | --- | --- |
 | `scrim` | 1440 x 900 |
 | `viewer_bar` | 1440 x 56 at the top: file name "sdk-roadmap.png" at x = 20 (20 line height); meta text "1440 × 900 · 214 KB" (16 line height) right of centre; `viewer_download` 32 x 32 with `download-simple` 18; `viewer_x` 32 x 32 with `x` 18, 20 from the right edge; 8 between the two buttons |

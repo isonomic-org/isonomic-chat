@@ -57,7 +57,7 @@ See `thread.md` for the full spec. Reply ends with `ReplyActions` (time "9:41 PM
 
 `assistant_message` holds one child: `ThinkingRow`, `state` = Working, 20 high.
 
-`ThinkingRow` component set. Note: "Collapsible thinking summary above a reply. Working animates the orb and counts seconds." Row: horizontal, gap 8, centred vertically.
+`ThinkingRow` component. Note: "Collapsible thinking summary above a reply. Working animates the orb and counts seconds." Row: horizontal, gap 8, centred vertically.
 
 | Variant | Children in order |
 | --- | --- |
@@ -110,7 +110,7 @@ Frames 05 and 06 show two different expanded bodies (plain summary lines, boxed 
 
 ## 15 and 16: ThinkingState panel
 
-`ThinkingState` component set (note: "AI working panel: live timer, searched sources (+N), thinking steps, done label."). In frames 15 and 16 it is a direct child of the transcript column (not inside `assistant_message`), 720 x 154 at y = 134, with the usual 24 gap before the reply. Component default width is 640; in the frames it stretches to 720. Screenshots `../images/lifecycle-15-thinking-state-sources.png`, `../images/lifecycle-16-thinking-state-done.png`. User text: "What are the main options for confidential computing on cloud GPUs?" (`UserMessage` 530 wide).
+`ThinkingState` component (note: "AI working panel: live timer, searched sources (+N), thinking steps, done label."). In frames 15 and 16 it is a direct child of the transcript column (not inside `assistant_message`), 720 x 154 at y = 134, with the usual 24 gap before the reply. Component default width is 640; in the frames it stretches to 720. Screenshots `../images/lifecycle-15-thinking-state-sources.png`, `../images/lifecycle-16-thinking-state-done.png`. User text: "What are the main options for confidential computing on cloud GPUs?" (`UserMessage` 530 wide).
 
 | Part | Spec |
 | --- | --- |

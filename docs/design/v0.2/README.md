@@ -8,7 +8,7 @@ Version 1 of the product is plain streamed chat: home, a thread with a composer,
 
 | File | What it holds |
 | --- | --- |
-| `README.md` | this map, how the latest version was identified, the page index, the differences from the older docs |
+| `README.md` | this map, the versions, the page index, the differences from the older docs |
 | `screen-index-part-1.md` and following | every 0.2 screen: name, size, state, picture name |
 | `tokens.md` | colours, type, radii, spacing, shadows |
 | `components.md` | every 0.2 component, marked needed for version 1 or outside it |

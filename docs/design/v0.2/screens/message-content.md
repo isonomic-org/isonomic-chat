@@ -15,7 +15,7 @@ Values are design pixels at 1x. Type is size / line height / weight / face. Toke
 
 ## Block summary
 
-| Block | Layer name | Type | Text colour | Box |
+| Block | Name | Type | Text colour | Box |
 | --- | --- | --- | --- | --- |
 | Paragraph | `paragraph` | 16 / 24 / regular (400) / interface sans | `#111827` (`gray/900`) | 720 wide, no box |
 | Heading | `heading` | 18 / 28 / semibold (600) / interface sans | `#111827` (`gray/900`) | 720 wide, no box |

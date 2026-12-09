@@ -17,7 +17,7 @@ Design B looks like the later one. This is an inference, not something the desig
 
 ## Trigger (in the composer footer)
 
-, layer name `model`, inside `ComposerFooter`.
+, element `model`, inside `ComposerFooter`.
 
 | Property | Value |
 | --- | --- |
@@ -77,14 +77,14 @@ Variants: selected True / False x state Default / Hover (selected default, unsel
 | Text block | column, gap 1, fills the row |
 | Label | 14 / 20, weight 500, interface sans, `#111827` (gray/900), one line |
 | Description | 12 / 16, weight 400, interface sans, `#6B7280` (gray/500), fixed width 220 in the component, wraps |
-| Check | layer `check`, 16 x 16, icon `check`, at the right. The slot is present in all four variants so text does not shift; it is drawn only when selected=True |
+| Check | element `check`, 16 x 16, icon `check`, at the right. The slot is present in all four variants so text does not shift; it is drawn only when selected=True |
 | Default fill | none |
 | Hover fill | `#F3F4F6` (gray/100), both selected and unselected |
 | Selected | no fill change; only the check shows |
 
 ### Extra rows (`MenuItem`)
 
-Row: height 32, row layout, gap 10, padding 0 / 8, radius 6. Icon 16 x 16 at the left. Label 14 / 20, weight 400, `#1F2937` (gray/800), fills. Trailing value text 12 / 16, weight 400, `#9CA3AF` (gray/400). Submenu caret: layer `submenu`, 14 x 14, icon `caret-right`. Full `MenuItem` detail is in `search-and-menus.md`.
+Row: height 32, row layout, gap 10, padding 0 / 8, radius 6. Icon 16 x 16 at the left. Label 14 / 20, weight 400, `#1F2937` (gray/800), fills. Trailing value text 12 / 16, weight 400, `#9CA3AF` (gray/400). Submenu caret: element `submenu`, 14 x 14, icon `caret-right`. Full `MenuItem` detail is in `search-and-menus.md`.
 
 ## Effort submenu (`ComposerMenu/09_Effort`, menu)
 
@@ -153,11 +153,11 @@ Variants: selected True / False. No hover variant exists.
 | Text block | column, gap 2, fills the row |
 | Name | 14 / 20, weight 500, interface sans, `#111827` (gray/900) |
 | Description | 12 / 16, weight 400, interface sans, `#6B7280` (gray/500), one line |
-| Bars block | layer `bars`, column, gap 3, fixed to content width (114) |
+| Bars block | element `bars`, column, gap 3, fixed to content width (114) |
 | Bar row | row, gap 6, items centred: a label 40 wide, then five pips |
 | Bar labels | `Speed`, `Quality`, `Cost`; 12 / 16, weight 400, `#9CA3AF` (gray/400) |
 | Pip | 10 x 4, radius 2; filled `#1F2937` (gray/800), empty `#E5E7EB` (gray/200) |
-| Check | layer `check`, 16 x 16, icon `check`, at the right; slot kept in both variants, drawn only when selected |
+| Check | element `check`, 16 x 16, icon `check`, at the right; slot kept in both variants, drawn only when selected |
 
 Pip counts: Speed 4 of 5, Quality 3 of 5, Cost 1 of 5. All three rows on the screen show these same counts (the component default was not overridden), so the bars are placeholders; per-model values are not shown in the design. How the count is passed in is a build decision.
 
@@ -169,7 +169,7 @@ Pip counts: Speed 4 of 5, Quality 3 of 5, Cost 1 of 5. All three rows on the scr
 | Border | 1 px bottom, `#F3F4F6` (gray/100) |
 | Label | `Extended thinking`, 14 / 20, weight 500, `#111827` (gray/900) |
 | Description | `Think longer before answering`, 12 / 16, weight 400, `#6B7280` (gray/500) |
-| Control | layer `control`, switch 44 x 24 at the right, drawn on: dark track (`#111827` in the picture) with a white knob at the right. The off look is not drawn in this menu |
+| Control | element `control`, switch 44 x 24 at the right, drawn on: dark track (`#111827` in the picture) with a white knob at the right. The off look is not drawn in this menu |
 
 ### Thinking-budget row
 

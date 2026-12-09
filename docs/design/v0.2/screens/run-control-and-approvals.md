@@ -201,7 +201,7 @@ Texts used: `Email sent to design@isonomic.dev` / `Undo` (Success, frame 09); `D
 
 ## Oddities
 
-- Frames 05 (tool error), 06 (stopped) and 13 (done) all show the status bar in its Running state (`Working · 0:14`, `Steer`, `Stop`); the Error, Stopped and Done variants exist only in the component set, with no message text.
+- Frames 05 (tool error), 06 (stopped) and 13 (done) all show the status bar in its Running state (`Working · 0:14`, `Steer`, `Stop`); the Error, Stopped and Done variants exist only in the component, with no message text.
 - Frame 08: the destructive request is titled as a doc replacement but keeps the email reason and the email preview rows from the safe request.
 - Frame 09 toast offers `Undo` for a sent email, and the decided row offers `Revoke` after a one-time allow that already ran.
 - Frame 11 checkpoint times are out of order (`10:00`, `10:05`, `10:00`, `10:00`, `10:06`); frame 12 shows `10:12` on rows that were `10:00` and `10:05`.

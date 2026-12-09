@@ -32,7 +32,7 @@ Used by `menu` and `submenu` frames. Fill `white`; border 1 px `gray/200` #E5E7E
 
 ### MenuItem
 
-Component note: "Row in any dropdown or context menu: optional icon, shortcut, check and submenu caret." Properties: `state` (Default, Hover), `tone` (Default, Destructive), `label`, `shortcut`, `icon` (swap), `showIcon`, `showShortcut`, `showCheck`, `showSubmenu`.
+Component note: "Row in any dropdown or context menu: optional icon, shortcut, check and submenu caret." Properties: `state` (Default, Hover), `tone` (Default, Destructive), `label`, `shortcut`, `icon`, `showIcon`, `showShortcut`, `showCheck`, `showSubmenu`.
 
 Height 32; radius 6; row, items centred vertically, gap 10; padding left and right 8. Master width 232.
 
@@ -115,7 +115,7 @@ Entered-text colour, error and disabled states are not shown. No screen in this 
 
 `search_palette`: 640 wide at x 400, y 96 (centred on the window, not on the main panel). Height hugs the content. Fill `white`; border 1 px `gray/200` #E5E7EB; radius 14; content clipped; shadow `shadow/2xl` (#000000 at 25 percent, offset (0, 25), blur 50, spread -12). Scrim underneath. Vertical stack, no gap, 638 inner width:
 
-| Order | Layer | Height | Detail |
+| Order | Element | Height | Detail |
 | --- | --- | --- | --- |
 | 1 | `palette_input` | 53 (55 with a filter token) | Bottom border 1 px `gray/200`. Row, gap 10, padding 14 top and bottom, 16 left and right. Leading icon 18 x 18, `gray/500` #6B7280 (`magnifying-glass`; `chat-circle` in compose mode). Text fills the width, 16 / 24 regular: placeholder `gray/400` #9CA3AF, typed text `gray/900` #111827. Trailing `Kbd` "Esc" |
 | 2 | `type_tabs` | 38 | Only in states 02 to 05. Row, gap 4, padding top 8, left and right 12. Five `TabPill`: "All", "Chats", "Projects", "Artifacts", "Scheduled" |
@@ -227,7 +227,7 @@ Version 1: "Settings", "Log out" and "Keyboard shortcuts" are the likely in-scop
 
 `dialog`: 520 x 514 at x 460, y 193 (centred in the window), over the scrim. Fill `white`; border 1 px `gray/200` #E5E7EB; radius 12; content clipped; shadow `shadow/2xl`.
 
-| Order | Layer | Detail |
+| Order | Element | Detail |
 | --- | --- | --- |
 | 1 | `dialog_header` (84 high) | Row, items top-aligned, gap 8; padding top 20, bottom 12, left 24, right 20. `dialog_title` fills the width: title "Keyboard shortcuts" 18 / 28 semibold, `gray/900` #111827; 4 px gap; subtitle 14 / 20 regular, `gray/500` #6B7280. Then `icon_button_x`: `IconButton` 28 x 28, `x` icon 16, `gray/500` |
 | 2 | `dialog_body` (428 high) | Vertical stack, gap 16; padding top 4, bottom 24, left and right 24. Eight `ShortcutRow`, each 470 wide, one `Kbd` each |

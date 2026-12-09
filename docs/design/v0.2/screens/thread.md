@@ -6,7 +6,7 @@ Values are design pixels at 1x. Colour tokens are the names the design gives (fo
 
 ## Frame tree
 
-| Layer | x, y (in parent) | Size | Notes |
+| Element | x, y (in parent) | Size | Notes |
 | --- | --- | --- | --- |
 | screen | 0, 0 | 1440 x 900 | |
 | `app_sidebar` (instance) | 0, 0 | 288 x 900 | documented elsewhere |
@@ -45,7 +45,7 @@ In the reference frame: `user_turn` at y = 32 (height 78), `assistant_message` a
 
 `user_turn`: 720 wide, horizontal row, content pushed to the right edge (justify end), aligned to the top, clips overflow. It holds one `UserMessage` instance.
 
-`UserMessage` component set. Variants: `state` = Default / Hover, `size` = Short / Long. Component note in the design: "Right-aligned user bubble. Hover reveals time, retry, edit and copy. Long wraps at 560."
+`UserMessage` component. Variants: `state` = Default / Hover, `size` = Short / Long. Component note in the design: "Right-aligned user bubble. Hover reveals time, retry, edit and copy. Long wraps at 560."
 
 | Variant |
 | --- |
@@ -105,7 +105,7 @@ Component note: "Action row under an assistant reply: copy, read aloud, good, ba
 
 Children in order:
 
-| # | Layer | Icon (16 x 16, in a 28 x 28 ghost button, radius 6) | Meaning |
+| # | Element | Icon (16 x 16, in a 28 x 28 ghost button, radius 6) | Meaning |
 | --- | --- | --- | --- |
 | 1 | `copy` | `copy` | copy the reply |
 | 2 | `speaker_high` | `speaker-high` | read aloud (outside version 1) |
@@ -122,14 +122,14 @@ Icon colour: the icons render mid grey and the component's styles include `gray/
 
 | Child | Spec |
 | --- | --- |
-| `Composer` instance | 720 x 96 at x = 216 (same edges as the transcript column), y = 0. Component set; `state` = Empty in finished frames, Working while a reply runs. Placeholder text in the thread: "Reply to Isonomic…" |
+| `Composer` instance | 720 x 96 at x = 216 (same edges as the transcript column), y = 0. Component; `state` = Empty in finished frames, Working while a reply runs. Placeholder text in the thread: "Reply to Isonomic…" |
 | `disclaimer` | text "Isonomic is AI and can make mistakes. Please double-check responses."; 12 / 16 / regular / interface sans; `#9CA3AF` (`gray/400`); one line, centred; 8 below the composer |
 
 Heights: 96 + 8 + 16 + 12 = 132. On the Run Control page the dock grows to 184 when a `RunStatusBar` sits above the composer and `transcript_scroll` shrinks to 664 (see `thread-states-part-2.md`).
 
 ## Column widths when a side panel is open
 
-When a side panel opens, `conversation` narrows and the panel takes the rest of `session_body` (the two always add up to 1152). `transcript_scroll` (716 high) and `composer_dock` (132 high) take the new conversation width. The column stays centred, and the `Composer` is always as wide as the column and at the same x. Numbers read from the layer geometry:
+When a side panel opens, `conversation` narrows and the panel takes the rest of `session_body` (the two always add up to 1152). `transcript_scroll` (716 high) and `composer_dock` (132 high) take the new conversation width. The column stays centred, and the `Composer` is always as wide as the column and at the same x. Measured widths:
 
 | Case | Source frame | `conversation` | Panel | Column width | Column x | Side margin |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -39,7 +39,7 @@ Type styles (all the interface sans unless noted):
 
 Every screen is a 1440 x 900 frame with two children side by side, no gap, no outer padding. No title bar, traffic lights or window chrome is drawn.
 
-| Region | Layer | x | Width | Height | Notes |
+| Region | Element | x | Width | Height | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Sidebar, expanded | `app_sidebar` (instance of `AppSidebar`) | 0 | 288 | 900 | The 288 includes a 1 px right border |
 | Sidebar, collapsed | `app_sidebar_rail` (instance of `AppSidebarRail`) | 0 | 56 | 900 | The 56 includes a 1 px right border |
@@ -47,7 +47,7 @@ Every screen is a 1440 x 900 frame with two children side by side, no gap, no ou
 
 Main panel children, top to bottom:
 
-| Region | Layer | y | Height | Notes |
+| Region | Element | y | Height | Notes |
 | --- | --- | --- | --- | --- |
 | Header | `session_header` (instance of `SessionHeader`) | 0 | 52 | Pinned; full panel width; fill `white` #FFFFFF; no bottom border and no shadow |
 | Content | `content` frame | 52 | 848 | Fill appears white in the screenshots. What scrolls inside it is described in the thread and home docs |
@@ -60,7 +60,7 @@ Overlays (search palette, dialogs, menus, tooltip) are drawn as later children o
 
 288 x 900. Fill `gray/50` #F9FAFB. Right border 1 px `gray/200` #E5E7EB. Vertical stack, children stretch to full width, content clipped to the frame.
 
-| Order | Layer | Height | Padding | Pinned or scrolls |
+| Order | Element | Height | Padding | Pinned or scrolls |
 | --- | --- | --- | --- | --- |
 | 1 | `sidebar_top` | 44 | top 10, bottom 6, left and right 12 | Pinned top |
 | 2 | `nav` | 205 | top and bottom 4, left and right 8 | Pinned top |
@@ -82,7 +82,7 @@ Component note in the design: "Collapsed sidebar: icon-only rail with account av
 
 56 x 900. Fill `gray/50` #F9FAFB. Right border 1 px `gray/200` #E5E7EB. Vertical stack, items centred horizontally, gap 4, padding top and bottom 12, left and right 8.
 
-| Order | Layer | Note | Size | Icon (16 x 16, `gray/500` #6B7280) |
+| Order | Element | Note | Size | Icon (16 x 16, `gray/500` #6B7280) |
 | --- | --- | --- | --- | --- |
 | 1 | `toggle_sidebar` | | 28 x 28 | `sidebar-simple` |
 | 2 | `gap` | | 8 x 8 empty spacer | none (so 16 px between the toggle and the first nav icon, counting the stack gaps) |
@@ -125,7 +125,7 @@ Component properties: `kind` (Session or Home), `title` (text), `showDevice`, `s
 
 Used on the home screen and on every frame of the Navigation page.
 
-| Order | Layer | Detail |
+| Order | Element | Detail |
 | --- | --- | --- |
 | 1 | `spacer` | Flexible; pushes the button to the right edge |
 | 2 | `incognito` | `IconButton` 28 x 28, radius 6, no fill; icon `ghost` 16 x 16, `gray/500` #6B7280. In a 1440 window with the sidebar expanded it sits at x 1396 to 1424, y 12 to 40 |
@@ -138,7 +138,7 @@ There is no title and no left-side content in the Home kind.
 
 Used on thread screens. In `SessionView/03_Complete` the instance is with `title` = "Public-key cryptography explained", device, panel and Share shown, running pill hidden.
 
-| Order | Layer | Detail |
+| Order | Element | Detail |
 | --- | --- | --- |
 | 1 | `title_button` | Hugs its content. Padding 4 top and bottom, 8 left and right; radius 8; no fill; gap 6. Text: the session title, 14 / 20 medium (`text-sm/leading-5/font-medium`), `gray/800` #1F2937, single line. Then `icon_caret_down`: `caret-down` 14 x 14, `gray/500` #6B7280. Total height 28. With 16 px header padding the title text starts at x 24 of the main panel |
 | 2 | `device` | 28 x 28. A `laptop` icon in `gray/600` #4B5563 with an `online_dot`: a 6 px circle (radius 3) in `green/500` #10B981 centred at (21, 8) inside the 28 box. Shown when `showDevice` is on. Outside version 1 |

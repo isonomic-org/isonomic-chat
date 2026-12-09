@@ -9,7 +9,7 @@ Marks:
 - **Out**: shown in the design, outside version 1. Recorded so nothing is lost.
 - **Old**: carried over from version 0.1; only the "Start a Basic Chat 0.2" page uses it.
 
-"Repo today" is the nearest entry in `docs/name-map.md`. Layout detail for each component is in the screen file named in the last column. Pictures of every component section are in `images/components-*.png`.
+"Repo today" is the nearest entry in `docs/name-map.md`. Layout detail for each component is in the screen file named in the last column. Picture names (`components-*.png`) are listed per section; the pictures are not kept in this repository.
 
 ## Shell
 

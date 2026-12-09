@@ -24,7 +24,7 @@ Rows in `nav` and `session_list` start 8 px from the sidebar's left edge and are
 
 ## SidebarNavItem
 
-Component note: "Primary navigation row in AppSidebar. Selected = current page." Properties: `state` (Default, Hover, Selected), `label`, `icon` (swap), `showDot`.
+Component note: "Primary navigation row in AppSidebar. Selected = current page." Properties: `state` (Default, Hover, Selected), `label`, `icon`, `showDot`.
 
 Layout, all states: height 32, radius 8, row with items centred vertically, gap 10, padding left and right 10. Children in order: `icon` 16 x 16, label (hugs its text, single line), flexible `spacer`, optional `dot`.
 
@@ -38,7 +38,7 @@ Icon colour is `gray/700` #374151 in every state. `dot`: a 6 x 6 circle, `gray/9
 
 Rows in the sidebar, top to bottom:
 
-| Layer | Label | Icon | Dot | Version 1 |
+| Element | Label | Icon | Dot | Version 1 |
 | --- | --- | --- | --- | --- |
 | `nav_new` | "New chat" | `plus` | no | In scope |
 | `nav_search` | "Search" | `magnifying-glass` | no | In scope if chat search ships; opens the palette |
@@ -71,11 +71,11 @@ Component note: "Collapsible group heading in AppSidebar (Pinned, Recents)." Pro
 
 ## SidebarSessionRow
 
-Component note: "Session, project or artifact row in AppSidebar. status: Running (grey dot), Unread (blue), Attention (orange)." Properties: `state` (Default, Hover, Selected), `status` (None, Running, Unread, Attention), `label`, `icon` (swap).
+Component note: "Session, project or artifact row in AppSidebar. status: Running (grey dot), Unread (blue), Attention (orange)." Properties: `state` (Default, Hover, Selected), `status` (None, Running, Unread, Attention), `label`, `icon`.
 
 Layout, all variants: height 32, radius 8, row with items centred vertically, gap 10, padding left 10, right 6. Children in order:
 
-| Order | Layer | Detail |
+| Order | Element | Detail |
 | --- | --- | --- |
 | 1 | `icon` | 16 x 16, `gray/600` #4B5563. Default icon `chat-circle` |
 | 2 | Label | Fills the remaining width; 14 / 20 regular, `gray/800` #1F2937; single line, truncated with an ellipsis. The weight stays regular in the Selected state (unlike `SidebarNavItem`) |
@@ -109,7 +109,7 @@ Not shown in the design: focus ring, pressed state, a Selected row while hovered
 
 Text is written exactly as in the design, with third-party names replaced by placeholders. All rows are Default state unless a screen says otherwise.
 
-| Layer | Label | Icon | Status |
+| Element | Label | Icon | Status |
 | --- | --- | --- | --- |
 | `pinned_01` | "Isonomic" | `folder-simple` | None |
 | `pinned_02` | "Content" | `folder-simple` | Unread |
@@ -139,7 +139,7 @@ Component note: "Account row at the foot of AppSidebar: opens the account menu; 
 
 Full sidebar width, height 45 (1 px top border `gray/200` #E5E7EB, 8 padding, 28 content, 8 padding). Row, items centred vertically, gap 8, padding left 10, right 8. No fill of its own (the sidebar's `gray/50` shows through).
 
-| Order | Layer | Detail |
+| Order | Element | Detail |
 | --- | --- | --- |
 | 1 | `avatar` | 24 x 24 circle (radius 12), fill `gray/500` #6B7280, with the initial "O" centred: 12 / 12 regular, `white` |
 | 2 | `identity` | Row, gap 4: name "Alex" 14 / 20 medium, `gray/900` #111827; plan "· Ultra" 12 / 16 regular, `gray/500` #6B7280; `icon_caret_down`, `caret-down` 12 x 12, `gray/400` #9CA3AF |

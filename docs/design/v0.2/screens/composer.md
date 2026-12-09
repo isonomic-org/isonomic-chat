@@ -54,11 +54,11 @@ Height sum for one line: 1 + 14 + 24 + 14 + 32 + 10 + 1 = 96.
 
 Text wraps and the box grows by 24 per line. The tallest draft drawn is three lines (144). A maximum height, scrolling inside the box, a caret, text selection and a focus ring are not shown in the design.
 
-### Toolbar (layer `toolbar`)
+### Toolbar (element `toolbar`)
 
 Row, gap 4, items centred, full inner width, 32 high. Order, left to right:
 
-| # | Layer | Size | Detail |
+| # | Element | Size | Detail |
 | --- | --- | --- | --- |
 | 1 | `add` | 28 x 28, radius 6 | ghost icon button (instance of `IconButton`), icon `plus` 16 x 16. Opens the plus menu |
 | 2 | `spacer` | fills | |
@@ -70,7 +70,7 @@ Ghost icon buttons have no fill at rest. Their icons are vectors; the component'
 
 ### States
 
-| State | Text shown | Trailing button | Layer | Fill | Icon |
+| State | Text shown | Trailing button | Element | Fill | Icon |
 | --- | --- | --- | --- | --- | --- |
 | Empty | placeholder, `#9CA3AF` | voice | `voice` | `#F3F4F6` (gray/100) | `waveform` 16, dark |
 | Filled | typed text, `#111827` | send | `send` | `#111827` (gray/900) | `arrow-up` 16, white |
@@ -94,7 +94,7 @@ Component note in the design: "Context usage ring for the composer and header; o
 | --- | --- |
 | Layout | row, gap 6, items centred, padding 3 top/bottom, 8 left/right |
 | Border / radius | 1 px `#E5E7EB` (gray/200), 999 (pill); no fill |
-| Ring | layer `ring`, 16 x 16 vector: a partial arc on a light track |
+| Ring | element `ring`, 16 x 16 vector: a partial arc on a light track |
 | Text | percent value, default `42%`; 12 / 16, weight 500, interface sans |
 
 | Variant | Ring arc | Text colour |
@@ -145,7 +145,7 @@ Component note in the design: "Pickers under the composer: project, model + effo
 
 Controls, left to right:
 
-| # | Layer | Version 1 | Layout | Content |
+| # | Element | Version 1 | Layout | Content |
 | --- | --- | --- | --- | --- |
 | 1 | `project` | outside | row, gap 6, padding 4 / 8, radius 6 | icon `folder-simple` 14; label `Project` (or a project name, for example `Isonomic`), 14 / 20, weight 500, `#4B5563` (gray/600); icon `caret-down` 12 |
 | 2 | `spacer` | | fills | |

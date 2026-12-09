@@ -45,7 +45,7 @@ Widths: 272 + 848 + 320 = 1440. Frame 03 shows the same layout as frame 04.
 
 Chips, in order (each a white button: border 1 `#D1D5DB` `gray/300`, radius 6, small shadow, padding 11 left / 13 right / 9 top and bottom, icon 16 + gap 8 + label 14 / 16 / medium / interface sans `#374151` `gray/700`):
 
-| # | Layer | Icon | Label |
+| # | Element | Icon | Label |
 | --- | --- | --- | --- |
 | 1 | `chip_write` | `pencil-simple-line` | "Write" |
 | 2 | `chip_learn` | `graduation-cap` | "Learn" |
