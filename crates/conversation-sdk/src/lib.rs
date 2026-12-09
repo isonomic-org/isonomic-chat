@@ -142,19 +142,6 @@ pub fn host_error(error: ClientError) -> HostError {
     }
 }
 
-/// An SDK session update as a kit update, or `None` to end the stream. A
-/// gap ends it, so the view follows again from its last `seq` and reads the
-/// events that were skipped; a purge ends it for good. A stream that fell
-/// behind never gets here: [`SdkHost`] opens it again from where it stopped
-/// (see [`Next::Again`]). A kind a later SDK adds ends the stream as well,
-/// so the view follows again rather than miss what it carried.
-pub fn update(update: SessionUpdate) -> Option<Update> {
-    match next(update) {
-        Next::Update(update) => Some(update),
-        Next::Again(_) | Next::Stop => None,
-    }
-}
-
 /// What a session stream does with one SDK update.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
@@ -163,18 +150,26 @@ pub enum Next {
     /// The stream ended after delivering everything up to this `seq`:
     /// subscribe again from it, missing nothing.
     Again(Seq),
-    /// End the stream.
+    /// Nothing to deliver: read on. A gap is passed over, because the
+    /// events in it cannot be sent (too large for a frame, or malformed)
+    /// and reading again from before it meets the same gap.
+    Skip,
+    /// End the stream, so the view follows again from its last `seq`.
     Stop,
 }
 
-/// Sort one SDK update for a session stream.
+/// Sort one SDK update for a session stream: an event, a delta or the end
+/// of the session is delivered; a stream that fell behind is opened again
+/// from where it stopped; a gap is passed over, and the SDK's stream goes on
+/// with the event after it. A kind a later SDK adds ends the stream, so the
+/// view follows again rather than miss what it carried.
 pub fn next(update: SessionUpdate) -> Next {
     match update {
         SessionUpdate::Event(event) => Next::Update(Update::Event(event)),
         SessionUpdate::Delta(delta) => Next::Update(Update::Delta(delta)),
         SessionUpdate::Ended(_) => Next::Update(Update::Ended),
         SessionUpdate::Behind { after } => Next::Again(after),
-        SessionUpdate::Gap { .. } => Next::Stop,
+        SessionUpdate::Gap { .. } => Next::Skip,
         _ => Next::Stop,
     }
 }
@@ -430,6 +425,7 @@ impl ConversationHost for SdkHost {
                             drop(stream);
                             stream = agents.subscribe(&session, after).await.ok()?;
                         }
+                        Next::Skip => {}
                         Next::Stop => return None,
                     }
                 }
