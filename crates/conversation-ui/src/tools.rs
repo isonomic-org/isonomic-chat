@@ -53,6 +53,7 @@ pub(crate) fn render_tools(
             None => row(
                 tool,
                 approval.is_some(),
+                turn.state.is_open(),
                 turn.approval_for(&tool.call),
                 registry,
                 copy,
@@ -97,6 +98,7 @@ fn name(tool: &ToolUse) -> String {
 fn row(
     tool: &ToolUse,
     waiting: bool,
+    open: bool,
     decided: Option<&Approval>,
     registry: Option<&crate::ToolRegistry>,
     copy: &ConversationCopy,
@@ -112,11 +114,7 @@ fn row(
             },
         );
     let target = tool.target();
-    let status = match &tool.outcome {
-        None => ToolCallStatus::Running,
-        Some(ToolOutcome::Ok) => ToolCallStatus::Success,
-        Some(_) => ToolCallStatus::Failed,
-    };
+    let status = status(tool.outcome.as_ref(), open);
     let summary = match (&tool.outcome, target.connection) {
         (None, _) if waiting => Some(copy.tool_waiting.clone()),
         (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
@@ -251,4 +249,35 @@ fn base(
             .on_deny(move |_, window, cx| deny(d.clone(), Decision::Deny, None, window, cx));
     }
     card
+}
+
+/// A call's state on its card. A call with no result is running only while
+/// its turn is open: once the turn has ended no result will come, so it
+/// shows as failed rather than running for good.
+fn status(outcome: Option<&ToolOutcome>, open: bool) -> ToolCallStatus {
+    match outcome {
+        None if open => ToolCallStatus::Running,
+        None => ToolCallStatus::Failed,
+        Some(ToolOutcome::Ok) => ToolCallStatus::Success,
+        Some(_) => ToolCallStatus::Failed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_without_a_result_runs_only_while_its_turn_is_open() {
+        assert!(matches!(status(None, true), ToolCallStatus::Running));
+        assert!(matches!(status(None, false), ToolCallStatus::Failed));
+        assert!(matches!(
+            status(Some(&ToolOutcome::Ok), false),
+            ToolCallStatus::Success
+        ));
+        assert!(matches!(
+            status(Some(&ToolOutcome::Denied), true),
+            ToolCallStatus::Failed
+        ));
+    }
 }
