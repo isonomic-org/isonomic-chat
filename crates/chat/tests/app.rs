@@ -42,7 +42,7 @@ fn mine(host: &TestHost) -> Vec<String> {
 }
 
 #[test]
-fn the_manifest_asks_for_agents_local_models_and_its_own_schema() {
+fn the_manifest_asks_for_agents_with_files_local_models_and_its_own_schema() {
     let manifest = Chat::manifest();
     assert_eq!(manifest.id, "com.isonomic.chat");
     assert_eq!(manifest.id, APP_ID);
@@ -60,7 +60,8 @@ fn the_manifest_asks_for_agents_local_models_and_its_own_schema() {
         !manifest.capabilities.models.as_ref().unwrap().remote,
         "local models only"
     );
-    assert!(manifest.capabilities.agents.is_some());
+    let kits = &manifest.capabilities.agents.as_ref().unwrap().kits;
+    assert_eq!(kits, &["files".to_owned()], "the files kit and no other");
     assert_eq!(manifest.capabilities, wanted);
     assert_eq!(manifest.schemas.len(), 1);
     assert_eq!(manifest.schemas[0].name, SCHEMA);

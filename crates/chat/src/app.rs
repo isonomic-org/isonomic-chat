@@ -11,6 +11,7 @@ use isonomic_app::{
     AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
 };
 use isonomic_proto::manifest::AgentsAccess;
+use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
 use ui::{AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, Render, Window};
 
@@ -63,9 +64,12 @@ impl isonomic_app::App for Chat {
             version: env!("CARGO_PKG_VERSION").into(),
             icon: APP_ICON.into(),
             // Chat's own sessions, presets and artifacts, and its own schema
-            // for what only Chat stores (pins). Nothing else.
+            // for what only Chat stores (pins). Of the tool kits, only files:
+            // its sessions may work in folders the person links for Chat.
             capabilities: Capabilities {
-                agents: Some(AgentsAccess::default()),
+                agents: Some(AgentsAccess {
+                    kits: vec![FILES_KIT.into()],
+                }),
                 // Any local model the person has; remote ones stay off.
                 models: Some(ModelAccess {
                     any: true,
