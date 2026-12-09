@@ -2,6 +2,11 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-09 · SDK at 263987f, harness at ffbc903
+
+- **What:** `SDK_REF` moved to `263987f` and the harness pins to `ffbc903`. Neither changes the wire or anything an app must do. The files tools now refuse an undo whose places were changed another way since. That refusal reaches the thread as a tool error with the engine's message, as other file errors do, so nothing here needed a change. The shared checks stay at `6fb5f4d`: the newer workflow only adds `.jsonl` files to the size check, and Chat has none.
+- **Tests:** 397 pass, 14 ignored.
+
 ## 2026-12-09 · Chat's manifest names the files kit
 
 - **What:** Chat's manifest now names the files kit, and no other kit, so the shell can link a folder for Chat. Before, the engine refused such a grant because the manifest named no kit. Chat's sessions are offered file tools only in folders the person has linked for Chat.
