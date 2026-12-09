@@ -111,7 +111,7 @@ Note: "Note sent to a running agent, applied at its next step."
 
 | Part | Spec |
 | --- | --- |
-| Box | hugs content, 24 high plus border; fill `#FFFBEB` (`yellow/50`), border 1 `#FBBF24` (`yellow/400`), radius 6, padding 8 left and right, 4 top and bottom; row, gap 6 |
+| Box | fits its content, 24 high plus border; fill `#FFFBEB` (`yellow/50`), border 1 `#FBBF24` (`yellow/400`), radius 6, padding 8 left and right, 4 top and bottom; row, gap 6 |
 | Children | `icon_arrow_elbow_down_left` 12 x 12; text 12 / 16 / medium, `#92400E` (`yellow/800`) |
 | Text | "Steer: keep it under 5 lines" |
 | Position | inside the reply, as a block after the streaming paragraph and before the `stream_cursor` (from the screenshot) |

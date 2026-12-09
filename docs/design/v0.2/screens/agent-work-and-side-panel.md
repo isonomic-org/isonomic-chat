@@ -180,7 +180,7 @@ Each section is a column: `PanelSectionHeader`, then rows 4 apart; sections are 
 
 Earlier steps can fold into one done row reading `1 earlier step` (frame 08).
 
-**PanelRow**: 280 x 30, padding 0 x 6, gap 10, radius 6. `icon` 16 px (default `file-text`, gray/500; swappable: `globe` for a tool, `sparkle`-style icon for a skill, seen), label 14/20 `#1F2937` filling the row, kind tag 12/16 `#9CA3AF`. Variants: Default, Hover (background `#F3F4F6`). Kind tags used: `MD`, `Docs`, `Tool`, `Connector`, `Skill`.
+**PanelRow**: 280 x 30, padding 0 x 6, gap 10, radius 6. `icon` 16 px (default `file-text`, gray/500; replaceable: `globe` for a tool, `sparkle`-style icon for a skill, seen), label 14/20 `#1F2937` filling the row, kind tag 12/16 `#9CA3AF`. Variants: Default, Hover (background `#F3F4F6`). Kind tags used: `MD`, `Docs`, `Tool`, `Connector`, `Skill`.
 
 ### File preview pane (frame)
 

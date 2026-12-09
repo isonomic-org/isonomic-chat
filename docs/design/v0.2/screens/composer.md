@@ -1,6 +1,6 @@
 # Composer
 
-The prompt box, its footer of pickers, and the small parts that sit in or around it. Menus that open from the composer are in `composer-part-2.md`; the model picker is in `model-picker.md`. Pixel values are design pixels at 1x. Token names in brackets are the variable names attached to the colour in the design.
+The prompt box, its footer of pickers, and the small parts that sit in or around it. Menus that open from the composer are in `composer-part-2.md`; the model picker is in `model-picker.md`. Pixel values are design pixels at 1x. Token names in brackets are the design's token names for the colour.
 
 Source page: "Composer and Session Setup 0.2". Components page: "Components 0.2".
 
@@ -31,7 +31,7 @@ Variants: state Empty, Filled, Working. Properties: `text`, `showContext` (boole
 | Property | Value |
 | --- | --- |
 | Width | 720 (fixed in every screen) |
-| Height | hugs content: 96 with one text line, 144 with three lines |
+| Height | fits its content: 96 with one text line, 144 with three lines |
 | Fill | `#FFFFFF` (white) |
 | Border | 1 px `#E5E7EB` (gray/200) |
 | Radius | 16 |
@@ -62,7 +62,7 @@ Row, gap 4, items centred, full inner width, 32 high. Order, left to right:
 | --- | --- | --- | --- |
 | 1 | `add` | 28 x 28, radius 6 | ghost icon button (instance of `IconButton`), icon `plus` 16 x 16. Opens the plus menu |
 | 2 | `spacer` | fills | |
-| 3 | `ContextRing` | hugs, 24 high | only when `showContext` is on |
+| 3 | `ContextRing` | fits its content, 24 high | only when `showContext` is on |
 | 4 | `mic` | 28 x 28, radius 6 | ghost icon button, icon `microphone` 16 x 16. Dictation |
 | 5 | trailing button | 32 x 32, radius 16 (circle) | changes with state, see below |
 

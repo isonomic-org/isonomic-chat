@@ -147,7 +147,7 @@ Side panel 380 wide. Header row 347 x 36: title 14/20 semibold (seen) and `icon_
 
 ### CheckpointRow
 
-Description: checkpoint in an agent run; rewind from any past point. Faded = abandoned attempt. 560 x 40 by default, padding 0 x 10, gap 10. Parts: `rail` 12 x 10 (timeline dot), `icon` 14 px (swappable; default `file-text`), title 14/20 `#111827` filling the row, then state-specific parts, meta 12/16 `#9CA3AF`.
+Description: checkpoint in an agent run; rewind from any past point. Faded = abandoned attempt. 560 x 40 by default, padding 0 x 10, gap 10. Parts: `rail` 12 x 10 (timeline dot), `icon` 14 px (default `file-text`; can be replaced), title 14/20 `#111827` filling the row, then state-specific parts, meta 12/16 `#9CA3AF`.
 
 | State | Rail dot | Title weight | Extra parts |
 | --- | --- | --- | --- |

@@ -59,8 +59,8 @@ Every screen of version 0.2: screen name, size, the state it shows, and its pict
 
 | Section or frame | Size | Components and variants inside | Image |
 | --- | --- | --- | --- |
-| Chat Sidebar (frame) | 272 x 917 | Instance `ChatSidebar` (a second, hidden instance) | `components-chat-sidebar.png` |
-| Chat Content (frame) | 776 x 917 | Instance `Chat / Content / Growth Analysis`; hidden instance `Chat/Conversation Heading/Two Actions` | `components-chat-content.png` |
+| Chat Sidebar (frame) | 272 x 917 | Instance `ChatSidebar` | `components-chat-sidebar.png` |
+| Chat Content (frame) | 776 x 917 | Instance `Chat / Content / Growth Analysis` | `components-chat-content.png` |
 | Chat Context Sidebar (frame) | 320 x 917 | Instance `ContextSidebar` | `components-chat-context-sidebar.png` |
 | IconButton (frame) | 130 x 78 | `IconButton`: `state=Default`, `state=Hover` (28 x 28) | `components-icon-button.png` |
 | MessageActions (frame) | 168 x 130 | `MessageActions`: `role=Assistant` (118 x 28), `role=User` (58 x 28) | `components-message-actions.png` |

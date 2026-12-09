@@ -36,7 +36,7 @@ Pictures: `../images/navigation-01-home.png`, `../images/navigation-09-sidebar-c
 | Fill | none of its own (the panel behind is white) |
 | Layout | column, gap 20, children centred horizontally, group centred vertically |
 | Padding | bottom 140, others 0 |
-| Column width | 720 (the composer and footer are fixed at 720; the greeting hugs its text) |
+| Column width | 720 (the composer and footer are fixed at 720; the greeting fits its text) |
 
 The bottom padding lifts the group above true centre. With a 206 high group in an 848 high area: free height is 848 - 140 = 708, top offset is (708 - 206) / 2 = 251. The group therefore sits 70 px above the geometric centre.
 
@@ -56,7 +56,7 @@ Component note in the design: "Time-of-day greeting above the home composer."
 
 | Property | Value |
 | --- | --- |
-| Layout | row, gap 14, items centred; hugs content |
+| Layout | row, gap 14, items centred; fits its content |
 | Icon | `icon_sparkle`, icon `sparkle`, 32 x 32, dark (gray/900 family) |
 | Text |; display serif, 34 / 42, weight 400, `#111827` (gray/900), one line |
 | Default text | `Evening thoughts` |
@@ -139,7 +139,7 @@ Here the content sits in `home_body` > `content` (1152 x 848). The rule changes 
 
 ### Connected apps row
 
-Row, gap 8, items centred, hugs content.
+Row, gap 8, items centred, fits its content.
 
 | # | Part | Detail |
 | --- | --- | --- |

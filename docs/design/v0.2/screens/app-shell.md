@@ -2,7 +2,7 @@
 
 Source: the design, page "Navigation, Sidebar and Search 0.2" and "Components 0.2". All values are design pixels at 1x, light theme only (no dark frames exist on these pages). Sidebar rows, groups and the account row are in `sidebar.md`; the search palette, menus and dialogs are in `search-and-menus.md`.
 
-Colour tokens used below (the design's variable names):
+Colour tokens used below (the design's token names):
 
 | Token | Hex | Token | Hex |
 | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ Used on thread screens. In `SessionView/03_Complete` the instance is with `title
 
 | Order | Element | Detail |
 | --- | --- | --- |
-| 1 | `title_button` | Hugs its content. Padding 4 top and bottom, 8 left and right; radius 8; no fill; gap 6. Text: the session title, 14 / 20 medium (`text-sm/leading-5/font-medium`), `gray/800` #1F2937, single line. Then `icon_caret_down`: `caret-down` 14 x 14, `gray/500` #6B7280. Total height 28. With 16 px header padding the title text starts at x 24 of the main panel |
+| 1 | `title_button` | Fits its content. Padding 4 top and bottom, 8 left and right; radius 8; no fill; gap 6. Text: the session title, 14 / 20 medium (`text-sm/leading-5/font-medium`), `gray/800` #1F2937, single line. Then `icon_caret_down`: `caret-down` 14 x 14, `gray/500` #6B7280. Total height 28. With 16 px header padding the title text starts at x 24 of the main panel |
 | 2 | `device` | 28 x 28. A `laptop` icon in `gray/600` #4B5563 with an `online_dot`: a 6 px circle (radius 3) in `green/500` #10B981 centred at (21, 8) inside the 28 box. Shown when `showDevice` is on. Outside version 1 |
 | 3 | `spacer` | Flexible |
 | 4 | `running_now` | Hidden by default (`showRunning`). Pill: fill `gray/100` #F3F4F6, radius 999, padding 3 top and bottom, 10 left and right, gap 6. Holds a 20 x 20 `AgentOrb` (an animated mark made of 26 frames) and the text "2 running · 1 waiting", 12 / 16 medium, `gray/700` #374151. Outside version 1 |

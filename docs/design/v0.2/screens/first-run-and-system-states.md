@@ -1,6 +1,6 @@
 # First run and system states
 
-Onboarding steps, the page-not-found screen, the usage warning banner, and the `EmptyState` and `Toast` components. Pixel values are design pixels at 1x. Token names in brackets are the variable names the design attaches to the colour.
+Onboarding steps, the page-not-found screen, the usage warning banner, and the `EmptyState` and `Toast` components. Pixel values are design pixels at 1x. Token names in brackets are the design's token names for the colour.
 
 | Item | Version 1 |
 | --- | --- |
@@ -28,7 +28,7 @@ All button text is the interface sans. Hover, pressed, focus and disabled states
 
 ## Onboarding (steps 05 to 07)
 
-Frames: `Onboarding/05_AboutYou` (1440 x 396), `Onboarding/06_ConnectApps` (1440 x 510), `Onboarding/07_Autonomy` (1440 x 320). The frames hug their content, so the vertical position inside a real window is not shown in the design. There is no sidebar and no header.
+Frames: `Onboarding/05_AboutYou` (1440 x 396), `Onboarding/06_ConnectApps` (1440 x 510), `Onboarding/07_Autonomy` (1440 x 320). The frames fit their content, so the vertical position inside a real window is not shown in the design. There is no sidebar and no header.
 
 ### Page
 
@@ -63,7 +63,7 @@ Step 05 shows 1 current; step 06 shows 1 done, 2 current; step 07 shows 1 and 2 
 
 | Property | Value |
 | --- | --- |
-| Width | 600 (height hugs: 306, 420, 230) |
+| Width | 600 (height fits the content: 306, 420, 230) |
 | Fill / border / radius | `#FFFFFF`, 1 px `#E5E7EB` (gray/200), 16 |
 | Padding / gap | 28 on all sides; column, gap 14, left-aligned |
 | Shadow | style "/shadow/md": 0 2 4 -1 `#0000000F`; 0 4 6 -1 `#0000001A` |
@@ -149,7 +149,7 @@ Component note in the design: "Weekly-limit warning that docks above the compose
 | 4 | `action` | small secondary button `Get more usage` (30 high) |
 | 5 | `dismiss` | icon button 28 x 28, radius 6, no fill, icon `x` 16 |
 
-The component has one variant. The two screens override its colours and text:
+The component has one variant. The two screens change its colours and text:
 
 | Screen | Where | Fill | Border | Message |
 | --- | --- | --- | --- | --- |
@@ -170,13 +170,13 @@ Component note in the design: "Placeholder for empty lists or panels with one fi
 
 | Property | Value |
 | --- | --- |
-| Size | 360 wide, hugs height (222 with the action) |
+| Size | 360 wide, height fits the content (222 with the action) |
 | Layout | column, gap 8, centred, padding 28 top/bottom, 24 left/right |
 | Fill / border | none |
 
 | # | Part | Detail |
 | --- | --- | --- |
-| 1 | `icon_tile` | 44 x 44, fill `#F3F4F6` (gray/100), radius 12; icon 22 x 22 centred. Default icon `sparkle`; the icon is a swappable slot |
+| 1 | `icon_tile` | 44 x 44, fill `#F3F4F6` (gray/100), radius 12; icon 22 x 22 centred. Default icon `sparkle`; the icon can be replaced |
 | 2 | Title | default `Nothing here yet`; 16 / 24, weight 600, interface sans, `#111827` |
 | 3 | Description | default `Start a chat and Isonomic will keep track of it here.`; 14 / 20, weight 400, `#6B7280`, centred, width 300, wraps |
 | 4 | `action`, optional | primary button with icon `plus` 16, default label `Start a chat`. A boolean property hides it |

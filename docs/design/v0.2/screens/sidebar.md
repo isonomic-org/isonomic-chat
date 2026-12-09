@@ -26,7 +26,7 @@ Rows in `nav` and `session_list` start 8 px from the sidebar's left edge and are
 
 Component note: "Primary navigation row in AppSidebar. Selected = current page." Properties: `state` (Default, Hover, Selected), `label`, `icon`, `showDot`.
 
-Layout, all states: height 32, radius 8, row with items centred vertically, gap 10, padding left and right 10. Children in order: `icon` 16 x 16, label (hugs its text, single line), flexible `spacer`, optional `dot`.
+Layout, all states: height 32, radius 8, row with items centred vertically, gap 10, padding left and right 10. Children in order: `icon` 16 x 16, label (fits its text, single line), flexible `spacer`, optional `dot`.
 
 | State | Fill | Label |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Component note: "Collapsible group heading in AppSidebar (Pinned, Recents)." Pro
 | Layout | Row, items centred vertically, gap 4; padding top 10, bottom 4, left and right 10; height 30 |
 | Label | 12 / 16 medium (`text-xs/leading-4/font-medium`), `gray/500` #6B7280; "Pinned" or "Recents" |
 | Caret | `icon_caret_down`: `caret-down` 12 x 12, `gray/400` #9CA3AF, directly after the label |
-| States | One master only; no hover style shown |
+| States | One state only; no hover style shown |
 
 ### Pinned group collapsed (`Sidebar/16_PinnedCollapsed`)
 

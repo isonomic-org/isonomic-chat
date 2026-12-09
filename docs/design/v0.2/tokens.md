@@ -12,7 +12,7 @@ Version 0.2 is light only. No dark variables, no dark frames and no mode switch 
 
 ## Colour variables
 
-Names are the design's variable names.
+Names are the design's token names.
 
 ### Neutrals
 

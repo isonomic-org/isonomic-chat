@@ -34,13 +34,13 @@ Used by `menu` and `submenu` frames. Fill `white`; border 1 px `gray/200` #E5E7E
 
 Component note: "Row in any dropdown or context menu: optional icon, shortcut, check and submenu caret." Properties: `state` (Default, Hover), `tone` (Default, Destructive), `label`, `shortcut`, `icon`, `showIcon`, `showShortcut`, `showCheck`, `showSubmenu`.
 
-Height 32; radius 6; row, items centred vertically, gap 10; padding left and right 8. Master width 232.
+Height 32; radius 6; row, items centred vertically, gap 10; padding left and right 8. Default width 232.
 
 | Order | Part | Detail |
 | --- | --- | --- |
-| 1 | `icon` | 16 x 16; `gray/600` #4B5563, or `red/600` #DC2626 for Destructive. Master icon `gear` |
+| 1 | `icon` | 16 x 16; `gray/600` #4B5563, or `red/600` #DC2626 for Destructive. Default icon `gear` |
 | 2 | Label | Fills the width; 14 / 20 regular; `gray/800` #1F2937, or `red/600` #DC2626 for Destructive |
-| 3 | Shortcut | Optional; 12 / 16 regular, `gray/400` #9CA3AF, single line. Master text "⌘K" |
+| 3 | Shortcut | Optional; 12 / 16 regular, `gray/400` #9CA3AF, single line. Default text "⌘K" |
 | 4 | `check` | Optional; `check` icon 16 x 16, `gray/900` #111827 |
 | 5 | `submenu` | Optional; `caret-right` 14 x 14, `gray/400` #9CA3AF |
 
@@ -58,19 +58,19 @@ Hover changes only the fill. An item whose submenu is open is drawn with the Hov
 | Part | Detail |
 | --- | --- |
 | `MenuSeparator` | "Divider between menu groups." Full item width, 9 high: 4 padding, a 1 px `line` in `gray/200` #E5E7EB, 4 padding |
-| `MenuHeader` | "Muted label or meta line at the top of a menu group." Padding top 6, bottom 4, left and right 8; height 26. Text 12 / 16 medium, `gray/500` #6B7280. Master text "Header" |
+| `MenuHeader` | "Muted label or meta line at the top of a menu group." Padding top 6, bottom 4, left and right 8; height 26. Text 12 / 16 medium, `gray/500` #6B7280. Default text "Header" |
 
 ### Kbd
 
-"Keyboard shortcut chip." Fill `gray/100` #F3F4F6; border 1 px `gray/200` #E5E7EB; radius 4; padding 1 top and bottom, 6 left and right; height 20; hugs its text. Text 12 / 16 medium, `gray/600` #4B5563. Master text "⌘K". One state only.
+"Keyboard shortcut chip." Fill `gray/100` #F3F4F6; border 1 px `gray/200` #E5E7EB; radius 4; padding 1 top and bottom, 6 left and right; height 20; fits its text. Text 12 / 16 medium, `gray/600` #4B5563. Default text "⌘K". One state only.
 
 ### Tooltip
 
-"Dark hover tooltip." Fill `gray/900` #111827; radius 6; padding 5 top and bottom, 8 left and right; height 26; hugs its text; no arrow, border or shadow. Text 12 / 16 medium, `white`. Only use shown: "Incognito is on" on `HomeView/10_Incognito`, see `app-shell.md`. Delay and placement rules are not shown in the design.
+"Dark hover tooltip." Fill `gray/900` #111827; radius 6; padding 5 top and bottom, 8 left and right; height 26; fits its text; no arrow, border or shadow. Text 12 / 16 medium, `white`. Only use shown: "Incognito is on" on `HomeView/10_Incognito`, see `app-shell.md`. Delay and placement rules are not shown in the design.
 
 ### TabPill
 
-"Pill tab for type filters and segmented choices." Padding 5 top and bottom, 10 left and right; radius 8; height 30; hugs its label. Label 14 / 20 medium.
+"Pill tab for type filters and segmented choices." Padding 5 top and bottom, 10 left and right; radius 8; height 30; fits its label. Label 14 / 20 medium.
 
 | Variant | Fill | Label colour |
 | --- | --- | --- |
@@ -96,11 +96,11 @@ Hover state is not shown.
 
 ### ShortcutRow
 
-"One row in the keyboard-shortcut sheet. Override key_1/key_2 Kbd text." Height 36; bottom border 1 px `gray/100` #F3F4F6; row, items centred vertically, gap 8; padding left and right 4. Label fills the width, 14 / 20 regular, `gray/800` #1F2937. Right side `keys`: one or two `Kbd` chips, gap 4 (`showKey2` toggles the second). Master: "New chat" with "⇧⌘O" and "⌘N"; master width 420.
+"One row in the keyboard-shortcut sheet. Sets the key_1/key_2 Kbd text." Height 36; bottom border 1 px `gray/100` #F3F4F6; row, items centred vertically, gap 8; padding left and right 4. Label fills the width, 14 / 20 regular, `gray/800` #1F2937. Right side `keys`: one or two `Kbd` chips, gap 4 (`showKey2` toggles the second). Default: "New chat" with "⇧⌘O" and "⌘N"; default width 420.
 
 ### TextField
 
-"Single-line input. Focus = 2px blue ring." 320 x 38 master; fill `white`; radius 8; row, gap 8, padding left and right 12. Optional `icon` 16 x 16 (`magnifying-glass`, `gray/400` #9CA3AF), then text 14 / 20 regular, `gray/400` #9CA3AF ("Placeholder").
+"Single-line input. Focus = 2px blue ring." 320 x 38 by default; fill `white`; radius 8; row, gap 8, padding left and right 12. Optional `icon` 16 x 16 (`magnifying-glass`, `gray/400` #9CA3AF), then text 14 / 20 regular, `gray/400` #9CA3AF ("Placeholder").
 
 | State | Border |
 | --- | --- |
@@ -113,7 +113,7 @@ Entered-text colour, error and disabled states are not shown. No screen in this 
 
 ### Frame
 
-`search_palette`: 640 wide at x 400, y 96 (centred on the window, not on the main panel). Height hugs the content. Fill `white`; border 1 px `gray/200` #E5E7EB; radius 14; content clipped; shadow `shadow/2xl` (#000000 at 25 percent, offset (0, 25), blur 50, spread -12). Scrim underneath. Vertical stack, no gap, 638 inner width:
+`search_palette`: 640 wide at x 400, y 96 (centred on the window, not on the main panel). Height fits the content. Fill `white`; border 1 px `gray/200` #E5E7EB; radius 14; content clipped; shadow `shadow/2xl` (#000000 at 25 percent, offset (0, 25), blur 50, spread -12). Scrim underneath. Vertical stack, no gap, 638 inner width:
 
 | Order | Element | Height | Detail |
 | --- | --- | --- | --- |

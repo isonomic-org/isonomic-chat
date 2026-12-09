@@ -60,7 +60,7 @@ Structure (vertical stack, gap 6, children aligned to the right):
 | --- | --- |
 | `bubble` | fill `#F3F4F6` (`gray/100`); radius 18; padding 16 left and right, 10 top and bottom; no border, no shadow |
 | bubble text | 16 / 24 / regular (400) / interface sans; colour `#111827` (`gray/900`) |
-| Short | text on one line, bubble hugs it. Example text "Explain how public-key cryptography works, in plain terms." gives a 454 x 44 bubble (422 text + 32 padding) |
+| Short | text on one line, bubble fits it. Example text "Explain how public-key cryptography works, in plain terms." gives a 454 x 44 bubble (422 text + 32 padding) |
 | Long | text box fixed at 528 wide and wraps; bubble is 560 wide (528 + 32); height grows by 24 per line |
 | `actions` row | under the bubble, 28 high, horizontal, gap 2, centred vertically. Opacity 0 in Default, fully visible in Hover. It keeps its space when hidden |
 | actions content, in order | time text, then three icon buttons: `icon_button_arrows_clockwise` (retry), `icon_button_pencil_simple` (edit), `icon_button_copy` (copy) |
@@ -100,7 +100,7 @@ Component note: "Action row under an assistant reply: copy, read aloud, good, ba
 | Property | Value |
 | --- | --- |
 | Layout | horizontal, gap 2, centred vertically, 28 high |
-| Width | hugs content: 195 with "9:41 PM" (5 x 28 + 5 x 2 + 45 text); 203 in frame 16; 196 in the Markdown frame |
+| Width | fits its content: 195 with "9:41 PM" (5 x 28 + 5 x 2 + 45 text); 203 in frame 16; 196 in the Markdown frame |
 | Properties | `showTime` (default true), `time` (default "just now") |
 
 Children in order:
