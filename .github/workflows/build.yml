@@ -87,9 +87,10 @@ jobs:
 
       # The same layout as the checks: this repository, the SDK and Isonomic UI
       # side by side, each sibling at its pinned commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: ${{ github.event.repository.name }}
+          persist-credentials: false
 
       - name: Read the pinned commits
         id: pins
@@ -119,12 +120,13 @@ jobs:
           echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
           echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: isonomic-org/isonomic-sdk
           ref: ${{ steps.pins.outputs.sdk }}
           path: isonomic-sdk
           ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          persist-credentials: false
 
       # As in the checks: this repository's UI_REF while it has one, else the
       # SDK checkout's. An unknown or empty pin fails the build; Isonomic UI
@@ -147,12 +149,13 @@ jobs:
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: isonomic-org/isonomic-ui
           ref: ${{ steps.ui.outputs.ref }}
           path: isonomic-ui
           ssh-key: ${{ secrets.UI_DEPLOY_KEY }}
+          persist-credentials: false
 
       - name: Git access to isonomic-harness
         env:
@@ -182,7 +185,7 @@ jobs:
           rustup target add --toolchain "$TOOLCHAIN" "$TARGET"
           cargo --version
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ github.event.repository.name }}
 
@@ -209,7 +212,7 @@ jobs:
           ls -l "$out"
 
       # Signed in only now, just before the upload.
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ vars.BUILDS_ROLE_ARN }}
           aws-region: ${{ vars.BUILDS_REGION }}
