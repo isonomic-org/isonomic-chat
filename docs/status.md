@@ -2,6 +2,11 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-09 · SDK at adfdc03, harness at 25a19d8
+
+- **What:** `SDK_REF` moved to `adfdc03` and the harness pins to `25a19d8`. Neither changes the wire or anything an app must do. The harness adds an undo the person confirms after a conflict, which overwrites outside changes and moves what was there to the Trash. Undo is not offered to apps, so nothing here changed. Chat reads no model usage, so the usage meter question does not arise; the meter is not part of version 1. `UI_REF`, the editor pin and the shared checks stay as they were.
+- **Tests:** 397 pass, 14 ignored.
+
 ## 2026-12-09 · Editor v1.0.0-rc.8
 
 - **What:** the editor moved to `v1.0.0-rc.8`. It still needs Isonomic UI at `ef4cf32`, which `UI_REF` is, so that pin and both of the library's patches stay as they were. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are unchanged at the versions the editor pins.
