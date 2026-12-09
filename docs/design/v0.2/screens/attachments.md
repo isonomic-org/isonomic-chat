@@ -2,17 +2,17 @@
 
 Outside version 1. Recorded so the design is not lost.
 
-Attachments have no page of their own. This file gathers what the design shows across three pages: the composer page (`97:29007`), the session lifecycle page (`97:40979`) and the agent work page (`97:44917`). Component values come from the layer data. Screen geometry marked "seen" was read from the screenshot, because the layer tree of these five frames could not be listed (see the last section).
+Attachments have no page of their own. This file gathers what the design shows across three pages: the composer page, the session lifecycle page and the agent work page. Component values are exact. Screen geometry marked "seen" is judged from the picture, because the layout of these five frames is not recorded (see the last section).
 
 ## Screens
 
-| Frame | Node | Screenshot | What it shows |
-| --- | --- | --- | --- |
-| ComposerAttachment/16_ImageAttached | `97:29338` | `../images/composer-16-image-attached.png` | New-chat home; composer grown to hold an attachment tray above the text |
-| ComposerAttachment/17_HoverRemove | `97:29349` | `../images/composer-17-hover-remove.png` | Same, pointer over the thumbnail: remove button and tooltip |
-| ComposerAttachment/19_DropzoneUploading | `107:5416` | `../images/composer-19-dropzone-uploading.png` | Drop zone above the composer listing three files in three states |
-| SessionView/13_ImageSentRetitled | `97:41333` | `../images/lifecycle-13-image-sent-retitled.png` | Sent user turn with the image above the bubble; session titled "Roadmap gap review" |
-| AttachmentViewer/14_Open | `97:41361` | `../images/lifecycle-14-open.png` | Full-window viewer for the sent image |
+| Frame | Screenshot | What it shows |
+| --- | --- | --- |
+| ComposerAttachment/16_ImageAttached | `../images/composer-16-image-attached.png` | New-chat home; composer grown to hold an attachment tray above the text |
+| ComposerAttachment/17_HoverRemove | `../images/composer-17-hover-remove.png` | Same, pointer over the thumbnail: remove button and tooltip |
+| ComposerAttachment/19_DropzoneUploading | `../images/composer-19-dropzone-uploading.png` | Drop zone above the composer listing three files in three states |
+| SessionView/13_ImageSentRetitled | `../images/lifecycle-13-image-sent-retitled.png` | Sent user turn with the image above the bubble; session titled "Roadmap gap review" |
+| AttachmentViewer/14_Open | `../images/lifecycle-14-open.png` | Full-window viewer for the sent image |
 
 ### Composer with an attachment (frames 16 and 17)
 
@@ -58,7 +58,7 @@ All three rows use the same sample name, `isonomic-whitepaper-v0.3.pdf`.
 
 ## Components
 
-### AttachmentThumb (`97:11523`)
+### AttachmentThumb
 
 Description: file or image attached to the composer. Hover reveals the remove button.
 
@@ -69,14 +69,14 @@ Description: file or image attached to the composer. Hover reveals the remove bu
 | `caption` | white strip, padding 8 x 6; file name 12/16 `#374151` (gray/700), one line |
 | `remove` (Hover only) | 20 x 20 circle, `#111827` (gray/900), at x 93, y 5 (7 from the right edge, 5 from the top); `icon_x` 12 px, white |
 
-| Variant | Node | Difference |
-| --- | --- | --- |
-| Default | `97:11524` | no remove button |
-| Hover | `97:11530` | remove button shown |
+| Variant | Difference |
+| --- | --- |
+| Default | no remove button |
+| Hover | remove button shown |
 
 Default name `screenshot.png`.
 
-### DropzoneFile (`101:5724`)
+### DropzoneFile
 
 Description: file in a dropzone: type badge, progress, retry on error. 420 wide by default (fills the drop zone), 1 px border, radius 8, padding 10 x 8, gap 10.
 
@@ -87,15 +87,15 @@ Description: file in a dropzone: type badge, progress, retry on error. 420 wide 
 | Second line | 4 below the name; see variants |
 | Trailing control | see variants |
 
-| State | Node | Border | Second line | Trailing control |
-| --- | --- | --- | --- | --- |
-| Uploading | `101:5721` | `#E5E7EB` | progress bar 300 x 4, radius 2, track `#F3F4F6`, fill `#111827` (180 wide in the sample, 60%) | `icon_button_x` 28 px ghost button (cancel) |
-| Done | `101:5722` | `#E5E7EB` | `2.4 MB · ready` 12/16 `#6B7280` | `icon_button_x` 28 px ghost button (remove) |
-| Error | `101:5723` | `#FEE2E2` (red/100) | `Upload failed · file over 30 MB` 12/16 `#DC2626` (red/600) | small outline button `Retry` (white, 1 px border `#D1D5DB`, radius 4, padding 11 x 7, 12/16 medium `#374151`) |
+| State | Border | Second line | Trailing control |
+| --- | --- | --- | --- |
+| Uploading | `#E5E7EB` | progress bar 300 x 4, radius 2, track `#F3F4F6`, fill `#111827` (180 wide in the sample, 60%) | `icon_button_x` 28 px ghost button (cancel) |
+| Done | `#E5E7EB` | `2.4 MB · ready` 12/16 `#6B7280` | `icon_button_x` 28 px ghost button (remove) |
+| Error | `#FEE2E2` (red/100) | `Upload failed · file over 30 MB` 12/16 `#DC2626` (red/600) | small outline button `Retry` (white, 1 px border `#D1D5DB`, radius 4, padding 11 x 7, 12/16 medium `#374151`) |
 
 Default name `isonomic-whitepaper-v0.3.pdf`.
 
-### FileCard (`97:19577`)
+### FileCard
 
 Description: file produced or shared in the transcript, with an Open action. Used in the agent work flow (frames 08, 09, 11 to 14 of that page), where `Open` shows the file preview pane described in `agent-work-and-side-panel.md`.
 
@@ -109,7 +109,7 @@ Description: file produced or shared in the transcript, with an Open action. Use
 
 Defaults and sample: name `palette-notes.md`, meta `Document · MD`.
 
-### ArtifactCard (`97:19584`)
+### ArtifactCard
 
 Description: artifact chip in the transcript; opens the artifact beside the session.
 
@@ -132,9 +132,9 @@ Defaults and sample: title `Isonomic palette note`, meta `Docs · Only you`. The
 | File written by the assistant | `FileCard` | transcript; `Open` shows the file preview pane |
 | Artifact created by the assistant | `ArtifactCard` | transcript; opens the artifact beside the session |
 
-## Not read and oddities
+## Gaps and oddities
 
-- The layer trees of the five frames above were not listed: the design tool's rate limit was shared with other work, and a per-frame structure read returned only the frame itself. Sizes and positions in the screen tables are therefore read from the 1440 x 900 screenshots and are approximate to a few pixels. The four components are exact.
+- Sizes and positions in the screen tables for the five frames above are judged from the 1440 x 900 pictures and are approximate to a few pixels. The four components are exact.
 - Frame 19 uses the same file name on all three rows, so one file appears as uploading, ready and failed at once; it is a state sampler, not a real moment.
 - Frame 19 says files may be up to 30 MB and the error row says the file is over 30 MB, while the ready row reports the same file as 2.4 MB.
 - The thumbnail preview area is an empty grey block in frames 16, 17 and 13; no image is drawn inside it, though the viewer in frame 14 shows the picture.

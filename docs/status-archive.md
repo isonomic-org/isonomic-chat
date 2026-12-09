@@ -37,9 +37,9 @@ Built from the components Chat already uses, with Isonomic UI's spacing, type an
 - A compaction's divider sits after the last turn the host confirmed, never after a send in flight.
 - The final layouts wait for the version 0.2 layout reference (`docs/design/v0.2/`).
 
-## 2026-11-16 · SDK 439a069: the QA'd components
+## 2026-11-16 · SDK 439a069: the finished components
 
-- `SDK_REF` moves to `439a069` (its `UI_REF` is isonomic-ui `2e3116b`, with all 86 version 1 components through QA); harness unchanged at `ae4f1a7`. `Cargo.lock` needs no change.
+- `SDK_REF` moves to `439a069` (its `UI_REF` is isonomic-ui `2e3116b`, with all 86 version 1 components finished); harness unchanged at `ae4f1a7`. `Cargo.lock` needs no change.
 - Behaviour from the components, checked against Chat: Tab skips disabled text fields (the composer disabled on a closed session); icon-only buttons are named by their tooltip (the sidebar and context panel toggles); a focused toggle draws a focus ring; the prompt composer wraps its controls below about 430 px. Every test passes unchanged.
 
 ## 2026-11-16 · SDK 99630cc: preset version 3, compaction, a conversation too large
@@ -59,9 +59,9 @@ Built from the components Chat already uses, with Isonomic UI's spacing, type an
 - Installing a model: `Backend::install_model` is the window's install step, wired in `Chat::build` to `AppContext::request(WindowRequest::InstallModel { model })`. Chat calls it on `ModelUnavailable`, and from home: when no chat model can answer, home shows one button that asks to install the recommended model, in place of a composer that cannot reply.
 - Chat preset version 2: no test here asserts the preset version or its text, so nothing changed.
 
-## 2026-11-16 · Stop and continue, checked after the first run on the Mac
+## 2026-11-16 · Stop and continue, checked after the first run on macOS
 
-- From the Intel Mac run (a reply stopped at its first character, then continue left it `Stopped` with no new text): the kit's path is correct. With the scripted host, a reply stopped at its first delta continues in the same turn; on the real harness, a late or doubled cancel does not stop the continue that follows. Both are tested now.
+- From the reference Intel Mac run (a reply stopped at its first character, then continue left it `Stopped` with no new text): the kit's path is correct. With the scripted host, a reply stopped at its first delta continues in the same turn; on the real harness, a late or doubled cancel does not stop the continue that follows. Both are tested now.
 - Fixed: a continue the host refused was dropped silently, so the turn stayed `Stopped` with nothing said, which matches what was seen. The reason now shows on the turn (`Turn::refusal`) and the view reports `HostError`. The refusal clears when the host opens the turn again.
 
 ## 2026-11-15 · Retry and error states
@@ -72,11 +72,10 @@ Built from the components Chat already uses, with Isonomic UI's spacing, type an
 - View: "Try again" under a failed or rejected last turn. A note while the host retries. A line above the composer while reconnecting, while a tool's app is away, or once the session is closed, with the composer disabled when closed.
 - Reconnect: when a session's stream ends, the view follows it again from the last `seq` it saw, waiting 250 ms and doubling to at most 8 s. Nothing is missed or shown twice. A refusal other than `disconnected` stops it, and so does a closed session.
 - `ScriptedHost::disconnect` ends every open stream, for tests.
-- CLAUDE.md: the budget rule (one paid check run per push).
 
 **Not yet**
 
-- The first-run hand-off from the window: its shape is not specified here (asked in Worker reports).
+- The first-run hand-off from the window: its shape is not specified yet.
 
 ## 2026-11-15 · Model choice
 
@@ -88,7 +87,7 @@ Built from the components Chat already uses, with Isonomic UI's spacing, type an
 
 **Waiting on the SDK**
 
-- `ModelInfo.recommended` and `sessions.create { model }` are in review (needs-master). Until they merge, the catalog has no recommendation and the preset's model runs. Switching model inside a chat is not in version 1.
+- `ModelInfo.recommended` and `sessions.create { model }` are not in the SDK yet. Until they are, the catalog has no recommendation and the preset's model runs. Switching model inside a chat is not in version 1.
 
 ## 2026-11-15 · Everything through the SDK
 

@@ -67,7 +67,7 @@ pub fn sessions() -> Vec<SessionSummary> {
 }
 
 /// The person's first name, for the greeting.
-pub const FIRST_NAME: &str = "Omar";
+pub const FIRST_NAME: &str = "Alex";
 
 /// Example inference settings: the platforms a gateway might offer, by
 /// their sign-in, and one compatible endpoint on this machine. Demo mode

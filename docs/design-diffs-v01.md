@@ -2,22 +2,22 @@
 
 Kept for history; `docs/design-diffs.md` holds the version 0.2 tables. Several rows here no longer hold (the context panel, Share and the 1,100 / 860 breakpoints are gone).
 
-The tables below compare the older version 0.1 reference ("Start a Basic Chat / Flow v1", `19:992`) and are kept until the home and thread layouts move to 0.2.
+The tables below compare the older version 0.1 reference ("Start a Basic Chat / Flow v1") and are kept until the home and thread layouts move to 0.2.
 
-## Across the file
+## Across the design
 
-| # | Figma | Built | Why |
+| # | Design 0.1 | Built | Why |
 | --- | --- | --- | --- |
-| D1 | IBM Plex Serif for the greeting and message bodies | IBM Plex Sans (the bundled interface face) everywhere | No fonts added; Isonomic UI bundles Sans and Mono only |
-| D2 | Phosphor icons, regular weight | Isonomic UI's icon set, nearest match per icon (table below) | No icon sets added |
+| D1 | A serif face for the greeting and message bodies | The bundled interface sans everywhere | No fonts added; Isonomic UI bundles Sans and Mono only |
+| D2 | Outline icons from another set, regular weight | Isonomic UI's icon set, nearest match per icon (table below) | No icon sets added |
 | D3 | Blue accent: selected tab text and underline, Send (`#0161FE`, `#3280FF`) | Ink: the theme's primary for Send and the tab underline | Isonomic UI's design language: the primary action is ink |
 | D4 | The kit's gray scale (`gray/200`…`gray/900`) | Theme neutrals: border, input border, muted foreground, foreground, sidebar | Tokens only |
 | D5 | Body and sidebar rows 14 px; composer text 16 px | The theme's default text size (larger than 14 px in rows and tabs) | Tokens only; Isonomic UI's 13 px scale is specified but not yet applied |
-| D6 | Light only | Light and dark from the theme | The brief requires both |
+| D6 | Light only | Light and dark from the theme | The specification requires both |
 
 ## Shell
 
-| # | Figma | Built | Why |
+| # | Design 0.1 | Built | Why |
 | --- | --- | --- | --- |
 | S1 | `chat_sidebar` is 272 px including a 40 px `app_rail` | Chat's sidebar is 232 px with no rail | The rail belongs to the desktop shell |
 | S2 | Rail top holds "collapse sidebar" and "new chat" | Both sit at the top of Chat's sidebar; when the sidebar is hidden, the toggle moves into the header | Chat owns those actions; the rail does not |
@@ -33,7 +33,7 @@ The tables below compare the older version 0.1 reference ("Start a Basic Chat / 
 
 ## Home
 
-| # | Figma | Built | Why |
+| # | Design 0.1 | Built | Why |
 | --- | --- | --- | --- |
 | H1 | Composer toolbar: "Add files", "Voice", model selector, "Send message" | Isonomic UI's prompt composer: the plus menu, the model menu (when models are known), and the send arrow, which becomes stop | Isonomic UI as built is the design source; dictation is off and voice is out of scope |
 | H2 | Model selector shows a third-party model name and logo | "Local model", no logo | No third-party names |
@@ -45,7 +45,7 @@ The tables below compare the older version 0.1 reference ("Start a Basic Chat / 
 
 The thread is the kit's `ConversationView`: the prompt on the trailing side on a muted bubble, the reply as Markdown, notes and Continue or Try again under a turn, a quiet divider for a compaction, and the composer with the disclaimer under it. Example chats with no conversation behind them show one muted line.
 
-| Id | Figma | Built | Why |
+| Id | Design 0.1 | Built | Why |
 | --- | --- | --- | --- |
 | L1 | Fixed three-column layout | Below 1,100 px the context panel gives way, below 860 px the sidebar too (the header's toggle opens it); both come back when the window widens | Narrow windows keep the conversation readable |
 | L2 | Empty sidebar, no error state | "Chats you start appear here." and a failed list with Try again, in the sidebar's footer | Isonomic UI's sidebar takes only menus in its body; its footer is the slot for a note |
@@ -53,7 +53,7 @@ The thread is the kit's `ConversationView`: the prompt on the trailing side on a
 
 ## Icon matches
 
-| Figma (Phosphor) | Isonomic UI |
+| Design 0.1 | Isonomic UI |
 | --- | --- |
 | sidebar-simple | panel-left |
 | note-pencil | pen |

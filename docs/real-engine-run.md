@@ -6,7 +6,7 @@ Every end-to-end scenario of `docs/feature-coverage.md`, run through the kit's h
 
 - **The engine**, built from isonomic-capsule `main` at `773817d` (0.9.0), with isonomic-inference at its pin `6f71866` and the SDK at the engine's pin `acacbbb`. Profile `high`, on a scratch Capsule.
 - **Its bundled services**, for Linux arm64: the database (18.4), the cache (9.1.1), the vector database (1.20.1) and the model server (b12387), at the versions the engine pins (isonomic-capsule #111).
-- **The machine:** 16 processor cores, 61 GB of memory, no graphics processor. Times below are for that machine, not the Intel Mac.
+- **The machine:** 16 processor cores, 61 GB of memory, no graphics processor. Times below are for that machine, not the reference Intel Mac.
 - **Models:** all 30 chat models of the catalogue, installed one at a time through `models.download`, each asked one question and removed again; the three smallest were kept for the rest of the run.
 - **Tool servers:** four local servers added through `connections.add`: a file server on a scratch folder (14 tools), a memory graph (9), a protocol test server (13) and a step-by-step reasoning server (1).
 - **Restarts:** an orderly stop and start, and the engine killed outright (`SIGKILL`) and started again; the model server killed in the middle of a reply.
@@ -120,8 +120,8 @@ Each model installed through `models.download`, then asked "Say hello in one wor
 ## What could not run here
 
 - **Remote models.** The engine has no remote model provider yet (isonomic-capsule #100), so every model run was local. When it lands, the same scenarios run on remote models with `ISONOMIC_FEATURE_MODELS` naming them; they need the provider's credentials in the engine.
-- **Connections that need an account.** Servers that sign in through a browser or take a pasted key (mail, calendars, documents, code hosting, chat workspaces) need an account for each, which this run did not have. `connectors::*` runs on them unchanged once they are connected in the test engine.
-- **The Intel Mac.** Timings and the performance gate are measured there.
+- **Connections that need an account.** Servers that sign in through a browser or take a pasted key (mail, calendars, documents, code repositories, chat workspaces) need an account for each, which this run did not have. `connectors::*` runs on them unchanged once they are connected in the test engine.
+- **The reference Intel Mac.** Timings and the performance gate are measured there.
 
 ## Running it again
 

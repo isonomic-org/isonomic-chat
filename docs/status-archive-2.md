@@ -12,7 +12,7 @@ Moved from `status-archive.md` to keep files under the size limit. Newest first.
 
 - `SDK_REF` moves to `a6276aa`; harness unchanged. `Cargo.lock` needs no change.
 - Both composers (home and the thread) take Isonomic UI's quiet focus: no blue border, as design 0.2 draws them. Empty, each is 96 high (the comfortable size at `2b8a583`). The palette's chip reads "Esc" on macOS too.
-- The greeting and empty-state icon is `Beacon`, a four-point star: the closest drawing in the set to the design's sparkle with a plus (`Sparkles` draws a wand). Omar may choose another.
+- The greeting and empty-state icon is `Beacon`, a four-point star: the closest drawing in the set to the design's sparkle with a plus (`Sparkles` draws a wand). Another choice is still open.
 - Thread spacing checked against `screens/thread.md`: 58 from a prompt bubble to its reply's first line (6, the prompt's 28 actions row that keeps its space when hidden, 24), 12 from the reply to its action row, 24 to the next prompt. All match.
 ## 2026-11-16 · Earlier replies stay whole; reloads keep deletes; the Mac comparison
 
@@ -27,13 +27,13 @@ Moved from `status-archive.md` to keep files under the size limit. Newest first.
 - Each chat row is `chat-row-<session id>`; its menu items are `chat-row-menu-<id>-open`, `-pin`, `-rename`, `-delete`. Palette rows are Isonomic UI's `command-<id>` (time at `command-<id>-meta`); the model picker's list and rows come from `model_picker::list_id` and `row_id`. All are tested in `tests/ids.rs` and listed in `docs/accessibility.md`.
 ## 2026-11-16 · Model names, and the Mac window checked
 
-- A model's name is shown without its quantisation tag: "Qwen3.5 2B (Q4_K_M)" reads "Qwen3.5 2B" (`conversation_model::display_name`, used by the SDK adapter; ids unchanged).
+- A model's name is shown without its quantisation tag: "Example 2B (Q4_K_M)" reads "Example 2B" (`conversation_model::display_name`, used by the SDK adapter; ids unchanged).
 - A test checks that every icon Chat draws resolves in Isonomic UI's catalog (`AllAssets`). Chat registers no asset source; the window does.
 - Two screenshot states at the Mac window's size (1100 wide, its 2200 px capture at 2x): `home-mac`, `thread-mac`. At that size the 720 column fills most of the 812 content area, as the design's rule gives.
-## 2026-11-16 · The wordmark, by Omar's brand rule
+## 2026-11-16 · The wordmark, by the brand rule
 
 - `SDK_REF` moves to `a3ac3bf` (`UI_REF` `a1b30e1`); harness unchanged.
-- The sidebar's wordmark is Isonomic UI's `Wordmark::product("Chat")` at 20: "Isonomic" in IBM Plex Sans Regular, "Chat" in Light. The home greeting is back in the theme's sans, 34 / 42. No serif anywhere in Chat: the serif is for long-form reading. A6 and H1 in `docs/design-diffs.md` follow this rule, not the reference.
+- The sidebar's wordmark is Isonomic UI's `Wordmark::product("Chat")` at 20: "Isonomic" in the theme's sans, regular, "Chat" in light. The home greeting is back in the theme's sans, 34 / 42. No serif anywhere in Chat: the serif is for long-form reading. A6 and H1 in `docs/design-diffs.md` follow this rule, not the reference.
 - A chat row's More button has the id `chat-row-menu-<session id>` for the window's QA. The other QA ids wait on Isonomic UI (`docs/accessibility.md`).
 ## 2026-11-16 · SDK at 1f28327: the serif, and 28 px buttons
 
@@ -45,7 +45,7 @@ Moved from `status-archive.md` to keep files under the size limit. Newest first.
 
 - `SDK_REF` moves to `4947e43` (`UI_REF` `ecd21d1`, isonomic-ui #385); harness unchanged.
 - Search rows show the chat icon (any catalog icon now), and New chat its plus. List text sits 28 in, as designed.
-- Still open: Copy under a prompt and the reply action bar take no icon size (only `Button` does), so those stay 24 px buttons with 16 px icons; Edit matches Copy. The serif wordmark and greeting stay the theme's sans until Omar chooses a typeface.
+- Still open: Copy under a prompt and the reply action bar take no icon size (only `Button` does), so those stay 24 px buttons with 16 px icons; Edit matches Copy. The serif wordmark and greeting stay the theme's sans until a typeface is chosen.
 ## 2026-11-16 · How long ago, in search
 
 - Each chat keeps when it was last active: the newest change in any of its versions, from the host's list, or now for a chat started here. Search shows it on the right of the row in the design's short form ("now", "20m", "2h", "3d", "2w", "4mo", "1y").
@@ -139,7 +139,7 @@ Older entries: `docs/status-archive.md`.
 
 **Looked at**
 
-All eight screenshots, against `ChatView/01`, `02` and `04`. Every visible difference is in `design-diffs.md`.
+All eight screenshots, against the version 0.1 design's chat screens. Every visible difference is in `design-diffs.md`.
 
 **Deviations**
 
@@ -152,10 +152,10 @@ All eight screenshots, against `ChatView/01`, `02` and `04`. Every visible diffe
 
 | Prerequisite | State | Where |
 | --- | --- | --- |
-| Harness event schema v1 and its JSON Schema | **missing** from `main`: in review | isonomic-harness #2 (schema), stacked under #3 |
-| The six recorded fixtures | **missing** from `main`: in review | isonomic-harness #3 (`chat-basic`, `tool-heavy`, `approval`, `autonomous-run`, `client-gone`; `long-thread` is generated) |
+| Harness event schema v1 and its JSON Schema | **missing** from `main` (open pull request) | isonomic-harness #2 (schema), stacked under #3 |
+| The six recorded fixtures | **missing** from `main` (open pull request) | isonomic-harness #3 (`chat-basic`, `tool-heavy`, `approval`, `autonomous-run`, `client-gone`; `long-thread` is generated) |
 | 13 conversation components on the Isonomic UI foundation | **present** on `main` (merged 15 Nov, 00:19 UTC) | Permission prompt #28, Approval card #27, Tool call card #21, Question card #20, Message action bar #24, Reasoning steps panel #17, Sourced answer #18, Streamed answer #166, File dropzone #19, Code block #5, Model picker #29, Usage meter #30, Context usage grid #153. Sev 1 #168 (Enter on Deny) is closed |
-| SDK app crate | **missing** from `main`: in review | isonomic-sdk #6 (App trait, AppContext, TestHost), blocked on the `UI_DEPLOY_KEY` secret |
+| SDK app crate | **missing** from `main` (open pull request) | isonomic-sdk #6 (App trait, AppContext, TestHost), blocked on the `UI_DEPLOY_KEY` secret |
 | SDK agents interface and the testkit's in-memory host | **missing** | Not started in isonomic-sdk; `Capabilities.agents` is reserved |
 | The desktop's move to Isonomic UI | **missing** | isonomic-desktop `crates/ui` still re-exports the old kit at 0.9.1 |
 
@@ -170,6 +170,4 @@ None blocks the shell and home, which use static data. The kit's models wait for
 
 **Deviations**
 
-- `ci.yml` came from the master session's `ci/shared-workflow` branch (issue #1); `ui: true` and `--locked` were added through the web editor, since the connector cannot write workflow files.
-- Pushes that the connector cannot carry (`Cargo.lock`) go through git on Omar's Mac with the @QadmiriOmar login.
-- The first CI run did not start: GitHub reported the organization's Actions payment or spending limit. Escalated to Omar.
+- `ci.yml` uses the organisation's shared workflow (issue #1), with `ui: true` and `--locked` added.

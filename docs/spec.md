@@ -1,6 +1,6 @@
 # Spec: Milestone 0
 
-Condensed from the kickoff brief ("Kickoff: Isonomic Chat (app and conversation kit), Milestone 0", approved 14 Nov 2026). Where this file and the brief differ, the brief wins.
+The product's specification for Milestone 0 (14 Nov 2026): what Isonomic Chat and the conversation kit build, and the gate the milestone must pass.
 
 ## What this repository builds
 
@@ -41,4 +41,4 @@ Step 0 and the name map; Chat's shell and home with static data; `conversation-m
 
 ## The gate
 
-All bindings render all six fixtures light and dark; replay streams without jank; headless tests cover branches, edit and regenerate, stop, optimistic send, approvals and questions, unknown events and client-gone; the AssistantPanel runs with a fake client tool and no kit change; the lint and boundary check pass; stories 1–8 and 12 pass against the SDK testkit's in-memory host; one real turn through the engine's host; Chat runs as a desktop tab; docs complete; screenshots compared with Figma; the keyboard-only path works; and on the Intel Mac a 10,000-event thread opens in under 300 ms and scrolls at 60 fps, and switching between two 1,000-message chats takes under 150 ms.
+All bindings render all six fixtures light and dark; replay streams without jank; headless tests cover branches, edit and regenerate, stop, optimistic send, approvals and questions, unknown events and client-gone; the AssistantPanel runs with a fake client tool and no kit change; the lint and boundary check pass; stories 1–8 and 12 pass against the SDK testkit's in-memory host; one real turn through the engine's host; Chat runs as a desktop tab; docs complete; screenshots compared with the design; the keyboard-only path works; and on the reference Intel Mac a 10,000-event thread opens in under 300 ms and scrolls at 60 fps, and switching between two 1,000-message chats takes under 150 ms.

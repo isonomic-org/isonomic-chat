@@ -29,7 +29,7 @@ pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElem
         .child(Icon::new(icons::greeting()).size(rems(2.)))
         .child(
             // The theme's sans at the design's 34 / 42, regular: the serif is
-            // for long-form reading only (Omar's brand rule).
+            // for long-form reading only (the brand rule).
             div()
                 .text_size(metrics::greeting_size())
                 .line_height(metrics::greeting_line())

@@ -111,7 +111,7 @@ impl ModelCatalog {
 }
 
 /// A model's name as a person reads it: the host's name without a trailing
-/// quantisation tag, so "Qwen3.5 2B (Q4_K_M)" reads "Qwen3.5 2B". The id is
+/// quantisation tag, so "Ember 2B (Q4_K_M)" reads "Ember 2B". The id is
 /// untouched; only what is shown changes.
 pub fn display_name(name: &str) -> String {
     let name = name.trim();
@@ -144,13 +144,13 @@ mod tests {
 
     #[test]
     fn a_quantisation_tag_is_not_part_of_the_name() {
-        assert_eq!(display_name("Qwen3.5 2B (Q4_K_M)"), "Qwen3.5 2B");
-        assert_eq!(display_name("Llama 3.2 3B (IQ4_XS)"), "Llama 3.2 3B");
-        assert_eq!(display_name("Gemma 3 4B BF16"), "Gemma 3 4B");
-        assert_eq!(display_name("Phi 4 (f16)"), "Phi 4");
+        assert_eq!(display_name("Ember 2B (Q4_K_M)"), "Ember 2B");
+        assert_eq!(display_name("Fern 3.2 3B (IQ4_XS)"), "Fern 3.2 3B");
+        assert_eq!(display_name("Grove 3 4B BF16"), "Grove 3 4B");
+        assert_eq!(display_name("Pike 4 (f16)"), "Pike 4");
         // Other words in brackets, and names without a tag, stay.
         assert_eq!(display_name("Medium (recommended)"), "Medium (recommended)");
-        assert_eq!(display_name("Qwen3.5 2B"), "Qwen3.5 2B");
-        assert_eq!(display_name("Mistral Small 3"), "Mistral Small 3");
+        assert_eq!(display_name("Ember 2B"), "Ember 2B");
+        assert_eq!(display_name("Moss Small 3"), "Moss Small 3");
     }
 }

@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Review fixes: a key of spaces only is no key, and a save from a closed
+//! Fixes: a key of spaces only is no key, and a save from a closed
 //! form tells another form open on the same endpoint what is stored now.
 
 use super::*;
