@@ -54,7 +54,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `home.models-failed` | Models that could not load say so, with Try again | none | — |
 | `composer.thread` | Under a chat the composer reads Reply to…, with no model menu | none | — |
 | `home.disclaimer` | The note under a chat that answers can be wrong | none | — |
-| `composer.attachments` | Text attachments (story 5) | n/a | not in version 1: the attach button is hidden until Omar decides (feature-gaps 9) |
+| `composer.attachments` | Text attachments (story 5) | n/a | not in version 1: the attach button is hidden until that is decided (feature-gaps 9) |
 
 ## The thread
 

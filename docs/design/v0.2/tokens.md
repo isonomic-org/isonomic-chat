@@ -1,18 +1,18 @@
 # Version 0.2 tokens
 
-Colours, type styles, radii, spacing and shadows used by the version 0.2 pages of the design file.
+Colours, type styles, radii, spacing and shadows used by the version 0.2 pages of the design.
 
-How this was read: the design file's variables were listed for five nodes (thread screen `97:41023`, model picker screen `97:29210`, component sections `100:2449` and `101:4261`, and the older-shell frame `97:22357`). Radii and spacing are not variables in the file; they are raw numbers on the layers and were read per component (see `screens/`).
+Colours and type are named tokens in the design. Radii and spacing are not tokens; they are plain numbers per component (see `screens/`).
 
 Rule 6 of this repository still holds: the build uses Isonomic UI theme tokens, not these raw values. This table says what the design draws so each difference can be recorded in `docs/design-diffs.md`.
 
 ## Light and dark
 
-Version 0.2 is light only. No dark variables, no dark frames and no mode switch exist in the file. Dark values must come from the Isonomic UI theme.
+Version 0.2 is light only. No dark variables, no dark frames and no mode switch exist in the design. Dark values must come from the Isonomic UI theme.
 
 ## Colour variables
 
-Names are the design file's variable names.
+Names are the design's variable names.
 
 ### Neutrals
 
@@ -43,7 +43,7 @@ Names are the design file's variable names.
 | `yellow/400`, `yellow/50`, `yellow/800` | `#FBBF24`, `#FFFBEB`, `#92400E` | caution fills in approval cards |
 | `purple/500`, `teal/500` | `#8B5CF6`, `#14B8A6` | segments in the context window card only |
 
-There is no blue in the version 0.2 shell. `blue/600` (`#0161FE`) and `blue/500` (`#3280FF`) appear only in the frames of the "Start a Basic Chat 0.2" page, which still use the version 0.1 components. Two component notes in the file mention a blue unread dot and a blue focus ring, but both are drawn in `gray/900`.
+There is no blue in the version 0.2 shell. `blue/600` (`#0161FE`) and `blue/500` (`#3280FF`) appear only in the frames of the "Start a Basic Chat 0.2" page, which still use the version 0.1 components. Two component notes in the design mention a blue unread dot and a blue focus ring, but both are drawn in `gray/900`.
 
 One more raw value appears only on that older page: an avatar fill `#DC8E76`.
 
@@ -134,4 +134,4 @@ Scrim behind dialogs and the search palette: `gray/900` at 25% opacity, full win
 
 ## Icons
 
-All icons come from the design file's one icon set, regular weight, drawn as vectors. Layer names follow `icon_<name>` (for example `icon_magnifying_glass`, `icon_caret_right`, `icon_check_circle`). Sizes in use: 12, 14, 16 (most common), 18, 20, 22 and 28. Colours were read from the exported vectors, not from variables, so treat icon colours as approximate and take them from the row or button the icon sits in. The repository's nearest-match table is in `docs/design-diffs.md` ("Icon matches"); version 0.2 adds many icon names that table does not cover (listed per screen in `screens/`).
+All icons come from the design's one icon set, regular weight, drawn as vectors. Layer names follow `icon_<name>` (for example `icon_magnifying_glass`, `icon_caret_right`, `icon_check_circle`). Sizes in use: 12, 14, 16 (most common), 18, 20, 22 and 28. Icon colours are plain values on the drawings, not tokens, so treat icon colours as approximate and take them from the row or button the icon sits in. The repository's nearest-match table is in `docs/design-diffs.md` ("Icon matches"); version 0.2 adds many icon names that table does not cover (listed per screen in `screens/`).

@@ -1,6 +1,6 @@
 # Progress
 
-Newest first. Updated at every task boundary so a new session can resume from this repository alone. Detail is in `status.md`.
+Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
 ## 2026-12-07 · Chat's features on a real engine
 
@@ -12,7 +12,7 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | New engine faults filed | isonomic-capsule #117, #118, #119, #121; isonomic-harness #85; isonomic-inference #57 | open |
 | The five failures marked known, each with its issue: they pass on a real engine while the fault stands and fail once it is fixed | `docs/real-engine-run.md`, Known failures | done |
 | When #117 and #118 are fixed and the pin moves: run `approvals` and `asks` on a real engine again and remove their marks | `docs/real-engine-run.md` | waiting |
-| Remote models; connections that need an account; the Intel Mac | `docs/real-engine-run.md`, What could not run here | waiting |
+| Remote models; connections that need an account; the reference Intel Mac | `docs/real-engine-run.md`, What could not run here | waiting |
 
 ## 2026-12-07 · Builds of every merge
 
@@ -53,15 +53,15 @@ Newest first. Updated at every task boundary so a new session can resume from th
 
 | Task | Where | State |
 | --- | --- | --- |
-| The six branches below and the audit, merged together with main; conflicts and review findings fixed | `task/push-v1-batch` | committed; one pull request |
-| Gap 18: the performance gate's measures (`conversation-ui/tests/perf.rs`); waiting updates folded in together | `task/push-v1-batch` | done here; the Mac's numbers to come |
-| The Mac's numbers, for the orchestrator: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the Intel Mac and paste back the four `perf:` lines | orchestrator, Omar's Mac | to ask |
+| The six branches below and the audit, merged together with main; conflicts and findings fixed | `task/push-v1-batch` | committed; one pull request |
+| Gap 18: the performance gate's measures (`conversation-ui/tests/perf.rs`); waiting updates folded in together | `task/push-v1-batch` | done here; the reference Mac's numbers to come |
+| The reference Mac's numbers: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the 2020 13-inch reference Intel Mac and record the four `perf:` lines | the reference Intel Mac | waiting |
 | Gaps 1–4 (O22, O24), 11–16 | other repositories first | waiting |
-| Gap 9 (text attachments) | Omar decides | waiting |
-| Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design file | part done; the rest waiting |
+| Gap 9 (text attachments) | product decision | waiting |
+| Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design | part done; the rest waiting |
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
-| To file, for the orchestrator: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
-| Next here, needing nobody: the architecture review's F2, F4, F9 | the architecture documentation, kept outside this repository (#83) | next |
+| To file: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |
+| Next here, needing nobody: the architecture notes' F2, F4, F9 | the architecture documentation, kept outside this repository (#83) | next |
 
 ## 2026-12-05 · The coordinator's thread
 
@@ -72,11 +72,11 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | Fallback order per picker entry and registered models (W2) | after the SDK carries routes (O22) | waiting |
 | Gallery images of the workers view from recorded fixtures (W8) | kit gallery | next |
 
-## 2026-12-05 · Architecture review
+## 2026-12-05 · Architecture notes
 
 | Task | Where | State |
 | --- | --- | --- |
-| Architecture review: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | kept outside this repository since #83 | committed |
+| Architecture notes: boundaries, data flow, risks, ranked performance and simplification work, follow-ups F1–F14 | kept outside this repository since #83 | committed |
 | The 2026-12-04 branches below | #73, #74, #76, #77 | merged |
 
 ## 2026-12-05 · Delete all chats (gap 7, story 12)
@@ -106,8 +106,8 @@ Newest first. Updated at every task boundary so a new session can resume from th
 | --- | --- | --- |
 | Inference endpoints and the coordinator's view, in the kit; Chat's Settings and Projects | `feat/inference-settings-and-projects` | committed, not pushed |
 | Follow-ups: unsent message returned, field labels, read-only transcripts, workers redraw | `feat/agents-followups` (on the branch above) | committed, not pushed |
-| Review fixes (blank keys, stale stored secrets, old source's transcript, returned words in read-only views); New worker from a project; live worker status | `feat/new-worker-flow` (on `feat/agents-followups`) | committed, not pushed |
-| Review fixes (read-only Try again, no edits while starting, coalesced reads); a worker's questions answered from its transcript | `feat/coordinator-chat` (on `feat/new-worker-flow`) | committed, not pushed |
+| Fixes (blank keys, stale stored secrets, old source's transcript, returned words in read-only views); New worker from a project; live worker status | `feat/new-worker-flow` (on `feat/agents-followups`) | committed, not pushed |
+| Fixes (read-only Try again, no edits while starting, coalesced reads); a worker's questions answered from its transcript | `feat/coordinator-chat` (on `feat/new-worker-flow`) | committed, not pushed |
 | Real sources (O22, now with `coordinator.start` and `coordinator.changes`): the engine has the coordinator and gateway settings in-process only; the SDK calls come first | agents, SDK | to file |
 | Dashboard words and actions (O23) | isonomic-ui | to file |
 

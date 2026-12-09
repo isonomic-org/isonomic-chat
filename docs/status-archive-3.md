@@ -17,7 +17,7 @@ Older entries of `status.md`, newest first. Earlier ones are in `status-archive-
 ## 2026-11-27 · The kit's gallery
 
 - **The gallery** (`crates/conversation-ui/tests/gallery.rs`, opt-in like Chat's screenshots): every recorded harness fixture (chat-basic, tool-heavy, approval, autonomous-run, long-thread, client-gone), each session in it, through the kit's conversation view, light and dark: opened whole, and replayed word by word with a frame per update, stopped half way. 36 images under `target/gallery/<theme>/`. Run: `cargo test -p conversation-ui --features test-support --test gallery` (`GALLERY_FIXTURE=<name>` for one).
-- Replay prints the slowest frame per fixture. On the Linux software renderer it was at most 9 ms (tool-heavy) and 8 ms for the 10,000-event thread at 200 updates a frame; the Intel Mac timing is still the gate's number.
+- Replay prints the slowest frame per fixture. On the Linux software renderer it was at most 9 ms (tool-heavy) and 8 ms for the 10,000-event thread at 200 updates a frame; the reference Intel Mac timing is still the gate's number.
 - **The fixture player:** `FixtureHost` (`conversation-host`) serves a recorded log through the host trait: lists its sessions, replays each whole, or in replay mode releases updates on `advance`, with each reply's words as live deltas before its durable event. Writes are refused (`read_only`); the stream stays open as a live one does.
 - **Headless:** `conversation-ui/tests/fixtures.rs` opens every fixture whole (no turn left open), replays every fixture under 2,000 events word by word to the same thread as opened whole, finds every tool row of tool-heavy and approval by its id, and checks a recorded conversation keeps its log on a send.
 - **The boundary and product-term checks** are built (`xtask`; `cargo xtask check`, and as tests in `cargo test --workspace`): no kit crate depends on Chat; Chat's sources never match session events, fold them, render a tool call or decide an approval; no kit public name carries "chat", "agent" or "project".
@@ -54,7 +54,7 @@ Older entries of `status.md`, newest first. Earlier ones are in `status-archive-
 - When Chat's store cannot be read during a list load, the chats already shown as pinned stay pinned, in their order, instead of every pin being dropped. The store's next good answer wins. Tested in `crates/chat/tests/reload.rs` (it fails without the change); test hook `MemoryStore::refuse_reads` / `accept_reads`.
 ## 2026-11-25 · Delete asks first
 
-- Deleting a chat from its row's menu or the title menu opens Isonomic UI's alert dialog (design 0.2 `SessionMenu/05_DeleteConfirm`, decided in issue #49): 440 wide, centred, "Delete chat?", the chat's title in the body, Cancel and a danger-tone Delete. Enter deletes; Escape, Cancel and the close button keep the chat. `ChatShell::confirm_delete` asks; `delete_session` still deletes at once for callers that already asked.
+- Deleting a chat from its row's menu or the title menu opens Isonomic UI's alert dialog (design 0.2's delete confirmation, decided in issue #49): 440 wide, centred, "Delete chat?", the chat's title in the body, Cancel and a danger-tone Delete. Enter deletes; Escape, Cancel and the close button keep the chat. `ChatShell::confirm_delete` asks; `delete_session` still deletes at once for callers that already asked.
 - Tested in `crates/chat/tests/confirm.rs`; screenshot state `delete-confirm`. C6 in `docs/design-diffs.md` is Fixed.
 - "Delete all chats" asks the same way once Settings exists; there is no Settings screen yet.
 

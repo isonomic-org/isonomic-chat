@@ -174,7 +174,7 @@ impl DayPart {
     }
 }
 
-/// The home greeting, such as "Good morning, Omar". Without a name it is
+/// The home greeting, such as "Good morning, Alex". Without a name it is
 /// just "Good morning".
 pub fn greeting(part: DayPart, name: Option<&str>) -> String {
     let salutation = match part {
@@ -312,8 +312,8 @@ mod tests {
     #[test]
     fn greeting_names_the_person_when_known() {
         assert_eq!(
-            greeting(DayPart::Morning, Some("Omar")),
-            "Good morning, Omar"
+            greeting(DayPart::Morning, Some("Alex")),
+            "Good morning, Alex"
         );
         assert_eq!(greeting(DayPart::Evening, Some("  ")), "Good evening");
         assert_eq!(greeting(DayPart::Afternoon, None), "Good afternoon");

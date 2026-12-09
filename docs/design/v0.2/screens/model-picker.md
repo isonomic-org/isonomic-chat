@@ -1,6 +1,6 @@
 # Model picker
 
-The model picker opens from the model control in `ComposerFooter` (`97:19517`, see `composer.md`). The design file shows two designs for it. Version 1 needs a model picker; which of the two designs to build is an open choice (see "Which design is later").
+The model picker opens from the model control in `ComposerFooter` (see `composer.md`). The design shows two designs for it. Version 1 needs a model picker; which of the two designs to build is an open choice (see "Which design is later").
 
 Pictures: `../images/composer-08-model-picker.png`, `../images/composer-09-effort.png`, `../images/composer-10-more-models.png`, `../images/composer-18-model-picker-bars.png`.
 
@@ -8,16 +8,16 @@ All coordinates below are in the 1440 x 900 screen frame unless they say otherwi
 
 ## Which design is later
 
-| Design | Screen frame | Menu frame | Row component |
-| --- | --- | --- | --- |
-| A, "two-line rows" | `ComposerMenu/08_ModelPicker` `97:29210` | `97:29218` | `MenuItemDetail` `97:11502` |
-| B, "bars" | `ComposerMenu/18_ModelPickerBars` `107:4326` | `107:5260` | `ModelOption` `101:5309` |
+| Design | Screen frame | Row component |
+| --- | --- | --- |
+| A, "two-line rows" | `ComposerMenu/08_ModelPicker` | `MenuItemDetail` |
+| B, "bars" | `ComposerMenu/18_ModelPickerBars` | `ModelOption` |
 
-Design B looks like the later one. This is an inference, not something the file states: its screen and menu have higher node ids (`107:*`, added after the `97:*` frames), and its row component `ModelOption` (`101:*`) was added after `MenuItemDetail` (`97:*`). Design A is still the only one with the effort and more-models submenus (screens 09 and 10). Design B has no submenu rows; it shows a thinking toggle and a thinking-budget bar instead. The file does not say that B replaces A.
+Design B looks like the later one. This is an inference, not something the design states: its screen, its menu and its row component `ModelOption` appear to have been added after Design A and `MenuItemDetail`. Design A is still the only one with the effort and more-models submenus (screens 09 and 10). Design B has no submenu rows; it shows a thinking toggle and a thinking-budget bar instead. The design does not say that B replaces A.
 
 ## Trigger (in the composer footer)
 
-Node `97:19523`, layer name `model`, inside `ComposerFooter`.
+, layer name `model`, inside `ComposerFooter`.
 
 | Property | Value |
 | --- | --- |
@@ -26,8 +26,8 @@ Node `97:19523`, layer name `model`, inside `ComposerFooter`.
 | Text 1 (model) | `[model name]`, 14 / 20, weight 500, interface sans, `#374151` (gray/700) |
 | Text 2 (effort) | `Extra`, 14 / 20, weight 400, interface sans, `#9CA3AF` (gray/400) |
 | Icon | none (no caret) |
-| Position on home | right group of the footer; about x 936 to 1066, y 481 to 509 (measured from the picture, text widths are not in the reference code) |
-| States | only the resting state is drawn. Hover, pressed and open states are not shown in the design file |
+| Position on home | right group of the footer; about x 936 to 1066, y 481 to 509 (measured from the picture, text widths are not given) |
+| States | only the resting state is drawn. Hover, pressed and open states are not shown in the design |
 
 ## Shared menu surface
 
@@ -42,11 +42,11 @@ Both designs and both submenus use the same surface.
 | Layout | column, no gap, rows stretch to full inner width |
 | Shadow | style name "ring-1/ring-black ring-opacity-5 shadow-lg": 0 0 0 1 px `#0000000D`; 0 4 6 -2 `#0000000D`; 0 10 15 -3 `#0000001A` |
 
-`MenuHeader` (`97:19543`): padding 6 top, 4 bottom, 8 left/right; height 26; text 12 / 16, weight 500, interface sans, `#6B7280` (gray/500).
+`MenuHeader`: padding 6 top, 4 bottom, 8 left/right; height 26; text 12 / 16, weight 500, interface sans, `#6B7280` (gray/500).
 
-`MenuSeparator` (`97:19541`): 9 high (4 padding above and below a 1 px line), line `#E5E7EB` (gray/200), full inner width.
+`MenuSeparator`: 9 high (4 padding above and below a 1 px line), line `#E5E7EB` (gray/200), full inner width.
 
-## Design A: menu `97:29218`
+## Design A: menu
 
 | Property | Value |
 | --- | --- |
@@ -63,12 +63,12 @@ Rows in order (inner width 290):
 | 3 | 82 | 51 | `MenuItemDetail` selected=False, Default | `[model name]` / `Most capable for complex work` |
 | 4 | 133 | 51 | `MenuItemDetail` selected=False, Default | `[model name]` / `Strong reasoning and code` |
 | 5 | 184 | 9 | `MenuSeparator` | |
-| 6 | 193 | 32 | `MenuItem` `97:29224` | icon `gauge` 16, `Effort`, trailing value `Extra`, submenu caret |
-| 7 | 225 | 32 | `MenuItem` `97:29225` | icon `stack` 16, `More models`, submenu caret |
+| 6 | 193 | 32 | `MenuItem` | icon `gauge` 16, `Effort`, trailing value `Extra`, submenu caret |
+| 7 | 225 | 32 | `MenuItem` | icon `stack` 16, `More models`, submenu caret |
 
-### `MenuItemDetail` (`97:11502`)
+### `MenuItemDetail`
 
-Variants: selected True / False x state Default / Hover (`97:11503` selected default, `97:11508` unselected default, `97:11513` unselected hover, `97:11518` selected hover).
+Variants: selected True / False x state Default / Hover (selected default, unselected default, unselected hover, selected hover).
 
 | Property | Value |
 | --- | --- |
@@ -82,11 +82,11 @@ Variants: selected True / False x state Default / Hover (`97:11503` selected def
 | Hover fill | `#F3F4F6` (gray/100), both selected and unselected |
 | Selected | no fill change; only the check shows |
 
-### Extra rows (`MenuItem` `97:11392`)
+### Extra rows (`MenuItem`)
 
 Row: height 32, row layout, gap 10, padding 0 / 8, radius 6. Icon 16 x 16 at the left. Label 14 / 20, weight 400, `#1F2937` (gray/800), fills. Trailing value text 12 / 16, weight 400, `#9CA3AF` (gray/400). Submenu caret: layer `submenu`, 14 x 14, icon `caret-right`. Full `MenuItem` detail is in `search-and-menus.md`.
 
-## Effort submenu (`ComposerMenu/09_Effort` `97:29226`, menu `97:29242`)
+## Effort submenu (`ComposerMenu/09_Effort`, menu)
 
 Opens from row 6 of design A. The parent menu stays open at the same place and the `Effort` row keeps the hover fill `#F3F4F6` while the submenu is open.
 
@@ -106,7 +106,7 @@ Opens from row 6 of design A. The parent menu stays open at the same place and t
 
 The selected value is the one echoed in the footer trigger and in the `Effort` row.
 
-## More-models submenu (`ComposerMenu/10_MoreModels` `97:29248`, menu `97:29264`)
+## More-models submenu (`ComposerMenu/10_MoreModels`, menu)
 
 Opens from row 7 of design A. Same size and position as the effort submenu: 280 x 240 at x 1341, y 644 (the `More models` row is at y 738 to 770).
 
@@ -120,7 +120,7 @@ Opens from row 7 of design A. Same size and position as the effort submenu: 280 
 
 Row 5 is the only place the hover state is drawn on a model row.
 
-## Design B: menu `107:5260`
+## Design B: menu
 
 | Property | Value |
 | --- | --- |
@@ -133,16 +133,16 @@ Rows in order (inner width 370):
 | # | Y in menu | Height | Element | Content |
 | --- | --- | --- | --- | --- |
 | 1 | 5 | 26 | `MenuHeader` | `Model` |
-| 2 | 31 | 70 | `ModelOption` selected=True `107:5263` | `[model name]` / `Everyday · fast` |
-| 3 | 101 | 70 | `ModelOption` selected=False `107:5292` | `[model name]` / `Most capable · slower` |
-| 4 | 171 | 70 | `ModelOption` selected=False `107:5348` | `[model name]` / `Reasoning and code` |
-| 5 | 241 | 1 | `divider` `107:5403` | 1 px line `#E5E7EB` (gray/200), full inner width, no padding around it |
-| 6 | 242 | 67 | `SettingRow` control=Toggle `107:5404` | `Extended thinking` / `Think longer before answering` |
-| 7 | 309 | 28 | thinking-budget row `107:5411` | `Thinking budget`, bar, `16k` |
+| 2 | 31 | 70 | `ModelOption` selected=True | `[model name]` / `Everyday · fast` |
+| 3 | 101 | 70 | `ModelOption` selected=False | `[model name]` / `Most capable · slower` |
+| 4 | 171 | 70 | `ModelOption` selected=False | `[model name]` / `Reasoning and code` |
+| 5 | 241 | 1 | `divider` | 1 px line `#E5E7EB` (gray/200), full inner width, no padding around it |
+| 6 | 242 | 67 | `SettingRow` control=Toggle | `Extended thinking` / `Think longer before answering` |
+| 7 | 309 | 28 | thinking-budget row | `Thinking budget`, bar, `16k` |
 
-### `ModelOption` (`101:5309`)
+### `ModelOption`
 
-Variants: selected True (`101:5307`) / False (`101:5308`). No hover variant exists.
+Variants: selected True / False. No hover variant exists.
 
 | Property | Value |
 | --- | --- |
@@ -159,9 +159,9 @@ Variants: selected True (`101:5307`) / False (`101:5308`). No hover variant exis
 | Pip | 10 x 4, radius 2; filled `#1F2937` (gray/800), empty `#E5E7EB` (gray/200) |
 | Check | layer `check`, 16 x 16, icon `check`, at the right; slot kept in both variants, drawn only when selected |
 
-Pip counts: Speed 4 of 5, Quality 3 of 5, Cost 1 of 5. All three rows on the screen show these same counts (the component default was not overridden), so the bars are placeholders; per-model values are not shown in the design file. How the count is passed in is a build decision.
+Pip counts: Speed 4 of 5, Quality 3 of 5, Cost 1 of 5. All three rows on the screen show these same counts (the component default was not overridden), so the bars are placeholders; per-model values are not shown in the design. How the count is passed in is a build decision.
 
-### `SettingRow` in the menu (`97:11770`, control=Toggle)
+### `SettingRow` in the menu (control=Toggle)
 
 | Property | Value |
 | --- | --- |
@@ -171,18 +171,18 @@ Pip counts: Speed 4 of 5, Quality 3 of 5, Cost 1 of 5. All three rows on the scr
 | Description | `Think longer before answering`, 12 / 16, weight 400, `#6B7280` (gray/500) |
 | Control | layer `control`, switch 44 x 24 at the right, drawn on: dark track (`#111827` in the picture) with a white knob at the right. The off look is not drawn in this menu |
 
-### Thinking-budget row (`107:5411`)
+### Thinking-budget row
 
 | Property | Value |
 | --- | --- |
 | Layout | row, gap 8, items centred, padding 4 top, 8 bottom, 10 left/right; height 28 |
 | Label | `Thinking budget`, 12 / 16, weight 400, `#6B7280` (gray/500) |
-| Track | `107:5413`, fills the remaining width (226 here), 4 high, radius 2, `#E5E7EB` (gray/200), clips its content |
-| Fill | `107:5414`, 120 x 4, radius 2, `#111827` (gray/900), from the left (about 53 percent) |
+| Track |fills the remaining width (226 here), 4 high, radius 2, `#E5E7EB` (gray/200), clips its content |
+| Fill |120 x 4, radius 2, `#111827` (gray/900), from the left (about 53 percent) |
 | Value | `16k`, 12 / 16, weight 500, `#374151` (gray/700) |
-| Handle | none drawn. Whether the bar is draggable is not shown in the design file |
+| Handle | none drawn. Whether the bar is draggable is not shown in the design |
 
-## Not shown in the design file
+## Not shown in the design
 
 - Open, hover and pressed states of the footer trigger.
 - A hover state for `ModelOption` (design B).

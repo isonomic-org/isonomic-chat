@@ -72,7 +72,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 
 | # | Design 0.2 | Built | Verdict |
 | --- | --- | --- | --- |
-| H1 | Greeting: four-point sparkle with a plus, display serif | The theme's sans, 34 / 42, regular; `Beacon`, a four-point star, at 32: the set has no sparkle with a plus (`Sparkles` draws a wand) | Follows Omar's brand rule, not the reference: the serif is for long-form reading only / Accepted (closest icon in the set; Omar may choose another) |
+| H1 | Greeting: four-point sparkle with a plus, display serif | The theme's sans, 34 / 42, regular; `Beacon`, a four-point star, at 32: the set has no sparkle with a plus (`Sparkles` draws a wand) | Follows the brand rule, not the reference: the serif is for long-form reading only / Accepted (closest icon in the set; another may be chosen) |
 | H2 | Greeting names the person | No name on a live backend | Accepted (the window does not hand over the name) |
 | H3 | Column: greeting, 20, composer, 20, a 28 footer; bottom padding 140 | Same; the footer keeps its 28 when empty | Fixed |
 | H4 | 16 at each side on narrow windows | Same | Fixed |
@@ -140,7 +140,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | # | Design 0.2 | Built | Verdict |
 | --- | --- | --- | --- |
 | W1 | Widgets at full column width under the reply text of their step | Under the whole reply's words, in call order | Accepted (the turn keeps one text; per-step placement later) |
-| W2 | Charts in black | Isonomic UI's first chart colour (green) | Recorded (tokens win until Omar decides) |
+| W2 | Charts in black | Isonomic UI's first chart colour (green) | Recorded (tokens win until decided) |
 | W3 | Table without a selection column | The sortable table's checkboxes show, doing nothing | Recorded (isonomic-ui #413) |
 | W4 | Current step with its detail as a status line | The detail as the step's first sub-step | Recorded (isonomic-ui #428) |
 
@@ -152,9 +152,9 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | P1 | Permission prompt for a tool kit's approval | Isonomic UI's permission prompt; an edit's change as an inline diff in its preview; the decided call's row says how long it was allowed | Fixed |
 | P2 | A write row opens to its diff; a command row to its output | The row opens to the tool's result text | Recorded (isonomic-ui #474) |
 | Q2 | Question card: Skip; multiple picks; no own-words field when the question wants none | Not now only; one pick; the field always shows | Recorded (isonomic-ui #425, #426) |
-| I1 | Carbon icons throughout (chosen by Omar, 28 Nov) | Isonomic UI's current set (Phosphor drawings), in Chat and inside every component | Recorded (isonomic-ui #436); Chat switches its own picks through `IconName` once it lands |
+| I1 | The newly chosen icon set throughout (chosen 28 Nov) | Isonomic UI's current set, in Chat and inside every component | Recorded (isonomic-ui #436); Chat switches its own picks through `IconName` once it lands |
 
-## Settings and Projects (`Settings · General`, node 172:44623; Projects has no frame yet)
+## Settings and Projects (Settings › General is designed; Projects has no design yet)
 
 | # | Design | Built | Verdict |
 | --- | --- | --- | --- |
@@ -162,13 +162,13 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | C2 | Only the actions a source supports | The dashboard's buttons per state (pause, stop, open; resume), icon only. One the source does not take is refused in the source's words when pressed; Open on a worker with no transcript says so | Needs UI (O23: a caller-chosen action list) |
 | C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |
 | C4 | Projects screen | Laid out with Isonomic UI's dashboard, tags and cards on theme tokens | Recorded |
-| C5 | A worker's transcript | No frame; the conversation view read-only: no composer, approval cards without buttons, Back to projects above | Recorded (for the design file) |
-| C7 | Starting a worker | No frame; a card under the workspace's dashboard, opened from "New worker" beside its repositories: Repositories as checkboxes (one or more), Starts after as checkboxes of the workspace's workers not done (optional; shown when there are any), Runs on as a radio group, the brief as a textarea, Cancel and Start worker; a "Live" status badge above the workspaces while changes are followed | Recorded (for the design file) |
-| C8 | A worker that asks the person | No frame; its tile shows Waiting with "Asks you: …" in its line, and the tile's Open opens its transcript, read-only, with the question card above where the composer would be. The dashboard has no Answer button | Needs UI (O23) / Recorded (for the design file) |
-| C9 | A project's coordinator thread | No frame; "Coordinator thread" beside the workspace's repositories opens the conversation view, written in, with no model menu (the model is the coordinator's), "Back to projects" above and "Coordinator thread" as the header's title | Recorded (for the design file) |
-| C6 | A message that could not go out | No frame; the status bar's Stopped look with the notice and Dismiss, the words back in the composer | Recorded (for the design file) |
-| C10 | Delete all chats | No frame; a Chats page in Settings with one item, Delete all chats, and a destructive Delete all button (disabled with no chats). It asks with the same 440-wide dialog as one chat’s delete: "Delete all chats?", how many go, Cancel and Delete all | Recorded (for the design file) |
-| C11 | The assistant panel | No frame; a header with the title and two ghost icon buttons (new conversation, close) over the conversation view, at whatever width the app gives it | Recorded (for the design file) |
+| C5 | A worker's transcript | No frame; the conversation view read-only: no composer, approval cards without buttons, Back to projects above | Recorded (not designed yet) |
+| C7 | Starting a worker | No frame; a card under the workspace's dashboard, opened from "New worker" beside its repositories: Repositories as checkboxes (one or more), Starts after as checkboxes of the workspace's workers not done (optional; shown when there are any), Runs on as a radio group, the brief as a textarea, Cancel and Start worker; a "Live" status badge above the workspaces while changes are followed | Recorded (not designed yet) |
+| C8 | A worker that asks the person | No frame; its tile shows Waiting with "Asks you: …" in its line, and the tile's Open opens its transcript, read-only, with the question card above where the composer would be. The dashboard has no Answer button | Needs UI (O23) / Recorded (not designed yet) |
+| C9 | A project's coordinator thread | No frame; "Coordinator thread" beside the workspace's repositories opens the conversation view, written in, with no model menu (the model is the coordinator's), "Back to projects" above and "Coordinator thread" as the header's title | Recorded (not designed yet) |
+| C6 | A message that could not go out | No frame; the status bar's Stopped look with the notice and Dismiss, the words back in the composer | Recorded (not designed yet) |
+| C10 | Delete all chats | No frame; a Chats page in Settings with one item, Delete all chats, and a destructive Delete all button (disabled with no chats). It asks with the same 440-wide dialog as one chat’s delete: "Delete all chats?", how many go, Cancel and Delete all | Recorded (not designed yet) |
+| C11 | The assistant panel | No frame; a header with the title and two ghost icon buttons (new conversation, close) over the conversation view, at whatever width the app gives it | Recorded (not designed yet) |
 | S1 | Settings sidebar 236 wide, pages with their icons, each group of settings on a filled card | Same: `Settings::sidebar_width`, `SettingPage::icon` (General, Inference, Chats), `GroupBoxVariant::Fill` | Fixed |
 | S2 | "Settings" (16 / 24 semibold) above the sidebar's search; the search reads "Search" | No title; the search reads "Search..." | Needs UI (O26) |
 | S3 | Pages in labelled sections (Personal, Engine, Integrations, Coding) | Three pages, no sections | Needs UI (O26); Chat has three pages |

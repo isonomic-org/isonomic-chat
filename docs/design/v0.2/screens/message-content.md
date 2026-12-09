@@ -1,8 +1,8 @@
 # Message content: Markdown inside a reply
 
-How each Markdown block looks inside `assistant_message`. Sources: frame `Markdown/44_TableCodeMath` (`97:78192`, on page "Inline Visuals and Widgets 0.2" `97:76658`; its reply is `97:78202`) and the lifecycle frames on page `97:40979` (`97:41033` for paragraphs, headings and bullets; `97:41344` for the numbered list).
+How each Markdown block looks inside `assistant_message`. Sources: frame `Markdown/44_TableCodeMath` (on page "Inline Visuals and Widgets 0.2") and two frames of the "Session Lifecycle 0.2" page: `SessionView/03_Complete` for paragraphs, headings and bullets, and frame 13 for the numbered list.
 
-Values are design pixels at 1x. Type is size / line height / weight / face. Token names are the design file's.
+Values are design pixels at 1x. Type is size / line height / weight / face. Token names are the design's.
 
 ## Container
 
@@ -20,12 +20,12 @@ Values are design pixels at 1x. Type is size / line height / weight / face. Toke
 | Paragraph | `paragraph` | 16 / 24 / regular (400) / interface sans | `#111827` (`gray/900`) | 720 wide, no box |
 | Heading | `heading` | 18 / 28 / semibold (600) / interface sans | `#111827` (`gray/900`) | 720 wide, no box |
 | Bullet list | `bullet_list` | 16 / 24 / regular / interface sans | marker `#6B7280` (`gray/500`), text `#111827` | see below |
-| Numbered list | `numbered_list` | 16 / 24 (item height 24) | not read, see below | see below |
+| Numbered list | `numbered_list` | 16 / 24 (item height 24) | not recorded, see below | see below |
 | Table | `md_table` | header 12 / 16 / medium (500); cells 14 / 20 / regular; interface sans | header `#6B7280` (`gray/500`), cells `#1F2937` (`gray/800`) | border, radius 8 |
 | Code block | `code_block` | 13 / 20 / regular / mono face | `#1F2937` (`gray/800`) | fill, border, radius 10 |
 | Math block | `math_block` | 20 / 28 / semibold (600) / display serif | `#111827` (`gray/900`) | fill, radius 8 |
 
-Only one heading level is shown (18 / 28 semibold). Other heading levels are not shown in the design file.
+Only one heading level is shown (18 / 28 semibold). Other heading levels are not shown in the design.
 
 ## Paragraph
 
@@ -39,7 +39,7 @@ Only one heading level is shown (18 / 28 semibold). Other heading levels are not
 - 12 above and 12 below, like every other block.
 - Examples: "The two jobs it does", "Why it’s safe".
 
-## Bullet list (`bullet_list`, `97:41036`)
+## Bullet list (`bullet_list`)
 
 | Property | Value |
 | --- | --- |
@@ -49,11 +49,11 @@ Only one heading level is shown (18 / 28 semibold). Other heading levels are not
 | Item text | starts at x = 21 from the column edge (4 + 7 + 10); text box 690 wide; `#111827`; wraps, second line aligns with the first line of text (hanging indent) |
 | Item heights | 24 per line; a one-line item is 24, a two-line item 48 |
 
-Nested lists are not shown in the design file.
+Nested lists are not shown in the design.
 
-## Numbered list (`numbered_list`, `97:41346`, frame 13)
+## Numbered list (`numbered_list`, frame 13)
 
-Read from the layer geometry only (the styled reference for this frame was not fetched; the design file's read limit was reached).
+Measured from the layout only; colours and type are not recorded for this frame.
 
 | Property | Value |
 | --- | --- |
@@ -62,11 +62,11 @@ Read from the layer geometry only (the styled reference for this frame was not f
 | Marker | "1.", "2.", "3."; 14 wide, 24 high |
 | Marker to text gap | 10 (text starts at x = 24 inside the item, 28 from the column edge) |
 | Item text box | 690 wide, 24 line height |
-| Colours | not read; expected to match the bullet list (marker `gray/500`, text `gray/900`) but not confirmed |
+| Colours | not recorded; expected to match the bullet list (marker `gray/500`, text `gray/900`) but not confirmed |
 
 Item texts: "No docs milestone before the beta date, so early users have nothing to build from." / "Inference capacity is assumed for week 4 but nothing tracks the cluster work it depends on." / "There’s no feedback loop after beta: add a triage owner and a weekly review."
 
-## Table (`md_table`, `97:78204`)
+## Table (`md_table`)
 
 | Property | Value |
 | --- | --- |
@@ -85,9 +85,9 @@ Content shown:
 | Data & connections | 12,900 | 180 ms |
 | Egress | 6,300 | 95 ms |
 
-Column alignment markers, wide tables that overflow 720, and horizontal scrolling are not shown in the design file.
+Column alignment markers, wide tables that overflow 720, and horizontal scrolling are not shown in the design.
 
-## Code block (`code_block`, `97:78222`)
+## Code block (`code_block`)
 
 | Property | Value |
 | --- | --- |
@@ -108,9 +108,9 @@ brokers:
     allowlist: [api.isonomic.dev]
 ```
 
-A copy control for code, a language label, syntax highlighting and long-line behaviour (wrap or scroll) are not shown in the design file. The text style is pre-wrap, so long lines would wrap as drawn.
+A copy control for code, a language label, syntax highlighting and long-line behaviour (wrap or scroll) are not shown in the design. The text style is pre-wrap, so long lines would wrap as drawn.
 
-## Math block (`math_block`, `97:78225`)
+## Math block (`math_block`)
 
 | Property | Value |
 | --- | --- |
@@ -122,21 +122,21 @@ Content shown: "cost = Σ (tokensᵢ × priceᵢ) + nodes × hours × rate". The
 
 ## Inline code
 
-Not shown in the design file. No frame read for this document has an inline code span inside a paragraph. The nearest evidence is the code block style (mono face 13 / 20, `gray/800` on `gray/50`).
+Not shown in the design. No frame covered here has an inline code span inside a paragraph. The nearest evidence is the code block style (mono face 13 / 20, `gray/800` on `gray/50`).
 
 ## Links
 
-Not shown in the design file inside reply text. No paragraph read for this document contains a link, so link colour, underline and hover are unknown.
+Not shown in the design inside reply text. No paragraph covered here contains a link, so link colour, underline and hover are unknown.
 
 ## Bold and italic
 
-Not shown in the design file inside reply text. Paragraphs are all regular weight; semibold appears only in headings.
+Not shown in the design inside reply text. Paragraphs are all regular weight; semibold appears only in headings.
 
 ## Block quote, horizontal rule, images, task lists
 
-Not shown in the frames read for this document.
+Not shown in the frames covered here.
 
-## Paragraphs around blocks (frame `97:78202`)
+## Paragraphs around blocks (frame)
 
 Order and y positions inside the reply, showing the constant 12 gap:
 
@@ -150,11 +150,11 @@ Order and y positions inside the reply, showing the constant 12 gap:
 | 424 | 56 | math block | see above |
 | 492 | 28 | `ReplyActions` | time "9:05 AM" |
 
-The user message in this frame is a `UserMessage` 476 wide (`97:78201`); its text was not read.
+The user message in this frame is a `UserMessage` 476 wide; its text is not recorded.
 
 ## Streaming and Markdown
 
-While a reply streams, blocks appear in their final style as they arrive (frame `SessionView/02_StreamingStructured`, `97:40997`: paragraph, heading, two bullets, heading, a one-line paragraph), and the `stream_cursor` (8 x 18, `#111827`, radius 2) sits as its own block 12 below the last block, at the left edge. How a half-received table or code block looks is not shown in the design file.
+While a reply streams, blocks appear in their final style as they arrive (frame `SessionView/02_StreamingStructured`: paragraph, heading, two bullets, heading, a one-line paragraph), and the `stream_cursor` (8 x 18, `#111827`, radius 2) sits as its own block 12 below the last block, at the left edge. How a half-received table or code block looks is not shown in the design.
 
 ## Colour and radius index
 
