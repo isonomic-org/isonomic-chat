@@ -117,13 +117,18 @@ fn row(
     let status = status(tool.outcome.as_ref(), open);
     let summary = match (&tool.outcome, target.connection) {
         (None, _) if waiting => Some(copy.tool_waiting.clone()),
-        (None, _) if !open => Some(copy.tool_no_result.clone()),
         (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
         (Some(ToolOutcome::Ok), _) if allowed.is_some() => allowed.clone(),
         (Some(ToolOutcome::Cancelled), _) => Some(copy.tool_stopped.clone()),
         _ if bound.is_some() => bound.as_ref().and_then(|row| row.target.clone()),
         (_, Some(connection)) => Some(SharedString::from(connection)),
         _ => None,
+    };
+    // An ended turn brings no result: say so after what the row names.
+    let summary = match summary {
+        _ if tool.outcome.is_some() || open || waiting => summary,
+        Some(target) => Some(format!("{target} · {}", copy.tool_no_result).into()),
+        None => Some(copy.tool_no_result.clone()),
     };
     let label = match &bound {
         Some(row) => row.label.clone(),

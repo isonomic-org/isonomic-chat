@@ -20,7 +20,8 @@ impl ScriptedHost {
 }
 
 /// The updates a read of the log after `from` delivers: every event but
-/// those passed over, with a gap before the next event in their place.
+/// those passed over, with a gap in their place (one running past the end
+/// of the log, when they are the last).
 pub(super) fn replay(state: &Session, from: Seq) -> Vec<Update> {
     let mut updates = Vec::new();
     let (mut after, mut skipped) = (from, false);
@@ -36,6 +37,11 @@ pub(super) fn replay(state: &Session, from: Seq) -> Vec<Update> {
         }
         after = event.seq;
         updates.push(Update::from(event.clone()));
+    }
+    // Passed over at the end of the log: the gap runs to its end.
+    if skipped && let Some(last) = state.log.last() {
+        let next = last.seq + 1;
+        updates.push(Update::Gap { after, next });
     }
     updates
 }

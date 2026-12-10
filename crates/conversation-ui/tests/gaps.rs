@@ -135,3 +135,68 @@ fn a_version_read_passes_a_gap_before_its_fork_point(cx: &mut TestAppContext) {
     );
     assert_eq!(cx.update(|cx| opened.read(cx).versions(1)), Some((2, 1)));
 }
+
+#[ui::test]
+fn a_lost_start_of_a_continued_reply_carries_on_its_turn(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let first = view(cx, &host, None);
+    host.script(ScriptedReply::text("One two three four.").cut_after(2));
+    cx.update(|cx| first.update(cx, |view, cx| view.send("Count".into(), cx)));
+    cx.run_until_parked();
+    host.finish();
+    cx.run_until_parked();
+    cx.update(|cx| first.update(cx, |view, cx| view.resume(cx)));
+    cx.run_until_parked();
+    host.finish();
+    cx.run_until_parked();
+    let whole = shown(cx, &first);
+    assert_eq!(whole.len(), 1, "the continue stays in its turn");
+
+    let session = host.sessions()[0].clone();
+    let log = host.events(&session);
+    host.pass_over(&session, seq_of(&log, "turn.start", 1));
+    let opened = view(cx, &host, Some(session));
+    let (prompt, reply, _) = &whole[0];
+    assert_eq!(shown(cx, &opened), [turn(prompt, reply, true)]);
+}
+
+#[ui::test]
+fn a_lost_end_of_the_last_turn_still_marks_it(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let first = view(cx, &host, None);
+    say(cx, &host, &first, "one");
+    let session = host.sessions()[0].clone();
+    let log = host.events(&session);
+    host.pass_over(&session, seq_of(&log, "turn.end", 0));
+
+    let opened = view(cx, &host, Some(session));
+    assert_eq!(shown(cx, &opened), [turn("one", "Reply to one.", true)]);
+}
+
+#[ui::test]
+fn a_version_read_whose_fork_point_was_passed_over_still_finds_its_turn(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let first = view(cx, &host, None);
+    say(cx, &host, &first, "one");
+    say(cx, &host, &first, "two");
+    host.script(ScriptedReply::text("Again to two."));
+    cx.update(|cx| first.update(cx, |view, cx| view.regenerate(1, cx)));
+    cx.run_until_parked();
+    host.finish();
+    cx.run_until_parked();
+
+    // The fork point is the first turn's end: the gap ends just after it,
+    // so the event after the fork point is still known.
+    let root = host.sessions()[0].clone();
+    let log = host.events(&root);
+    host.pass_over(&root, seq_of(&log, "turn.end", 0));
+    let opened = view(cx, &host, Some(root));
+    assert_eq!(
+        shown(cx, &opened),
+        [
+            turn("one", "Reply to one.", true),
+            turn("two", "Again to two.", false)
+        ]
+    );
+    assert_eq!(cx.update(|cx| opened.read(cx).versions(1)), Some((2, 1)));
+}

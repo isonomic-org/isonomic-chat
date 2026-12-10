@@ -378,7 +378,8 @@ async fn fold(
 
 /// Read a session's log into `thread` up to and including `leave`, then
 /// glance at the event after it for the turn a fork there writes again.
-/// `None` if the log ends before `leave`.
+/// `None` if the log ends before `leave`, or the events at and after it were
+/// never sent.
 async fn read_to(
     host: &dyn ConversationHost,
     session: &SessionId,
@@ -390,11 +391,12 @@ async fn read_to(
     let mut updates = host.subscribe(session, after).await.ok()?;
     while thread.last_seq() < leave {
         let update = updates.next().await?;
-        if let Update::Event(event) = &update
-            && event.seq > leave
-        {
-            // The fork point itself was never sent: a gap in the log.
-            return None;
+        // The fork point itself was never sent: a gap in the log, reported
+        // or not.
+        match &update {
+            Update::Event(event) if event.seq > leave => return None,
+            Update::Gap { next, .. } if *next > leave + 1 => return None,
+            _ => {}
         }
         thread.apply(&update);
     }

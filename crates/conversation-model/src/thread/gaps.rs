@@ -12,7 +12,9 @@ use crate::turn::TurnState;
 impl Thread {
     /// The events before `next` were passed over. The turn open at that
     /// point (if any) is marked incomplete, and following again starts after
-    /// the gap rather than meet it again.
+    /// the gap rather than meet it again. A prompt just sent is open too, so
+    /// a gap reported only once the next event came may mark it, though
+    /// nothing of it was lost.
     pub(super) fn apply_gap(&mut self, next: Seq) {
         let last = next.saturating_sub(1);
         if last <= self.last_seq {
@@ -30,7 +32,10 @@ impl Thread {
     }
 
     /// An event of a turn not seen yet, after a gap: its `turn.start` was
-    /// passed over, so the turn starts here, marked incomplete.
+    /// passed over, so the turn starts here, marked incomplete. A prompt
+    /// waiting to be confirmed is taken to be its start; else a turn that
+    /// can be continued is taken to be continued, unless the event is a
+    /// prompt; else it is a new turn with no prompt yet.
     pub(super) fn start_lost_turn(&mut self, event: &SessionEvent) {
         if !self.gapped || matches!(event.event, Event::TurnStart(_)) {
             return;
@@ -41,7 +46,15 @@ impl Thread {
         if self.turn_index(id).is_some() {
             return;
         }
-        self.start_turn(Some(id.clone()), &Cause::User, event.seq);
+        let last = self.turns.last().map(|turn| &turn.state);
+        let cause = match last {
+            Some(TurnState::Sending) => Cause::User,
+            Some(state) if state.can_continue() && !matches!(event.event, Event::User(_)) => {
+                Cause::Continue
+            }
+            _ => Cause::Wake,
+        };
+        self.start_turn(Some(id.clone()), &cause, event.seq);
         if let Some(turn) = self.turns.last_mut() {
             turn.incomplete = true;
         }
@@ -63,9 +76,11 @@ impl Thread {
         }
     }
 
-    /// A step ends after a gap with its reply never committed: its
-    /// `assistant` event may have been passed over, so the text that
-    /// streamed for it stays on show (display only) instead of vanishing.
+    /// A step ends, in a turn a gap fell in, with its reply never
+    /// committed: its `assistant` event may have been passed over, so the
+    /// text that streamed for it stays on show (display only) instead of
+    /// vanishing. This holds for every later step of that turn too, since
+    /// which step lost its reply is not known.
     pub(super) fn keep_lost_reply(&mut self, index: usize, step: &StepId) {
         if !self.gapped || self.committed.contains(step) {
             return;

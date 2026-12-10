@@ -73,7 +73,7 @@ fn a_reply_streams_before_it_is_committed() {
                         Update::Delta(_) => deltas += 1,
                         Update::Event(_) => events += 1,
                         Update::Ended => panic!("the session ended"),
-                        Update::Gap { .. } => panic!("an event was passed over"),
+                        update => panic!("unexpected {update:?}"),
                     }
                     thread.apply(&update);
                 }

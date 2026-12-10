@@ -34,8 +34,10 @@ pub use versions::{Branch, Path, Slot, newest_first, plan};
 
 use schema::{LiveDelta, SessionEvent};
 
-/// One thing a host reports about a session.
+/// One thing a host reports about a session. Later kinds may be added, so
+/// a `match` on it outside this crate needs a `_` arm.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Update {
     /// A durable event, in `seq` order.
     Event(Box<SessionEvent>),
