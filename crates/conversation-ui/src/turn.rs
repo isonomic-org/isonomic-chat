@@ -94,6 +94,7 @@ pub(crate) fn render_turn(
     let open = turn.state.is_open();
     let said = !shown(&turn.reply()).is_empty()
         || !turn.notices.is_empty()
+        || turn.incomplete
         || !turn.tools.is_empty()
         || controls.versions.is_some();
     let noted = turn.refusal.is_some()
@@ -369,6 +370,10 @@ fn reply(
                 .text_color(muted)
                 .child(format!("{} ({})", copy.unknown, notice.kind)),
         );
+    }
+    if turn.incomplete {
+        let incomplete = copy.incomplete.clone();
+        column = column.child(div().text_sm().text_color(muted).child(incomplete));
     }
     if let Some(refusal) = &turn.refusal {
         column = column.child(note("turn-note", None, refusal.clone().into(), muted));

@@ -334,7 +334,7 @@ fn a_gap_is_passed_over_and_a_purge_ends_the_thread() {
     use isonomic_client::SessionUpdate;
     assert_eq!(
         conversation_sdk::next(SessionUpdate::Gap { after: 3, next: 5 }),
-        Next::Skip
+        Next::Update(conversation_model::Update::Gap { after: 3, next: 5 })
     );
     assert_eq!(
         conversation_sdk::next(SessionUpdate::Ended(

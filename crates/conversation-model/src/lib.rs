@@ -34,8 +34,10 @@ pub use versions::{Branch, Path, Slot, newest_first, plan};
 
 use schema::{LiveDelta, SessionEvent};
 
-/// One thing a host reports about a session.
+/// One thing a host reports about a session. Later kinds may be added, so
+/// a `match` on it outside this crate needs a `_` arm.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Update {
     /// A durable event, in `seq` order.
     Event(Box<SessionEvent>),
@@ -44,6 +46,15 @@ pub enum Update {
     /// The session is gone (purged): nothing more will come. Do not follow
     /// it again.
     Ended,
+    /// The events after `after` and before `next` can never be delivered
+    /// (too large to send, or malformed) and were passed over; the event at
+    /// `next` comes next.
+    Gap {
+        /// The last `seq` delivered before the gap.
+        after: schema::Seq,
+        /// The `seq` of the first event after it.
+        next: schema::Seq,
+    },
 }
 
 impl From<SessionEvent> for Update {

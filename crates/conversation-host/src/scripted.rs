@@ -15,6 +15,7 @@ mod end;
 mod events;
 mod fail;
 mod fork;
+mod gaps;
 mod host;
 mod list;
 mod refuse;
@@ -77,6 +78,8 @@ struct Session {
     leftover: Option<Leftover>,
     titled: bool,
     archived: bool,
+    /// Events a read of the log passes over, by `seq`.
+    passed_over: std::collections::BTreeSet<Seq>,
 }
 
 #[derive(Default)]
