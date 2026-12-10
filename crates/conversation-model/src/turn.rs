@@ -82,6 +82,9 @@ pub struct Turn {
     pub asks: Vec<Ask>,
     /// Things this build cannot show.
     pub notices: Vec<Notice>,
+    /// Some of its events were passed over (never delivered), so what it
+    /// shows may be partial.
+    pub incomplete: bool,
     /// The stable code of the error that ended the turn, if it failed.
     pub error_code: Option<String>,
     /// A quiet divider after this turn: older messages were summarized and
@@ -120,6 +123,7 @@ impl Turn {
             approvals: Vec::new(),
             asks: Vec::new(),
             notices: Vec::new(),
+            incomplete: false,
             error_code: None,
             divider_after: None,
             refusal: None,

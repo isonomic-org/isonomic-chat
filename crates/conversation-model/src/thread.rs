@@ -14,6 +14,7 @@ use std::collections::BTreeSet;
 
 mod asks;
 mod branch;
+mod gaps;
 mod tools;
 
 /// The error code of a turn that failed because the conversation no longer
@@ -49,6 +50,9 @@ pub struct Thread {
     /// How many turns at the start came from the sessions this one was
     /// forked from; their `start_seq` is in those sessions' logs.
     carried: usize,
+    /// A gap was passed over since the last `turn.start`: it may have held
+    /// one, so an event of a turn not seen yet starts that turn.
+    gapped: bool,
 }
 
 impl Thread {
@@ -182,6 +186,7 @@ impl Thread {
                 self.closed = true;
                 self.revision += 1;
             }
+            Update::Gap { next, .. } => self.apply_gap(*next),
         }
     }
 
@@ -229,6 +234,7 @@ impl Thread {
         {
             return;
         }
+        self.start_lost_turn(event);
         match &event.event {
             Event::StepStart(start) if start.purpose != Purpose::Reply => {
                 if let Some(step) = &event.step {
@@ -300,6 +306,7 @@ impl Thread {
             }
             Event::StepEnd(_) => {
                 if let (Some(index), Some(step)) = (self.event_turn(event), &event.step) {
+                    self.keep_lost_reply(index, step);
                     self.drop_live(index, step);
                     self.touch(index);
                 }
@@ -375,6 +382,10 @@ impl Thread {
     fn start_turn(&mut self, id: Option<TurnId>, cause: &Cause, seq: Seq) {
         self.last_stop = None;
         self.attempt_message = None;
+        self.gapped = false;
+        if *cause != Cause::Continue {
+            self.end_lost_turn();
+        }
         match cause {
             Cause::Continue => {
                 if let Some(turn) = self.turns.last_mut() {

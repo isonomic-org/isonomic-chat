@@ -150,18 +150,14 @@ pub enum Next {
     /// The stream ended after delivering everything up to this `seq`:
     /// subscribe again from it, missing nothing.
     Again(Seq),
-    /// Nothing to deliver: read on. A gap is passed over, because the
-    /// events in it cannot be sent (too large for a frame, or malformed)
-    /// and reading again from before it meets the same gap.
-    Skip,
     /// End the stream, so the view follows again from its last `seq`.
     Stop,
 }
 
 /// Sort one SDK update for a session stream: an event, a delta or the end
 /// of the session is delivered; a stream that fell behind is opened again
-/// from where it stopped; a gap is passed over, and the SDK's stream goes on
-/// with the event after it. A kind a later SDK adds ends the stream, so the
+/// from where it stopped; a gap is reported and passed over, and the SDK's
+/// stream goes on with the event after it. A kind a later SDK adds ends the stream, so the
 /// view follows again rather than miss what it carried.
 pub fn next(update: SessionUpdate) -> Next {
     match update {
@@ -169,7 +165,7 @@ pub fn next(update: SessionUpdate) -> Next {
         SessionUpdate::Delta(delta) => Next::Update(Update::Delta(delta)),
         SessionUpdate::Ended(_) => Next::Update(Update::Ended),
         SessionUpdate::Behind { after } => Next::Again(after),
-        SessionUpdate::Gap { .. } => Next::Skip,
+        SessionUpdate::Gap { after, next } => Next::Update(Update::Gap { after, next }),
         _ => Next::Stop,
     }
 }
@@ -425,7 +421,6 @@ impl ConversationHost for SdkHost {
                             drop(stream);
                             stream = agents.subscribe(&session, after).await.ok()?;
                         }
-                        Next::Skip => {}
                         Next::Stop => return None,
                     }
                 }

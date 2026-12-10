@@ -37,6 +37,8 @@ pub struct ConversationCopy {
     pub limited: SharedString,
     /// The label of a block this build cannot show.
     pub unknown: SharedString,
+    /// The note under a turn some of whose events never arrived.
+    pub incomplete: SharedString,
     /// The button that sends a failed prompt again.
     pub try_again: SharedString,
     /// The copy button's name, under a prompt and a reply.
@@ -79,6 +81,8 @@ pub struct ConversationCopy {
     pub tool_denied: SharedString,
     /// A tool call's row once the reply was stopped before it ran.
     pub tool_stopped: SharedString,
+    /// A tool call's row once its turn ended with no result for it.
+    pub tool_no_result: SharedString,
     /// The status bar while a call waits for the person's approval.
     pub waiting_approval: SharedString,
     /// An approval card's title; `{name}` is the operation or tool.
@@ -160,6 +164,7 @@ impl Default for ConversationCopy {
             refused: "The model declined to answer this.".into(),
             limited: "Stopped at this conversation's limit.".into(),
             unknown: "Content this version can't show".into(),
+            incomplete: "Part of this response couldn't be loaded".into(),
             try_again: "Try again".into(),
             copy: "Copy".into(),
             copy_prompt: "Copy prompt".into(),
@@ -181,6 +186,7 @@ impl Default for ConversationCopy {
             tool_waiting: "Waiting for your approval".into(),
             tool_denied: "Denied".into(),
             tool_stopped: "Stopped before it ran".into(),
+            tool_no_result: "No result came back".into(),
             waiting_approval: "Waiting for your approval".into(),
             approval_title: "Allow {name}?".into(),
             approval_lone: "Allow this action?".into(),

@@ -15,7 +15,7 @@ use conversation_model::schema::{
     PresetId, PresetRef, Principal, PrincipalKind, QuestionId, Remember, Seq, SessionClass,
     SessionId, SessionStart, StepOutcome, StopReason, TitleSource, TurnStart, TurnStop, User,
 };
-use conversation_model::{Availability, ModelCatalog, Reply, Update};
+use conversation_model::{Availability, ModelCatalog, Reply};
 use futures::channel::mpsc::unbounded;
 use futures::{FutureExt as _, StreamExt as _, future};
 use std::collections::VecDeque;
@@ -261,8 +261,8 @@ impl ConversationHost for ScriptedHost {
             }
             let state = inner.session(&session)?;
             let (sender, receiver) = unbounded();
-            for event in state.log.iter().filter(|e| e.seq > from_seq) {
-                let _ = sender.unbounded_send(Update::from(event.clone()));
+            for update in super::gaps::replay(state, from_seq) {
+                let _ = sender.unbounded_send(update);
             }
             state.subscribers.push(sender);
             Ok(receiver.boxed_local())

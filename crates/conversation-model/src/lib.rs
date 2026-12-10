@@ -44,6 +44,15 @@ pub enum Update {
     /// The session is gone (purged): nothing more will come. Do not follow
     /// it again.
     Ended,
+    /// The events after `after` and before `next` can never be delivered
+    /// (too large to send, or malformed) and were passed over; the event at
+    /// `next` comes next.
+    Gap {
+        /// The last `seq` delivered before the gap.
+        after: schema::Seq,
+        /// The `seq` of the first event after it.
+        next: schema::Seq,
+    },
 }
 
 impl From<SessionEvent> for Update {

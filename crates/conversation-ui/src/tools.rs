@@ -49,7 +49,7 @@ pub(crate) fn render_tools(
             .approval_for(&tool.call)
             .filter(|a| a.is_pending() && turn.state.is_open());
         let element = match turn.ask_for(&tool.call) {
-            Some(ask) => asked(tool, ask, copy).into_any_element(),
+            Some(ask) => asked(tool, ask, turn.state.is_open(), copy).into_any_element(),
             None => row(
                 tool,
                 approval.is_some(),
@@ -117,6 +117,7 @@ fn row(
     let status = status(tool.outcome.as_ref(), open);
     let summary = match (&tool.outcome, target.connection) {
         (None, _) if waiting => Some(copy.tool_waiting.clone()),
+        (None, _) if !open => Some(copy.tool_no_result.clone()),
         (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
         (Some(ToolOutcome::Ok), _) if allowed.is_some() => allowed.clone(),
         (Some(ToolOutcome::Cancelled), _) => Some(copy.tool_stopped.clone()),
@@ -153,10 +154,12 @@ fn row(
 }
 
 /// The row of a call that asked the person something: the question, and
-/// under it their answer, or that none came.
-fn asked(tool: &ToolUse, ask: &Ask, copy: &ConversationCopy) -> impl IntoElement {
+/// under it their answer, or that none came. A question still open when its
+/// turn has ended will get no answer.
+fn asked(tool: &ToolUse, ask: &Ask, open: bool, copy: &ConversationCopy) -> impl IntoElement {
     let (status, summary) = match &ask.state {
-        AskState::Open => (ToolCallStatus::Running, copy.waiting_answer.clone()),
+        AskState::Open if open => (ToolCallStatus::Running, copy.waiting_answer.clone()),
+        AskState::Open => (ToolCallStatus::Success, copy.not_answered.clone()),
         AskState::Answered { .. } => (
             ToolCallStatus::Success,
             SharedString::from(ask.answer_text().unwrap_or_default()),
