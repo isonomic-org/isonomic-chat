@@ -48,7 +48,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Views: documents drawn live with Isonomic UI components, for previews in
 # a thread. It takes Isonomic UI by git: see the patch below.
-views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.5" }
+views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through the
 # facade. The UI workspace applies the same patch.
