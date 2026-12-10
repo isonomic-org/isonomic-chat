@@ -331,6 +331,7 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
         deciding: this.deciding().to_vec(),
         tool_rows: Some(this.tool_rows()),
         widgets: Some(this.shelf(view)),
+        previews: this.preview_rows(index, view, cx),
         reasoning: this.reasoning(),
     }
 }

@@ -373,7 +373,14 @@ impl Thread {
                     None => self.notices.push(notice),
                 }
             }
-            // Artifacts, memory and the rest are shown by their
+            Event::Artifact(artifact) => {
+                if let Some(index) = self.event_turn(event)
+                    && crate::artifacts::fold(&mut self.turns[index].artifacts, artifact)
+                {
+                    self.touch(index);
+                }
+            }
+            // Memory and the rest are shown by their
             // own bindings as they land; the turns do not change.
             _ => {}
         }

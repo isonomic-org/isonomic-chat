@@ -123,6 +123,16 @@ pub(crate) fn widget_chart_height() -> Pixels {
     px(220.)
 }
 
+/// Tallest a preview of a view document grows in the thread; taller
+/// content scrolls inside it.
+pub(crate) fn preview_max_height() -> Pixels {
+    px(640.)
+}
+
+/// How many previews in one conversation draw their view live at once;
+/// the others offer to show theirs.
+pub(crate) const LIVE_PREVIEWS: usize = 4;
+
 #[cfg(test)]
 mod tests {
     use super::reconnect_wait;

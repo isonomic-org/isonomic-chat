@@ -56,6 +56,8 @@ pub(crate) struct ReplyControls {
     pub(crate) tool_rows: Option<std::rc::Rc<crate::ToolRegistry>>,
     /// The display widgets the view knows, and how the person sorted them.
     pub(crate) widgets: Option<crate::widgets::Shelf>,
+    /// The view documents the turn wrote, drawn.
+    pub(crate) previews: Vec<AnyElement>,
     /// How a written reply's reasoning shows.
     pub(crate) reasoning: crate::ReasoningDisplay,
 }
@@ -95,6 +97,7 @@ pub(crate) fn render_turn(
     let said = !shown(&turn.reply()).is_empty()
         || !turn.notices.is_empty()
         || turn.incomplete
+        || !controls.previews.is_empty()
         || !turn.tools.is_empty()
         || controls.versions.is_some();
     let noted = turn.refusal.is_some()
@@ -260,7 +263,7 @@ fn reply(
     turn: &Turn,
     last: bool,
     copy: &ConversationCopy,
-    controls: ReplyControls,
+    mut controls: ReplyControls,
     shown: Option<Entity<TextViewState>>,
     cx: &App,
 ) -> impl IntoElement {
@@ -363,6 +366,7 @@ fn reply(
     if let Some(shelf) = &controls.widgets {
         column = column.children(shelf.render(turn, last, copy, cx));
     }
+    column = column.children(std::mem::take(&mut controls.previews));
     for notice in &turn.notices {
         column = column.child(
             div()

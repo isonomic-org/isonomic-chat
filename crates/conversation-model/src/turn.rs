@@ -3,6 +3,7 @@
 
 //! One turn as a view shows it.
 
+use crate::artifacts::ArtifactRef;
 use crate::asks::Ask;
 use crate::schema::{CallId, DisplayOutcome, Seq, StepId, TurnId};
 use crate::tools::{Approval, ToolUse};
@@ -80,6 +81,9 @@ pub struct Turn {
     pub approvals: Vec<Approval>,
     /// Questions the model asked the person in this turn, in order.
     pub asks: Vec<Ask>,
+    /// Artifacts it wrote, each at its latest version, in the order they
+    /// were first written.
+    pub artifacts: Vec<ArtifactRef>,
     /// Things this build cannot show.
     pub notices: Vec<Notice>,
     /// Some of its events were passed over (never delivered), so what it
@@ -122,6 +126,7 @@ impl Turn {
             tools: Vec::new(),
             approvals: Vec::new(),
             asks: Vec::new(),
+            artifacts: Vec::new(),
             notices: Vec::new(),
             incomplete: false,
             error_code: None,
