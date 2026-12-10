@@ -20,6 +20,7 @@ mod asks;
 mod edit;
 mod follow;
 mod notice;
+mod previews;
 mod read_only;
 mod reasoning;
 mod render;
@@ -30,6 +31,7 @@ mod widgets;
 
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
+pub use previews::{preview_id, show_preview_id};
 use replies::Replies;
 use requests::Requests;
 use versions::{SlotAt, Start};
@@ -96,6 +98,8 @@ pub struct ConversationView {
     tool_rows: Rc<crate::ToolRegistry>,
     /// The display widgets this view draws.
     widgets: Rc<crate::WidgetRegistry>,
+    /// The view documents the turns wrote, drawn live.
+    previews: previews::Previews,
     /// How the person sorted each display call's widget.
     sorts: Rc<std::collections::HashMap<conversation_model::schema::CallId, (usize, bool)>>,
     /// Words given back unsent, for the composer, and why.
@@ -175,6 +179,7 @@ impl ConversationView {
             queued: None,
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
+            previews: Default::default(),
             sorts: Rc::default(),
             returned: None,
             notice: None,
@@ -448,6 +453,8 @@ impl ConversationView {
 
     /// The rows from `first` on changed, or are new.
     fn rows_changed_from(&mut self, first: usize, cx: &mut Context<Self>) {
+        self.sync_previews(cx);
+        let first = if self.previews_moved() { 0 } else { first };
         let count = self.thread.borrow().turns().len();
         let state = self.input_state();
         // While a question waits, the composer sends: a new message moves on.

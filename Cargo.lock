@@ -8262,6 +8262,15 @@ name = "ui"
 version = "0.0.1"
 dependencies = [
  "isonomic-app",
+ "views-gpui",
+]
+
+[[package]]
+name = "ui"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+dependencies = [
+ "isonomic-ui",
 ]
 
 [[package]]
@@ -8478,6 +8487,67 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "views-catalog"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+dependencies = [
+ "serde",
+ "serde_json",
+ "views-expr",
+ "views-ir",
+ "views-runtime",
+]
+
+[[package]]
+name = "views-expr"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "views-gpui"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+dependencies = [
+ "chrono",
+ "html5ever",
+ "markdown",
+ "serde_json",
+ "ui 1.0.0-rc.5",
+ "views-catalog",
+ "views-expr",
+ "views-ir",
+ "views-runtime",
+]
+
+[[package]]
+name = "views-ir"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+dependencies = [
+ "serde",
+ "serde_json",
+ "views-markup",
+]
+
+[[package]]
+name = "views-markup"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+
+[[package]]
+name = "views-runtime"
+version = "1.0.0-rc.5"
+source = "git+https://github.com/isonomic-org/isonomic-views?tag=v1.0.0-rc.5#bf3aa86b2e465d92e2073bbe446d0892682b0867"
+dependencies = [
+ "serde_json",
+ "views-expr",
+ "views-ir",
+]
 
 [[package]]
 name = "vswhom"

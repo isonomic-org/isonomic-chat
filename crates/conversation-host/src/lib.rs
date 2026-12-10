@@ -20,11 +20,13 @@ pub use inference::{InferenceSource, MemoryInference};
 pub use workers::{MemoryWorkers, WorkerSource};
 
 pub use scripted::{
-    Failure, ScriptedHost, ScriptedKit, ScriptedQuestion, ScriptedReply, ScriptedTool,
+    Failure, ScriptedArtifact, ScriptedHost, ScriptedKit, ScriptedQuestion, ScriptedReply,
+    ScriptedTool,
 };
 
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId, TurnId,
+    ApprovalId, ArtifactId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
+    TurnId,
 };
 use conversation_model::{Availability, ModelCatalog, Reply, Update};
 use futures::FutureExt as _;
@@ -218,4 +220,17 @@ pub trait ConversationHost {
 
     /// Follow a session from just after `from_seq` (0 for everything).
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream>;
+
+    /// The whole body of one version of an artifact `session` wrote
+    /// (`artifacts.get`). Hosts that keep no artifacts refuse.
+    fn artifact(
+        &self,
+        session: &SessionId,
+        artifact: &ArtifactId,
+        version: u32,
+    ) -> HostFuture<Vec<u8>> {
+        let _ = (session, artifact, version);
+        let refused = HostError::new("unsupported", "This host keeps no artifacts.");
+        futures::future::ready(Err(refused)).boxed_local()
+    }
 }

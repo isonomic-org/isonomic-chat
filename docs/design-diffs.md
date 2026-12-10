@@ -177,3 +177,12 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | S6 | A group has a fill and a border, radius 8; rows padded 12 / 16 with a line between them | Fill only; rows 16 apart without lines | Needs UI (O26) |
 | S7 | The selected page is a white row with a border; others `gray/700` | The theme's selected fill | Needs UI (O26) / Accepted (token) |
 | S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and Share my location: what version 1 has and the SDK carries. No Style until the SDK carries it (O25) | Accepted (version 1) |
+
+## View previews (no design yet)
+
+| # | Part | Built | Verdict |
+| --- | --- | --- | --- |
+| V1 | Frame | A bordered panel at the column's width: a header with the word Preview and the document's title, the live view up to 640 tall (it scrolls beyond), and a line under it for what the view was refused or got wrong | Accepted (no design yet) |
+| V2 | Where | Under the turn's reply, where the turn that last wrote the document shows; no frame while its body is read | Accepted (no design yet) |
+| V3 | Put away | Past four live previews in a conversation, the older ones show their title and a Show preview button | Accepted (no design yet) |
+| V4 | Clock | The view's clock is in UTC | Accepted (the kit has no local time offset yet) |

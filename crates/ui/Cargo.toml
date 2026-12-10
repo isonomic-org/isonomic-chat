@@ -12,6 +12,7 @@ test-support = ["isonomic-app/test-support"]
 
 [dependencies]
 isonomic-app.workspace = true
+views-gpui.workspace = true
 
 [lints]
 workspace = true

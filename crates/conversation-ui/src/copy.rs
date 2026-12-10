@@ -39,6 +39,19 @@ pub struct ConversationCopy {
     pub unknown: SharedString,
     /// The note under a turn some of whose events never arrived.
     pub incomplete: SharedString,
+    /// The word in a preview's header, before the document's title.
+    pub preview: SharedString,
+    /// A preview's line when the view asked for something it may not have;
+    /// `{what}` is what it asked for.
+    pub preview_refused: SharedString,
+    /// A preview's line when its document has one problem.
+    pub preview_problem: SharedString,
+    /// A preview's line when its document has `{n}` problems.
+    pub preview_problems: SharedString,
+    /// The button on a preview that is not drawn live, to draw it.
+    pub show_preview: SharedString,
+    /// A preview whose document could not be read.
+    pub preview_failed: SharedString,
     /// The button that sends a failed prompt again.
     pub try_again: SharedString,
     /// The copy button's name, under a prompt and a reply.
@@ -165,6 +178,12 @@ impl Default for ConversationCopy {
             limited: "Stopped at this conversation's limit.".into(),
             unknown: "Content this version can't show".into(),
             incomplete: "Part of this response couldn't be loaded".into(),
+            preview: "Preview".into(),
+            preview_refused: "Previews don't allow {what}.".into(),
+            preview_problem: "1 problem in this view.".into(),
+            preview_problems: "{n} problems in this view.".into(),
+            show_preview: "Show preview".into(),
+            preview_failed: "This preview couldn't be loaded.".into(),
             try_again: "Try again".into(),
             copy: "Copy".into(),
             copy_prompt: "Copy prompt".into(),

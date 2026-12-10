@@ -10,6 +10,7 @@
 
 use events::compacted;
 
+mod artifacts;
 mod ask;
 mod end;
 mod events;
@@ -22,6 +23,7 @@ mod refuse;
 mod reply;
 mod tools;
 
+pub use artifacts::ScriptedArtifact;
 pub use ask::ScriptedQuestion;
 pub use reply::{Failure, ScriptedReply};
 pub use tools::{ScriptedKit, ScriptedTool};
@@ -110,6 +112,10 @@ struct Inner {
     play_sends: bool,
     /// The reply to any prompt once the script runs out.
     standing: Option<ScriptedReply>,
+    /// Every artifact's versions, oldest first.
+    artifacts: BTreeMap<conversation_model::schema::ArtifactId, Vec<artifacts::Version>>,
+    artifact_reads: usize,
+    refused_reads: usize,
 }
 
 /// A host that plays scripted replies. Cheap to clone; clones share state.

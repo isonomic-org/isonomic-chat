@@ -13,6 +13,7 @@
 //! The event schema is harness-core's, re-exported as [`schema`]. When the
 //! SDK's agents interface ships, it re-exports the same crate.
 
+mod artifacts;
 mod asks;
 mod catalog;
 mod input;
@@ -22,6 +23,7 @@ mod tools;
 mod turn;
 mod versions;
 
+pub use artifacts::{ArtifactRef, VIEW_MEDIA_TYPE};
 pub use asks::{Ask, AskChoice, AskState, Reply};
 pub use catalog::{CATALOG, CatalogEntry, ComponentKind, instructions};
 pub use harness_core as schema;

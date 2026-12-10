@@ -13,6 +13,7 @@
 //! - [`component`], [`base`] and [`assets`] are Isonomic UI's layers.
 //! - [`extra`] holds the conversation components (tool call card, approval
 //!   card, message action bar and the rest of the queue).
+//! - [`views`] draws a view document live with those components.
 //!
 //! GPUI's macros expand to paths that start with `gpui::`. A crate that uses
 //! them (derives, `#[ui::test]`) adds `extern crate ui as gpui;` at its root:
@@ -23,3 +24,7 @@ pub use isonomic_app::ui::*;
 /// The conversation components and the other components queued on the
 /// Isonomic UI foundation, through the SDK.
 pub use isonomic_app::extra;
+
+/// View documents drawn live with Isonomic UI components: the pane, its
+/// host and store, edits and diagnostics.
+pub use views_gpui as views;

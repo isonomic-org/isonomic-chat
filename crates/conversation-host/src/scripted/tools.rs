@@ -34,6 +34,9 @@ pub struct ScriptedTool {
     /// A tool-kit approval: what it touches, what it shows, whether it can
     /// be undone and the longest it may be remembered.
     pub kit: Option<ScriptedKit>,
+    /// A document the call writes, as a new artifact or a new version;
+    /// only when it runs without asking.
+    pub artifact: Option<super::artifacts::ScriptedArtifact>,
 }
 
 /// What a tool-kit approval carries besides its summary.
@@ -72,6 +75,13 @@ impl ScriptedTool {
     /// it can be undone and how long the answer may be remembered.
     pub fn kit(mut self, kit: ScriptedKit) -> Self {
         self.kit = Some(kit);
+        self
+    }
+
+    /// The call writes `artifact` before it returns. Only a call that runs
+    /// without asking writes one.
+    pub fn writes(mut self, artifact: super::artifacts::ScriptedArtifact) -> Self {
+        self.artifact = Some(artifact);
         self
     }
 
@@ -130,6 +140,9 @@ impl Inner {
             return true;
         }
         let Some(summary) = tool.approval.clone() else {
+            if let Some(artifact) = &tool.artifact {
+                self.write_artifact(id, &turn, &step, &call, artifact);
+            }
             let result = result(&call, &tool, None);
             self.emit(id, Some(&turn), Some(&step), result);
             return true;

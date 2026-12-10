@@ -253,6 +253,15 @@ impl ConversationHost for ScriptedHost {
         future::ready(answered).boxed_local()
     }
 
+    fn artifact(
+        &self,
+        _session: &SessionId,
+        artifact: &conversation_model::schema::ArtifactId,
+        version: u32,
+    ) -> HostFuture<Vec<u8>> {
+        self.read_artifact(artifact, version)
+    }
+
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
         let session = session.clone();
         self.call(move |inner| {

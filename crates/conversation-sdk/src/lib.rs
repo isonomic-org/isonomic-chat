@@ -18,7 +18,7 @@ use conversation_host::{
     UpdateStream,
 };
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
+    ApprovalId, ArtifactId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
 };
 use conversation_model::{Availability, ModelCatalog, ModelOption, Reply, Update, display_name};
 use futures::future::LocalBoxFuture;
@@ -395,6 +395,20 @@ impl ConversationHost for SdkHost {
         };
         let agents = self.agents.clone();
         async move { agents.answer(answer).await.map_err(host_error) }.boxed_local()
+    }
+
+    fn artifact(
+        &self,
+        _session: &SessionId,
+        artifact: &ArtifactId,
+        version: u32,
+    ) -> HostFuture<Vec<u8>> {
+        let (agents, artifact) = (self.agents.clone(), artifact.clone());
+        async move {
+            let found = agents.artifact(&artifact, Some(version)).await;
+            found.map(|found| found.bytes.0).map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
