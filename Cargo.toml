@@ -43,7 +43,7 @@ isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
 # The editor engine. It takes Isonomic UI by git: see the patch below.
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.8" }
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.9" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Views: documents drawn live with Isonomic UI components, for previews in
