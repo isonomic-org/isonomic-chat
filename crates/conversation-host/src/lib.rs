@@ -81,6 +81,10 @@ pub struct NewSession {
     /// The model to run on, overriding the preset's; `None` uses the
     /// preset's model.
     pub model: Option<String>,
+    /// What the model is told of the components the app draws: the text
+    /// `conversation_model::components` builds. Sent only to a host that
+    /// [takes it](ConversationHost::takes_components).
+    pub components: Option<String>,
 }
 
 /// One session in a list, newest activity first.
@@ -217,6 +221,13 @@ pub trait ConversationHost {
     /// Only ever with the person's input; a skip or a new message is sent
     /// as no answer, never as a guess.
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()>;
+
+    /// Whether a new session takes the components text
+    /// ([`NewSession::components`]). A host that cannot send it says no,
+    /// and the view leaves it out.
+    fn takes_components(&self) -> bool {
+        false
+    }
 
     /// Offer the session the app's own tools, such as its ask tools
     /// (`tools.register_client`). Replaces any offered before.

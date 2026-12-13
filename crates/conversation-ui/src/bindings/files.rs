@@ -9,7 +9,7 @@ use conversation_model::ToolUse;
 use std::rc::Rc;
 use ui::SharedString;
 
-use super::{ToolBinding, ToolRow};
+use super::{SurfaceContext, ToolBinding, ToolRow, ToolSurface};
 use crate::ConversationCopy;
 
 pub(super) fn bindings() -> Vec<Rc<dyn ToolBinding>> {
@@ -83,6 +83,33 @@ impl ToolBinding for ReadFile {
             None => path,
         });
         row(&copy.files_read, target)
+    }
+
+    /// The text it read, to open beside the conversation.
+    fn offers(&self, surface: ToolSurface, call: &ToolUse) -> bool {
+        surface == ToolSurface::Detail
+            && call.outcome == Some(conversation_model::schema::ToolOutcome::Ok)
+            && !call.output.trim().is_empty()
+    }
+
+    fn surface(
+        &self,
+        surface: ToolSurface,
+        call: &ToolUse,
+        cx: &SurfaceContext,
+        _: &ui::App,
+    ) -> Option<ui::AnyElement> {
+        use ui::IntoElement as _;
+        if !self.offers(surface, call) {
+            return None;
+        }
+        let mut block = ui::extra::code_block::CodeBlock::new(cx.id.clone(), call.output.clone())
+            .line_numbers(true)
+            .copyable(true);
+        if let Some(path) = path(call) {
+            block = block.filename(path);
+        }
+        Some(block.into_any_element())
     }
 }
 

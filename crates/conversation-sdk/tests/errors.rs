@@ -29,6 +29,7 @@ fn a_call_goes_out_under_the_apps_token() {
         preset: "probe".into(),
         title: None,
         model: None,
+        components: None,
     }));
     let error = created.expect_err("the testkit has no agents host yet");
     assert!(!error.message.is_empty());
@@ -102,6 +103,7 @@ fn the_catalog_lists_chat_models_with_their_state() {
         preset: "chat".into(),
         title: None,
         model: Some("chat-small".into()),
+        components: None,
     };
     host.runtime()
         .block_on(sdk.create(new))

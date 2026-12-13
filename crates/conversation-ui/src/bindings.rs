@@ -5,14 +5,20 @@
 //! [`ToolRegistry`] maps a tool's name to a [`ToolBinding`], which says what
 //! the row calls the call and what it touched; a tool it does not know
 //! keeps the generic row.
+//!
+//! Besides its row a binding may offer up to three surfaces of its own
+//! ([`ToolSurface`]): live output while the call runs, its result once it
+//! ended, and a detail the person opens, beside the conversation where the
+//! layout has room. Only the row has a default; the others are left out
+//! unless a binding draws them.
 
 mod files;
 mod skills;
 
-use conversation_model::ToolUse;
+use conversation_model::{Placement, ToolUse};
 use std::collections::HashMap;
 use std::rc::Rc;
-use ui::SharedString;
+use ui::{AnyElement, App, ElementId, SharedString};
 
 use crate::ConversationCopy;
 
@@ -27,12 +33,73 @@ pub struct ToolRow {
     pub open_on_error: bool,
 }
 
-/// One built-in tool's row.
+/// A surface a tool binding may draw besides the row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ToolSurface {
+    /// What the call writes while it runs, under its row.
+    Output,
+    /// What it returned, under its row once it ended.
+    Result,
+    /// A closer look the person opens: beside the conversation, else over
+    /// it, else in the turn.
+    Detail,
+}
+
+impl ToolSurface {
+    /// Where the surface goes unless its binding says otherwise.
+    pub fn placement(self) -> Placement {
+        match self {
+            ToolSurface::Output | ToolSurface::Result => Placement::INLINE,
+            ToolSurface::Detail => Placement::PANEL,
+        }
+    }
+}
+
+/// What a binding is given to draw a surface.
+pub struct SurfaceContext<'a> {
+    /// A stable id for this call's surface, inside the one the kit gives
+    /// its frame ([`surface_id`]).
+    pub id: ElementId,
+    /// The app's words.
+    pub copy: &'a ConversationCopy,
+}
+
+/// The element id of a call's surface.
+pub fn surface_id(call: &conversation_model::schema::CallId, surface: ToolSurface) -> ElementId {
+    let part = match surface {
+        ToolSurface::Output => "output",
+        ToolSurface::Result => "result",
+        ToolSurface::Detail => "detail",
+    };
+    ElementId::Name(format!("tool-{part}-{}", call.as_str()).into())
+}
+
+/// One built-in tool's row, and the surfaces it adds.
 pub trait ToolBinding {
     /// The tool's name, such as `read_file`.
     fn name(&self) -> &'static str;
     /// The row for one call of it.
     fn row(&self, call: &ToolUse, copy: &ConversationCopy) -> ToolRow;
+    /// Whether it draws `surface` for this call. None by default.
+    fn offers(&self, surface: ToolSurface, call: &ToolUse) -> bool {
+        let _ = (surface, call);
+        false
+    }
+    /// Where `surface` goes.
+    fn placement(&self, surface: ToolSurface) -> Placement {
+        surface.placement()
+    }
+    /// Draw `surface` for a call it [offers](Self::offers) it for.
+    fn surface(
+        &self,
+        surface: ToolSurface,
+        call: &ToolUse,
+        cx: &SurfaceContext,
+        app: &App,
+    ) -> Option<AnyElement> {
+        let _ = (surface, call, cx, app);
+        None
+    }
 }
 
 /// The built-in tools a view draws rows for, by name.
@@ -70,6 +137,33 @@ impl ToolRegistry {
         let mut names: Vec<_> = self.bindings.keys().copied().collect();
         names.sort_unstable();
         names
+    }
+
+    /// The binding for a call's tool, if it knows it.
+    pub fn binding(&self, call: &ToolUse) -> Option<Rc<dyn ToolBinding>> {
+        self.bindings.get(call.tool.as_str()).cloned()
+    }
+
+    /// Whether a call's binding draws `surface` for it.
+    pub fn offers(&self, surface: ToolSurface, call: &ToolUse) -> bool {
+        self.binding(call)
+            .is_some_and(|binding| binding.offers(surface, call))
+    }
+
+    /// Draw a call's `surface`, if its binding offers it.
+    pub fn surface(
+        &self,
+        surface: ToolSurface,
+        call: &ToolUse,
+        copy: &ConversationCopy,
+        app: &App,
+    ) -> Option<AnyElement> {
+        let binding = self.binding(call).filter(|b| b.offers(surface, call))?;
+        let cx = SurfaceContext {
+            id: ElementId::NamedChild(surface_id(&call.call, surface).into(), "body".into()),
+            copy,
+        };
+        binding.surface(surface, call, &cx, app)
     }
 
     /// The row for a call, or `None` for a tool it does not know.

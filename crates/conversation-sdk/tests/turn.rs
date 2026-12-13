@@ -80,6 +80,7 @@ fn turns_stream_and_a_reply_cut_short_continues_in_its_turn() {
             preset: "chat".into(),
             title: None,
             model: None,
+            components: None,
         };
         let session = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&session, 0).await.expect("subscribe");
@@ -137,6 +138,7 @@ fn sessions_list_newest_first_and_archive_hides_them() {
                 preset: "chat".into(),
                 title: Some(title.into()),
                 model: None,
+                components: None,
             };
             ids.push(sdk.create(new).await.expect("create"));
             host.engine().agents().advance(1_000);
@@ -177,6 +179,7 @@ fn a_first_reply_cut_short_continues_after_its_title_step() {
             preset: "chat".into(),
             title: None,
             model: None,
+            components: None,
         };
         let session = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&session, 0).await.expect("subscribe");
@@ -225,6 +228,7 @@ fn a_late_cancel_does_not_stop_the_continue_that_follows() {
             preset: "chat".into(),
             title: None,
             model: None,
+            components: None,
         };
         let session = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&session, 0).await.expect("subscribe");
@@ -266,6 +270,7 @@ fn a_purge_ends_the_stream_and_closes_the_thread() {
             preset: "chat".into(),
             title: None,
             model: None,
+            components: None,
         };
         let session = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&session, 0).await.expect("subscribe");
@@ -291,6 +296,7 @@ fn a_session_keeps_the_model_it_was_created_with() {
             preset: "chat".into(),
             title: None,
             model: Some("chat-small".into()),
+            components: None,
         }));
     assert_eq!(
         denied.expect_err("no models capability").code,
@@ -304,12 +310,14 @@ fn a_session_keeps_the_model_it_was_created_with() {
             preset: "chat".into(),
             title: Some("Picked".into()),
             model: Some("chat-small".into()),
+            components: None,
         };
         let picked = sdk.create(new).await.expect("create");
         let plain = NewSession {
             preset: "chat".into(),
             title: Some("Plain".into()),
             model: None,
+            components: None,
         };
         sdk.create(plain).await.expect("create");
         let listed = sdk.list(SessionQuery::default()).await.expect("list");

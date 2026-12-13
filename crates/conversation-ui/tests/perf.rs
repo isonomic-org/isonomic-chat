@@ -211,6 +211,7 @@ mod perf {
             preset: "perf".into(),
             title: None,
             model: None,
+            components: None,
         });
         let session = futures::executor::block_on(created).expect("a session");
         for turn in 0..MESSAGES / 2 {

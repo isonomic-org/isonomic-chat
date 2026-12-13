@@ -53,6 +53,13 @@ pub(crate) struct ReplyControls {
     pub(crate) deciding: Vec<conversation_model::schema::ApprovalId>,
     /// The built-in tools' rows.
     pub(crate) tool_rows: Option<std::rc::Rc<crate::ToolRegistry>>,
+    /// The gates' cards.
+    pub(crate) gates: std::rc::Rc<crate::GateRegistry>,
+    /// Open or close a call's detail beside the conversation; `None` when
+    /// the layout has no room, and the detail shows in the turn.
+    pub(crate) on_detail: Option<crate::tools::DetailHandler>,
+    /// The call whose detail is open.
+    pub(crate) opened: Option<conversation_model::schema::CallId>,
     /// The display widgets the view knows, and how the person sorted them.
     pub(crate) widgets: Option<crate::widgets::Shelf>,
     /// The view documents the turn wrote, drawn.
@@ -166,13 +173,15 @@ fn reply(
             ),
         );
     }
-    let tools = crate::tools::render_tools(
-        turn,
-        controls.tool_rows.as_deref(),
-        copy,
-        controls.on_decide.as_ref(),
-        &controls.deciding,
-    );
+    let tool_controls = crate::tools::ToolControls {
+        registry: controls.tool_rows.as_deref(),
+        gates: &controls.gates,
+        on_decide: controls.on_decide.as_ref(),
+        deciding: &controls.deciding,
+        on_detail: controls.on_detail.as_ref(),
+        opened: controls.opened.as_ref(),
+    };
+    let tools = crate::tools::render_tools(turn, copy, &tool_controls, cx);
     column = column.children(tools);
     if turn.state.is_open()
         && shown.is_none()

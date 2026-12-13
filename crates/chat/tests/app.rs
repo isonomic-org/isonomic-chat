@@ -78,6 +78,7 @@ fn the_window_mounts_chat_on_home_with_the_hosts_chats(cx: &mut TestAppContext) 
             preset: "chat".into(),
             title: Some("Trip to Lisbon".into()),
             model: None,
+            components: None,
         }))
         .expect("create");
     let pins = Rows {
@@ -131,6 +132,7 @@ fn pinning_writes_to_chats_schema(cx: &mut TestAppContext) {
             preset: "chat".into(),
             title: Some("Notes".into()),
             model: None,
+            components: None,
         }))
         .expect("create");
     let (_open, shell) = mount(cx, &host);
@@ -266,6 +268,7 @@ fn a_reply_tried_again_is_a_version_inside_its_chat(cx: &mut TestAppContext) {
             preset: isonomic_chat::PRESET.into(),
             title: None,
             model: None,
+            components: None,
         };
         let root = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&root, 0).await.expect("subscribe");
@@ -345,6 +348,7 @@ fn a_chat_is_listed_by_its_newest_version(cx: &mut TestAppContext) {
         preset: isonomic_chat::PRESET.into(),
         title: Some(title.into()),
         model: None,
+        components: None,
     };
     let (older, newer) = host.runtime().block_on(async {
         let older = sdk.create(new("Older")).await.expect("create");

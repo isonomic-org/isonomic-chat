@@ -85,64 +85,71 @@ pub const CATALOG: &[CatalogEntry] = &[
     entry(
         "show_table",
         Display,
-        "comparing 3 or more items across a few columns",
+        "comparing 3 or more items on shared columns",
         "one or two items; prose reads better",
         "fallback_text as Markdown",
     ),
     entry(
         "show_steps",
         Display,
-        "a plan, procedure or progress with up to 12 steps",
+        "a procedure the person will follow, up to 12 steps",
         "a simple list without states",
         "fallback_text as Markdown",
     ),
     entry(
         "show_metrics",
         Display,
-        "1 to 6 headline figures, each with an optional change",
+        "2 to 6 headline numbers, each with an optional change",
         "figures that need a story around them",
         "fallback_text as Markdown",
     ),
     entry(
         "show_chart",
         Display,
-        "one series where the shape of the numbers matters",
+        "a trend or a share that needs a picture",
         "a few values; say them in words",
         "fallback_text as Markdown",
     ),
     entry(
         "ask_user",
         Ask,
-        "you need a choice or a fact from the person to go on",
+        "one blocking choice with 2 to 4 options",
         "you can go on with a sensible default; never to ask for an approval",
         "the question in words",
     ),
     entry(
         "ask_form",
         Ask,
-        "two to six facts at once, as a short form",
+        "2 to 6 typed fields needed to continue",
         "one fact; ask in words",
         "the plain question card",
     ),
     entry(
         "ask_decisions",
         Ask,
-        "one to five quick either-or decisions",
+        "1 to 5 quick yes-or-no decisions at once",
         "an open question",
         "the plain question card",
     ),
     entry(
         "ask_time_slot",
         Ask,
-        "a start time on one day",
+        "the answer is a start time on one day",
         "several days; ask for a period",
         "the plain question card",
     ),
     entry(
         "ask_period",
         Ask,
-        "a date or a range of dates",
+        "the answer is a date or a range of dates",
         "a time of day",
+        "the plain question card",
+    ),
+    entry(
+        "ask_amount",
+        Ask,
+        "the answer is one number within a range",
+        "a number you can assume; say it and go on",
         "the plain question card",
     ),
     entry(
@@ -298,4 +305,86 @@ pub fn instructions() -> String {
         }
     }
     out
+}
+
+/// The most the components section may hold, in bytes.
+pub const COMPONENTS_LIMIT: usize = 4096;
+
+/// The rules for components the model reads before the list. Rules on
+/// asking (when, how many options, never for consent) are the preset's,
+/// since they hold for asking in words too.
+pub const COMPONENT_RULES: [&str; 4] = [
+    "Answer in words unless a component makes the answer easier to use.",
+    "At most one show component per reply, unless the person asked for more.",
+    "Do not repeat in words what a component shows. Say what it means.",
+    "Something to keep or to work on over several turns is a view, not a show.",
+];
+
+/// The components section sent when a session is created: the rules,
+/// then one line for each show and ask component in `offered`, in catalog
+/// order. Tool rows, events and approvals are left out: the model does not
+/// choose them. Lines that would pass [`COMPONENTS_LIMIT`] are left out
+/// whole. `None` when nothing in `offered` is a show or an ask.
+pub fn components(offered: &[&str]) -> Option<String> {
+    let entries: Vec<_> = CATALOG
+        .iter()
+        .filter(|e| matches!(e.kind, Display | Ask) && offered.contains(&e.id))
+        .collect();
+    if entries.is_empty() {
+        return None;
+    }
+    let mut out = String::from("## Components\n\n");
+    for (n, rule) in COMPONENT_RULES.iter().enumerate() {
+        out.push_str(&format!("{}. {rule}\n", n + 1));
+    }
+    for kind in [Display, Ask] {
+        let mut heading = Some(match kind {
+            Display => "\nShow (call the tool):\n",
+            _ => "\nAsk the person (call the tool):\n",
+        });
+        for e in entries.iter().filter(|e| e.kind == kind) {
+            let line = format!(
+                "- {}: use for {}; avoid when {}.\n",
+                e.id, e.use_when, e.avoid_when
+            );
+            let head = heading.map_or(0, str::len);
+            if out.len() + head + line.len() > COMPONENTS_LIMIT {
+                continue;
+            }
+            if let Some(text) = heading.take() {
+                out.push_str(text);
+            }
+            out.push_str(&line);
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_offered_shows_and_asks_are_sent() {
+        let text = components(&["show_table", "ask_amount", "read_file", "tool_call"]).unwrap();
+        assert!(text.contains("- show_table:"));
+        assert!(text.contains("- ask_amount:"));
+        assert!(!text.contains("read_file"));
+        assert!(!text.contains("tool_call"));
+        assert!(!text.contains("show_chart"));
+        for rule in COMPONENT_RULES {
+            assert!(text.contains(rule), "{rule}");
+        }
+        assert_eq!(components(&["read_file"]), None);
+    }
+
+    #[test]
+    fn every_show_and_ask_fits_in_the_limit() {
+        let all: Vec<_> = CATALOG.iter().map(|e| e.id).collect();
+        let text = components(&all).unwrap();
+        assert!(text.len() <= COMPONENTS_LIMIT, "{} bytes", text.len());
+        for e in CATALOG.iter().filter(|e| matches!(e.kind, Display | Ask)) {
+            assert!(text.contains(&format!("- {}:", e.id)), "{}", e.id);
+        }
+    }
 }

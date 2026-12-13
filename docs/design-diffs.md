@@ -17,7 +17,11 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
 | A4 | Tab | Isonomic UI's segmented tab: icon, "New tab", close; no bordered tile and no shortcut chip | Needs UI (O28) |
 | A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search and Projects under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
-| A6 | Second pane | A placeholder that says nothing opens there yet | Accepted (version 1) |
+| A6 | Second pane | A placeholder that says nothing opens there yet, until the person opens a call's detail | Accepted (version 1) |
+| A8 | Detail on a narrow window | Isonomic UI's drawer from the right, titled "Detail", in place of the second pane | Accepted (component) |
+| A9 | Open under a row | A small ghost "Open" (then "Close") under a call that has a detail, not inside the folded card | Accepted (the card's own slot shows only when it is open) |
+| A10 | Settled asks | An answered or unanswered ask shows as its row with the answer or why, not as the card frozen | Needs UI (O31) |
+| A11 | The amount card | The stepper with its label above and Skip and Send under it | Needs UI (O31) |
 | A7 | Narrow windows | Under 1,280 the second pane closes and its toggle is off; under 1,040 the sidebar closes; the rail stays and takes the sidebar's first rows | Accepted (collapse rule) |
 
 ## Sidebar

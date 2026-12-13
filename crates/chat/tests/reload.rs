@@ -63,6 +63,7 @@ fn chat(host: &ScriptedHost, title: &str) -> SharedString {
         preset: "chat".into(),
         title: Some(title.into()),
         model: None,
+        components: None,
     };
     let id = futures::executor::block_on(host.create(new)).unwrap();
     id.0.into()

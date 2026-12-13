@@ -5,7 +5,7 @@
 //! registered widget, tool row and ask is listed with its kind, and every
 //! listed display, ask and tool row has a binding.
 
-use conversation_model::{CATALOG, ComponentKind, instructions};
+use conversation_model::{CATALOG, COMPONENTS_LIMIT, ComponentKind, components, instructions};
 use conversation_ui::{ASKS_DRAWN, ToolRegistry, WidgetRegistry};
 
 fn listed(kind: ComponentKind) -> Vec<&'static str> {
@@ -73,14 +73,33 @@ fn every_entry_says_when_to_use_it_and_what_shows_instead() {
 }
 
 #[test]
-fn the_instructions_list_every_entry_and_stay_short() {
+fn the_instructions_list_every_entry() {
     let text = instructions();
     assert!(text.starts_with("## Components you can use"));
     for e in CATALOG {
         assert!(text.contains(&format!("- {}:", e.id)), "{} missing", e.id);
     }
-    // It goes into every turn's instructions: keep it small.
-    assert!(text.len() < 4096, "{} bytes", text.len());
+}
+
+#[test]
+fn what_a_session_is_told_lists_every_drawn_show_and_ask_and_fits() {
+    let mut offered = WidgetRegistry::standard().names();
+    offered.extend(ASKS_DRAWN);
+    offered.extend(ToolRegistry::standard().names());
+    let text = components(&offered).expect("shows and asks");
+    for name in WidgetRegistry::standard()
+        .names()
+        .into_iter()
+        .chain(ASKS_DRAWN.iter().copied())
+    {
+        assert!(text.contains(&format!("- {name}:")), "{name} missing");
+    }
+    // The model does not choose tool rows: they are not sent.
+    for name in ToolRegistry::standard().names() {
+        assert!(!text.contains(&format!("- {name}:")), "{name} sent");
+    }
+    // It goes into every turn's instructions: keep it within the limit.
+    assert!(text.len() <= COMPONENTS_LIMIT, "{} bytes", text.len());
 }
 
 #[test]
@@ -91,4 +110,7 @@ fn every_ask_tool_the_kit_draws_is_an_ask_it_lists() {
     let specs = conversation_ui::ask_tool_specs();
     let names: Vec<&str> = specs.iter().map(|spec| spec.name.as_str()).collect();
     assert_eq!(names, conversation_ui::ASK_TOOLS_DRAWN);
+    let mut drawn = conversation_ui::ASK_TOOLS_DRAWN.to_vec();
+    drawn.sort_unstable();
+    assert_eq!(conversation_ui::AskRegistry::standard().names(), drawn);
 }

@@ -7,19 +7,21 @@
 //! folds open to the arguments and the result.
 
 use conversation_model::schema::{ApprovalId, CallId, Decision, Effect, Remember, ToolOutcome};
-use conversation_model::{Approval, Ask, AskState, ToolUse, Turn, pretty, summary_lines};
+use conversation_model::{Approval, Ask, InstanceState, ToolUse, Turn, pretty, summary_lines};
 use std::rc::Rc;
 use std::time::Duration;
+use ui::component::Sizable as _;
+use ui::component::button::{Button, ButtonVariants as _};
 use ui::extra::approval_card::{ApprovalCard, ApprovalRisk, ApprovalStatus};
 use ui::extra::tool_call_card::{ToolCallCard, ToolCallStatus};
 use ui::prelude::*;
-use ui::{AnyElement, App, ElementId, SharedString, Window, div};
+use ui::{AnyElement, App, ElementId, SharedString, TestSupportExt as _, Window, div};
 
 use crate::{ConversationCopy, metrics};
 
-/// A handler for the person's answer to an approval.
-pub(crate) type DecideHandler =
-    Rc<dyn Fn(ApprovalId, Decision, Option<Remember>, &mut Window, &mut App)>;
+/// A handler for the person's answer to an approval: allow or deny, and
+/// how long an allow may stand.
+pub type DecideHandler = Rc<dyn Fn(ApprovalId, Decision, Option<Remember>, &mut Window, &mut App)>;
 
 /// The element id of a call's row.
 pub fn tool_row_id(call: &CallId) -> ElementId {
@@ -32,16 +34,34 @@ pub fn approval_card_id(approval: &ApprovalId) -> ElementId {
     ElementId::Name(format!("approval-{}", approval.as_str()).into())
 }
 
-/// The rows of a turn's tool calls, each followed by the card of an
-/// approval it waits on. `deciding` are the approvals whose answer is on
-/// its way.
+/// A handler for the person opening or closing a call's detail.
+pub(crate) type DetailHandler = Rc<dyn Fn(CallId, &mut Window, &mut App)>;
+
+/// What a turn's tool rows need besides the turn.
+pub(crate) struct ToolControls<'a> {
+    pub(crate) registry: Option<&'a crate::ToolRegistry>,
+    pub(crate) gates: &'a crate::GateRegistry,
+    pub(crate) on_decide: Option<&'a DecideHandler>,
+    /// Approvals whose answer is on its way.
+    pub(crate) deciding: &'a [ApprovalId],
+    /// Open or close a call's detail beside or over the conversation;
+    /// `None` when the layout has no room, and the detail shows in the
+    /// turn.
+    pub(crate) on_detail: Option<&'a DetailHandler>,
+    /// The call whose detail is open.
+    pub(crate) opened: Option<&'a CallId>,
+}
+
+/// The rows of a turn's tool calls, each followed by the card of a gate
+/// it waits on and the surfaces its binding draws.
 pub(crate) fn render_tools(
     turn: &Turn,
-    registry: Option<&crate::ToolRegistry>,
     copy: &ConversationCopy,
-    on_decide: Option<&DecideHandler>,
-    deciding: &[ApprovalId],
+    controls: &ToolControls,
+    app: &App,
 ) -> Vec<AnyElement> {
+    let (registry, on_decide, deciding) =
+        (controls.registry, controls.on_decide, controls.deciding);
     let mut rows = Vec::new();
     // Display widgets are shown under the reply, never as a row.
     for tool in turn.tools.iter().filter(|tool| !tool.is_display()) {
@@ -62,14 +82,14 @@ pub(crate) fn render_tools(
         };
         rows.push(element);
         if let Some(approval) = approval {
-            let busy = deciding.contains(&approval.id);
-            let element = if crate::permission::is_kit(approval) {
-                crate::permission::prompt(Some(tool), approval, copy, on_decide).into_any_element()
-            } else {
-                card(tool, approval, copy, on_decide, busy).into_any_element()
+            let cx = crate::gates::GateContext {
+                copy,
+                on_decide,
+                busy: deciding.contains(&approval.id),
             };
-            rows.push(element);
+            rows.push(controls.gates.render(Some(tool), approval, &cx, app));
         }
+        rows.extend(surfaces(tool, copy, controls, app));
     }
     // An approval for no call of this turn, such as one the host asks
     // about the whole session.
@@ -79,15 +99,71 @@ pub(crate) fn render_tools(
             && !turn.tools.iter().any(|t| a.call.as_ref() == Some(&t.call))
     });
     for approval in orphans {
-        let busy = deciding.contains(&approval.id);
-        let element = if crate::permission::is_kit(approval) {
-            crate::permission::prompt(None, approval, copy, on_decide).into_any_element()
-        } else {
-            lone_card(approval, copy, on_decide, busy).into_any_element()
+        let cx = crate::gates::GateContext {
+            copy,
+            on_decide,
+            busy: deciding.contains(&approval.id),
         };
-        rows.push(element);
+        rows.push(controls.gates.render(None, approval, &cx, app));
     }
     rows
+}
+
+/// The surfaces a call's binding draws under its row: live output while
+/// it runs, its result once it ended, and its detail when the layout has
+/// no room beside the conversation.
+fn surfaces(
+    tool: &ToolUse,
+    copy: &ConversationCopy,
+    controls: &ToolControls,
+    app: &App,
+) -> Vec<AnyElement> {
+    use crate::ToolSurface;
+    let Some(registry) = controls.registry else {
+        return Vec::new();
+    };
+    let running = if tool.outcome.is_none() {
+        ToolSurface::Output
+    } else {
+        ToolSurface::Result
+    };
+    let mut shown = vec![running];
+    if controls.on_detail.is_none() {
+        shown.push(ToolSurface::Detail);
+    }
+    let mut elements: Vec<AnyElement> = shown
+        .into_iter()
+        .filter_map(|surface| {
+            let element = registry.surface(surface, tool, copy, app)?;
+            let frame = div()
+                .id(crate::surface_id(&tool.call, surface))
+                .w_full()
+                .min_w_0()
+                .child(element)
+                .test_support();
+            Some(frame.into_any_element())
+        })
+        .collect();
+    // A detail opens beside or over the conversation only when the person
+    // asks for it.
+    let detail = controls
+        .on_detail
+        .filter(|_| registry.offers(ToolSurface::Detail, tool));
+    if let Some(on_detail) = detail.cloned() {
+        let label = if controls.opened == Some(&tool.call) {
+            copy.close_detail.clone()
+        } else {
+            copy.open_detail.clone()
+        };
+        let call = tool.call.clone();
+        let button = Button::new(detail_button_id(&tool.call))
+            .ghost()
+            .small()
+            .label(label)
+            .on_click(move |_, window, cx| on_detail(call.clone(), window, cx));
+        elements.push(div().w_full().flex().child(button).into_any_element());
+    }
+    elements
 }
 
 /// The name a call goes by: its operation, else the tool's name.
@@ -158,18 +234,27 @@ fn row(
     div().w_full().child(card)
 }
 
-/// The row of a call that asked the person something: the question, and
-/// under it their answer, or that none came. A question still open when its
-/// turn has ended will get no answer.
+/// The element id of the button that opens a call's detail.
+pub fn detail_button_id(call: &CallId) -> ElementId {
+    ElementId::Name(format!("tool-open-{}", call.as_str()).into())
+}
+
+/// The row of a call that asked the person something, frozen once it is
+/// settled: the question, and under it their answer, or why none came. An
+/// ask whose turn ended unanswered will get no answer.
 fn asked(tool: &ToolUse, ask: &Ask, open: bool, copy: &ConversationCopy) -> impl IntoElement {
-    let (status, summary) = match &ask.state {
-        AskState::Open if open => (ToolCallStatus::Running, copy.waiting_answer.clone()),
-        AskState::Open => (ToolCallStatus::Success, copy.not_answered.clone()),
-        AskState::Answered { .. } | AskState::Given(_) => (
-            ToolCallStatus::Success,
-            SharedString::from(ask.answer_text().unwrap_or_default()),
-        ),
-        AskState::Unanswered => (ToolCallStatus::Success, copy.not_answered.clone()),
+    let summary = match ask.instance(open) {
+        InstanceState::Open => copy.waiting_answer.clone(),
+        InstanceState::Answered => SharedString::from(ask.answer_text().unwrap_or_default()),
+        InstanceState::Skipped => copy.ask_skipped.clone(),
+        InstanceState::MovedOn => copy.ask_moved_on.clone(),
+        InstanceState::Expired => copy.ask_expired.clone(),
+        _ => copy.not_answered.clone(),
+    };
+    let status = if ask.instance(open).takes_input() {
+        ToolCallStatus::Running
+    } else {
+        ToolCallStatus::Success
     };
     let mut card = ToolCallCard::new(tool_row_id(&tool.call), ask.prompt.clone(), status)
         .open_on_error(false)
@@ -194,7 +279,7 @@ fn risk(effects: &[Effect]) -> ApprovalRisk {
 
 /// The card for an approval a call waits on: which connection, which
 /// operation, and its arguments, one per line.
-fn card(
+pub(crate) fn card(
     tool: &ToolUse,
     approval: &Approval,
     copy: &ConversationCopy,
@@ -220,7 +305,7 @@ fn card(
 }
 
 /// The card for an approval that gates no call: the host's words alone.
-fn lone_card(
+pub(crate) fn lone_card(
     approval: &Approval,
     copy: &ConversationCopy,
     on_decide: Option<&DecideHandler>,

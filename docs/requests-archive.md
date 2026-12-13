@@ -1,6 +1,35 @@
 # Requests, archived
 
-Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first.
+Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026.
+
+### O20 · SDK: an app asks the window for a user-action token
+
+**To:** isonomic-sdk #64 (follows #25). **Status:** done in isonomic-sdk #65 (`d756838`); the kit asks inside the click from 28 Nov. Live once the window installs its token source. `approvals.decide` needs a token only the shell can mint (`approvals.user_action`), and no `AppContext` call lets an app ask the window for one when the person presses Allow or Deny in the app's view. Until it lands, Chat's approval card works on the testkit and is refused (`missing_user_action`) in the window. Asked: `AppContext::user_action(session, approval)`, answered only for a focused tab during an input event; the same in the test host, with a refusal to test; a stable refusal code.
+
+### O19 · SDK: move UI_REF to isonomic-ui 6e0c4a5
+
+**To:** isonomic-sdk #56. **Status:** done at isonomic-sdk `123d0b4` (#57), in use. Chat gets Isonomic UI only through the SDK; the stop glyph and the thought row need `6e0c4a5`. Chat moves `SDK_REF` to the resulting commit.
+
+### O18 · Isonomic UI: thinking row with its time, expandable
+
+**To:** isonomic-ui #417. **Status:** done at isonomic-ui `6e0c4a5`, in use through isonomic-sdk `123d0b4`. Design 0.2's `ThinkingRow` keeps "Thought for N seconds" once finished and expands to the reasoning; `ThinkingIndicator` has neither (design-diffs T11).
+
+### O17 · Isonomic UI: the Stopped icon
+
+**To:** isonomic-ui #416. **Status:** done at isonomic-ui `6e0c4a5` (no Chat change), in use through isonomic-sdk `123d0b4`. The run status bar's Stopped state draws an outlined square that reads as a checkbox; asked for a filled stop glyph or a caller-chosen icon.
+
+### O16 · Isonomic UI: lists and the reply pager
+
+**To:** isonomic-ui. **Status:** done at isonomic-ui `fa70c9b`, in use: `bullet_list_indent`, `bullet_list_marker_gap`, `ordered_list_indent`, `ordered_list_marker_gap`, `MessageActionBar::pager_quiet`.
+- `TextView`: an indent per list kind. Design 0.2 sets bullet text 21 in and numbered text 28 in, both markers 4 in; one right-aligned marker column cannot give both (T6).
+- `MessageActionBar`: the pager's "2 / 2" at 12 in the muted colour (T8).
+
+### O15 · Isonomic UI: from the Mac comparison of 16 Nov
+
+**To:** isonomic-ui. **Status:** done at isonomic-ui `2b8a583`, in use: quiet focus, the 96 high comfortable composer, "Esc" on every platform. The set has no sparkle with a plus; Chat uses `Beacon`, a four-point star, until that is decided. Each is a row marked "Needs UI" in `docs/design-diffs.md`:
+- `PromptComposer`: a focus look without the ring colour (design 0.2 keeps the 1 px light border, focused or not; a slightly darker border for keyboard focus at most) (K4). In the comfortable size, a one-line text area, so the empty composer is 96 high; it is about 107 now (K1).
+- Icons: the design's four-point sparkle with a small plus. The catalog's `Sparkles` draws a magic wand, and no icon is a four-point sparkle (H1).
+- `CommandPalette::set_escape_hint`: the chip reads "Esc" on every platform; on macOS it draws a glyph (D3).
 
 ### O12 · Isonomic UI: a run status bar
 

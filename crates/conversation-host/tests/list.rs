@@ -14,6 +14,7 @@ fn the_list_is_newest_first_titled_and_honours_archive() {
         preset: "p".into(),
         title: None,
         model: None,
+        components: None,
     };
     let first = block_on(host.create(new())).unwrap();
     let second = block_on(host.create(new())).unwrap();
@@ -52,6 +53,7 @@ fn archive_many_archives_each_and_names_the_refusals() {
         preset: "p".into(),
         title: None,
         model: None,
+        components: None,
     };
     let first = block_on(host.create(new())).unwrap();
     let second = block_on(host.create(new())).unwrap();

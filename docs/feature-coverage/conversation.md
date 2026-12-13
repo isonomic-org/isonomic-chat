@@ -94,6 +94,11 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `asks.tool-given` | An ask tool (a form, decisions, a time slot, a period) answered goes on with the person's values | e2e | `ask_tools::an_ask_tool_answered…`; ui `ask_tools.rs`; model `asks.rs` |
 | `asks.tool-skip` | An ask tool skipped, or left for a new message, is sent as no answer | e2e | `ask_tools::an_ask_tool_skipped…`; ui `ask_tools.rs` |
 | `asks.tool-cards` | Each ask tool shows its own card; an input the kit cannot read asks in words | view | ui `ask_tools.rs` |
+| `asks.amount` | `ask_amount` shows the amount stepper; Send returns the number shown, Skip sends no answer | view | ui `placement.rs` |
+| `asks.frozen` | An answered, skipped, moved-on or expired ask is frozen with why; it is never answered twice | view | ui `placement.rs`; model `asks.rs` |
+| `components.on-create` | A new session is told the shows and asks the view draws, only by a host that takes it | view | ui `placement.rs`, `catalog.rs` (no engine takes it yet) |
+| `gates.always-drawn` | A gate gets the approval card whatever gate bindings the app gives | view | ui `placement.rs` |
+| `detail.panel` | A call's detail opens beside the conversation only when the person opens it; in a sheet when two panes do not fit; in the turn with no room | view | ui `placement.rs`; chat `zones.rs` |
 | `thread.refusal` | A refused reply ends the turn with the model's words | e2e-mem | `turns::refusals_and_model_errors`; ui `view.rs` |
 | `thread.model-errors` | A model error fails the turn, a passing one is retried, what was written is kept | e2e-mem | `turns::refusals_and_model_errors`; stress `errors` |
 | `thread.error-words` | Errors in plain words; Try again where it helps | view | ui `view.rs`, `failures.rs`; model `fixtures.rs` |

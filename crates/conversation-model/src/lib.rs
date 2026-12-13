@@ -17,18 +17,25 @@ mod artifacts;
 mod asks;
 mod catalog;
 mod input;
+mod instance;
 mod models;
+mod placement;
 mod thread;
 mod tools;
 mod turn;
 mod versions;
 
 pub use artifacts::{ArtifactRef, VIEW_MEDIA_TYPE};
-pub use asks::{ASK_TOOLS, Ask, AskChoice, AskState, Reply};
-pub use catalog::{CATALOG, CatalogEntry, ComponentKind, instructions};
+pub use asks::{ASK_TOOLS, Ask, AskChoice, AskState, NoAnswer, Reply};
+pub use catalog::{
+    CATALOG, COMPONENT_RULES, COMPONENTS_LIMIT, CatalogEntry, ComponentKind, components,
+    instructions,
+};
 pub use harness_core as schema;
 pub use input::InputState;
+pub use instance::InstanceState;
 pub use models::{Availability, ModelCatalog, ModelOption, display_name};
+pub use placement::{Placement, Resolved, Zone, Zones, resolve};
 pub use thread::{TOO_LARGE, Thread};
 pub use tools::{Approval, Target, ToolUse, pretty, summary_lines};
 pub use turn::{Notice, Turn, TurnState};

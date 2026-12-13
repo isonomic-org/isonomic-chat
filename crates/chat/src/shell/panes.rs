@@ -30,9 +30,13 @@ impl ChatShell {
         self.set_second_pane_open(!self.second_pane, cx);
     }
 
-    /// The second pane's content. Nothing opens in it yet: a placeholder
-    /// that says so.
-    fn render_second_pane(&self) -> AnyElement {
+    /// The second pane's content: the detail the person opened from the
+    /// conversation on screen, else a placeholder that says nothing is
+    /// open.
+    fn render_second_pane(&self, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(detail) = self.panel_detail(cx) {
+            return detail;
+        }
         div()
             .id("second_pane")
             .test_support()
@@ -74,6 +78,7 @@ fn panel(fixed: Pixels, cx: &Context<ChatShell>) -> Div {
 impl Render for ChatShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.fit_to(window);
+        self.place_zones(cx);
         let body = self.render_body(window, cx);
         let sidebar_width = if self.sidebar_open() {
             metrics::sidebar_width()
@@ -98,7 +103,8 @@ impl Render for ChatShell {
             );
         let second = self
             .second_pane
-            .then(|| panel(px(0.), cx).child(self.render_second_pane()));
+            .then(|| panel(px(0.), cx).child(self.render_second_pane(cx)));
+        let sheet = self.render_sheet(window, cx);
         let theme = cx.theme();
         v_flex()
             .id("chat")
@@ -137,5 +143,6 @@ impl Render for ChatShell {
                     ),
             )
             .children(self.render_search(cx))
+            .children(sheet)
     }
 }

@@ -21,6 +21,10 @@ use futures::{FutureExt as _, StreamExt as _, future};
 use std::collections::VecDeque;
 
 impl ConversationHost for ScriptedHost {
+    fn takes_components(&self) -> bool {
+        self.takes()
+    }
+
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
         self.call(|inner| {
             inner.created.push(request.clone());
