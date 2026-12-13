@@ -1,6 +1,20 @@
 # Promotions
 
-Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
+Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Entries before 27 November 2026 are in `promotions-archive.md`.
+
+## 2026-12-13 · Registries and zones
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Zone`, `Zones`, `Placement`, `Resolved`, `resolve` | `crates/conversation-model` `placement.rs` | Kit | Every app that mounts the kit has a layout with some of the same zones; the binding decides where a component goes, the app only says which zones it has. Nothing the model writes names a zone |
+| `InstanceState`, `Ask::instance`, `ToolUse::instance`, `Approval::instance`, `NoAnswer` | `crates/conversation-model` `instance.rs`, `asks.rs` | Kit | One set of states for every ask, show and gate, read from the log, so history draws the same in every app; an answered card is frozen for good |
+| `components`, `COMPONENT_RULES`, `COMPONENTS_LIMIT` | `crates/conversation-model` `catalog.rs` | Kit | What the model is told is the same for every app that draws the same components; only shows and asks are sent |
+| `NewSession::components`, `ConversationHost::takes_components` | `crates/conversation-host` | Kit, waiting on the host | Mirrors the `components` that `sessions.create` is to take; off until the wire has it (`docs/requests.md` O30) |
+| `AskRegistry`, `AskBinding`, `AskCard`, `AskContext` and the five bindings (form, decisions, time slot, period, amount) | `crates/conversation-ui` `asks.rs`, `asks/` | Kit | Replaces the match in the view; an app may add or replace a card through `ConversationView::set_ask_registry` |
+| `GateRegistry`, `GateBinding`, `GateShape`, `PermissionGate`, `ApprovalGate` | `crates/conversation-ui` `gates.rs` | Kit | Which card a gate gets is the same everywhere; a shape with no binding still gets the approval card, so no app can leave a gate undrawn |
+| `ToolSurface`, `ToolBinding::offers`, `placement`, `surface` | `crates/conversation-ui` `bindings.rs` | Kit | A tool's live output, result and detail are the tool's, whoever mounts it; `read_file` opens its text as a detail |
+| `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
+| The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
 
 ## 2026-12-13 · Places drawn as a map
 
@@ -102,54 +116,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `InferenceSettings`, `WorkersView` and their copy | `crates/conversation-ui` | Kit | Built only from Isonomic UI (cards, labelled fields, inputs, buttons, tags, status badges, the dashboard); the app supplies the words |
 | The platforms offered natively, and their credential fields | the source (the engine's gateway) | Host | The kit and Chat name no platform; the gateway says what it can reach |
 | Settings, Projects and the transcript route; the example sources | `crates/chat` `shell/screens.rs`, `demo.rs` | Chat | Chat's navigation and words only |
-
-## 2026-11-27 · The gallery
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `FixtureHost`, the recorded-log player | `crates/conversation-host` | Kit | Every binding is shown and tested against the same fixtures, whatever app mounts it |
-| The gallery and the fixture tests | `crates/conversation-ui/tests` | Kit | It shows the kit's bindings; it moves with the kit at Milestone 4 |
-| The boundary and product-term checks | `xtask` | Repository | They guard the kit's move; the kit's own copy goes with it |
-
-## 2026-11-27 · Tool calls and approvals
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| Folding tool calls, results and approvals into a turn; `Target` read from a call's input | `crates/conversation-model` | Kit | Every surface that runs a session shows the same calls |
-| `ConversationHost::decide`, the user-action source on `SdkHost` | `crates/conversation-host`, `crates/conversation-sdk` | Kit | Mirrors `approvals.decide`; minting the token stays the window's |
-| The tool row, the approval card, the waiting status | `crates/conversation-ui` `tools.rs` | Kit | Isonomic UI's components, bound once for every surface |
-
-## 2026-11-16 · Models watch and the status bar's buttons
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `ConversationHost::availability` | `crates/conversation-host`, `crates/conversation-sdk` | Kit | Any app that waits on a model asks the same; mirrors `models.info` |
-| Watching an asked model until it is ready | `crates/chat` `shell/sessions.rs` | Chat | Only Chat asks the window for installs |
-| The status bar's buttons, Dismiss, and a failed load with Try again | `crates/conversation-ui` | Kit | Every conversation surface |
-| Paging the session list | `crates/conversation-sdk` | Kit | The adapter's job: the kit asks for every session |
-
-## 2026-11-16 · Editing a prompt
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| The edit field on a sent prompt, and `ConversationView::edit` | `crates/conversation-ui` `view/edit.rs`, `turn.rs` | Kit | Any conversation surface edits a prompt the same way; the words come from `ConversationCopy` |
-
-## 2026-11-16 · Try again and versions
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `ConversationHost::fork`, `ForkAt`, `SessionEntry::forked_from` and `created_at` | `crates/conversation-host`, `crates/conversation-sdk` | Kit | Mirrors `sessions.fork`; any app with sessions can branch them |
-| Carried turns (`Thread::with_turns`, `turns_through`, `Turn::start_seq`) and the version planner (`plan`, `Branch`, `Slot`, `Path`) | `crates/conversation-model` | Kit | Pure folding over sessions, no product terms |
-| Try again and the pager | `crates/conversation-ui` `view/versions.rs` | Kit | Every conversation surface regenerates the same way |
-| Leaving forks out of the chat list | `crates/chat` `shell/sessions.rs` | Chat | Which sessions are "chats" is Chat's list |
-
-## 2026-11-16 · Thread to design 0.2
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| The status bar above the composer (reconnecting, closed, how the last reply ended, continue and try again) | `crates/conversation-ui` `status` | Kit | Any conversation surface shows the same states with the same actions |
-| Copy under a prompt and a reply, copy in code fences | `crates/conversation-ui` `turn` | Kit | Generic; the label comes from `ConversationCopy::copy` |
-| The centred 720 column and its dock | `crates/conversation-ui` `view`, `metrics::column_width` | Kit | Every conversation surface reads the same way; the app keeps only the disclaimer under it |
 
 ## Inventory of existing Chat code in isonomic-desktop
 

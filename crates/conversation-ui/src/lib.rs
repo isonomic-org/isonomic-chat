@@ -21,9 +21,11 @@
 
 extern crate ui as gpui;
 
+mod asks;
 mod assistant;
 mod bindings;
 mod copy;
+mod gates;
 mod inference;
 mod map;
 mod metrics;
@@ -37,12 +39,14 @@ mod view;
 mod widgets;
 mod workers;
 
+pub use asks::{AnswerHandler, AskBinding, AskCard, AskContext, AskRegistry, DrawCard};
 pub use assistant::{
     ASSISTANT_ID, AssistantCopy, AssistantEvent, AssistantPanel, ClientChannel, ClientOutcome,
     ClientTool, assistant_part_id,
 };
-pub use bindings::{ToolBinding, ToolRegistry, ToolRow};
+pub use bindings::{SurfaceContext, ToolBinding, ToolRegistry, ToolRow, ToolSurface, surface_id};
 pub use copy::ConversationCopy;
+pub use gates::{ApprovalGate, GateBinding, GateContext, GateRegistry, GateShape, PermissionGate};
 pub use inference::render::INFERENCE_ID;
 pub use inference::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
@@ -52,7 +56,7 @@ pub use permission::permission_prompt_id;
 pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;
 pub use status::{STATUS_ID, StatusButton};
-pub use tools::{approval_card_id, tool_row_id};
+pub use tools::{DecideHandler, approval_card_id, detail_button_id, tool_row_id};
 pub use view::{
     ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, ask_tool_specs, preview_id,
     show_preview_id,

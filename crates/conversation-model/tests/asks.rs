@@ -77,3 +77,29 @@ fn a_skip_a_timeout_and_a_new_message_are_never_read_as_given() {
         assert!(turn.asks.iter().all(|ask| ask.state != AskState::Open));
     }
 }
+
+#[test]
+fn each_ask_is_frozen_with_why_it_ended() {
+    use conversation_model::InstanceState;
+    let thread = thread();
+    let state = |turn: usize| {
+        let turn = &thread.turns()[turn];
+        let ask = turn
+            .asks
+            .iter()
+            .rfind(|a| a.tool.is_some())
+            .expect("an ask");
+        ask.instance(turn.state.is_open())
+    };
+    // Answered, skipped, an app that stayed away, a new message.
+    assert_eq!(state(1), InstanceState::Answered);
+    assert_eq!(state(2), InstanceState::Skipped);
+    assert_eq!(state(5), InstanceState::Expired);
+    assert_eq!(state(6), InstanceState::MovedOn);
+    for turn in thread.turns() {
+        for ask in &turn.asks {
+            let state = ask.instance(turn.state.is_open());
+            assert!(state.is_frozen() && !state.takes_input(), "{state:?}");
+        }
+    }
+}

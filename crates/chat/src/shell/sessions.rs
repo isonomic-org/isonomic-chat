@@ -402,6 +402,7 @@ impl ChatShell {
                     }
                 }
                 ConversationEvent::ModelSelected(model) => this.model = Some(model.to_string()),
+                ConversationEvent::DetailChanged => this.detail_changed(&thread, cx),
                 // Downloads belong to the window: ask it to offer this one.
                 ConversationEvent::ModelUnavailable(model) => {
                     this.install_model(model, cx);

@@ -16,6 +16,7 @@ mod search;
 mod sessions;
 mod sidebar;
 mod writes;
+mod zones;
 
 pub use general::SettingsPage;
 

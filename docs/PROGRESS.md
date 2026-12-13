@@ -9,11 +9,23 @@ A turn that returns places (a GeoJSON artifact) shows them on a map under its re
 | Task | Where | State |
 | --- | --- | --- |
 | Places drawn as a map in the thread, in the preview frame, sharing the live cap; tests for the path from places to the map | `crates/conversation-ui` `map.rs`, `view/previews.rs`, `tests/maps.rs` | done |
-| The checks fetch isonomic-maps by git without credentials, which it does not allow yet: they pass once it can be read that way, or once the shared checks can fetch it with a key, as they do the harness | isonomic-maps; the SDK's shared checks | waiting |
+| isonomic-maps fetched over SSH: the checks and the release builds use the read-only deploy key `MAPS_DEPLOY_KEY` (in the shared workflow's `harness` key slot, free since the harness is public) | `Cargo.toml`, `.github/workflows` | done |
+| The deploy key on isonomic-maps and the `MAPS_DEPLOY_KEY` secret here: the checks fail at the fetch until both exist | the repositories' settings | waiting |
+| A key slot of its own for isonomic-maps in the shared checks | the SDK's shared checks | to ask |
 | isonomic-maps past `5c72991`: moves to 1.0 once it is tagged | isonomic-maps | waiting |
 | A base map under the places (land, water, streets): needs a tile archive the host offers | the host | waiting |
 | Places from an engine: none writes `application/geo+json` artifacts yet, so maps run against the scripted host | the engine | waiting |
 | The wheel over a map zooms it rather than scrolling the thread; clicking a place does nothing | isonomic-maps; this repository | known limit |
+
+## 2026-12-13 · Registries and zones
+
+| Task | Where | State |
+| --- | --- | --- |
+| `Placement`, `Zones` and the resolver; instance states; `AskRegistry` with `ask_amount`; `GateRegistry`; tool surfaces with a detail; the second pane as the panel and a sheet when narrow | the kit, `crates/chat` `shell/zones.rs` | done |
+| The components text built and put on a new session behind `takes_components` | the kit | done; off until the SDK's `sessions.create` takes it |
+| `components` on `sessions.create`, the ask cap at 5 with `ask_amount` in the chat preset, per-turn limits, a moved-on answer to a question | `docs/requests.md` O30 | to file |
+| Read-only answered cards, expired and withdrawn notes, placeholders at final size | `docs/requests.md` O31 | to file |
+| The conversation tier of the Views catalog and a forwarding view host | `docs/requests.md` O32 | to file |
 
 ## 2026-12-13 · Where Chat stands, and what is left
 
@@ -27,7 +39,7 @@ The platform pins are at their latest (SDK `66c95cf`, Isonomic UI Kit `5fabddf`,
 | Views past `v1.0.0-rc.6` (a request refused as one too many waiting is cancelled with the host): moves with its next release | Views | waiting |
 | A view document from an engine: none writes one yet, so previews run against the scripted host; variants of a view wait on an ask the engine does not offer; views draw once their call ends; the clock is in UTC | the engine | waiting |
 | A lost `turn.end` on the last turn leaves it running; a gap reported late may mark a prompt just sent as incomplete | the event log | known limit |
-| A period's earliest and latest dates; `ask_amount`'s card; the moved-on state on the ask cards | Isonomic UI Kit's period picker, an amount card | waiting |
+| A period's earliest and latest dates; answered and moved-on states on the ask cards | Isonomic UI Kit's period picker and cards (O31) | waiting |
 | The 10 features with no test (drawn only) | `docs/feature-coverage.md` | open (UI polish) |
 | The reference Mac's performance numbers | the reference Intel Mac | waiting |
 | Remote models; connections that need an account | the engine; accounts | waiting |

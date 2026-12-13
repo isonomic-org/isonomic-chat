@@ -4,7 +4,7 @@
 //! Questions and their answers, folded into their turn.
 
 use crate::asks::ASK_TOOLS;
-use crate::asks::{Ask, AskChoice, AskState};
+use crate::asks::{Ask, AskChoice, AskState, NoAnswer};
 use crate::schema::{Block, Event, QuestionId, SessionEvent, ToolKind, ToolOutcome, Value};
 use crate::turn::Turn;
 
@@ -33,6 +33,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 multiple: question.multiple,
                 free_text: question.free_text,
                 state: AskState::Open,
+                no_answer: None,
             });
             true
         }
@@ -44,13 +45,16 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 && answer.text.as_deref().is_none_or(|t| t.trim().is_empty());
             // Deny-safe: a skip, or an answer with nothing in it, is no
             // answer.
-            ask.state = if answer.skipped || empty {
-                AskState::Unanswered
+            (ask.state, ask.no_answer) = if answer.skipped {
+                (AskState::Unanswered, Some(NoAnswer::Skipped))
+            } else if empty {
+                (AskState::Unanswered, Some(NoAnswer::Withdrawn))
             } else {
-                AskState::Answered {
+                let state = AskState::Answered {
                     selected: answer.selected.clone(),
                     text: answer.text.clone(),
-                }
+                };
+                (state, None)
             };
             true
         }
@@ -78,6 +82,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 multiple: false,
                 free_text: false,
                 state: AskState::Open,
+                no_answer: None,
             });
             true
         }
@@ -89,7 +94,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             else {
                 return false;
             };
-            ask.state = given(result.outcome == ToolOutcome::Ok, &result.content);
+            (ask.state, ask.no_answer) = given(&result.outcome, &result.content);
             true
         }
         _ => false,
@@ -97,8 +102,9 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
 }
 
 /// What an ask tool's result says the person gave: its values when they
-/// answered; anything else, or anything unreadable, is no answer.
-fn given(ok: bool, content: &[Block]) -> AskState {
+/// answered; anything else, or anything unreadable, is no answer, with why.
+fn given(outcome: &ToolOutcome, content: &[Block]) -> (AskState, Option<NoAnswer>) {
+    let ok = *outcome == ToolOutcome::Ok;
     let answer = content.iter().find_map(|block| match block {
         Block::Json { value } => Some(value.clone()),
         Block::Text { text } => serde_json::from_str::<Value>(text).ok(),
@@ -108,8 +114,21 @@ fn given(ok: bool, content: &[Block]) -> AskState {
         .as_ref()
         .and_then(|a| a.get("answered"))
         .is_some_and(|a| *a == Value::Bool(true));
-    match answer.as_ref().and_then(|a| a.get("values")) {
-        Some(values) if ok && answered => AskState::Given(values.clone()),
-        _ => AskState::Unanswered,
+    if let Some(values) = answer.as_ref().and_then(|a| a.get("values"))
+        && ok
+        && answered
+    {
+        return (AskState::Given(values.clone()), None);
     }
+    let reason = answer
+        .as_ref()
+        .and_then(|a| a.get("reason"))
+        .and_then(Value::as_str);
+    let why = match (outcome, reason) {
+        (ToolOutcome::Timeout, _) => NoAnswer::Expired,
+        (ToolOutcome::Ok, Some("skipped")) => NoAnswer::Skipped,
+        (ToolOutcome::Ok, Some("moved_on")) => NoAnswer::MovedOn,
+        _ => NoAnswer::Withdrawn,
+    };
+    (AskState::Unanswered, Some(why))
 }
