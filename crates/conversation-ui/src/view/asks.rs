@@ -8,13 +8,14 @@
 use super::ConversationView;
 use conversation_model::schema::{QuestionId, Value};
 use conversation_model::{Ask, Reply};
+use std::rc::Rc;
 use ui::extra::question_card::{
     Question, QuestionAnswer, QuestionCard, QuestionCardEvent, QuestionOption,
 };
 use ui::prelude::*;
 use ui::{AnyElement, Entity, Subscription, Window};
 
-/// The card showing an open question.
+/// The card showing an open ask.
 pub(super) struct AskCard {
     pub(super) id: QuestionId,
     pub(super) card: Card,
@@ -22,14 +23,11 @@ pub(super) struct AskCard {
 }
 
 /// What shows an open ask.
-#[derive(Clone)]
 pub(super) enum Card {
-    /// A question, or an ask tool this build cannot draw: the question card.
+    /// A question, or an ask tool no binding can draw: the question card.
     Question(Entity<QuestionCard>),
-    /// A short form.
-    Form(Entity<ui::extra::form_card::FormCard>),
-    /// A card drawn on each render from the view's picks.
-    Picks,
+    /// The card an ask binding made.
+    Bound(crate::AskCard),
 }
 
 /// The person's reply for what the card reports; `None` when it is not a
@@ -70,6 +68,7 @@ pub const ASKS_DRAWN: &[&str] = &[
     "ask_decisions",
     "ask_time_slot",
     "ask_period",
+    "ask_amount",
 ];
 
 impl ConversationView {
@@ -103,7 +102,6 @@ impl ConversationView {
             (None, _, _) => self.host.answer(&session, &ask.id, reply),
         };
         self.answering.push(ask.id.clone());
-        self.picks = Default::default();
         self.rows_changed(cx);
         let id = ask.id.clone();
         let loads = self.loads;
@@ -142,7 +140,9 @@ impl ConversationView {
     }
 
     /// The card for the open ask: made when it opens, gone when it is
-    /// answered.
+    /// answered. Its binding's card where one can read the ask and its
+    /// place is the dock; else the question card, which takes the person's
+    /// words.
     pub(super) fn ask_card(
         &mut self,
         window: &mut Window,
@@ -156,27 +156,37 @@ impl ConversationView {
             return None;
         };
         if self.ask_card.as_ref().is_none_or(|card| card.id != ask.id) {
-            self.picks = Default::default();
-            self.ask_card = Some(match super::ask_tools::form(&ask, window, cx) {
-                Some((form, events)) => AskCard {
-                    id: ask.id.clone(),
-                    card: Card::Form(form),
-                    _events: Some(events),
-                },
-                None if super::ask_tools::drawn_inline(&ask) => AskCard {
-                    id: ask.id.clone(),
-                    card: Card::Picks,
-                    _events: None,
-                },
+            self.ask_card = Some(match self.bound(&ask) {
+                Some(binding) => {
+                    let view = cx.weak_entity();
+                    let context = crate::AskContext {
+                        on_answer: Rc::new(move |reply, _: &mut Window, cx: &mut ui::App| {
+                            let _ = view.update(cx, |view, cx| view.answer(reply, cx));
+                        }),
+                        copy: self.copy.clone(),
+                    };
+                    AskCard {
+                        id: ask.id.clone(),
+                        card: Card::Bound(binding.open(&ask, &context, window, cx)),
+                        _events: None,
+                    }
+                }
                 None => self.question_card(&ask, window, cx),
             });
         }
-        let card = self.ask_card.as_ref()?.card.clone();
-        Some(match card {
-            Card::Question(card) => card.into_any_element(),
-            Card::Form(form) => form.into_any_element(),
-            Card::Picks => self.picks_card(&ask, cx),
+        Some(match &self.ask_card.as_ref()?.card {
+            Card::Question(card) => card.clone().into_any_element(),
+            Card::Bound(card) => card.draw(window, cx),
         })
+    }
+
+    /// The binding that draws an ask in the dock, if one can. A binding
+    /// whose card would go where this view draws none leaves the ask to
+    /// the question card: it is never left undrawn.
+    fn bound(&self, ask: &Ask) -> Option<Rc<dyn crate::AskBinding>> {
+        let binding = self.asks.binding(ask)?;
+        let at = conversation_model::resolve(&binding.placement(), self.zones)?;
+        (at.zone == conversation_model::Zone::Dock).then_some(binding)
     }
 
     fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {
@@ -229,6 +239,7 @@ mod tests {
             multiple: false,
             free_text: true,
             state: AskState::Open,
+            no_answer: None,
         }
     }
 

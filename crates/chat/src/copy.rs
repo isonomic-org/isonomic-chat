@@ -130,6 +130,8 @@ pub const CLOSE_TAB: &str = "Close tab";
 pub const PANE_PLACEHOLDER: &str = "Second pane (placeholder)";
 /// See [`PANE_PLACEHOLDER`].
 pub const PANE_PLACEHOLDER_NOTE: &str = "Nothing opens here yet.";
+/// The title of a sheet showing what the person opened from a reply.
+pub const DETAIL_TITLE: &str = "Detail";
 /// A row's menu item that opens the chat.
 pub const OPEN: &str = "Open";
 /// The rename field's name.

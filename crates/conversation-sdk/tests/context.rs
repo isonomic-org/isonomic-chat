@@ -46,6 +46,7 @@ async fn first_context(sdk: &SdkHost) -> RequestContext {
         preset: "chat".into(),
         title: None,
         model: None,
+        components: None,
     };
     let session = sdk.create(new).await.expect("create");
     let mut updates = sdk.subscribe(&session, 0).await.expect("subscribe");

@@ -64,6 +64,7 @@ fn a_fork_logs_only_its_start_and_lists_its_parent() {
             preset: "chat".into(),
             title: None,
             model: None,
+            components: None,
         };
         let parent = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&parent, 0).await.expect("subscribe");
@@ -131,6 +132,7 @@ fn an_edited_prompt_forks_with_reason_edit_and_runs_the_new_prompt() {
             preset: "chat".into(),
             title: None,
             model: None,
+            components: None,
         };
         let parent = sdk.create(new).await.expect("create");
         let mut updates = sdk.subscribe(&parent, 0).await.expect("subscribe");
@@ -180,6 +182,7 @@ fn the_list_pages_through_every_session() {
                 preset: "chat".into(),
                 title: Some(format!("Chat {n}")),
                 model: None,
+                components: None,
             };
             sdk.create(new).await.expect("create");
         }

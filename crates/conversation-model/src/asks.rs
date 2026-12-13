@@ -44,6 +44,19 @@ pub enum AskState {
     Unanswered,
 }
 
+/// Why an ask got no answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NoAnswer {
+    /// The person chose to skip it.
+    Skipped,
+    /// The person sent a new message instead.
+    MovedOn,
+    /// No one answered in time.
+    Expired,
+    /// The run was stopped, or the answer was unreadable or empty.
+    Withdrawn,
+}
+
 /// A question the model asked the person: an `ask_user` question, or a
 /// call to an ask tool.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,6 +79,8 @@ pub struct Ask {
     pub free_text: bool,
     /// Where it stands.
     pub state: AskState,
+    /// Why it got no answer, once it is [`AskState::Unanswered`].
+    pub no_answer: Option<NoAnswer>,
 }
 
 impl Ask {

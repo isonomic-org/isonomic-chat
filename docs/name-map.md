@@ -49,9 +49,22 @@ Asked of Isonomic UI in `docs/requests.md` O28; until each lands, Chat uses the 
 | Shell frame (bar, rail, rounded panels and their gaps) | none yet; plain containers on theme tokens | Chat `shell::panes`, `shell::bar`, `shell::rail` | **missing**: O28; placeholder is plain layout |
 | Bar and rail buttons | `component::button::Button` (ghost, icon) | Chat `shell::bar`, `shell::rail` | on main |
 | The second pane's tab (bordered tile, shortcut chip) | `component::tab::{TabBar, Tab}`, segmented | Chat `shell::bar` | **missing**: O28; placeholder is the segmented tab, no chip |
-| The second pane's content | `component::empty::Empty` | Chat `shell::panes` | **missing**: O28; placeholder is a labelled empty state |
+| The second pane's content | `component::empty::Empty`; a call's detail the person opened (Registries and zones) | Chat `shell::panes` | **missing**: O28; placeholder is a labelled empty state |
 | The composer's tray | none yet | Chat `home` | **missing**: O28; no tray is drawn |
 | Sidebar group labels at 13 / 19 | `component::sidebar::SidebarGroup` | Chat `shell::sidebar` | **missing**: O28; the component's 12 / 16 |
+
+## Registries and zones
+
+Where the kit's registries put a component, and what stands in until Isonomic UI Kit can draw it (`docs/requests.md` O31).
+
+| Component | Isonomic UI component | Kit binding or owner | Status |
+| --- | --- | --- | --- |
+| `ask_amount`'s card | `extra::amount_stepper::AmountStepper`, `component::button::Button` (Skip, Send) | the kit's `AskRegistry` (`asks/amount.rs`) | on main; Send and Skip are plain buttons under the stepper until the component has them (O31) |
+| An answered, skipped, moved-on or expired ask in history | `extra::tool_call_card::ToolCallCard` (the row, with the answer or why none came) | `tools.rs`, from `InstanceState` | **missing**: a read-only answered state on each ask and gate card (O31); placeholder is the row |
+| A call's input still arriving | none | not drawn: no host sends input fragments yet | **missing**: loading placeholders at final size (O31) |
+| A call's detail beside the conversation | the second pane's panel; `extra::code_block::CodeBlock` for a file read | the kit's `ToolSurface::Detail`, Chat `shell::zones` | on main |
+| A call's detail on a narrow window | `component::drawer::Drawer` | Chat `shell::zones` | on main |
+| Open and Close under a call's row | `component::button::Button` (ghost, small) | `tools.rs` | on main |
 
 ## Pieces Chat does not build
 

@@ -4,6 +4,29 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O30 · Harness and SDK: the components text, the ask cap and how asks end
+
+**To:** isonomic-harness and isonomic-sdk. **Status:** to file. The kit builds the text that tells the model which shows and asks the app draws (`conversation_model::components`: four rules, then one line per show and ask, at most 4,096 bytes; tool rows, events and approvals are no longer in it) and puts it on `NewSession::components`. `SdkHost` sends it only once `takes_components` says yes, which it cannot until the wire has the field. Asked:
+
+- **SDK:** `CreateSession { components: Option<String> }` on `sessions.create` (additive), refused over 4,096 bytes, first-party apps only. Chat then sets `takes_components` to true in `SdkHost` and fills the field; nothing else changes.
+- **Harness:** take `components` on creation and put it in the session's system text after the preset's sections; the rules on asking (ask only when blocked, two to four options and no "other", never for consent) in the chat preset's tools section, since they hold for `ask_user` on every model.
+- **Harness:** the interactive ask cap from 4 to 5, and `ask_amount` in the chat preset's `[ask] tools`. The kit draws it now (Isonomic UI Kit's amount stepper) and Chat offers it; the engine keeps only the preset's list, so the model does not see it yet.
+- **Harness:** per-turn limits in the preset, `display.max_per_turn` 3 and `ask.max_per_turn` 2, with the fallback text or "Ask in words instead" past them.
+- **Harness and SDK:** `questions.answer` cannot say a question was moved on from, only skipped; a `moved_on` reason beside `skipped` (additive), so a question's row says why it ended as an ask tool's does.
+
+### O31 · Isonomic UI Kit: answered cards, and placeholders at final size
+
+**To:** isonomic-ui, as issues labelled `request`. **Status:** to file. The kit now records where every ask and gate stands (open, answered, skipped, moved on, expired, withdrawn) and never draws a settled one live again; until the cards can show it, a settled ask is its row in the turn with the answer or the reason (`docs/name-map.md`, Registries and zones). Asked:
+
+- A read-only answered state on `FormCard`, `QuickDecisionList`, `TimeSlotPicker`, `PeriodPicker`, `AmountStepper`, `QuestionCard`, `ApprovalCard` and `PermissionPrompt`: the card drawn frozen with the person's choice marked, taking no input, so history can show the card itself. The pickers have a not-answered note (`unanswered`) but no answered one; `AmountStepper` has `set_disabled`, which reads as unavailable, not answered.
+- Expired and withdrawn notes beside `Unanswered::Skipped` and `MovedOn`, never worded as the person's denial.
+- A loading placeholder for each show and ask card at its final size (from the props known so far), for a call whose input is still arriving, so nothing moves when it lands.
+- `AmountStepper`: a Send and a Skip in the component, as the pickers have Skip; the kit adds plain buttons under it for now.
+
+### O32 · Views: what a conversation may draw
+
+**To:** isonomic-views. **Status:** to file, for the artifact panel. The kit resolves a binding's zone (inline, shelf, dock, status, panel, sheet, modal) and Chat's second pane is now the panel; a view document opens there next. Asked: a conversation tier of the catalog that admits chosen agent components and never a gate or anything that looks like one; and a view host that forwards a declared view action to the session under a person's action token, instead of refusing every request.
+
 ### O29 · SDK: the rail's slots for the window
 
 **To:** isonomic-sdk. **Status:** to file. Chat now draws a rail under its bar and places `shell_header` at its top, always in the `Sidebar::Collapsed` form; `shell_inset` is taken as the room above it, less the bar's 44. Asked: (1) say in the `Shell` docs that an app with a rail may keep the header collapsed for good; (2) a second slot for the rail's foot (updates, the account), so the window can fill it as it fills the top; (3) the inset as a size (width and height of the window's controls), so the bar can clear them at the left instead of starting at a fixed 88.
@@ -57,35 +80,6 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 
 **To:** isonomic-ui #436. **Status:** open. A new icon set was chosen for everything (28 Nov). Asked: the icon set and the icons inside components in that set, behind `IconName`, matching the design's icons. Chat then moves its own picks (the greeting mark, the stop glyph, row actions) to its names; it never bundles icons of its own.
 
-### O20 · SDK: an app asks the window for a user-action token
-
-**To:** isonomic-sdk #64 (follows #25). **Status:** done in isonomic-sdk #65 (`d756838`); the kit asks inside the click from 28 Nov. Live once the window installs its token source. `approvals.decide` needs a token only the shell can mint (`approvals.user_action`), and no `AppContext` call lets an app ask the window for one when the person presses Allow or Deny in the app's view. Until it lands, Chat's approval card works on the testkit and is refused (`missing_user_action`) in the window. Asked: `AppContext::user_action(session, approval)`, answered only for a focused tab during an input event; the same in the test host, with a refusal to test; a stable refusal code.
-
-### O19 · SDK: move UI_REF to isonomic-ui 6e0c4a5
-
-**To:** isonomic-sdk #56. **Status:** done at isonomic-sdk `123d0b4` (#57), in use. Chat gets Isonomic UI only through the SDK; the stop glyph and the thought row need `6e0c4a5`. Chat moves `SDK_REF` to the resulting commit.
-
-### O18 · Isonomic UI: thinking row with its time, expandable
-
-**To:** isonomic-ui #417. **Status:** done at isonomic-ui `6e0c4a5`, in use through isonomic-sdk `123d0b4`. Design 0.2's `ThinkingRow` keeps "Thought for N seconds" once finished and expands to the reasoning; `ThinkingIndicator` has neither (design-diffs T11).
-
-### O17 · Isonomic UI: the Stopped icon
-
-**To:** isonomic-ui #416. **Status:** done at isonomic-ui `6e0c4a5` (no Chat change), in use through isonomic-sdk `123d0b4`. The run status bar's Stopped state draws an outlined square that reads as a checkbox; asked for a filled stop glyph or a caller-chosen icon.
-
-### O16 · Isonomic UI: lists and the reply pager
-
-**To:** isonomic-ui. **Status:** done at isonomic-ui `fa70c9b`, in use: `bullet_list_indent`, `bullet_list_marker_gap`, `ordered_list_indent`, `ordered_list_marker_gap`, `MessageActionBar::pager_quiet`.
-- `TextView`: an indent per list kind. Design 0.2 sets bullet text 21 in and numbered text 28 in, both markers 4 in; one right-aligned marker column cannot give both (T6).
-- `MessageActionBar`: the pager's "2 / 2" at 12 in the muted colour (T8).
-
-### O15 · Isonomic UI: from the Mac comparison of 16 Nov
-
-**To:** isonomic-ui. **Status:** done at isonomic-ui `2b8a583`, in use: quiet focus, the 96 high comfortable composer, "Esc" on every platform. The set has no sparkle with a plus; Chat uses `Beacon`, a four-point star, until that is decided. Each is a row marked "Needs UI" in `docs/design-diffs.md`:
-- `PromptComposer`: a focus look without the ring colour (design 0.2 keeps the 1 px light border, focused or not; a slightly darker border for keyboard focus at most) (K4). In the comfortable size, a one-line text area, so the empty composer is 96 high; it is about 107 now (K1).
-- Icons: the design's four-point sparkle with a small plus. The catalog's `Sparkles` draws a magic wand, and no icon is a four-point sparkle (H1).
-- `CommandPalette::set_escape_hint`: the chip reads "Esc" on every platform; on macOS it draws a glyph (D3).
-
 ### O13 · Isonomic UI: asks from the design audit
 
 **To:** isonomic-ui. **Status:** open, not filed yet. Each is a row marked "Needs UI" in `docs/design-diffs.md`:
@@ -101,7 +95,7 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 
 **To:** this repository (conversation kit). **Status:** done: `ConversationHost::availability` (over `models.info`), and Chat asks it every second while a model is downloading or asked of the window, stopping when it settles. The SDK has no models watch; if it gains one, the poll goes.
 
-Older requests, O0 to O12, done or with their repositories (O4 is still open): `requests-archive.md`.
+Older requests, O0 to O12 and O15 to O20, done or with their repositories (O4 is still open): `requests-archive.md`.
 
 ## In
 

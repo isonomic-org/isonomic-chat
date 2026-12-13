@@ -88,6 +88,8 @@ struct Session {
 struct Inner {
     models: ModelCatalog,
     created: Vec<NewSession>,
+    /// Whether a new session takes the components text.
+    takes_components: bool,
     refuse_create: Option<HostError>,
     refuse_resume: Option<HostError>,
     refuse_list: Option<HostError>,
@@ -158,6 +160,17 @@ impl ScriptedHost {
     /// Every create request so far, oldest first.
     pub fn created(&self) -> Vec<NewSession> {
         self.inner.borrow().created.clone()
+    }
+
+    /// Take the components text on a new session, as a host whose wire
+    /// carries it does. Off by default.
+    pub fn take_components(&self, takes: bool) {
+        self.inner.borrow_mut().takes_components = takes;
+    }
+
+    /// Whether a new session takes the components text.
+    pub(crate) fn takes(&self) -> bool {
+        self.inner.borrow().takes_components
     }
 
     /// Refuse the next list with this error.

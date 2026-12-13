@@ -170,6 +170,18 @@ pub struct ConversationCopy {
     pub waiting_answer: SharedString,
     /// An asked question's row, when the person gave no answer.
     pub not_answered: SharedString,
+    /// An ask's row, when the person skipped it.
+    pub ask_skipped: SharedString,
+    /// An ask's row, when the person wrote something else instead.
+    pub ask_moved_on: SharedString,
+    /// An ask's row, when no answer came in time.
+    pub ask_expired: SharedString,
+    /// Skips an ask.
+    pub skip_answer: SharedString,
+    /// Opens a call's detail beside the conversation.
+    pub open_detail: SharedString,
+    /// Closes it.
+    pub close_detail: SharedString,
     /// A table the model showed with no rows.
     pub empty_table: SharedString,
 }
@@ -246,6 +258,12 @@ impl Default for ConversationCopy {
             allowed_chat: "Allowed for this chat".into(),
             allowed_always: "Allowed until you revoke it".into(),
             send_answer: "Send".into(),
+            ask_skipped: "Skipped".into(),
+            ask_moved_on: "Not answered: you wrote instead".into(),
+            ask_expired: "No answer in time".into(),
+            skip_answer: "Skip".into(),
+            open_detail: "Open".into(),
+            close_detail: "Close".into(),
             skill_view: "Use skill".into(),
             skill_search: "Search skills".into(),
             skill_save: "Save skill".into(),

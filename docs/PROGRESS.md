@@ -2,6 +2,16 @@
 
 Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
+## 2026-12-13 · Registries and zones
+
+| Task | Where | State |
+| --- | --- | --- |
+| `Placement`, `Zones` and the resolver; instance states; `AskRegistry` with `ask_amount`; `GateRegistry`; tool surfaces with a detail; the second pane as the panel and a sheet when narrow | the kit, `crates/chat` `shell/zones.rs` | done |
+| The components text built and put on a new session behind `takes_components` | the kit | done; off until the SDK's `sessions.create` takes it |
+| `components` on `sessions.create`, the ask cap at 5 with `ask_amount` in the chat preset, per-turn limits, a moved-on answer to a question | `docs/requests.md` O30 | to file |
+| Read-only answered cards, expired and withdrawn notes, placeholders at final size | `docs/requests.md` O31 | to file |
+| The conversation tier of the Views catalog and a forwarding view host | `docs/requests.md` O32 | to file |
+
 ## 2026-12-13 · Where Chat stands, and what is left
 
 The platform pins are at their latest (SDK `66c95cf`, Isonomic UI Kit `5fabddf`, editor 1.0.0, harness `25a19d8` as the SDK pins it, Views `v1.0.0-rc.6`). The ask tools (#71) and skill rows (#70) are in. Detail in `status.md`.
@@ -14,7 +24,7 @@ The platform pins are at their latest (SDK `66c95cf`, Isonomic UI Kit `5fabddf`,
 | Views past `v1.0.0-rc.6` (a request refused as one too many waiting is cancelled with the host): moves with its next release | Views | waiting |
 | A view document from an engine: none writes one yet, so previews run against the scripted host; variants of a view wait on an ask the engine does not offer; views draw once their call ends; the clock is in UTC | the engine | waiting |
 | A lost `turn.end` on the last turn leaves it running; a gap reported late may mark a prompt just sent as incomplete | the event log | known limit |
-| A period's earliest and latest dates; `ask_amount`'s card; the moved-on state on the ask cards | Isonomic UI Kit's period picker, an amount card | waiting |
+| A period's earliest and latest dates; answered and moved-on states on the ask cards | Isonomic UI Kit's period picker and cards (O31) | waiting |
 | The 10 features with no test (drawn only) | `docs/feature-coverage.md` | open (UI polish) |
 | The reference Mac's performance numbers | the reference Intel Mac | waiting |
 | Remote models; connections that need an account | the engine; accounts | waiting |

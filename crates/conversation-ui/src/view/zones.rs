@@ -1,0 +1,138 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where this view's components go: the zones the app's layout has, the
+//! gates' cards, a call's detail the person opened, and what the model is
+//! told of the components the view draws.
+
+use super::ConversationView;
+use conversation_model::schema::CallId;
+use conversation_model::{Zone, Zones, resolve};
+use std::rc::Rc;
+use ui::prelude::*;
+use ui::{AnyElement, App, TestSupportExt as _, WeakEntity, Window};
+
+use crate::{ConversationEvent, ToolSurface};
+
+impl ConversationView {
+    /// Say which zones the app's layout has around this view: a panel
+    /// beside it, a sheet over it. The view draws the inline zone, the
+    /// shelf, the dock and the status stack itself.
+    pub fn set_zones(&mut self, zones: Zones, cx: &mut Context<Self>) {
+        if self.zones == zones {
+            return;
+        }
+        self.zones = zones;
+        self.ask_card = None;
+        self.rows_changed_from(0, cx);
+        if self.opened.is_some() {
+            cx.emit(ConversationEvent::DetailChanged);
+        }
+    }
+
+    /// The zones the app's layout has.
+    pub fn zones(&self) -> Zones {
+        self.zones
+    }
+
+    /// Draw gates with these bindings instead of the kit's. A shape with
+    /// no binding still gets the approval card.
+    pub fn set_gates(&mut self, gates: crate::GateRegistry, cx: &mut Context<Self>) {
+        self.gates = Rc::new(gates);
+        self.rows_changed_from(0, cx);
+    }
+
+    pub(super) fn gates(&self) -> Rc<crate::GateRegistry> {
+        self.gates.clone()
+    }
+
+    /// Where a call's detail goes in this layout: the panel or the sheet,
+    /// or the turn when the layout has neither.
+    pub fn detail_zone(&self) -> Option<Zone> {
+        resolve(&ToolSurface::Detail.placement(), self.zones).map(|at| at.zone)
+    }
+
+    /// Whether a detail opens out of the turn, so the person opens it.
+    fn detail_opens(&self) -> bool {
+        matches!(self.detail_zone(), Some(Zone::Panel | Zone::Sheet))
+    }
+
+    /// Open a call's detail, or close it if it is the one open. Only the
+    /// person does this: nothing the model or the host sends opens one.
+    pub fn toggle_detail(&mut self, call: CallId, cx: &mut Context<Self>) {
+        self.opened = match &self.opened {
+            Some(open) if *open == call => None,
+            _ => Some(call),
+        };
+        self.rows_changed_from(0, cx);
+        cx.emit(ConversationEvent::DetailChanged);
+    }
+
+    /// Close the detail the person opened.
+    pub fn close_detail(&mut self, cx: &mut Context<Self>) {
+        if self.opened.take().is_some() {
+            self.rows_changed_from(0, cx);
+            cx.emit(ConversationEvent::DetailChanged);
+        }
+    }
+
+    /// The call whose detail is open.
+    pub fn opened_detail(&self) -> Option<&CallId> {
+        self.opened.as_ref()
+    }
+
+    /// The detail the person opened, for the app's panel or sheet, with the
+    /// zone it goes in. `None` when none is open, or the call or its
+    /// binding is gone.
+    pub fn detail(&self, cx: &App) -> Option<(Zone, AnyElement)> {
+        let zone = self.detail_zone().filter(|_| self.detail_opens())?;
+        let call = self.opened.as_ref()?;
+        let thread = self.thread.borrow();
+        let tool = thread
+            .turns()
+            .iter()
+            .flat_map(|turn| turn.tools.iter())
+            .find(|tool| &tool.call == call)?;
+        let element = self
+            .tool_rows
+            .surface(ToolSurface::Detail, tool, &self.copy, cx)?;
+        let frame = ui::div()
+            .id(crate::surface_id(call, ToolSurface::Detail))
+            .w_full()
+            .min_w_0()
+            .child(element)
+            .test_support();
+        Some((zone, frame.into_any_element()))
+    }
+
+    /// The handler the rows call to open a detail, when details open out
+    /// of the turn here.
+    pub(super) fn on_detail(&self, view: &WeakEntity<Self>) -> Option<crate::tools::DetailHandler> {
+        let view = view.clone();
+        self.detail_opens().then(|| {
+            Rc::new(move |call, _: &mut Window, cx: &mut App| {
+                let _ = view.update(cx, |view, cx| view.toggle_detail(call, cx));
+            }) as crate::tools::DetailHandler
+        })
+    }
+
+    /// What the model is told of the components this view draws, for a new
+    /// session: the rules, then the shows and asks it has bindings for.
+    /// `None` when the host cannot send it.
+    pub fn components_text(&self) -> Option<String> {
+        if !self.host.takes_components() {
+            return None;
+        }
+        let mut offered = self.widgets.names();
+        // The question card is always there; the ask tools only when the
+        // app offers them to the session.
+        offered.push("ask_user");
+        offered.extend(
+            self.asks
+                .names()
+                .into_iter()
+                .filter(|name| self.ask_tools.iter().any(|spec| spec.name == *name)),
+        );
+        conversation_model::components(&offered)
+    }
+}

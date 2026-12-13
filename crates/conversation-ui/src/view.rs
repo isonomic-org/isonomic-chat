@@ -29,6 +29,7 @@ mod replies;
 mod requests;
 mod versions;
 mod widgets;
+mod zones;
 
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs};
 pub use asks::ASKS_DRAWN;
@@ -49,6 +50,9 @@ pub enum ConversationEvent {
     HostError(SharedString),
     /// A model was picked. It applies to the next new conversation.
     ModelSelected(SharedString),
+    /// The person opened a call's detail, or closed it: the app draws
+    /// [`ConversationView::detail`] in its panel or sheet, or stops.
+    DetailChanged,
     /// The picked model is not installed; the app may offer its download.
     ModelUnavailable(SharedString),
 }
@@ -96,8 +100,14 @@ pub struct ConversationView {
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<String>,
-    /// What the person picked on an open ask tool, before sending.
-    picks: ask_tools::Picks,
+    /// The ask tools' cards.
+    asks: Rc<crate::AskRegistry>,
+    /// The gates' cards.
+    gates: Rc<crate::GateRegistry>,
+    /// The zones the app's layout has for this view.
+    zones: conversation_model::Zones,
+    /// The call whose detail the person opened.
+    opened: Option<conversation_model::schema::CallId>,
     /// The app's ask tools, offered to every session this view follows.
     ask_tools: Vec<conversation_model::schema::ToolSpec>,
     /// The built-in tools' rows.
@@ -183,7 +193,10 @@ impl ConversationView {
             ask_card: None,
             answering: Vec::new(),
             queued: None,
-            picks: Default::default(),
+            asks: Rc::new(crate::AskRegistry::standard()),
+            gates: Rc::new(crate::GateRegistry::standard()),
+            zones: conversation_model::Zones::CONVERSATION,
+            opened: None,
             ask_tools: Vec::new(),
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
@@ -315,6 +328,7 @@ impl ConversationView {
         let session = self.session();
         let preset = self.preset.clone();
         let model = self.model().map(str::to_owned);
+        let components = self.components_text();
         let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             let session = match session {
@@ -324,6 +338,7 @@ impl ConversationView {
                         preset,
                         title: None,
                         model,
+                        components,
                     };
                     match host.create(request).await {
                         Ok(session) => {
