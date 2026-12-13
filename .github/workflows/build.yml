@@ -97,12 +97,12 @@ jobs:
         env:
           SDK_KEY: ${{ secrets.SDK_DEPLOY_KEY }}
           UI_KEY: ${{ secrets.UI_DEPLOY_KEY }}
-          HARNESS_KEY: ${{ secrets.HARNESS_DEPLOY_KEY }}
+          MAPS_KEY: ${{ secrets.MAPS_DEPLOY_KEY }}
         run: |
           missing=""
           [ -n "$SDK_KEY" ] || missing="$missing SDK_DEPLOY_KEY"
           [ -n "$UI_KEY" ] || missing="$missing UI_DEPLOY_KEY"
-          [ -n "$HARNESS_KEY" ] || missing="$missing HARNESS_DEPLOY_KEY"
+          [ -n "$MAPS_KEY" ] || missing="$missing MAPS_DEPLOY_KEY"
           if [ -n "$missing" ]; then
             echo "::error::Secrets not set:$missing. The sibling repositories cannot be fetched."
             exit 1
@@ -157,15 +157,19 @@ jobs:
           ssh-key: ${{ secrets.UI_DEPLOY_KEY }}
           persist-credentials: false
 
-      - name: Git access to isonomic-harness
+      # isonomic-maps is private: cargo fetches it over SSH (its URL in
+      # Cargo.toml) with a read-only deploy key on that repository. The other
+      # git dependencies are public and fetched over HTTPS, which this key
+      # does not touch.
+      - name: Git access to isonomic-maps
         env:
-          KEY: ${{ secrets.HARNESS_DEPLOY_KEY }}
+          KEY: ${{ secrets.MAPS_DEPLOY_KEY }}
         run: |
           mkdir -p ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/isonomic_harness
-          chmod 600 ~/.ssh/isonomic_harness
+          printf '%s\n' "$KEY" > ~/.ssh/isonomic_maps
+          chmod 600 ~/.ssh/isonomic_maps
           ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
-          printf 'Host github.com\n  IdentityFile ~/.ssh/isonomic_harness\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+          printf 'Host github.com\n  IdentityFile ~/.ssh/isonomic_maps\n  IdentitiesOnly yes\n' >> ~/.ssh/config
           echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
 
       - name: Linux system libraries

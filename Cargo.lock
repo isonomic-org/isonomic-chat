@@ -4187,7 +4187,7 @@ dependencies = [
 [[package]]
 name = "isonomic-maps"
 version = "0.10.0"
-source = "git+https://github.com/isonomic-org/isonomic-maps?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
+source = "git+ssh://git@github.com/isonomic-org/isonomic-maps.git?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
 dependencies = [
  "isonomic-maps-core",
  "isonomic-maps-engine",
@@ -4199,12 +4199,12 @@ dependencies = [
 [[package]]
 name = "isonomic-maps-core"
 version = "0.10.0"
-source = "git+https://github.com/isonomic-org/isonomic-maps?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
+source = "git+ssh://git@github.com/isonomic-org/isonomic-maps.git?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
 
 [[package]]
 name = "isonomic-maps-engine"
 version = "0.10.0"
-source = "git+https://github.com/isonomic-org/isonomic-maps?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
+source = "git+ssh://git@github.com/isonomic-org/isonomic-maps.git?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
 dependencies = [
  "isonomic-maps-core",
  "isonomic-maps-style",
@@ -4216,7 +4216,7 @@ dependencies = [
 [[package]]
 name = "isonomic-maps-style"
 version = "0.10.0"
-source = "git+https://github.com/isonomic-org/isonomic-maps?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
+source = "git+ssh://git@github.com/isonomic-org/isonomic-maps.git?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
 dependencies = [
  "csscolorparser",
  "isonomic-maps-core",
@@ -4226,7 +4226,7 @@ dependencies = [
 [[package]]
 name = "isonomic-maps-tiles"
 version = "0.10.0"
-source = "git+https://github.com/isonomic-org/isonomic-maps?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
+source = "git+ssh://git@github.com/isonomic-org/isonomic-maps.git?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
 dependencies = [
  "bytes",
  "flate2",
@@ -4246,7 +4246,7 @@ dependencies = [
 [[package]]
 name = "isonomic-maps-ui"
 version = "0.10.0"
-source = "git+https://github.com/isonomic-org/isonomic-maps?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
+source = "git+ssh://git@github.com/isonomic-org/isonomic-maps.git?rev=5c729910ebb340303accc1c9c90609195c519f95#5c729910ebb340303accc1c9c90609195c519f95"
 dependencies = [
  "image",
  "isonomic-maps-core",
