@@ -82,3 +82,13 @@ fn the_instructions_list_every_entry_and_stay_short() {
     // It goes into every turn's instructions: keep it small.
     assert!(text.len() < 4096, "{} bytes", text.len());
 }
+
+#[test]
+fn every_ask_tool_the_kit_draws_is_an_ask_it_lists() {
+    for tool in conversation_ui::ASK_TOOLS_DRAWN {
+        assert!(ASKS_DRAWN.contains(&tool), "{tool}");
+    }
+    let specs = conversation_ui::ask_tool_specs();
+    let names: Vec<&str> = specs.iter().map(|spec| spec.name.as_str()).collect();
+    assert_eq!(names, conversation_ui::ASK_TOOLS_DRAWN);
+}

@@ -25,7 +25,9 @@ No failure is Chat's or the kit's. Both causes are still on the engine's `main` 
 
 ## Known failures
 
-The five failing scenarios are marked with their issue (`Rig::run_known`). In memory they run as usual. On a real engine each still runs and must fail the way its issue says: it then prints `feature: known failure: isonomic-capsule#117: …` and passes, so a real-engine run is green while the fault stands. A failure of another kind fails as usual. Once the engine is fixed the scenario passes and the mark turns that into a failure ("this passes now: remove the known-failure mark"), so the mark is removed with the pin move and not forgotten.
+**2026-12-13:** both faults are fixed on the engine's `main` (isonomic-capsule #117 by #123, which serves an app's own tools to the app that owns the session; #118 by #124, which offers the chat preset's engine tools), so the five marks are removed and these scenarios run as usual. They have not run on a real engine since. `Rig::run_known` stays for the next fault. The ask tools' scenarios (`ask_tools::*`) are new and have not run on a real engine yet either.
+
+Until then, the five failing scenarios were marked with their issue (`Rig::run_known`). In memory they run as usual. On a real engine each still runs and must fail the way its issue says: it then prints `feature: known failure: isonomic-capsule#117: …` and passes, so a real-engine run is green while the fault stands. A failure of another kind fails as usual. Once the engine is fixed the scenario passes and the mark turns that into a failure ("this passes now: remove the known-failure mark"), so the mark is removed with the pin move and not forgotten.
 
 | Scenario | Issue | Fails with |
 | --- | --- | --- |

@@ -51,7 +51,10 @@ pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{approval_card_id, tool_row_id};
-pub use view::{ASKS_DRAWN, ConversationEvent, ConversationView, preview_id, show_preview_id};
+pub use view::{
+    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, ask_tool_specs, preview_id,
+    show_preview_id,
+};
 pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,
     widget_id,

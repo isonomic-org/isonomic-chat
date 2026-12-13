@@ -222,7 +222,8 @@ impl Rig {
     /// real engine it must still fail, with `expect` in its message: it
     /// then says `feature: known failure` and passes. A failure of any
     /// other kind fails as usual, and so does a pass, so that the mark goes
-    /// once the engine is fixed.
+    /// once the engine is fixed. No scenario is marked today.
+    #[allow(dead_code)]
     pub fn run_known(&self, issue: &str, expect: &str, scenario: impl Future<Output = ()>) {
         if self.in_memory() {
             return self.run(scenario);

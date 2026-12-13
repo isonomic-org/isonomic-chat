@@ -329,6 +329,8 @@ impl ChatShell {
         let thread = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::conversation(), window, cx);
             view.set_model_menu(false, cx);
+            // An ask left open when Chat went away can be answered again.
+            view.set_ask_tools(conversation_ui::ask_tool_specs(), cx);
             view
         });
         self.watch(id.clone(), &thread, cx);
@@ -349,6 +351,8 @@ impl ChatShell {
                 ConversationView::new(host, crate::PRESET, copy::conversation(), window, cx);
             // Home's footer picks the model; the thread's composer has none.
             view.set_model_menu(false, cx);
+            // The model may ask through the kit's ask cards.
+            view.set_ask_tools(conversation_ui::ask_tool_specs(), cx);
             // The model picked on home, or in an earlier chat, runs this one.
             if let Some(model) = model {
                 view.select_model(model, cx);

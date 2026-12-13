@@ -16,6 +16,7 @@ use ui::{App, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Task, 
 use crate::ConversationCopy;
 
 mod approvals;
+mod ask_tools;
 mod asks;
 mod edit;
 mod follow;
@@ -29,6 +30,7 @@ mod requests;
 mod versions;
 mod widgets;
 
+pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs};
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
 pub use previews::{preview_id, show_preview_id};
@@ -94,6 +96,10 @@ pub struct ConversationView {
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<String>,
+    /// What the person picked on an open ask tool, before sending.
+    picks: ask_tools::Picks,
+    /// The app's ask tools, offered to every session this view follows.
+    ask_tools: Vec<conversation_model::schema::ToolSpec>,
     /// The built-in tools' rows.
     tool_rows: Rc<crate::ToolRegistry>,
     /// The display widgets this view draws.
@@ -177,6 +183,8 @@ impl ConversationView {
             ask_card: None,
             answering: Vec::new(),
             queued: None,
+            picks: Default::default(),
+            ask_tools: Vec::new(),
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             previews: Default::default(),
