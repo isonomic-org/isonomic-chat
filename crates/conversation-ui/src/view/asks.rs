@@ -62,8 +62,15 @@ pub(crate) fn reply_for(ask: &Ask, answer: &QuestionAnswer) -> Option<Reply> {
     }
 }
 
-/// The asks the kit draws: the question card for `ask_user`.
-pub const ASKS_DRAWN: &[&str] = &["ask_user"];
+/// The asks the kit draws: the question card for `ask_user`, and its own
+/// card for each of the app's ask tools in `ASK_TOOLS_DRAWN`.
+pub const ASKS_DRAWN: &[&str] = &[
+    "ask_user",
+    "ask_form",
+    "ask_decisions",
+    "ask_time_slot",
+    "ask_period",
+];
 
 impl ConversationView {
     /// The question the last turn waits on, if any.

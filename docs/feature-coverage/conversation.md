@@ -79,6 +79,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `thread.reasoning` | Reasoning kept apart from the answer and timed | e2e-mem | `turns::reasoning_is_kept_apart`; ui `thought.rs` |
 | `thread.tools` | A row per tool call with its result | e2e | `approvals::*`, `connectors::*`; ui `tools.rs`, `bindings.rs` |
 | `thread.widgets` | Charts, metrics, steps and tables under the reply | view | ui `widgets.rs` |
+| `thread.skill-rows` | A skill loaded, searched for or proposed for saving names the skill and where it came from | view | ui `skills.rs` (with the recorded `skills-basic` session) |
 | `approvals.allow` | An allowed call runs and the reply follows | e2e | `approvals::an_allowed_call_runs` |
 | `approvals.deny` | A denied call is not run | e2e | `approvals::a_denied_call_is…` |
 | `approvals.deny-safe` | Only a clear allow allows | e2e | `approvals::a_denied_call`; the decision type has only allow and deny |
@@ -90,6 +91,9 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `asks.skip` | A skipped question is sent as no answer | e2e | `asks::a_skipped_question` |
 | `asks.moved-on` | A new message instead of an answer leaves it unanswered | e2e | `asks::a_new_message_instead` |
 | `asks.answer-twice` | A second answer is refused | e2e | `asks::a_question_answered_twice` |
+| `asks.tool-given` | An ask tool (a form, decisions, a time slot, a period) answered goes on with the person's values | e2e | `ask_tools::an_ask_tool_answered…`; ui `ask_tools.rs`; model `asks.rs` |
+| `asks.tool-skip` | An ask tool skipped, or left for a new message, is sent as no answer | e2e | `ask_tools::an_ask_tool_skipped…`; ui `ask_tools.rs` |
+| `asks.tool-cards` | Each ask tool shows its own card; an input the kit cannot read asks in words | view | ui `ask_tools.rs` |
 | `thread.refusal` | A refused reply ends the turn with the model's words | e2e-mem | `turns::refusals_and_model_errors`; ui `view.rs` |
 | `thread.model-errors` | A model error fails the turn, a passing one is retried, what was written is kept | e2e-mem | `turns::refusals_and_model_errors`; stress `errors` |
 | `thread.error-words` | Errors in plain words; Try again where it helps | view | ui `view.rs`, `failures.rs`; model `fixtures.rs` |
