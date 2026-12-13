@@ -50,6 +50,10 @@ serde_json = "1"
 # Views: documents drawn live with Isonomic UI components, for previews in
 # a thread. It takes Isonomic UI by git: see the patch below.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
+# The map engine: places a turn returned, drawn inline in a thread. It
+# takes Isonomic UI by git: see the patch below. No 1.0 release is tagged
+# yet, so this is its main at the time of the pin (0.10.0 and one fix).
+isonomic-maps = { git = "https://github.com/isonomic-org/isonomic-maps", rev = "5c729910ebb340303accc1c9c90609195c519f95" }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through the
 # facade. The UI workspace applies the same patch.

@@ -52,6 +52,10 @@ pub struct ConversationCopy {
     pub show_preview: SharedString,
     /// A preview whose document could not be read.
     pub preview_failed: SharedString,
+    /// The word in a map's header, before the title of its places.
+    pub map: SharedString,
+    /// A map's line when its places are not a document it can read.
+    pub map_unreadable: SharedString,
     /// The button that sends a failed prompt again.
     pub try_again: SharedString,
     /// The copy button's name, under a prompt and a reply.
@@ -198,6 +202,8 @@ impl Default for ConversationCopy {
             preview_problems: "{n} problems in this view.".into(),
             show_preview: "Show preview".into(),
             preview_failed: "This preview couldn't be loaded.".into(),
+            map: "Map".into(),
+            map_unreadable: "These places couldn't be read.".into(),
             try_again: "Try again".into(),
             copy: "Copy".into(),
             copy_prompt: "Copy prompt".into(),

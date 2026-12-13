@@ -2,6 +2,16 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first.
 
+## 2026-12-13 · Places drawn as a map
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `PLACES_MEDIA_TYPE`, `ArtifactRef::is_places`, `is_drawn` | `crates/conversation-model` `artifacts.rs` | Kit | Any app whose sessions return places shows them; nothing in it names a product |
+| `MapFrame`, `Places`, the map's style from the theme | `crates/conversation-ui` `map.rs`, `map/style.rs` | Kit | The same map wherever a conversation is drawn; the map and its controls are the map engine's |
+| Maps among the previews in the thread (`view/previews.rs`) | `crates/conversation-ui` | Kit | Part of the conversation view |
+| `ScriptedArtifact::places` | `crates/conversation-host` | Kit | Demo and test hosts only |
+| `ui::maps` | `crates/ui` | The one re-export | The map engine draws with Isonomic UI, so only `crates/ui` names it |
+
 ## 2026-12-10 · View previews in the thread
 
 | Piece | Where | Verdict | Why |

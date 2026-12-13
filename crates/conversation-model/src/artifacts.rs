@@ -10,6 +10,10 @@ use crate::schema::{ArtifactEvent, ArtifactId, CallId};
 /// The media type of a view document: drawn live in the thread.
 pub const VIEW_MEDIA_TYPE: &str = "application/vnd.isonomic.view";
 
+/// The media type of places: a GeoJSON document, drawn as a map in the
+/// thread.
+pub const PLACES_MEDIA_TYPE: &str = "application/geo+json";
+
 /// The latest version of one artifact a turn wrote.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArtifactRef {
@@ -31,6 +35,16 @@ impl ArtifactRef {
     /// Whether it is a view document.
     pub fn is_view(&self) -> bool {
         self.media_type == VIEW_MEDIA_TYPE
+    }
+
+    /// Whether it holds places, drawn as a map.
+    pub fn is_places(&self) -> bool {
+        self.media_type == PLACES_MEDIA_TYPE
+    }
+
+    /// Whether the thread draws it: a view document or places.
+    pub fn is_drawn(&self) -> bool {
+        self.is_view() || self.is_places()
     }
 }
 

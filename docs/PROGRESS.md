@@ -2,6 +2,19 @@
 
 Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
+## 2026-12-13 · Places drawn as a map in the thread
+
+A turn that returns places (a GeoJSON artifact) shows them on a map under its reply, through the map engine isonomic-maps at its main `5c72991` (0.10.0 and one fix; 1.0 is not tagged). Detail in `status.md`.
+
+| Task | Where | State |
+| --- | --- | --- |
+| Places drawn as a map in the thread, in the preview frame, sharing the live cap; tests for the path from places to the map | `crates/conversation-ui` `map.rs`, `view/previews.rs`, `tests/maps.rs` | done |
+| The checks fetch isonomic-maps by git without credentials, which it does not allow yet: they pass once it can be read that way, or once the shared checks can fetch it with a key, as they do the harness | isonomic-maps; the SDK's shared checks | waiting |
+| isonomic-maps past `5c72991`: moves to 1.0 once it is tagged | isonomic-maps | waiting |
+| A base map under the places (land, water, streets): needs a tile archive the host offers | the host | waiting |
+| Places from an engine: none writes `application/geo+json` artifacts yet, so maps run against the scripted host | the engine | waiting |
+| The wheel over a map zooms it rather than scrolling the thread; clicking a place does nothing | isonomic-maps; this repository | known limit |
+
 ## 2026-12-13 · Where Chat stands, and what is left
 
 The platform pins are at their latest (SDK `66c95cf`, Isonomic UI Kit `5fabddf`, editor 1.0.0, harness `25a19d8` as the SDK pins it, Views `v1.0.0-rc.6`). The ask tools (#71) and skill rows (#70) are in. Detail in `status.md`.
