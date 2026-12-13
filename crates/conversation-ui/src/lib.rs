@@ -27,6 +27,7 @@ mod bindings;
 mod copy;
 mod gates;
 mod inference;
+mod map;
 mod metrics;
 mod permission;
 mod preview;
@@ -50,6 +51,7 @@ pub use inference::render::INFERENCE_ID;
 pub use inference::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,
 };
+pub use map::{MapFrame, Places};
 pub use permission::permission_prompt_id;
 pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;

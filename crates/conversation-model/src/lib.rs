@@ -25,7 +25,7 @@ mod tools;
 mod turn;
 mod versions;
 
-pub use artifacts::{ArtifactRef, VIEW_MEDIA_TYPE};
+pub use artifacts::{ArtifactRef, PLACES_MEDIA_TYPE, VIEW_MEDIA_TYPE};
 pub use asks::{ASK_TOOLS, Ask, AskChoice, AskState, NoAnswer, Reply};
 pub use catalog::{
     CATALOG, COMPONENT_RULES, COMPONENTS_LIMIT, CatalogEntry, ComponentKind, components,

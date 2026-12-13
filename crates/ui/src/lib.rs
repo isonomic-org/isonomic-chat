@@ -14,6 +14,7 @@
 //! - [`extra`] holds the conversation components (tool call card, approval
 //!   card, message action bar and the rest of the queue).
 //! - [`views`] draws a view document live with those components.
+//! - [`maps`] is the map engine: a map entity and its view element.
 //!
 //! GPUI's macros expand to paths that start with `gpui::`. A crate that uses
 //! them (derives, `#[ui::test]`) adds `extern crate ui as gpui;` at its root:
@@ -28,3 +29,7 @@ pub use isonomic_app::extra;
 /// View documents drawn live with Isonomic UI components: the pane, its
 /// host and store, edits and diagnostics.
 pub use views_gpui as views;
+
+/// The map engine: the map entity, its view element, styles built in code
+/// and GeoJSON data.
+pub use isonomic_maps as maps;

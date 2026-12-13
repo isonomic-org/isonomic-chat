@@ -8,11 +8,12 @@ license.workspace = true
 
 [features]
 # Headless windows and input simulation for UI tests.
-test-support = ["isonomic-app/test-support"]
+test-support = ["isonomic-app/test-support", "isonomic-maps/test-support"]
 
 [dependencies]
 isonomic-app.workspace = true
 views-gpui.workspace = true
+isonomic-maps.workspace = true
 
 [lints]
 workspace = true

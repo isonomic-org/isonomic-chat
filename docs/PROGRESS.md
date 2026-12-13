@@ -2,6 +2,21 @@
 
 Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
+## 2026-12-13 · Places drawn as a map in the thread
+
+A turn that returns places (a GeoJSON artifact) shows them on a map under its reply, through the map engine isonomic-maps at its main `5c72991` (0.10.0 and one fix; 1.0 is not tagged). Detail in `status.md`.
+
+| Task | Where | State |
+| --- | --- | --- |
+| Places drawn as a map in the thread, in the preview frame, sharing the live cap; tests for the path from places to the map | `crates/conversation-ui` `map.rs`, `view/previews.rs`, `tests/maps.rs` | done |
+| isonomic-maps fetched over SSH: the checks and the release builds use the read-only deploy key `MAPS_DEPLOY_KEY` (in the shared workflow's `harness` key slot, free since the harness is public) | `Cargo.toml`, `.github/workflows` | done |
+| The deploy key on isonomic-maps and the `MAPS_DEPLOY_KEY` secret here: the checks fail at the fetch until both exist | the repositories' settings | waiting |
+| A key slot of its own for isonomic-maps in the shared checks | the SDK's shared checks | to ask |
+| isonomic-maps past `5c72991`: moves to 1.0 once it is tagged | isonomic-maps | waiting |
+| A base map under the places (land, water, streets): needs a tile archive the host offers | the host | waiting |
+| Places from an engine: none writes `application/geo+json` artifacts yet, so maps run against the scripted host | the engine | waiting |
+| The wheel over a map zooms it rather than scrolling the thread; clicking a place does nothing | isonomic-maps; this repository | known limit |
+
 ## 2026-12-13 · Registries and zones
 
 | Task | Where | State |

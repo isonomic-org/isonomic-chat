@@ -1,27 +1,77 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The view documents a conversation's turns wrote, each drawn live in its
-//! frame where its turn shows it. One frame per document lives as long as
-//! the view: a new version replaces its source, so what the person typed in
-//! nodes still there stays. At most [`metrics::LIVE_PREVIEWS`] draw live;
-//! the others offer a button to draw theirs.
+//! The view documents and places a conversation's turns wrote, each drawn
+//! live in its frame where its turn shows it: a view document as its view,
+//! places as a map. One frame per document lives as long as the view: a
+//! new version replaces its source, so what the person typed in nodes still
+//! there stays, and a map keeps its frame. At most
+//! [`metrics::LIVE_PREVIEWS`] draw live; the others offer a button to draw
+//! theirs.
 
 use super::ConversationView;
+use crate::ConversationCopy;
+use crate::map::MapFrame;
 use crate::metrics;
 use crate::preview::PreviewFrame;
 use conversation_model::ArtifactRef;
 use conversation_model::schema::ArtifactId;
 use std::collections::HashMap;
+use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{ActiveTheme as _, h_flex};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Entity, Task, TestSupportExt as _, WeakEntity, Window, div};
 
+/// A document's frame: a view document's, or a map of places.
+#[derive(Clone)]
+enum Drawn {
+    View(Entity<PreviewFrame>),
+    Map(Entity<MapFrame>),
+}
+
+impl Drawn {
+    /// A frame for the kind of `artifact`.
+    fn new(artifact: &ArtifactRef, source: &str, copy: Rc<ConversationCopy>, cx: &mut App) -> Self {
+        let (title, version) = (artifact.title.clone(), artifact.version);
+        if artifact.is_places() {
+            Self::Map(cx.new(|cx| MapFrame::new(title, version, source, copy, cx)))
+        } else {
+            Self::View(cx.new(|cx| PreviewFrame::new(title, version, source, copy, cx)))
+        }
+    }
+
+    fn version(&self, cx: &App) -> u32 {
+        match self {
+            Self::View(frame) => frame.read(cx).version(),
+            Self::Map(frame) => frame.read(cx).version(),
+        }
+    }
+
+    fn set_source(&self, artifact: &ArtifactRef, source: &str, cx: &mut App) {
+        let (title, version) = (artifact.title.clone(), artifact.version);
+        match self {
+            Self::View(frame) => {
+                frame.update(cx, |frame, cx| frame.set_source(title, version, source, cx))
+            }
+            Self::Map(frame) => {
+                frame.update(cx, |frame, cx| frame.set_source(title, version, source, cx))
+            }
+        }
+    }
+
+    fn element(&self) -> AnyElement {
+        match self {
+            Self::View(frame) => frame.clone().into_any_element(),
+            Self::Map(frame) => frame.clone().into_any_element(),
+        }
+    }
+}
+
 /// One document's frame and where its reading stands.
 #[derive(Default)]
 struct Slot {
-    frame: Option<Entity<PreviewFrame>>,
+    frame: Option<Drawn>,
     /// The version being read, and the read.
     reading: Option<(u32, Task<()>)>,
     /// The version that could not be read.
@@ -50,9 +100,20 @@ pub fn show_preview_id(artifact: &ArtifactId) -> ElementId {
 }
 
 impl ConversationView {
-    /// The frame drawing a document, once its body has been read.
+    /// The frame drawing a view document, once its body has been read.
     pub fn preview(&self, artifact: &ArtifactId) -> Option<Entity<PreviewFrame>> {
-        self.previews.slots.get(artifact)?.frame.clone()
+        match self.previews.slots.get(artifact)?.frame.as_ref()? {
+            Drawn::View(frame) => Some(frame.clone()),
+            Drawn::Map(_) => None,
+        }
+    }
+
+    /// The map drawing places, once their document has been read.
+    pub fn map_preview(&self, artifact: &ArtifactId) -> Option<Entity<MapFrame>> {
+        match self.previews.slots.get(artifact)?.frame.as_ref()? {
+            Drawn::Map(frame) => Some(frame.clone()),
+            Drawn::View(_) => None,
+        }
     }
 
     /// Draw a document's preview live, putting away the one least recently
@@ -72,7 +133,7 @@ impl ConversationView {
         let thread = self.thread.borrow();
         let mut order: Vec<ArtifactId> = Vec::new();
         for turn in thread.turns() {
-            for artifact in turn.artifacts.iter().filter(|a| a.is_view()) {
+            for artifact in turn.artifacts.iter().filter(|a| a.is_drawn()) {
                 order.retain(|id| id != &artifact.id);
                 order.push(artifact.id.clone());
             }
@@ -91,7 +152,7 @@ impl ConversationView {
             let thread = self.thread.borrow();
             let mut placed: Vec<(ArtifactId, usize, bool)> = Vec::new();
             for (index, turn) in thread.turns().iter().enumerate() {
-                for artifact in turn.artifacts.iter().filter(|a| a.is_view()) {
+                for artifact in turn.artifacts.iter().filter(|a| a.is_drawn()) {
                     placed.retain(|(id, _, _)| id != &artifact.id);
                     placed.push((artifact.id.clone(), index, false));
                 }
@@ -121,7 +182,7 @@ impl ConversationView {
                 .turns()
                 .iter()
                 .flat_map(|turn| turn.artifacts.iter())
-                .filter(|a| a.is_view())
+                .filter(|a| a.is_drawn())
                 .map(|a| (a.id.clone(), a.clone()))
                 .collect()
         };
@@ -139,7 +200,7 @@ impl ConversationView {
                 continue;
             };
             let slot = self.previews.slots.entry(id.clone()).or_default();
-            let shown = slot.frame.as_ref().map(|f| f.read(cx).version());
+            let shown = slot.frame.as_ref().map(|f| f.version(cx));
             let reading = slot.reading.as_ref().map(|(v, _)| *v);
             if shown >= Some(artifact.version)
                 || reading >= Some(artifact.version)
@@ -176,16 +237,9 @@ impl ConversationView {
         match body {
             Ok(body) => {
                 let source = String::from_utf8_lossy(&body).into_owned();
-                let (title, version) = (artifact.title.clone(), artifact.version);
                 match &slot.frame {
-                    Some(frame) => frame.update(cx, |frame, cx| {
-                        frame.set_source(title, version, &source, cx)
-                    }),
-                    None => {
-                        let frame =
-                            cx.new(|cx| PreviewFrame::new(title, version, &source, copy, cx));
-                        slot.frame = Some(frame);
-                    }
+                    Some(frame) => frame.set_source(&artifact, &source, cx),
+                    None => slot.frame = Some(Drawn::new(&artifact, &source, copy, cx)),
                 }
             }
             Err(_) => slot.failed = Some(artifact.version),
@@ -216,7 +270,7 @@ impl ConversationView {
         };
         turn.artifacts
             .iter()
-            .filter(|a| a.is_view() && !later(&a.id))
+            .filter(|a| a.is_drawn() && !later(&a.id))
             .map(|artifact| {
                 let slot = self.previews.slots.get(&artifact.id);
                 let frame = slot.and_then(|slot| slot.frame.clone());
@@ -225,7 +279,7 @@ impl ConversationView {
                     slot.is_some_and(|slot| slot.failed == Some(newest)) && frame.is_none();
                 let place = div().id(preview_id(&artifact.id)).test_support().w_full();
                 match frame {
-                    Some(frame) => place.child(frame).into_any_element(),
+                    Some(frame) => place.child(frame.element()).into_any_element(),
                     None => place
                         .child(placeholder(artifact, failed, view, &self.copy, cx))
                         .into_any_element(),
@@ -246,27 +300,29 @@ fn placeholder(
 ) -> impl IntoElement {
     let theme = cx.theme();
     let (view, id) = (view.clone(), artifact.id.clone());
-    let row = h_flex()
-        .w_full()
-        .gap_2()
-        .px_4()
-        .py_2()
-        .border_1()
-        .border_color(theme.border)
-        .rounded(theme.radius)
-        .child(
-            div()
-                .text_sm()
-                .text_color(theme.muted_foreground)
-                .child(copy.preview.clone()),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_sm()
-                .font_weight(ui::FontWeight::SEMIBOLD)
-                .child(artifact.title.clone()),
-        );
+    let row =
+        h_flex()
+            .w_full()
+            .gap_2()
+            .px_4()
+            .py_2()
+            .border_1()
+            .border_color(theme.border)
+            .rounded(theme.radius)
+            .child(div().text_sm().text_color(theme.muted_foreground).child(
+                if artifact.is_places() {
+                    copy.map.clone()
+                } else {
+                    copy.preview.clone()
+                },
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .text_sm()
+                    .font_weight(ui::FontWeight::SEMIBOLD)
+                    .child(artifact.title.clone()),
+            );
     let muted = theme.muted_foreground;
     // A read that failed says so; the button tries it again.
     row.when(failed, |row| {

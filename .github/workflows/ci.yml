@@ -20,7 +20,11 @@ jobs:
     secrets:
       SDK_DEPLOY_KEY: ${{ secrets.SDK_DEPLOY_KEY }}
       UI_DEPLOY_KEY: ${{ secrets.UI_DEPLOY_KEY }}
-      HARNESS_DEPLOY_KEY: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      # isonomic-maps is private and cargo fetches it over SSH (its URL in
+      # Cargo.toml). The shared workflow has one SSH key for cargo, the
+      # `harness` one; isonomic-harness is public and fetched over HTTPS, so
+      # that key is the read-only deploy key of isonomic-maps.
+      HARNESS_DEPLOY_KEY: ${{ secrets.MAPS_DEPLOY_KEY }}
     with:
       linux-gui-libs: true
       ui: true

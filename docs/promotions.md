@@ -16,6 +16,16 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
 | The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
 
+## 2026-12-13 · Places drawn as a map
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `PLACES_MEDIA_TYPE`, `ArtifactRef::is_places`, `is_drawn` | `crates/conversation-model` `artifacts.rs` | Kit | Any app whose sessions return places shows them; nothing in it names a product |
+| `MapFrame`, `Places`, the map's style from the theme | `crates/conversation-ui` `map.rs`, `map/style.rs` | Kit | The same map wherever a conversation is drawn; the map and its controls are the map engine's |
+| Maps among the previews in the thread (`view/previews.rs`) | `crates/conversation-ui` | Kit | Part of the conversation view |
+| `ScriptedArtifact::places` | `crates/conversation-host` | Kit | Demo and test hosts only |
+| `ui::maps` | `crates/ui` | The one re-export | The map engine draws with Isonomic UI, so only `crates/ui` names it |
+
 ## 2026-12-10 · View previews in the thread
 
 | Piece | Where | Verdict | Why |

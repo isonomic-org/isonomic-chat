@@ -228,8 +228,9 @@ mod tests {
         let gate = resolve(&Placement::GATE, Zones::CONVERSATION).unwrap();
         assert_eq!(gate.zone, Zone::Inline);
         assert!(gate.pointer);
-        // A layout without the dock shows the ask inline, with a pointer
-        // nowhere to go but still marked.
+        // A dock ask in a layout with no dock falls back inline. It still
+        // blocks the run outside the dock, so `pointer` is set; the layout
+        // has no dock to draw the pointer in, and that is the view's call.
         let ask = resolve(&Placement::DOCK, Zones::NONE.with(Zone::Inline)).unwrap();
         assert_eq!(ask.zone, Zone::Inline);
         assert!(ask.pointer);

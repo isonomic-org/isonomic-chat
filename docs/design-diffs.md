@@ -190,3 +190,11 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | V2 | Where | Under the turn's reply, where the turn that last wrote the document shows; no frame while its body is read | Accepted (no design yet) |
 | V3 | Put away | Past four live previews in a conversation, the older ones show their title and a Show preview button | Accepted (no design yet) |
 | V4 | Clock | The view's clock is in UTC | Accepted (the kit has no local time offset yet) |
+
+## Maps of places (no design yet)
+
+| # | Part | Built | Verdict |
+| --- | --- | --- | --- |
+| M1 | Frame | The view preview's frame (V1) with the word Map; the map 320 tall at the column's width, the map engine's zoom buttons at the top right | Accepted (no design yet) |
+| M2 | Places | Dots in the primary colour ringed in the background, names under them in the foreground colour with a background halo, on the muted ground; no base map | Accepted (no design yet) |
+| M3 | Put away | Maps count among the four live previews (V3) | Accepted (no design yet) |
