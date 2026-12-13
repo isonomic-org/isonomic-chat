@@ -53,8 +53,7 @@ async fn asking(rig: &Rig, model: Option<&str>, reply: &str) -> (SessionId, Thre
 #[test]
 fn an_allowed_call_runs_and_the_reply_follows() {
     let rig = Rig::new();
-    // A real engine does not hand app tool calls to the app yet.
-    rig.run_known("isonomic-capsule#117", CALL_NOT_RUN, async {
+    rig.run(async {
         for model in rig.models_under_test().await {
             let (session, mut thread, mut updates) = asking(&rig, model.as_deref(), "Noted.").await;
             let approval = waiting(&thread).expect("waits");

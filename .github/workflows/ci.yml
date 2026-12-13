@@ -16,7 +16,7 @@ jobs:
   rust:
     # A full commit of isonomic-sdk main. Move it by hand after reading what
     # changed in the shared workflow.
-    uses: isonomic-org/isonomic-sdk/.github/workflows/rust-ci-shared.yml@6fb5f4d921319e1748329ac5d77bd79c0d2aec6f
+    uses: isonomic-org/isonomic-sdk/.github/workflows/rust-ci-shared.yml@66c95cf8ac3141143e2e26d666d2d778f0694cd1
     secrets:
       SDK_DEPLOY_KEY: ${{ secrets.SDK_DEPLOY_KEY }}
       UI_DEPLOY_KEY: ${{ secrets.UI_DEPLOY_KEY }}
