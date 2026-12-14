@@ -184,6 +184,36 @@ pub struct ConversationCopy {
     pub close_detail: SharedString,
     /// A table the model showed with no rows.
     pub empty_table: SharedString,
+    /// The typed confirm dialog's title for a call that cannot be undone;
+    /// `{name}` is the call's operation or tool.
+    pub typed_title: SharedString,
+    /// What the person types when a call names nothing to type.
+    pub typed_word: SharedString,
+    /// The approval card's title for several calls at once; `{count}` is
+    /// how many, `{name}` their tool.
+    pub batch_title: SharedString,
+    /// One call's line on that card; `{n}` counts from one.
+    pub batch_call: SharedString,
+    /// A card's button for picking it.
+    pub pick: SharedString,
+    /// The mark on the card the person picked.
+    pub picked: SharedString,
+    /// The person's message when they pick a card; `{title}` is its title.
+    pub picked_message: SharedString,
+    /// The person's message when they accept a suggestion.
+    pub accepted_message: SharedString,
+    /// The line under a suggestion the person accepted.
+    pub accepted: SharedString,
+    /// A suggestion card's heading.
+    pub suggestion: SharedString,
+    /// Approves a draft as it is.
+    pub review_approve: SharedString,
+    /// Opens a draft for editing.
+    pub review_edit: SharedString,
+    /// Sends the edited draft.
+    pub review_send_edit: SharedString,
+    /// Rejects a draft.
+    pub review_reject: SharedString,
 }
 
 impl Default for ConversationCopy {
@@ -272,6 +302,20 @@ impl Default for ConversationCopy {
             skill_personal: "yours".into(),
             waiting_answer: "Waiting for your answer".into(),
             not_answered: "Not answered".into(),
+            typed_title: "Allow {name}? This can't be undone.".into(),
+            typed_word: "allow".into(),
+            batch_title: "Allow {count} calls to {name}?".into(),
+            batch_call: "Call {n}".into(),
+            pick: "Choose".into(),
+            picked: "Chosen".into(),
+            picked_message: "I choose {title}.".into(),
+            accepted_message: "I accept: {title}.".into(),
+            accepted: "Accepted".into(),
+            suggestion: "Suggestion".into(),
+            review_approve: "Approve".into(),
+            review_edit: "Edit".into(),
+            review_send_edit: "Send edited".into(),
+            review_reject: "Reject".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
                 .into(),
             send_returned: "Your message wasn't sent because another conversation opened. \
@@ -285,6 +329,34 @@ impl Default for ConversationCopy {
 }
 
 impl ConversationCopy {
+    /// The typed confirm dialog's title for an operation or tool.
+    pub fn typed_title(&self, name: &str) -> SharedString {
+        self.typed_title.replace("{name}", name).into()
+    }
+
+    /// The approval card's title for `count` calls to `name`.
+    pub fn batch_title(&self, count: usize, name: &str) -> SharedString {
+        self.batch_title
+            .replace("{count}", &count.to_string())
+            .replace("{name}", name)
+            .into()
+    }
+
+    /// One call's line on a batch's card, counting from one.
+    pub fn batch_call(&self, n: usize) -> SharedString {
+        self.batch_call.replace("{n}", &n.to_string()).into()
+    }
+
+    /// The person's message for picking the card titled `title`.
+    pub fn picked_message(&self, title: &str) -> String {
+        self.picked_message.replace("{title}", title)
+    }
+
+    /// The person's message for accepting the suggestion titled `title`.
+    pub fn accepted_message(&self, title: &str) -> String {
+        self.accepted_message.replace("{title}", title)
+    }
+
     /// An approval card's title for an operation or tool.
     pub fn approve_title(&self, name: &str) -> SharedString {
         self.approval_title.replace("{name}", name).into()

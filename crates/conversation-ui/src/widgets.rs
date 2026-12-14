@@ -11,13 +11,15 @@
 //! Markdown; with no usable text, the generic block that unknown content
 //! gets. A call the model is retrying shows nothing.
 
+mod cards;
 mod chart;
 mod metrics;
+mod recommendation;
 mod steps;
 mod table;
 
 use conversation_model::schema::{CallId, DisplayOutcome, Value};
-use conversation_model::{ToolUse, Turn};
+use conversation_model::{ComponentAction, ToolUse, Turn, Writing};
 use serde::de::DeserializeOwned;
 use std::any::Any;
 use std::collections::HashMap;
@@ -32,6 +34,10 @@ use crate::ConversationCopy;
 /// A handler for a sort the person asks of a widget: the column, counted
 /// from zero.
 pub type SortHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+/// A handler for the person's action on one shown component: the
+/// action's name, its values, and the sentence that goes as their message.
+pub type ActionHandler = Rc<dyn Fn(&str, Value, String, &mut Window, &mut App)>;
 
 /// A component's props, as a binding made them.
 pub struct WidgetProps(Box<dyn Any>);
@@ -65,6 +71,15 @@ pub struct WidgetContext<'a> {
     pub replayed: bool,
     /// The app's words.
     pub copy: &'a ConversationCopy,
+    /// Whether its input is still arriving: drawn at its final size,
+    /// taking no input.
+    pub writing: bool,
+    /// Send the person's action on it. `None` when it takes none: the
+    /// host cannot send one, it took one already, one is on its way, or
+    /// the view cannot send now.
+    pub on_action: Option<ActionHandler>,
+    /// The action it took, if any: drawn frozen, the choice marked.
+    pub taken: Option<&'a ComponentAction>,
 }
 
 /// One display widget: its tool's name, and how its input becomes a
@@ -76,6 +91,13 @@ pub trait WidgetBinding {
     fn props(&self, input: &Value) -> Result<WidgetProps, BindError>;
     /// The component for its props.
     fn render(&self, props: &WidgetProps, cx: &WidgetContext, app: &App) -> AnyElement;
+    /// Props from input still arriving, as far as it reads, to draw the
+    /// component writing. `None`, the default, draws nothing until the
+    /// call is recorded.
+    fn writing_props(&self, input: &Value) -> Option<WidgetProps> {
+        let _ = input;
+        None
+    }
 }
 
 /// The display widgets a view knows, by tool name.
@@ -91,13 +113,16 @@ impl WidgetRegistry {
     }
 
     /// The starter set: `show_table`, `show_steps`, `show_metrics` and
-    /// `show_chart`.
+    /// `show_chart`, and from the widget tier `show_cards` and
+    /// `show_recommendation`.
     pub fn standard() -> Self {
         Self::empty()
             .with(table::Table)
             .with(steps::Steps)
             .with(metrics::Metrics)
             .with(chart::Chart)
+            .with(cards::Cards)
+            .with(recommendation::Recommendation)
     }
 
     /// Add a binding, or replace the one with its name.
@@ -168,6 +193,31 @@ impl WidgetRegistry {
     }
 }
 
+impl WidgetRegistry {
+    /// Draw a call the model is still writing, at its final size, from
+    /// what of its input reads so far. Nothing when its binding draws
+    /// nothing while writing, or no binding knows it.
+    pub fn render_writing(
+        &self,
+        writing: &Writing,
+        cx: &WidgetContext,
+        app: &App,
+    ) -> Option<AnyElement> {
+        let binding = self.bindings.get(writing.tool.as_str())?;
+        let props = binding.writing_props(&writing.input)?;
+        let element = binding.render(&props, cx, app);
+        Some(
+            v_flex()
+                .id(cx.id.clone())
+                .w_full()
+                .min_w_0()
+                .child(element)
+                .test_support()
+                .into_any_element(),
+        )
+    }
+}
+
 /// What a display call shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
@@ -226,13 +276,23 @@ pub fn widget_id(call: &CallId) -> ElementId {
 /// A handler for a sort the person asks of one call's widget.
 pub(crate) type CallSortHandler = Rc<dyn Fn(CallId, usize, &mut Window, &mut App)>;
 
+/// A handler for the person's action on a shown component.
+pub(crate) type CallActionHandler = Rc<dyn Fn(ComponentAction, &mut Window, &mut App)>;
+
 /// What a reply needs to draw its widgets: the registry, each widget's
-/// sort, and where a new sort goes.
+/// sort, and where a new sort goes; the actions taken, and where a new
+/// one goes.
 #[derive(Clone)]
 pub(crate) struct Shelf {
     pub(crate) registry: Rc<WidgetRegistry>,
     pub(crate) sorts: Rc<HashMap<CallId, (usize, bool)>>,
     pub(crate) on_sort: Option<CallSortHandler>,
+    /// The action each component took, by its call.
+    pub(crate) taken: Rc<HashMap<CallId, ComponentAction>>,
+    /// Where a new action goes; `None` when none can be sent now.
+    pub(crate) on_action: Option<CallActionHandler>,
+    /// Calls whose action is on its way.
+    pub(crate) acting: Rc<Vec<CallId>>,
 }
 
 impl Shelf {
@@ -253,16 +313,57 @@ impl Shelf {
                         on_sort(id.clone(), column, window, app)
                     }) as SortHandler
                 });
+                let taken = self.taken.get(&call.call);
                 let cx = WidgetContext {
                     id: widget_id(&call.call),
                     sort: self.sorts.get(&call.call).copied(),
                     on_sort,
                     replayed: !last,
                     copy,
+                    writing: false,
+                    on_action: self.action_for(call, taken.is_some()),
+                    taken,
                 };
                 self.registry.render(call, &cx, app)
             })
+            .chain(turn.writing().filter_map(|writing| {
+                let cx = WidgetContext {
+                    id: widget_id(&writing.call),
+                    sort: None,
+                    on_sort: None,
+                    replayed: false,
+                    copy,
+                    writing: true,
+                    on_action: None,
+                    taken: None,
+                };
+                self.registry.render_writing(writing, &cx, app)
+            }))
             .collect()
+    }
+
+    /// Where the person's action on a shown call goes: only for a call
+    /// shown as its component, that took no action and has none on its
+    /// way.
+    fn action_for(&self, call: &ToolUse, taken: bool) -> Option<ActionHandler> {
+        let on_action = self.on_action.clone()?;
+        let shown = call.display == Some(DisplayOutcome::Shown);
+        if !shown || taken || self.acting.contains(&call.call) {
+            return None;
+        }
+        let (id, component) = (call.call.clone(), call.tool.clone());
+        Some(Rc::new(
+            move |action: &str, values, text, window: &mut Window, cx: &mut App| {
+                let action = ComponentAction {
+                    component: component.clone(),
+                    call: id.clone(),
+                    action: action.to_owned(),
+                    values,
+                    text,
+                };
+                on_action(action, window, cx)
+            },
+        ))
     }
 }
 

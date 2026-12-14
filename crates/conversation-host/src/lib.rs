@@ -10,11 +10,13 @@
 //! adapter lands, [`ScriptedHost`] plays scripted replies with real events;
 //! [`FixtureHost`] plays a recorded log, for the gallery.
 
+mod actions;
 mod fixture;
 pub mod inference;
 mod scripted;
 pub mod workers;
 
+pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
 pub use workers::{MemoryWorkers, WorkerSource};
@@ -28,7 +30,7 @@ use conversation_model::schema::{
     ApprovalId, ArtifactId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq,
     SessionId, ToolSpec, TurnId, Value,
 };
-use conversation_model::{Availability, ModelCatalog, Reply, Update};
+use conversation_model::{Availability, ComponentAction, ModelCatalog, Reply, Update};
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use futures::stream::LocalBoxStream;
@@ -237,12 +239,35 @@ pub trait ConversationHost {
     }
 
     /// Return the person's answer to a call of one of the app's ask tools
-    /// as its result (`tools.result`). Only ever with the person's input.
+    /// as its result (`tools.result`). Only ever with the person's input:
+    /// an answer with values goes with a user-action token minted for the
+    /// call ([`ActionTarget::Result`]), asked for at once, inside that
+    /// input. A skip carries no values and needs none.
     fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
         let _ = (session, call, answer);
         Box::pin(std::future::ready(Err(HostError::new(
             "unsupported",
             "This host cannot answer a tool call.",
+        ))))
+    }
+
+    /// Whether the person can act on a shown component through this host
+    /// ([`act`](Self::act)). A host that cannot send an action with its
+    /// user-action token says no, and the view offers no action.
+    fn takes_actions(&self) -> bool {
+        false
+    }
+
+    /// Send the person's action on a shown component: a new message that
+    /// carries it ([`ComponentAction::blocks`]), with a user-action token
+    /// minted for its call ([`ActionTarget::Action`]), asked for at once,
+    /// inside the person's input. The engine takes one action a
+    /// component; a refused action leaves it as it was.
+    fn act(&self, session: &SessionId, action: ComponentAction) -> HostFuture<()> {
+        let _ = (session, action);
+        Box::pin(std::future::ready(Err(HostError::new(
+            "unsupported",
+            "This host cannot send an action on a component.",
         ))))
     }
 

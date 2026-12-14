@@ -2,6 +2,18 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and user-action tokens
+
+- **Pins:** `UI_REF` to `7c2f54f` (Isonomic UI Kit main: frozen states for every ask and gate card, and streaming cards that keep their final size). The harness schema the kit folds moves to `beefcda` (typed confirmation and batch approvals, calls streamed as they are written, the widget tier, tokens on answers and actions). The SDK still pins the harness at `25a19d8`, and its test engine does not build against `beefcda`, so both revisions are built until it moves (`docs/requests.md` O33): `harness-core` and the fixtures at `beefcda` for the kit, `harness-host` and `harness-log` at `25a19d8` for the tests that drive the SDK's test engine. `conversation_sdk::cross` carries every value between the two by its wire form; every newer field is optional, so nothing is lost on the way in, and what the SDK cannot carry yet stays behind on the way out.
+- **Typed confirm:** an approval the host asks to be typed (`confirm: typed`, a call that cannot be undone) is drawn with Isonomic UI Kit's typed confirm dialog: Allow stays off until the call's name is typed; Cancel or Escape denies. A way of confirming from a newer revision is taken as typed. An app's gate registry without a binding for it still gets the dialog, never a one-click card.
+- **Batch:** one decision over several calls (`calls`) is one approval card, after the first call, with a line for each call; the others' rows say they wait. Allow or deny decides once for all of them.
+- **Streamed calls:** `tool_input` deltas that name their call and tool are read as far as they go (`conversation_model::partial_input`: a string being written ends where the text does; a key, number or word cut short waits). `show_cards` and `show_recommendation` are drawn while written, at their final size, taking no input; the recorded call replaces them. A delta that names neither is passed over, as before.
+- **The widget tier:** `show_cards` on the result carousel, `show_recommendation` on the recommendation card, `ask_review` (approve, edit, reject or skip a draft). A card the person picks, or a suggestion they accept, goes to the session as their message with the component action; the component takes one and is frozen from then on, the pick marked. Actions are offered only where the host can send them (`ConversationHost::takes_actions`) and a message could go now.
+- **User-action tokens:** an ask's answer with values and a component action go with a token minted for their call, asked for at once, inside the person's input (`conversation_host::{UserActionToken, ActionTarget, UserActions}`); a skip needs none. A token never shows in `Debug` or a log record. `SdkHost` sends answers without one and offers no actions until the SDK carries the tokens (O33). The scripted host mints, checks and records them as the engine does.
+- **Logs:** structured records (`log` with key-values) for an action sent or refused (`conversation_ui::actions`), a typed gate opened and answered (`conversation_ui::gates`), a call's input reading further (`conversation_model::writing`), an answer sent without a token and a value that could not cross revisions (`conversation_sdk::*`). None holds a token or the person's words.
+- **Not yet:** the recommendation card has no read-only state, so wherever it cannot take an answer the suggestion is its text with an "Accepted" line once accepted (isonomic-ui-kit #599); `ask_review` is a plain placeholder until a review card for a draft that goes to no one exists (#600); the carousel has no description line or chosen mark, so the subtitle or description takes its quieter line and the pick its badge (#601). The starter shows and the ask cards are not drawn while written yet. Running output (`tool_output` deltas) is not shown. The components text on `sessions.create` waits on isonomic-sdk #162.
+- **Tests:** `conversation-model/tests/agentic.rs` (typed and batch approvals, streamed input, actions), `conversation-host/tests/actions.rs` and `gates.rs` (tokens minted, checked and recorded; batches decided once), and the view tests `confirm.rs`, `batch.rs`, `components.rs` and `review.rs` in `conversation-ui` (each card and widget, a show drawn while written, actions and answers with their tokens). 526 pass, 14 ignored.
+
 ## 2026-12-13 · Registries and zones
 
 - **Where a component goes:** each binding declares a `Placement` (a zone it goes in, the zones it takes instead, whether it holds the run); the app says which `Zones` its layout has; `conversation_model::resolve` picks the zone, in a fixed order: the panel becomes a sheet, then the turn; the shelf goes in the turn; the dock stays; nothing ever falls into a modal. Nothing the model writes names a zone.
@@ -51,49 +63,5 @@ Newest first. Every deviation from the plan is recorded here.
 - **Breaking:** `Update` has a new kind, `Gap`, and is now open for later kinds: a `match` on it outside the kit needs a `_` arm.
 - **Known limits:** a lost `turn.end` on the last turn, with no turn after it, still leaves that turn running: nothing in the log says the turn is over. A gap reported live only once the next event came may mark a prompt just sent as incomplete. A lost start of a woken or delegated turn while a prompt waits is taken as that prompt's turn.
 - **Tests:** `crates/conversation-model/tests/gaps.rs` folds fixture logs with one event passed over (a reply, a tool result, a turn's start and end). `crates/conversation-ui/tests/gaps.rs` reopens conversations through the scripted host, which can now pass over events on a read, including a continued reply whose start was lost and version reads with a gap before or at their fork point. 411 pass, 14 ignored.
-
-## 2026-12-09 · SDK at adfdc03, harness at 25a19d8
-
-- **What:** `SDK_REF` moved to `adfdc03` and the harness pins to `25a19d8`. Neither changes the wire or anything an app must do. The harness adds an undo the person confirms after a conflict, which overwrites outside changes and moves what was there to the Trash. Undo is not offered to apps, so nothing here changed. Chat reads no model usage, so the usage meter question does not arise; the meter is not part of version 1. `UI_REF`, the editor pin and the shared checks stay as they were.
-- **Tests:** 397 pass, 14 ignored.
-
-## 2026-12-09 · Editor v1.0.0-rc.8
-
-- **What:** the editor moved to `v1.0.0-rc.8`. It still needs Isonomic UI at `ef4cf32`, which `UI_REF` is, so that pin and both of the library's patches stay as they were. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are unchanged at the versions the editor pins.
-- **Breaking in the editor:** the extension API's preview feature is gone, and what it gave is always built. Blocks, positions, cell keys and the extension types are open for later fields and cases. Chat never named the feature, and builds or matches on none of these types, so nothing here changed.
-- **Tests:** 397 pass, 14 ignored.
-
-## 2026-12-09 · Editor v1.0.0-rc.7
-
-- **What:** the editor moved to `v1.0.0-rc.7`. It needs Isonomic UI at `ef4cf32`, which `UI_REF` already is, so that pin and both of the library's patches stay as they were. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are unchanged at the versions the editor pins.
-- **Breaking in the editor:** its content, selection and affinity enums are open for later cases, and table row and column IDs are 128-bit. Chat links the editor but matches on none of these and uses no table IDs, so nothing here changed. The extension API stays off.
-- **Tests:** 397 pass, 14 ignored.
-
-## 2026-12-09 · SDK at 263987f, harness at ffbc903
-
-- **What:** `SDK_REF` moved to `263987f` and the harness pins to `ffbc903`. Neither changes the wire or anything an app must do. The file service can now refuse an undo whose places were changed another way since; undo is not offered to apps or called by any tool, so Chat never sees it. A file change approved as one that can be undone may now be refused when its place changed since; that comes back as an ordinary tool error with the engine's message, so nothing here needed a change. The shared checks stay at `6fb5f4d`: the newer workflow only adds `.jsonl` files to the size check, and Chat has none.
-- **Tests:** 397 pass, 14 ignored.
-
-## 2026-12-09 · Chat's manifest names the files kit
-
-- **What:** Chat's manifest now names the files kit, and no other kit, so the shell can link a folder for Chat. Before, the engine refused such a grant because the manifest named no kit. Chat's sessions are offered file tools only in folders the person has linked for Chat.
-- **Tests:** `crates/chat/tests/folders.rs` links a folder for Chat against the test engine, and checks that the same grant is refused under a manifest without the kit. 397 pass, 14 ignored.
-
-## 2026-12-09 · Editor v1.0.0-rc.6 and Isonomic UI at ef4cf32
-
-- **What:** the editor moved to `v1.0.0-rc.6` and `UI_REF` to `ef4cf32` (Isonomic UI's main, the commit the editor needs). The editor still uses the library's old address; the new one is patched to the same sibling checkout too, and the build workflow checks the library out by its new name. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are at the versions the editor pins.
-- **Blocks of unknown types:** the editor now draws a block of a type that is not registered as one read-only row. Chat links the editor but edits no documents with it yet, so nothing here changes. The extension API stays off.
-- **Tests:** 395 pass, 14 ignored.
-
-## 2026-12-09 · A tool with no result ends with its turn
-
-- **What:** a tool call whose result never came (passed over as a gap, #105) kept its card running after the turn had ended. The card now shows the existing failed state once its turn is no longer open; while the turn is open, or after it is continued, it shows running as before. No new text or component.
-- **Tests:** 395 pass, 14 ignored.
-
-## 2026-12-09 · A gap in a session's events is passed over
-
-- **What:** an event the engine can never send (too large for one frame, or malformed) used to end the session stream, and the view followed again from just before it, met the same gap and kept reconnecting, so nothing after it showed (#103). `SdkHost` now passes over a gap and reads on, as the SDK's stream does: the view keeps following, and later turns arrive.
-- **Chosen:** skipping past the gap rather than showing the conversation as incomplete with a reload. Reading the session again from the start meets the same gap, so a reload brings nothing back, and an incomplete marker would need a new component. The event is still in the session log.
-- **Tests:** 394 pass, 14 ignored. `tests/gaps.rs` sends a reply over the frame limit and checks that every other event arrives, the next turn arrives on the same stream, and only one subscribe is made.
 
 Older entries are in `status-history.md`.

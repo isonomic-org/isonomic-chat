@@ -13,6 +13,7 @@
 mod amount;
 mod form;
 mod picks;
+mod review;
 
 use conversation_model::schema::{ToolSpec, Value};
 use conversation_model::{Ask, Placement, Reply};
@@ -99,7 +100,8 @@ impl AskRegistry {
     }
 
     /// The ask tools the kit draws: a short form, quick decisions, a time
-    /// slot, a period and an amount.
+    /// slot, a period, an amount and, from the widget tier, a draft to
+    /// review.
     pub fn standard() -> Self {
         Self::empty()
             .with(form::Form)
@@ -107,6 +109,7 @@ impl AskRegistry {
             .with(picks::Slot)
             .with(picks::Period)
             .with(amount::Amount)
+            .with(review::Review)
     }
 
     /// Add a binding, or replace the one with its name.

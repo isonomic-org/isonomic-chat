@@ -125,6 +125,8 @@ fn deltas_stream_until_the_durable_reply_replaces_them() {
         block: 1,
         kind: DeltaKind::Text,
         text: text.into(),
+        call: None,
+        tool: None,
     };
     thread.apply(&Update::Delta(delta("Here ")));
     thread.apply(&Update::Delta(delta("are")));

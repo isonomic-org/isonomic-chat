@@ -84,6 +84,8 @@ fn what_streamed_for_a_reply_passed_over_stays_on_show() {
         block: 1,
         kind: DeltaKind::Text,
         text: "Partly written".into(),
+        call: None,
+        tool: None,
     };
     updates.insert(reply, Update::Delta(delta));
     let thread = fold(&updates);

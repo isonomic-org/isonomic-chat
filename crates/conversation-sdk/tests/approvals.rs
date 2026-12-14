@@ -7,14 +7,12 @@
 //! what follows. Without a token the engine refuses the answer.
 
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
-use conversation_model::schema::{
-    ApprovalId, Basis, Block, Concurrency, Decision, Effect, SessionId, ToolKind, ToolOutcome,
-    Value,
-};
+use conversation_model::schema::{ApprovalId, Basis, Block, Decision, SessionId, ToolOutcome};
 use conversation_model::{Thread, TurnState};
 use conversation_sdk::SdkHost;
 use futures::{FutureExt as _, StreamExt as _};
 use isonomic_app::testing::TestHost;
+use isonomic_proto::agents::schema as wire;
 use isonomic_proto::agents::{ClientToolResult, ToolSpec};
 use isonomic_proto::manifest::AgentsAccess;
 use std::rc::Rc;
@@ -45,6 +43,11 @@ impl isonomic_app::App for Probe {
     }
 }
 
+/// A value in the other schema revision.
+fn cross<T: serde::Serialize, U: serde::de::DeserializeOwned>(value: &T) -> U {
+    conversation_sdk::cross(value).expect("crosses")
+}
+
 async fn until(thread: &mut Thread, updates: &mut UpdateStream, done: impl Fn(&Thread) -> bool) {
     while !done(thread) {
         let update = updates.next().await.expect("the stream ended early");
@@ -63,15 +66,15 @@ async fn start(host: &TestHost, sdk: &SdkHost, tool: &str) -> (SessionId, Thread
     let spec = ToolSpec {
         name: tool.into(),
         description: "Runs an operation through a connection.".into(),
-        input_schema: Value::object([("type", Value::from("object"))]),
-        kind: ToolKind::Client,
-        effects: vec![Effect::ActsOutward],
-        concurrency: Concurrency::Serial,
+        input_schema: wire::Value::object([("type", wire::Value::from("object"))]),
+        kind: wire::ToolKind::Client,
+        effects: vec![wire::Effect::ActsOutward],
+        concurrency: wire::Concurrency::Serial,
         scope: None,
     };
     app.client()
         .agents()
-        .register_client_tools(&session, vec![spec])
+        .register_client_tools(&cross(&session), vec![spec])
         .await
         .expect("register");
     let updates = sdk.subscribe(&session, 0).await.expect("subscribe");
@@ -99,7 +102,9 @@ fn sdk(host: &TestHost) -> SdkHost {
     let (app, _) = host.context::<Probe>();
     let engine = host.engine().clone();
     let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-        let token = engine.agents().user_action(Some(APP), &session, &approval);
+        let token = engine
+            .agents()
+            .user_action(Some(APP), &cross(&session), &cross(&approval));
         futures::future::ready(Ok(token)).boxed_local()
     });
     SdkHost::new(app.client().agents()).with_user_actions(mint)
@@ -127,9 +132,9 @@ fn an_allowed_call_runs_and_the_reply_follows() {
             .expect("decide");
         // The call is the app's to run once allowed.
         let result = ClientToolResult {
-            session: session.clone(),
-            call: call.call.clone(),
-            content: vec![Block::text("Created.")],
+            session: cross(&session),
+            call: cross(&call.call),
+            content: vec![wire::Block::text("Created.")],
             error: None,
         };
         app.client()

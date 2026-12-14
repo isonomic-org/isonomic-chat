@@ -51,6 +51,8 @@ pub(crate) struct ReplyControls {
     pub(crate) on_decide: Option<crate::tools::DecideHandler>,
     /// Approvals whose answer is on its way.
     pub(crate) deciding: Vec<conversation_model::schema::ApprovalId>,
+    /// The typed confirm dialogs of the gates waiting.
+    pub(crate) typed: Option<std::rc::Rc<crate::view::TypedDialogs>>,
     /// The built-in tools' rows.
     pub(crate) tool_rows: Option<std::rc::Rc<crate::ToolRegistry>>,
     /// The gates' cards.
@@ -180,6 +182,7 @@ fn reply(
         deciding: &controls.deciding,
         on_detail: controls.on_detail.as_ref(),
         opened: controls.opened.as_ref(),
+        typed: controls.typed.as_deref(),
     };
     let tools = crate::tools::render_tools(turn, copy, &tool_controls, cx);
     column = column.children(tools);

@@ -2,6 +2,50 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-4.md`.
 
+## 2026-12-09 · SDK at adfdc03, harness at 25a19d8
+
+- **What:** `SDK_REF` moved to `adfdc03` and the harness pins to `25a19d8`. Neither changes the wire or anything an app must do. The harness adds an undo the person confirms after a conflict, which overwrites outside changes and moves what was there to the Trash. Undo is not offered to apps, so nothing here changed. Chat reads no model usage, so the usage meter question does not arise; the meter is not part of version 1. `UI_REF`, the editor pin and the shared checks stay as they were.
+- **Tests:** 397 pass, 14 ignored.
+
+## 2026-12-09 · Editor v1.0.0-rc.8
+
+- **What:** the editor moved to `v1.0.0-rc.8`. It still needs Isonomic UI at `ef4cf32`, which `UI_REF` is, so that pin and both of the library's patches stay as they were. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are unchanged at the versions the editor pins.
+- **Breaking in the editor:** the extension API's preview feature is gone, and what it gave is always built. Blocks, positions, cell keys and the extension types are open for later fields and cases. Chat never named the feature, and builds or matches on none of these types, so nothing here changed.
+- **Tests:** 397 pass, 14 ignored.
+
+## 2026-12-09 · Editor v1.0.0-rc.7
+
+- **What:** the editor moved to `v1.0.0-rc.7`. It needs Isonomic UI at `ef4cf32`, which `UI_REF` already is, so that pin and both of the library's patches stay as they were. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are unchanged at the versions the editor pins.
+- **Breaking in the editor:** its content, selection and affinity enums are open for later cases, and table row and column IDs are 128-bit. Chat links the editor but matches on none of these and uses no table IDs, so nothing here changed. The extension API stays off.
+- **Tests:** 397 pass, 14 ignored.
+
+## 2026-12-09 · SDK at 263987f, harness at ffbc903
+
+- **What:** `SDK_REF` moved to `263987f` and the harness pins to `ffbc903`. Neither changes the wire or anything an app must do. The file service can now refuse an undo whose places were changed another way since; undo is not offered to apps or called by any tool, so Chat never sees it. A file change approved as one that can be undone may now be refused when its place changed since; that comes back as an ordinary tool error with the engine's message, so nothing here needed a change. The shared checks stay at `6fb5f4d`: the newer workflow only adds `.jsonl` files to the size check, and Chat has none.
+- **Tests:** 397 pass, 14 ignored.
+
+## 2026-12-09 · Chat's manifest names the files kit
+
+- **What:** Chat's manifest now names the files kit, and no other kit, so the shell can link a folder for Chat. Before, the engine refused such a grant because the manifest named no kit. Chat's sessions are offered file tools only in folders the person has linked for Chat.
+- **Tests:** `crates/chat/tests/folders.rs` links a folder for Chat against the test engine, and checks that the same grant is refused under a manifest without the kit. 397 pass, 14 ignored.
+
+## 2026-12-09 · Editor v1.0.0-rc.6 and Isonomic UI at ef4cf32
+
+- **What:** the editor moved to `v1.0.0-rc.6` and `UI_REF` to `ef4cf32` (Isonomic UI's main, the commit the editor needs). The editor still uses the library's old address; the new one is patched to the same sibling checkout too, and the build workflow checks the library out by its new name. `Cargo.lock` holds one `isonomic-ui`, and the replication crates are at the versions the editor pins.
+- **Blocks of unknown types:** the editor now draws a block of a type that is not registered as one read-only row. Chat links the editor but edits no documents with it yet, so nothing here changes. The extension API stays off.
+- **Tests:** 395 pass, 14 ignored.
+
+## 2026-12-09 · A tool with no result ends with its turn
+
+- **What:** a tool call whose result never came (passed over as a gap, #105) kept its card running after the turn had ended. The card now shows the existing failed state once its turn is no longer open; while the turn is open, or after it is continued, it shows running as before. No new text or component.
+- **Tests:** 395 pass, 14 ignored.
+
+## 2026-12-09 · A gap in a session's events is passed over
+
+- **What:** an event the engine can never send (too large for one frame, or malformed) used to end the session stream, and the view followed again from just before it, met the same gap and kept reconnecting, so nothing after it showed (#103). `SdkHost` now passes over a gap and reads on, as the SDK's stream does: the view keeps following, and later turns arrive.
+- **Chosen:** skipping past the gap rather than showing the conversation as incomplete with a reload. Reading the session again from the start meets the same gap, so a reload brings nothing back, and an incomplete marker would need a new component. The event is still in the session log.
+- **Tests:** 394 pass, 14 ignored. `tests/gaps.rs` sends a reply over the frame limit and checks that every other event arrives, the next turn arrives on the same stream, and only one subscribe is made.
+
 ## 2026-12-05 · The assistant panel, with a fake client tool (gap 10)
 
 - **The kit:** `AssistantPanel` (`conversation-ui/src/assistant.rs`) is a conversation an app keeps beside its own work: a header (title, new conversation, close; Isonomic UI's ghost icon buttons) over the kit's `ConversationView`, unchanged. The app hands it its client tools (`ClientTool`: a `ToolBinding` for the row, the `ToolSpec` and `run`) and a `ClientChannel` (the SDK's `tools.register_client` and `tools.result`). The panel registers the tools when a session starts or opens, hands each client call of the open turn to its tool once, and sends the answer back; it reads the folded thread and nothing else, so the conversation model, the host trait and the view did not change.

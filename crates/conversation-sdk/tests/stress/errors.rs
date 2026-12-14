@@ -6,11 +6,10 @@
 
 use crate::rig::*;
 use conversation_host::{ConversationHost, ForkAt, SessionQuery};
-use conversation_model::schema::{
-    ApprovalId, Decision, ErrorInfo, ForkReason, QuestionId, SessionId, TurnId,
-};
+use conversation_model::schema::{ApprovalId, Decision, ForkReason, QuestionId, SessionId, TurnId};
 use conversation_model::{InputState, Reply, TurnState};
 use harness_host::ModelChunk;
+use isonomic_proto::agents::ErrorInfo;
 use isonomic_proto::models::ModelInfo;
 use isonomic_proto::{ErrorCode, WireError};
 use isonomic_testkit::Interface;

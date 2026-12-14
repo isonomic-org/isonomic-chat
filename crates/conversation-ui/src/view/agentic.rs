@@ -1,0 +1,197 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The person's actions on shown components, and the typed confirm
+//! dialogs of the gates that ask for them.
+//!
+//! An action goes to the session as the person's message, through the
+//! host, which sends it with a user-action token for its call; the
+//! component takes it once, and is frozen from then on. A gate the host
+//! asks to be typed gets its dialog while it waits: Confirm, once the
+//! word is typed, allows; Cancel or Escape denies.
+//!
+//! Each path writes a structured log record (`conversation_ui::actions`,
+//! `conversation_ui::gates`), never with a token or the person's words.
+
+use super::ConversationView;
+use crate::gates::TypedText;
+use conversation_model::schema::{ApprovalId, CallId, Decision};
+use conversation_model::{Approval, ComponentAction};
+use std::collections::HashMap;
+use std::rc::Rc;
+use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
+use ui::prelude::*;
+use ui::{App, Entity, Subscription, Window};
+
+/// The typed confirm dialogs of the gates waiting, by the gate.
+pub(crate) type TypedDialogs = HashMap<ApprovalId, Entity<TypedConfirmDialog>>;
+
+/// What the view keeps for actions and typed gates.
+#[derive(Default)]
+pub(super) struct Agentic {
+    /// Calls whose action is on its way.
+    acting: Rc<Vec<CallId>>,
+    /// The dialogs, and what they report to.
+    typed: Rc<TypedDialogs>,
+    _typed_events: Vec<Subscription>,
+}
+
+impl ConversationView {
+    /// Send the person's action on a shown component. Nothing goes for a
+    /// component that took one already or has one on its way, nor when
+    /// the view cannot send now; a refused action leaves the component
+    /// as it was, and the error is reported.
+    pub fn act(&mut self, action: ComponentAction, cx: &mut Context<Self>) {
+        let Some(session) = self.session().filter(|_| self.may_act()) else {
+            return;
+        };
+        let taken = self.thread.borrow().action_on(&action.call).is_some();
+        if taken || self.agentic.acting.contains(&action.call) {
+            return;
+        }
+        log::info!(
+            target: "conversation_ui::actions",
+            call = action.call.as_str(),
+            component = action.component.as_str(),
+            action = action.action.as_str();
+            "the person acted on a shown component"
+        );
+        let call = action.call.clone();
+        Rc::make_mut(&mut self.agentic.acting).push(call.clone());
+        self.thread.borrow_mut().begin_send(action.text.clone());
+        self.rows_changed(cx);
+        let request = self.host.act(&session, action);
+        self.spawn_request(cx, async move |this, cx| {
+            let result = request.await;
+            let _ = this.update(cx, |this, cx| {
+                Rc::make_mut(&mut this.agentic.acting).retain(|c| c != &call);
+                if let Err(error) = result {
+                    log::warn!(
+                        target: "conversation_ui::actions",
+                        call = call.as_str(),
+                        code = error.code.as_str();
+                        "an action was refused"
+                    );
+                    this.refused(error, cx);
+                }
+                this.rows_changed(cx);
+            });
+        });
+    }
+
+    /// Whether the person can act on shown components now: the host can
+    /// send an action, the view is not read-only, and a message could go.
+    pub fn may_act(&self) -> bool {
+        self.host.takes_actions() && !self.is_read_only() && self.input_state().can_send()
+    }
+
+    /// Calls whose action is on its way.
+    pub(super) fn acting(&self) -> Rc<Vec<CallId>> {
+        self.agentic.acting.clone()
+    }
+
+    /// The action each shown component took, by its call.
+    pub(super) fn taken(&self) -> Rc<HashMap<CallId, ComponentAction>> {
+        let thread = self.thread.borrow();
+        let taken = thread
+            .turns()
+            .iter()
+            .filter_map(|turn| turn.action.clone())
+            .rev()
+            .map(|action| (action.call.clone(), action))
+            .collect();
+        Rc::new(taken)
+    }
+
+    /// The typed confirm dialogs of the gates waiting now.
+    pub(super) fn typed_dialogs(&self) -> Rc<TypedDialogs> {
+        self.agentic.typed.clone()
+    }
+
+    /// Make a dialog for each typed gate the last turn waits on, and let
+    /// go of those no longer waiting. Read-only, none is made.
+    pub(super) fn sync_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let waiting: Vec<(Approval, TypedText)> = {
+            let thread = self.thread.borrow();
+            let turn = thread.turns().last().filter(|t| t.state.is_open());
+            turn.map(|turn| {
+                turn.approvals
+                    .iter()
+                    .filter(|a| a.is_pending() && a.typed() && !self.read_only)
+                    .map(|a| {
+                        let calls = crate::tools::covered(turn, a);
+                        (a.clone(), TypedText::of(a, &calls, &self.copy))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+        };
+        if waiting.is_empty() {
+            return self.drop_typed(cx);
+        }
+        let ids: Vec<&ApprovalId> = waiting.iter().map(|(a, _)| &a.id).collect();
+        let same = ids.len() == self.agentic.typed.len()
+            && ids.iter().all(|id| self.agentic.typed.contains_key(*id));
+        if same {
+            return;
+        }
+        let mut typed = TypedDialogs::new();
+        let mut events = Vec::new();
+        for (approval, text) in waiting {
+            let dialog = match self.agentic.typed.get(&approval.id) {
+                Some(dialog) => dialog.clone(),
+                None => {
+                    log::info!(
+                        target: "conversation_ui::gates",
+                        approval = approval.id.as_str(),
+                        calls = approval.calls.len().max(1);
+                        "a gate asks the person to type the confirmation"
+                    );
+                    self.typed_dialog(&text, window, cx)
+                }
+            };
+            let id = approval.id.clone();
+            events.push(cx.subscribe(&dialog, move |this, _, event, cx| {
+                // Only Confirm, once the word matches, allows.
+                let decision = match event {
+                    ConfirmEvent::Confirm => Decision::Allow,
+                    _ => Decision::Deny,
+                };
+                log::info!(
+                    target: "conversation_ui::gates",
+                    approval = id.as_str(),
+                    allowed = decision == Decision::Allow;
+                    "a typed gate was answered"
+                );
+                this.decide(id.clone(), decision, cx);
+            }));
+            typed.insert(approval.id, dialog);
+        }
+        self.agentic.typed = Rc::new(typed);
+        self.agentic._typed_events = events;
+        self.rows_changed(cx);
+    }
+
+    fn typed_dialog(
+        &self,
+        text: &TypedText,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<TypedConfirmDialog> {
+        let allow = self.copy.allow.clone();
+        cx.new(|cx| {
+            let mut dialog =
+                TypedConfirmDialog::new(text.title.clone(), text.word.clone(), allow, window, cx);
+            dialog.set_consequences(text.consequences.clone(), cx);
+            dialog
+        })
+    }
+
+    fn drop_typed(&mut self, cx: &mut Context<Self>) {
+        if !self.agentic.typed.is_empty() {
+            self.agentic.typed = Rc::default();
+            self.agentic._typed_events.clear();
+            self.rows_changed(cx);
+        }
+    }
+}

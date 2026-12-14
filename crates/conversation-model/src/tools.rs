@@ -6,8 +6,8 @@
 
 use crate::schema::access::{PreviewItem, Scope};
 use crate::schema::{
-    ApprovalId, Basis, Block, CallId, Decision, DisplayOutcome, Effect, Remember, ToolKind,
-    ToolOutcome, Value,
+    ApprovalId, Basis, Block, CallId, Confirm, Decision, DisplayOutcome, Effect, Remember,
+    ToolKind, ToolOutcome, Value,
 };
 
 /// Input keys that name the connection a call goes through, best first.
@@ -164,6 +164,11 @@ pub struct Approval {
     pub decision: Option<(Decision, Basis)>,
     /// How long the person let an allow stand, once decided.
     pub remembered: Option<Remember>,
+    /// How the host asks the person to confirm it; `None` is a click.
+    pub confirm: Option<Confirm>,
+    /// For a batch: every call this one decision covers, in order, its
+    /// `call` first. Empty for an approval of one call.
+    pub calls: Vec<CallId>,
 }
 
 impl Approval {
@@ -175,6 +180,23 @@ impl Approval {
     /// Whether it was allowed. Anything but a clear allow is a denial.
     pub fn allowed(&self) -> bool {
         matches!(self.decision, Some((Decision::Allow, _)))
+    }
+
+    /// Whether the person must type the confirmation, not only click.
+    /// A way of confirming from a newer revision is taken as typed: the
+    /// stricter of the two.
+    pub fn typed(&self) -> bool {
+        self.confirm.as_ref().is_some_and(|c| *c != Confirm::Click)
+    }
+
+    /// Whether one decision covers several calls.
+    pub fn is_batch(&self) -> bool {
+        self.calls.len() > 1
+    }
+
+    /// Whether it gates `call`: its own, or one of its batch.
+    pub fn covers(&self, call: &CallId) -> bool {
+        self.call.as_ref() == Some(call) || self.calls.contains(call)
     }
 }
 

@@ -59,7 +59,10 @@ async fn an_unread_stream_reads_on_after_it_overflows_and_misses_nothing() {
     let agents = engine.app_client(&manifest()).agents();
     let session = agents.create("test").await.unwrap();
     let sdk = SdkHost::new(agents.clone());
-    let mut unread = sdk.subscribe(&session, 0).await.unwrap();
+    let mut unread = sdk
+        .subscribe(&conversation_sdk::cross(&session).unwrap(), 0)
+        .await
+        .unwrap();
     // Read as it comes, this one never fills; it paces the turns.
     let mut paced = agents.subscribe(&session, 0).await.unwrap();
 

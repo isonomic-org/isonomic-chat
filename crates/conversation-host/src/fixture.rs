@@ -145,6 +145,8 @@ fn replayed(log: &[SessionEvent], from_seq: Seq) -> VecDeque<Update> {
                         block: index as u32,
                         kind: kind.clone(),
                         text: word.to_owned(),
+                        call: None,
+                        tool: None,
                     }));
                 }
             }

@@ -22,15 +22,22 @@ use conversation_model::schema::{
     SessionId, ToolSpec, Value,
 };
 use conversation_model::{Availability, ModelCatalog, ModelOption, Reply, Update, display_name};
+pub use errors::{availability, host_error};
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _, stream};
-use isonomic_client::{Agents, ClientError, Models, SessionUpdate};
+use isonomic_client::{Agents, Models, SessionUpdate};
 use isonomic_proto::agents::{
     AnswerQuestion, ClientToolResult, CreateSession, DecideApproval, DecisionInput, ForkPoint,
     ListSessions, PresetId,
 };
-use isonomic_proto::models::ModelState;
 use std::rc::Rc;
+pub use wire::cross;
+
+mod errors;
+mod wire;
+
+/// The SDK's revision of the session event schema.
+use isonomic_proto::agents::schema as sdk;
 
 /// The window's user-action token for the person's decision on an
 /// approval in a session: what `approvals.decide` needs. The host calls it
@@ -101,49 +108,6 @@ impl SdkHost {
     }
 }
 
-/// A model's state as the kit shows it.
-pub fn availability(state: ModelState) -> Availability {
-    match state {
-        ModelState::Ready | ModelState::Stopped | ModelState::Starting => Availability::Installed,
-        ModelState::Downloading => Availability::Downloading,
-        ModelState::NotInstalled => Availability::NotInstalled,
-        ModelState::Degraded => Availability::Unavailable,
-        _ => Availability::Unknown,
-    }
-}
-
-/// An SDK error as the kit shows it: the wire's stable code and message.
-pub fn host_error(error: ClientError) -> HostError {
-    match error {
-        ClientError::Engine(wire) => {
-            let code = serde_json::to_value(wire.code)
-                .ok()
-                .and_then(|code| code.as_str().map(str::to_owned))
-                .unwrap_or_else(|| "engine".to_owned());
-            HostError::new(code, wire.message)
-        }
-        ClientError::Disconnected => HostError::new("disconnected", "Not connected to the engine."),
-        ClientError::UnexpectedReply => HostError::new(
-            "unexpected_reply",
-            "The engine sent a reply of the wrong kind.",
-        ),
-        ClientError::Unencodable => HostError::new(
-            "unencodable",
-            "The request holds a value that cannot be sent.",
-        ),
-        ClientError::TooLarge { .. } => {
-            HostError::new("too_large", "The request is too large to send.")
-        }
-        ClientError::TimedOut => HostError::new("timed_out", "The engine did not answer in time."),
-        ClientError::Overflowed => HostError::new(
-            "overflowed",
-            "The updates were not read fast enough and stopped.",
-        ),
-        // A kind a later SDK adds: its own text, under a generic code.
-        other => HostError::new("client", other.to_string()),
-    }
-}
-
 /// What a session stream does with one SDK update.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
@@ -163,8 +127,15 @@ pub enum Next {
 /// view follows again rather than miss what it carried.
 pub fn next(update: SessionUpdate) -> Next {
     match update {
-        SessionUpdate::Event(event) => Next::Update(Update::Event(event)),
-        SessionUpdate::Delta(delta) => Next::Update(Update::Delta(delta)),
+        // An event or delta that cannot be read across revisions ends the
+        // stream, so the view follows again; none can, since the kit's
+        // revision only adds optional fields.
+        SessionUpdate::Event(event) => cross(&*event).map_or(Next::Stop, |event| {
+            Next::Update(Update::Event(Box::new(event)))
+        }),
+        SessionUpdate::Delta(delta) => {
+            cross(&delta).map_or(Next::Stop, |delta| Next::Update(Update::Delta(delta)))
+        }
         SessionUpdate::Ended(_) => Next::Update(Update::Ended),
         SessionUpdate::Behind { after } => Next::Again(after),
         SessionUpdate::Gap { after, next } => Next::Update(Update::Gap { after, next }),
@@ -191,7 +162,8 @@ impl ConversationHost for SdkHost {
                 location_opt_in: context.location,
                 model: request.model,
             };
-            agents.create_with(request).await.map_err(host_error)
+            let id: sdk::SessionId = agents.create_with(request).await.map_err(host_error)?;
+            cross(&id)
         }
         .boxed_local()
     }
@@ -204,7 +176,7 @@ impl ConversationHost for SdkHost {
         // with the message once it has them.
         async move {
             agents
-                .send(&session, content)
+                .send(&cross(&session)?, cross(&content)?)
                 .await
                 .map(|_queued| ())
                 .map_err(host_error)
@@ -214,17 +186,29 @@ impl ConversationHost for SdkHost {
 
     fn resume(&self, session: &SessionId) -> HostFuture<()> {
         let (agents, session) = (self.agents.clone(), session.clone());
-        async move { agents.continue_reply(&session).await.map_err(host_error) }.boxed_local()
+        async move {
+            agents
+                .continue_reply(&cross(&session)?)
+                .await
+                .map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn cancel(&self, session: &SessionId) -> HostFuture<()> {
         let (agents, session) = (self.agents.clone(), session.clone());
-        async move { agents.cancel(&session).await.map_err(host_error) }.boxed_local()
+        async move { agents.cancel(&cross(&session)?).await.map_err(host_error) }.boxed_local()
     }
 
     fn rename(&self, session: &SessionId, title: String) -> HostFuture<()> {
         let (agents, session) = (self.agents.clone(), session.clone());
-        async move { agents.rename(&session, &title).await.map_err(host_error) }.boxed_local()
+        async move {
+            agents
+                .rename(&cross(&session)?, &title)
+                .await
+                .map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn list(&self, query: SessionQuery) -> HostFuture<Vec<SessionEntry>> {
@@ -254,33 +238,39 @@ impl ConversationHost for SdkHost {
             if let Some(wanted) = wanted {
                 items.truncate(wanted);
             }
-            Ok(items
+            items
                 .into_iter()
-                .map(|summary| SessionEntry {
-                    id: summary.id,
-                    title: summary.title,
-                    created_at: summary.created_at,
-                    updated_at: summary.updated_at,
-                    archived: summary.archived,
-                    model: summary.model,
-                    forked_from: summary.forked_from.map(|f| (f.session, f.seq)),
+                .map(|summary| {
+                    Ok(SessionEntry {
+                        id: cross(&summary.id)?,
+                        title: summary.title,
+                        created_at: summary.created_at,
+                        updated_at: summary.updated_at,
+                        archived: summary.archived,
+                        model: summary.model,
+                        forked_from: match summary.forked_from {
+                            Some(f) => Some((cross(&f.session)?, f.seq)),
+                            None => None,
+                        },
+                    })
                 })
-                .collect())
+                .collect()
         }
         .boxed_local()
     }
 
     fn fork(&self, session: &SessionId, at: ForkAt, reason: ForkReason) -> HostFuture<SessionId> {
         let (agents, session) = (self.agents.clone(), session.clone());
-        let at = match at {
-            ForkAt::Before(turn) => ForkPoint::BeforeTurn(turn),
-            ForkAt::After(turn) => ForkPoint::AfterTurn(turn),
-        };
         async move {
-            agents
-                .fork(&session, at, Some(reason))
+            let at = match at {
+                ForkAt::Before(turn) => ForkPoint::BeforeTurn(cross(&turn)?),
+                ForkAt::After(turn) => ForkPoint::AfterTurn(cross(&turn)?),
+            };
+            let forked: sdk::SessionId = agents
+                .fork(&cross(&session)?, at, Some(cross(&reason)?))
                 .await
-                .map_err(host_error)
+                .map_err(host_error)?;
+            cross(&forked)
         }
         .boxed_local()
     }
@@ -299,7 +289,13 @@ impl ConversationHost for SdkHost {
 
     fn archive(&self, session: &SessionId, archived: bool) -> HostFuture<()> {
         let (agents, session) = (self.agents.clone(), session.clone());
-        async move { agents.archive(&session, archived).await.map_err(host_error) }.boxed_local()
+        async move {
+            agents
+                .archive(&cross(&session)?, archived)
+                .await
+                .map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn models(&self) -> HostFuture<ModelCatalog> {
@@ -370,11 +366,11 @@ impl ConversationHost for SdkHost {
             };
             agents
                 .decide_with(DecideApproval {
-                    session,
-                    approval,
+                    session: cross(&session)?,
+                    approval: cross(&approval)?,
                     decision,
                     user_action: token,
-                    remember,
+                    remember: remember.as_ref().map(cross).transpose()?,
                 })
                 .await
                 .map_err(host_error)
@@ -388,15 +384,19 @@ impl ConversationHost for SdkHost {
             // A skip and a new message are no answer, never a guess.
             Reply::Skipped | Reply::MovedOn | Reply::Given(_) => (Vec::new(), None, true),
         };
-        let answer = AnswerQuestion {
-            session: session.clone(),
-            question: question.clone(),
-            selected,
-            text,
-            skipped,
-        };
+        let (session, question) = (session.clone(), question.clone());
         let agents = self.agents.clone();
-        async move { agents.answer(answer).await.map_err(host_error) }.boxed_local()
+        async move {
+            let answer = AnswerQuestion {
+                session: cross(&session)?,
+                question: cross(&question)?,
+                selected,
+                text,
+                skipped,
+            };
+            agents.answer(answer).await.map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn artifact(
@@ -407,7 +407,7 @@ impl ConversationHost for SdkHost {
     ) -> HostFuture<Vec<u8>> {
         let (agents, artifact) = (self.agents.clone(), artifact.clone());
         async move {
-            let found = agents.artifact(&artifact, Some(version)).await;
+            let found = agents.artifact(&cross(&artifact)?, Some(version)).await;
             found.map(|found| found.bytes.0).map_err(host_error)
         }
         .boxed_local()
@@ -417,7 +417,7 @@ impl ConversationHost for SdkHost {
         let (agents, session) = (self.agents.clone(), session.clone());
         async move {
             agents
-                .register_client_tools(&session, specs)
+                .register_client_tools(&cross(&session)?, cross(&specs)?)
                 .await
                 .map_err(host_error)
         }
@@ -425,19 +425,27 @@ impl ConversationHost for SdkHost {
     }
 
     fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
-        let result = ClientToolResult {
-            session: session.clone(),
-            call: call.clone(),
-            content: vec![Block::Json { value: answer }],
-            error: None,
-        };
+        let (session, call) = (session.clone(), call.clone());
         let agents = self.agents.clone();
-        async move { agents.tool_result(result).await.map_err(host_error) }.boxed_local()
+        // TODO(isonomic-sdk, requests O32): `tools.result` has no field for
+        // the person's user-action token yet, so an answer goes without one.
+        log::info!(target: "conversation_sdk::answers", call = call.as_str(); "answer sent without a user-action token: the SDK carries none yet");
+        async move {
+            let result = ClientToolResult {
+                session: cross(&session)?,
+                call: cross(&call)?,
+                content: cross(&vec![Block::Json { value: answer }])?,
+                error: None,
+            };
+            agents.tool_result(result).await.map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
         let (agents, session) = (self.agents.clone(), session.clone());
         async move {
+            let session: sdk::SessionId = cross(&session)?;
             let stream = agents
                 .subscribe(&session, from_seq)
                 .await

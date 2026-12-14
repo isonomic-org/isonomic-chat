@@ -9,9 +9,9 @@
 use super::Inner;
 use crate::HostError;
 use conversation_model::schema::{
-    ApprovalDecision, ApprovalId, ApprovalRequest, ApprovalRule, Basis, Block, CallId, Decider,
-    DeciderScope, Decision, Effect, ErrorInfo, Event, SessionId, ToolCall, ToolKind, ToolOutcome,
-    ToolResult, Value,
+    ApprovalDecision, ApprovalId, ApprovalRequest, ApprovalRule, Basis, Block, CallId, Confirm,
+    Decider, DeciderScope, Decision, DisplayOutcome, Effect, ErrorInfo, Event, SessionId, ToolCall,
+    ToolKind, ToolOutcome, ToolResult, Value,
 };
 
 /// One tool call a scripted reply makes before its answer, in order.
@@ -39,6 +39,17 @@ pub struct ScriptedTool {
     pub artifact: Option<super::artifacts::ScriptedArtifact>,
     /// It is one of the app's own tools: it waits for the app's result.
     pub client: bool,
+    /// It shows a component: a display call, whose result says how the
+    /// host took it.
+    pub display: Option<DisplayOutcome>,
+    /// How the person is asked to confirm it, when it asks.
+    pub confirm: Option<Confirm>,
+    /// More calls to the same tool that one approval covers with it, in
+    /// order, when it asks.
+    pub batch: Vec<ScriptedTool>,
+    /// Its input as the model writes it, piece by piece, streamed before
+    /// the call is recorded.
+    pub stream: Vec<String>,
 }
 
 /// What a tool-kit approval carries besides its summary.
@@ -120,17 +131,27 @@ impl Inner {
         if open.waiting.is_some() {
             return true;
         }
+        if self.stream_input(id) {
+            return true;
+        }
+        let Some(open) = self.sessions.get_mut(id).and_then(|s| s.open.as_mut()) else {
+            return false;
+        };
         let Some(tool) = open.tools.pop_front() else {
             return false;
         };
         let (turn, step) = (open.turn.clone(), open.step.clone());
-        self.next_call += 1;
-        let call = CallId::new(format!("call_{:04}", self.next_call));
+        let call = match self.streaming.remove(id) {
+            Some(call) => call,
+            None => self.mint_call(),
+        };
         let event = Event::ToolCall(ToolCall {
             call: call.clone(),
             tool: tool.tool.clone(),
             kind: if tool.client {
                 ToolKind::Client
+            } else if tool.display.is_some() {
+                ToolKind::Display
             } else {
                 ToolKind::Engine
             },
@@ -159,6 +180,7 @@ impl Inner {
         };
         self.next_call += 1;
         let approval = ApprovalId::new(format!("apv_{:04}", self.next_call));
+        let calls = self.write_batch(id, &call, &tool, &approval);
         let request = Event::ApprovalRequest(ApprovalRequest {
             approval: approval.clone(),
             call: Some(call.clone()),
@@ -182,6 +204,8 @@ impl Inner {
                 .collect(),
             reversible: tool.kit.as_ref().map(|kit| kit.reversible),
             remember: tool.kit.as_ref().and_then(|kit| kit.remember.clone()),
+            confirm: tool.confirm.clone(),
+            calls,
         });
         self.emit(id, Some(&turn), Some(&step), request);
         if let Some(open) = self.sessions.get_mut(id).and_then(|s| s.open.as_mut()) {
@@ -238,7 +262,7 @@ impl Inner {
             return Ok(());
         };
         let decided = Event::ApprovalDecision(ApprovalDecision {
-            approval,
+            approval: approval.clone(),
             decision: if allow {
                 Decision::Allow
             } else {
@@ -255,18 +279,24 @@ impl Inner {
         });
         self.emit(id, Some(&turn), Some(&step), decided);
         let outcome = (!allow).then_some((ToolOutcome::Denied, DENIED));
-        let result = result(&waiting.call, &waiting.tool, outcome);
+        let result = result(&waiting.call, &waiting.tool, outcome.clone());
         self.emit(id, Some(&turn), Some(&step), result);
+        self.end_batch(id, &turn, &step, &approval, outcome);
         Ok(())
     }
 
-    /// Stop while a call waits: the host denies it as cancelled.
+    /// Stop while a call waits: the host denies it as cancelled, and
+    /// every call of its batch with it.
     pub(super) fn cancel_waiting(&mut self, id: &SessionId, open: &mut super::Open) {
+        // A call still being written is never recorded.
+        self.streaming.remove(id);
         let Some(waiting) = open.waiting.take() else {
             return;
         };
         let (turn, step) = (Some(&open.turn), Some(&open.step));
+        let mut batch = Vec::new();
         if let Some(approval) = waiting.approval.clone() {
+            batch = self.batches.remove(&approval).unwrap_or_default();
             let decided = Event::ApprovalDecision(ApprovalDecision {
                 approval,
                 decision: Decision::Deny,
@@ -286,8 +316,11 @@ impl Inner {
             id,
             turn,
             step,
-            result(&waiting.call, &waiting.tool, outcome),
+            result(&waiting.call, &waiting.tool, outcome.clone()),
         );
+        for (call, tool) in batch {
+            self.emit(id, turn, step, result(&call, &tool, outcome.clone()));
+        }
     }
 }
 
@@ -307,6 +340,8 @@ pub(super) fn result(
         ),
         None => (ToolOutcome::Ok, tool.output.clone(), None),
     };
+    // Only a display call that ran says how its component was taken.
+    let display = tool.display.clone().filter(|_| outcome == ToolOutcome::Ok);
     Event::ToolResult(ToolResult {
         call: call.clone(),
         outcome,
@@ -314,7 +349,7 @@ pub(super) fn result(
         error,
         truncated: None,
         duration_ms: Some(120),
-        display: None,
+        display,
         meta: None,
     })
 }
