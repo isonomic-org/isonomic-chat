@@ -15,6 +15,7 @@ use ui::{App, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Task, 
 
 use crate::ConversationCopy;
 
+mod agentic;
 mod approvals;
 mod ask_tools;
 mod asks;
@@ -31,6 +32,7 @@ mod versions;
 mod widgets;
 mod zones;
 
+pub(crate) use agentic::TypedDialogs;
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs};
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
@@ -95,6 +97,8 @@ pub struct ConversationView {
     dismissed: Option<(usize, u64)>,
     /// Approvals whose answer is on its way.
     deciding: Vec<conversation_model::schema::ApprovalId>,
+    /// Actions on their way, and the typed gates' dialogs.
+    agentic: agentic::Agentic,
     /// The card of the open question, and replies on their way.
     ask_card: Option<asks::AskCard>,
     answering: Vec<conversation_model::schema::QuestionId>,
@@ -190,6 +194,7 @@ impl ConversationView {
             load_failed: None,
             dismissed: None,
             deciding: Vec::new(),
+            agentic: Default::default(),
             ask_card: None,
             answering: Vec::new(),
             queued: None,

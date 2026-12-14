@@ -157,6 +157,9 @@ impl Render for Chat {
 /// answer again.
 fn user_actions(cx: AppContext) -> UserActions {
     Rc::new(move |session, approval| {
+        // The window's ids are the SDK's revision of the schema's.
+        let session = isonomic_proto::agents::SessionId::new(session.as_str());
+        let approval = isonomic_proto::agents::ApprovalId::new(approval.as_str());
         let token = cx.user_action(&session, &approval);
         async move {
             token.await.map_err(|error| {

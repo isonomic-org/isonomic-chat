@@ -4,6 +4,19 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
+
+**To:** isonomic-sdk. **Status:** to file. The kit folds the harness schema at `beefcda` (typed and batch approvals, streamed calls, the widget tier); the SDK pins `25a19d8`, so Chat builds both and crosses every value between them by its wire form (`conversation_sdk::cross`). Asked:
+
+- Move the harness pin to `beefcda` or later. The test engine does not build against it yet: `answer_question` and `client_tool_result` take a fifth argument (the token), `CreateOptions` has `components`, `Input` has `user_action`, and `HostError` has `PresetMissing` and `Memory`. Chat then drops `cross` and spells the harness as the SDK does again.
+- Carry `confirm` and `calls` on `approval.request`, and `call`, `tool` and the `tool_output` kind on live deltas (they come with the pin).
+- A user-action token on `tools.result` (an ask's answer with values) and on `sessions.send` (`user_action`, for a component action), minted by the window for `Result` and `Action` targets as it mints one for an approval. `SdkHost` then mints them through its `UserActions`, sends them, and says yes to `takes_actions`; until then answers go without one and no action is offered.
+- `batch` in `components` on `sessions.create`, with isonomic-sdk #162, so the engine asks one decision over several calls of an app that draws them.
+
+### O34 · Isonomic UI Kit: the widget tier's cards
+
+**To:** isonomic-ui. **Status:** filed as isonomic-ui-kit #599 (the recommendation card read-only, and accepted from history), #600 (a review card for a draft of any kind: approve, edit or reject) and #601 (the result carousel's description line and a chosen card). Until they land the kit draws the placeholders in `docs/name-map.md`.
+
 ### O30 · Harness and SDK: the components text, the ask cap and how asks end
 
 **To:** isonomic-harness and isonomic-sdk. **Status:** to file. The kit builds the text that tells the model which shows and asks the app draws (`conversation_model::components`: four rules, then one line per show and ask, at most 4,096 bytes; tool rows, events and approvals are no longer in it) and puts it on `NewSession::components`. `SdkHost` sends it only once `takes_components` says yes, which it cannot until the wire has the field. Asked:

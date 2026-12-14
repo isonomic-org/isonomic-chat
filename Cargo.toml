@@ -26,13 +26,20 @@ conversation-host = { path = "crates/conversation-host" }
 conversation-ui = { path = "crates/conversation-ui" }
 conversation-sdk = { path = "crates/conversation-sdk" }
 futures = "0.3"
-# The session event schema and its recorded fixtures, pinned at the commit
-# isonomic-sdk pins, until the SDK's agents interface re-exports them. CI
-# fetches it with the shared workflow's `harness` input.
-harness-core = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "25a19d8957bd171787e95c71a704c09173d62a73" }
+# Structured logs of the kit's paths: key-value records, never a token.
+log = { version = "0.4", features = ["kv"] }
+# The session event schema and its recorded fixtures. The kit folds the
+# schema at a newer commit than isonomic-sdk pins (typed and batch
+# approvals, streamed calls, the widget tier), so two revisions are built
+# until the SDK moves (docs/requests.md O32): harness-core and its fixtures
+# at the kit's, harness-host and harness-log at the SDK's, for the tests
+# that drive the SDK's test engine. `conversation-sdk` crosses values
+# between the two by their wire form. CI fetches both with the shared
+# workflow's `harness` input.
+harness-core = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
 harness-host = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "25a19d8957bd171787e95c71a704c09173d62a73" }
 harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "25a19d8957bd171787e95c71a704c09173d62a73" }
-harness-testkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "25a19d8957bd171787e95c71a704c09173d62a73" }
+harness-testkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
 # Isonomic UI and its extra components come through the SDK
 # (isonomic_app::ui, isonomic_app::extra). Its pin is UI_REF here while it
 # is ahead of the SDK's UI_REF (docs/requests.md O27), the SDK's after.

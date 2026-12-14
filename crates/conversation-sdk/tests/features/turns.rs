@@ -7,11 +7,11 @@
 use crate::backend::Rig;
 use crate::steps::*;
 use conversation_host::ConversationHost;
-use conversation_model::schema::ErrorInfo;
 use conversation_model::{InputState, Thread, TurnState, Update};
 use futures::StreamExt as _;
 use harness_host::ModelChunk;
 use harness_log::ModelStop;
+use isonomic_proto::agents::ErrorInfo;
 
 fn done(stop: ModelStop) -> ModelChunk {
     ModelChunk::Done {
@@ -122,7 +122,7 @@ async fn start_long(
 ) -> usize {
     let index = thread.turns().len();
     if let Some(agents) = rig.agents() {
-        agents.with(|memory| memory.inject_hang(session));
+        agents.with(|memory| memory.inject_hang(&cross(session)));
     }
     let prompt = "Write a long story, at least two thousand words, about a lighthouse.";
     within(rig.wait(), rig.sdk.send(session, text(prompt)))

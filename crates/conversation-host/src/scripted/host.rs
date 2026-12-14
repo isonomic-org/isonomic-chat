@@ -48,6 +48,8 @@ impl ConversationHost for ScriptedHost {
                 parent: None,
                 profile: None,
                 model: request.model.clone(),
+                limits: None,
+                components: None,
             });
             inner.emit(&id, None, None, start);
             if let Some(title) = request.title {
@@ -255,11 +257,19 @@ impl ConversationHost for ScriptedHost {
         call: &conversation_model::schema::CallId,
         answer: conversation_model::schema::Value,
     ) -> HostFuture<()> {
-        let answered = self.inner.borrow_mut().answer_call(session, call, answer);
-        if answered.is_ok() {
-            self.played_through(session);
-        }
-        future::ready(answered).boxed_local()
+        self.answer_with_token(session, call, answer)
+    }
+
+    fn takes_actions(&self) -> bool {
+        self.inner.borrow().takes_actions
+    }
+
+    fn act(
+        &self,
+        session: &SessionId,
+        action: conversation_model::ComponentAction,
+    ) -> HostFuture<()> {
+        self.act_with_token(session, action)
     }
 
     fn answer(&self, session: &SessionId, question: &QuestionId, reply: Reply) -> HostFuture<()> {

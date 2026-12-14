@@ -3,10 +3,12 @@
 
 //! One turn as a view shows it.
 
+use crate::actions::ComponentAction;
 use crate::artifacts::ArtifactRef;
 use crate::asks::Ask;
 use crate::schema::{CallId, DisplayOutcome, Seq, StepId, TurnId};
 use crate::tools::{Approval, ToolUse};
+use crate::writing::Writing;
 use std::collections::BTreeMap;
 
 /// Where a turn is.
@@ -73,6 +75,10 @@ pub struct Turn {
     pub(crate) live: BTreeMap<StepId, BTreeMap<u32, String>>,
     /// Live reasoning, likewise.
     pub(crate) live_reasoning: BTreeMap<StepId, BTreeMap<u32, String>>,
+    /// Calls being written in steps not yet committed, by step then place.
+    pub(crate) writing: BTreeMap<StepId, BTreeMap<u32, Writing>>,
+    /// The action on a shown component this turn's prompt carries, if any.
+    pub action: Option<ComponentAction>,
     /// Whether the next reply carries on the text before it (a continue).
     pub(crate) continuing: bool,
     /// Tools the reply used, in call order.
@@ -122,6 +128,8 @@ impl Turn {
             text: String::new(),
             live: BTreeMap::new(),
             live_reasoning: BTreeMap::new(),
+            writing: BTreeMap::new(),
+            action: None,
             continuing: false,
             tools: Vec::new(),
             approvals: Vec::new(),
@@ -181,12 +189,23 @@ impl Turn {
         })
     }
 
-    /// The approval that gates a call, if one was asked for.
+    /// Show and ask calls the model is still writing, in step and call
+    /// order: only those not recorded yet, since the recorded call is the
+    /// truth. Nothing acts on one.
+    pub fn writing(&self) -> impl Iterator<Item = &Writing> {
+        self.writing
+            .values()
+            .flat_map(|calls| calls.values())
+            .filter(|w| !self.tools.iter().any(|tool| tool.call == w.call))
+    }
+
+    /// The approval that gates a call, if one was asked for: its own, or
+    /// one whose batch takes it in.
     pub fn approval_for(&self, call: &CallId) -> Option<&Approval> {
         self.approvals
             .iter()
             .rev()
-            .find(|approval| approval.call.as_ref() == Some(call))
+            .find(|approval| approval.covers(call))
     }
 
     /// A question that still waits for the person, while the turn is open.

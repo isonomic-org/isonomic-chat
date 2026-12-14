@@ -7,15 +7,23 @@
 //! the kit's model.
 
 use crate::rig::*;
-use conversation_model::schema::{Concurrency, Effect, SessionId, ToolKind, ToolSpec, Value};
 use conversation_model::{InputState, Thread};
 use harness_host::{
     AppKind, Caller, Deps, FixedLocale, Host, InProcessExecutor, Input, ManualClock, MemoryBlobs,
     MemoryClients, MemoryScopes, MemorySpawner, ScriptedModel, memory_config,
 };
 use harness_log::MemoryStore;
+use isonomic_proto::agents::schema::{
+    Concurrency, Effect, SessionEvent, SessionId, ToolKind, ToolSpec, Value,
+};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+/// The kit's thread over the host's log.
+fn fold(log: &[SessionEvent]) -> Thread {
+    let events: Vec<conversation_model::schema::SessionEvent> = cross(&log);
+    Thread::from_events(events.iter())
+}
 
 /// One run of the host over `store`.
 struct Boot {
@@ -61,7 +69,7 @@ impl Boot {
 
     fn send(&self, caller: &Caller, session: &SessionId, prompt: &str) {
         let input = Input {
-            content: text(prompt),
+            content: cross(&text(prompt)),
             client_ref: None,
         };
         let send = self.host.send(caller, session, input);
@@ -96,7 +104,7 @@ fn a_restart_ends_the_open_turn_and_the_thread_goes_on() {
     // The second turn stops at an approval, and the host goes away there.
     first.model.calls(&[("act", "{}")]);
     first.send(&caller, &session, "Do it");
-    let before = Thread::from_events(store.events(&session).iter());
+    let before = fold(&store.events(&session));
     assert!(before.turns()[1].pending_approval().is_some());
     drop(first);
 
@@ -104,7 +112,7 @@ fn a_restart_ends_the_open_turn_and_the_thread_goes_on() {
     let found = second.spawner.block_on(second.host.recover());
     assert_eq!(found.expect("recover"), 1);
     second.spawner.run();
-    let after = Thread::from_events(store.events(&session).iter());
+    let after = fold(&store.events(&session));
     assert_eq!(after.turns().len(), 2);
     assert!(!after.turns()[1].state.is_open(), "the turn is still open");
     assert!(after.turns()[1].pending_approval().is_none());
@@ -116,7 +124,7 @@ fn a_restart_ends_the_open_turn_and_the_thread_goes_on() {
     assert_ne!(second.create(&caller), session);
     second.model.text("Back again.");
     second.send(&caller, &session, "Still there?");
-    let after = Thread::from_events(store.events(&session).iter());
+    let after = fold(&store.events(&session));
     assert_eq!(after.turns().len(), 3);
     assert_eq!(after.turns()[2].reply(), "Back again.");
     assert_ne!(after.input_state(), InputState::Closed);

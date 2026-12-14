@@ -1,0 +1,198 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A gate the host asks to be confirmed by typing: Isonomic UI's typed
+//! confirm dialog in place of the approval card's allow button; the word
+//! typed, then Confirm allows; Cancel denies; read-only shows the card and
+//! decides nothing; a way of confirming from a newer revision is typed;
+//! and an app's registry without a typed binding still gets the dialog.
+
+extern crate ui as gpui;
+
+#[path = "agentic/harness.rs"]
+mod harness;
+
+use conversation_host::{ScriptedReply, ScriptedTool};
+use conversation_model::schema::{Basis, Confirm, Decision, ToolOutcome};
+use conversation_model::{Approval, TurnState};
+use conversation_ui::{ApprovalGate, GateRegistry, GateShape, approval_card_id};
+use harness::{Harness, json, open, part};
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
+use ui::{ElementId, TestAppContext};
+
+/// The dialog's buttons.
+const GO: &str = "confirm-go";
+const CANCEL: &str = "confirm-cancel";
+
+/// A call that cannot be undone, confirmed `confirm`'s way.
+fn delete(confirm: Option<Confirm>) -> ScriptedTool {
+    let tool = ScriptedTool::new(
+        "delete_file",
+        json(r#"{"path":"Q4/plan.md"}"#),
+        "Deleted Q4/plan.md.",
+    )
+    .asking("Delete Q4/plan.md");
+    match confirm {
+        Some(confirm) => tool.confirming(confirm),
+        None => tool,
+    }
+}
+
+/// Ask to delete the plan; the approval it waits on.
+fn asked(h: &Harness, cx: &mut TestAppContext, confirm: Option<Confirm>) -> Approval {
+    h.host
+        .script(ScriptedReply::text("The plan is gone.").with_tool(delete(confirm)));
+    h.send(cx, "Delete the Q4 plan");
+    h.last(cx).pending_approval().cloned().expect("it waits")
+}
+
+/// Type `text` into the dialog's field, which asks for `word`: focus it,
+/// then write.
+fn type_word(h: &Harness, cx: &mut TestAppContext, word: &str, text: &str) {
+    let placeholder = format!("Type {word}");
+    let field = h.frame(cx, |window, _| {
+        window
+            .elements()
+            .into_iter()
+            .find(|e| e.placeholder() == Some(placeholder.as_str()))
+            .and_then(|e| {
+                e.path()
+                    .iter()
+                    .rev()
+                    .find(|id| matches!(id, ElementId::NamedInteger(name, _) if name == "input"))
+                    .cloned()
+            })
+    });
+    let field = field.expect("the dialog asks for the word");
+    h.frame(cx, |window, cx| {
+        window.click(field, cx);
+        window.render_frame(cx);
+        window.input(text, cx);
+    });
+    cx.run_until_parked();
+}
+
+fn decision(h: &Harness, cx: &mut TestAppContext) -> Option<(Decision, Basis)> {
+    h.last(cx).approvals[0].decision.clone()
+}
+
+#[ui::test]
+fn a_typed_gate_draws_the_dialog_not_the_allow_button(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Typed));
+    assert!(approval.typed());
+    assert_eq!(GateShape::of(&approval), GateShape::Typed);
+    assert!(h.shows(cx, GO), "the typed confirm dialog");
+    assert!(h.shows(cx, CANCEL));
+    assert!(
+        !h.shows(cx, part(approval_card_id(&approval.id), "approve")),
+        "no one-click allow"
+    );
+    let go = h.find(cx, GO).expect("the dialog's allow");
+    assert_ne!(go.disabled(), Some(false), "off until the word is typed");
+    // Clicking it before the word is typed allows nothing.
+    h.click(cx, GO);
+    assert_eq!(decision(&h, cx), None);
+    assert!(h.last(cx).state.is_open());
+}
+
+#[ui::test]
+fn typing_the_word_then_confirming_allows(cx: &mut TestAppContext) {
+    let h = open(cx);
+    asked(&h, cx, Some(Confirm::Typed));
+    type_word(&h, cx, "delete_file", "delete_file");
+    let go = h.find(cx, GO).expect("the dialog's allow");
+    assert_ne!(go.disabled(), Some(true), "on once the word is typed");
+    h.click(cx, GO);
+    assert_eq!(decision(&h, cx), Some((Decision::Allow, Basis::User)));
+    let turn = h.last(cx);
+    assert_eq!(turn.state, TurnState::Done);
+    assert_eq!(turn.tools[0].outcome, Some(ToolOutcome::Ok));
+    assert_eq!(turn.reply(), "The plan is gone.");
+    assert!(!h.shows(cx, GO), "the dialog goes once it is answered");
+}
+
+#[ui::test]
+fn the_wrong_word_allows_nothing(cx: &mut TestAppContext) {
+    let h = open(cx);
+    asked(&h, cx, Some(Confirm::Typed));
+    type_word(&h, cx, "delete_file", "delete");
+    h.click(cx, GO);
+    assert_eq!(decision(&h, cx), None);
+    assert!(h.last(cx).pending_approval().is_some());
+}
+
+#[ui::test]
+fn cancel_denies(cx: &mut TestAppContext) {
+    let h = open(cx);
+    asked(&h, cx, Some(Confirm::Typed));
+    h.click(cx, CANCEL);
+    assert_eq!(decision(&h, cx), Some((Decision::Deny, Basis::User)));
+    let turn = h.last(cx);
+    assert_eq!(turn.tools[0].outcome, Some(ToolOutcome::Denied));
+    assert_eq!(turn.state, TurnState::Done);
+}
+
+#[ui::test]
+fn read_only_shows_the_card_and_decides_nothing(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Typed));
+    h.update(cx, |view, cx| view.set_read_only(true, cx));
+    assert!(!h.shows(cx, GO), "no dialog to answer");
+    let card = approval_card_id(&approval.id);
+    // The approval card, by its buttons; nothing on it decides.
+    for button in ["approve", "deny"] {
+        assert!(h.shows(cx, part(card.clone(), button)), "the card shows");
+        h.click(cx, part(card.clone(), button));
+    }
+    assert_eq!(decision(&h, cx), None);
+    assert!(h.host.is_waiting(&h.host.sessions()[0]));
+    // Taking part again brings the dialog back.
+    h.update(cx, |view, cx| view.set_read_only(false, cx));
+    assert!(h.shows(cx, GO));
+}
+
+#[ui::test]
+fn a_way_of_confirming_from_a_newer_revision_is_typed(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Other("retina".into())));
+    assert!(approval.typed());
+    assert!(h.shows(cx, GO));
+    assert!(!h.shows(cx, part(approval_card_id(&approval.id), "approve")));
+}
+
+#[ui::test]
+fn a_click_gate_keeps_the_approval_card(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Click));
+    assert!(!approval.typed());
+    assert!(!h.shows(cx, GO));
+    let allow = part(approval_card_id(&approval.id), "approve");
+    assert!(h.shows(cx, allow.clone()));
+    h.click(cx, allow);
+    assert_eq!(decision(&h, cx), Some((Decision::Allow, Basis::User)));
+}
+
+#[ui::test]
+fn a_registry_without_a_typed_binding_still_draws_the_dialog(cx: &mut TestAppContext) {
+    for gates in [
+        GateRegistry::empty().with(ApprovalGate),
+        GateRegistry::empty(),
+    ] {
+        assert!(!gates.shapes().contains(&GateShape::Typed));
+        let h = open(cx);
+        h.update(cx, |view, cx| view.set_gates(gates, cx));
+        let approval = asked(&h, cx, Some(Confirm::Typed));
+        assert!(h.shows(cx, GO), "the kit's own typed gate");
+        assert!(!h.shows(cx, part(approval_card_id(&approval.id), "approve")));
+        h.click(cx, CANCEL);
+        assert_eq!(decision(&h, cx), Some((Decision::Deny, Basis::User)));
+    }
+}
+
+#[test]
+fn the_standard_gates_have_the_typed_and_batch_bindings() {
+    let shapes = GateRegistry::standard().shapes();
+    assert!(shapes.contains(&GateShape::Typed));
+    assert!(shapes.contains(&GateShape::Batch));
+}

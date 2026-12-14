@@ -215,7 +215,7 @@ fn every_chat_model_of_the_catalogue_installs_and_answers() {
             if turn.state != TurnState::Done || reply.trim().is_empty() {
                 failed.push(format!("{id}: {:?}", turn.state));
             }
-            let _ = within(rig.wait(), rig.app.agents().archive(&session, true)).await;
+            let _ = within(rig.wait(), rig.app.agents().archive(&cross(&session), true)).await;
             if installed_here
                 && !keep
                 && let Err(e) = within(120, shell.models().remove(&id)).await

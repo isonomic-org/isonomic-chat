@@ -66,6 +66,8 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 remember: request.remember.clone(),
                 decision: None,
                 remembered: None,
+                confirm: request.confirm.clone(),
+                calls: request.calls.clone(),
             });
             true
         }

@@ -2,6 +2,18 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Entries before 27 November 2026 are in `promotions-archive.md`.
 
+## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and tokens
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Approval::{confirm, calls, typed, is_batch, covers}` | `crates/conversation-model` `tools.rs` | Kit | How a gate must be confirmed and what it covers is the host's, read from the log; every app draws it the same deny-safe way |
+| `Writing`, `partial_input`, `Turn::writing` | `crates/conversation-model` `writing.rs` | Kit | Any view of a conversation draws a component while its call is written; nothing acts on it |
+| `ComponentAction`, `Turn::action`, `Thread::action_on` | `crates/conversation-model` `actions.rs` | Kit | The message an action is and the frozen state it leaves are the engine's rules, the same in every app |
+| `UserActionToken`, `ActionTarget`, `UserActions`, `ConversationHost::{takes_actions, act}` | `crates/conversation-host` | Kit, the minting is the host's | Only the window can mint a token; the kit asks for it inside the person's input and sends it. `SdkHost` waits on the wire (`docs/requests.md` O33) |
+| `GateShape::{Typed, Batch}`, `TypedGate`, `BatchGate` | `crates/conversation-ui` `gates/confirm.rs` | Kit | A stricter gate must never fall back to a one-click card, whatever an app's registry holds |
+| `show_cards`, `show_recommendation`, `ask_review` bindings; `WidgetContext::{writing, on_action, taken}` | `crates/conversation-ui` `widgets/`, `asks/review.rs` | Kit | Widgets of the engine's tier, offered to any app that mounts the kit |
+| `cross` | `crates/conversation-sdk` `wire.rs` | Kit, for now | Only while the SDK carries an older schema revision; it goes when the SDK moves |
+
 ## 2026-12-13 · Registries and zones
 
 | Piece | Where | Verdict | Why |

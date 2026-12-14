@@ -180,7 +180,14 @@ fn an_empty_registry_shows_every_call_as_text() {
     }
     assert_eq!(
         WidgetRegistry::standard().names(),
-        ["show_chart", "show_metrics", "show_steps", "show_table"]
+        [
+            "show_cards",
+            "show_chart",
+            "show_metrics",
+            "show_recommendation",
+            "show_steps",
+            "show_table"
+        ]
     );
 }
 

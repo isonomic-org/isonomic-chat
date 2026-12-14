@@ -111,6 +111,20 @@ pub const CATALOG: &[CatalogEntry] = &[
         "fallback_text as Markdown",
     ),
     entry(
+        "show_cards",
+        Display,
+        "3 to 8 similar options the person picks one of",
+        "items compared on shared columns; use a table",
+        "fallback_text as Markdown",
+    ),
+    entry(
+        "show_recommendation",
+        Display,
+        "one suggested option and why, which the person may accept",
+        "several options of equal weight",
+        "fallback_text as Markdown",
+    ),
+    entry(
         "ask_user",
         Ask,
         "one blocking choice with 2 to 4 options",
@@ -150,6 +164,13 @@ pub const CATALOG: &[CatalogEntry] = &[
         Ask,
         "the answer is one number within a range",
         "a number you can assume; say it and go on",
+        "the plain question card",
+    ),
+    entry(
+        "ask_review",
+        Ask,
+        "a draft the person should approve, edit or reject before you use it",
+        "text you only show; say it",
         "the plain question card",
     ),
     entry(

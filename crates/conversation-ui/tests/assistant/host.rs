@@ -197,6 +197,8 @@ impl ConversationHost for FakeHost {
             parent: None,
             profile: None,
             model: request.model,
+            limits: None,
+            components: None,
         });
         inner.emit_in(&id, None, None, start);
         ready(Ok(id))
@@ -259,6 +261,8 @@ impl ConversationHost for FakeHost {
                 preview: Vec::new(),
                 reversible: None,
                 remember: None,
+                confirm: None,
+                calls: Vec::new(),
             });
             inner.emit(session, &turn, Some(&step), request);
             approval

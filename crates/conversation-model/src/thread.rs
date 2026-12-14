@@ -16,6 +16,7 @@ mod asks;
 mod branch;
 mod gaps;
 mod tools;
+mod writing;
 
 /// The error code of a turn that failed because the conversation no longer
 /// fits the model.
@@ -206,6 +207,12 @@ impl Thread {
         let target = match delta.kind {
             DeltaKind::Text => &mut turn.live,
             DeltaKind::Reasoning => &mut turn.live_reasoning,
+            DeltaKind::ToolInput => {
+                if writing::fold(turn, delta) {
+                    self.touch(index);
+                }
+                return;
+            }
             _ => return,
         };
         target
@@ -255,6 +262,7 @@ impl Thread {
             Event::User(user) => {
                 if let Some(index) = event.turn.as_ref().and_then(|t| self.turn_index(t)) {
                     self.turns[index].prompt = text_of(&user.content);
+                    self.turns[index].action = crate::ComponentAction::of(&user.content);
                     self.touch(index);
                 }
             }
@@ -341,6 +349,7 @@ impl Thread {
                     turn.error_code = end.error.as_ref().map(|e| e.code.clone());
                     turn.live.clear();
                     turn.live_reasoning.clear();
+                    turn.writing.clear();
                     turn.retrying = None;
                     turn.continuing = false;
                     turn.state = state;
@@ -452,6 +461,7 @@ impl Thread {
         let turn = &mut self.turns[index];
         turn.live.remove(step);
         turn.live_reasoning.remove(step);
+        turn.writing.remove(step);
     }
 
     fn touch(&mut self, index: usize) {

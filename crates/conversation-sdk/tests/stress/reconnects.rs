@@ -64,7 +64,10 @@ fn a_thread_loses_and_repeats_nothing_across_reconnects() {
             assert_eq!(turn.reply(), format!("Answer {cycle}"));
             assert_eq!(turn.state, TurnState::Done);
         }
-        assert_eq!(thread.last_seq(), rig.agents().log(&session).len() as u64);
+        assert_eq!(
+            thread.last_seq(),
+            rig.agents().log(&cross(&session)).len() as u64
+        );
         assert!(rig.log_is_contiguous(&session));
         assert!(same_turns(&thread, &rig.replay(&session)));
     });

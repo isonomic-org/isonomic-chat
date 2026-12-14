@@ -6,20 +6,24 @@
 //! fail instead of hanging.
 
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
-use conversation_model::schema::{
-    ApprovalId, Block, Concurrency, Effect, SessionId, ToolKind, Value,
-};
+use conversation_model::schema::{ApprovalId, Block, SessionEvent, SessionId};
 use conversation_model::{Thread, TurnState};
 use conversation_sdk::SdkHost;
 use futures::{FutureExt as _, StreamExt as _};
 use isonomic_app::testing::TestHost;
 use isonomic_client::Agents;
+use isonomic_proto::agents::schema::{Concurrency, Effect, ToolKind, Value};
 use isonomic_proto::agents::{ClientToolResult, ToolSpec};
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
 use std::future::Future;
 use std::rc::Rc;
 use std::time::Duration;
+
+/// A value in the other schema revision.
+pub fn cross<T: serde::Serialize, U: serde::de::DeserializeOwned>(value: &T) -> U {
+    conversation_sdk::cross(value).expect("crosses")
+}
 
 /// The app the scenarios run as.
 pub const APP: &str = "com.example.stress";
@@ -89,7 +93,7 @@ pub fn opted_in(scenario: &str) -> bool {
 /// window's user-action token.
 pub fn sdk_over(agents: Agents, engine: FakeAgents) -> SdkHost {
     let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-        let token = engine.user_action(Some(APP), &session, &approval);
+        let token = engine.user_action(Some(APP), &cross(&session), &cross(&approval));
         futures::future::ready(Ok(token)).boxed_local()
     });
     SdkHost::new(agents).with_user_actions(mint)
@@ -194,17 +198,21 @@ impl Rig {
             concurrency: Concurrency::Serial,
             scope: None,
         };
-        within(30, self.calls().register_client_tools(session, vec![spec]))
-            .await
-            .expect("register");
+        within(
+            30,
+            self.calls()
+                .register_client_tools(&cross(session), vec![spec]),
+        )
+        .await
+        .expect("register");
     }
 
     /// Answer the client tool call `call` as the app, with `content`.
     pub async fn result(&self, session: &SessionId, call: &str, content: &str) {
         let result = ClientToolResult {
-            session: session.clone(),
+            session: cross(session),
             call: call.into(),
-            content: vec![Block::text(content)],
+            content: vec![isonomic_proto::agents::Block::text(content)],
             error: None,
         };
         within(30, self.calls().tool_result(result))
@@ -230,7 +238,7 @@ impl Rig {
     pub async fn idle(&self, session: &SessionId) {
         within(30, async {
             loop {
-                let snapshot = self.calls().open(session).await.expect("open");
+                let snapshot = self.calls().open(&cross(session)).await.expect("open");
                 if snapshot.turn_open.is_none() {
                     return;
                 }
@@ -242,12 +250,13 @@ impl Rig {
 
     /// Every durable event the engine stored for `session`, folded.
     pub fn replay(&self, session: &SessionId) -> Thread {
-        Thread::from_events(self.agents().log(session).iter())
+        let events: Vec<SessionEvent> = cross(&self.agents().log(&cross(session)));
+        Thread::from_events(events.iter())
     }
 
     /// Whether the engine stored `session`'s events as 1, 2, 3 and so on.
     pub fn log_is_contiguous(&self, session: &SessionId) -> bool {
-        let log = self.agents().log(session);
+        let log = self.agents().log(&cross(session));
         log.iter().enumerate().all(|(i, e)| e.seq == i as u64 + 1)
     }
 }

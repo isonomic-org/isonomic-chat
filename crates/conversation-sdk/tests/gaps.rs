@@ -56,7 +56,7 @@ async fn to_turn_end(updates: &mut UpdateStream) -> (Vec<Seq>, Vec<(Seq, Seq)>) 
 
 /// The `seq` of every logged event after `from`, up to and including the
 /// next `turn.end`.
-fn upto_turn_end(log: &[conversation_model::schema::SessionEvent], from: Seq) -> Vec<Seq> {
+fn upto_turn_end(log: &[isonomic_proto::agents::SessionEvent], from: Seq) -> Vec<Seq> {
     let mut seqs = Vec::new();
     for event in log.iter().filter(|e| e.seq > from) {
         seqs.push(event.seq);
@@ -73,7 +73,10 @@ async fn a_permanent_gap_is_passed_over_and_the_stream_goes_on() {
     let agents = engine.app_client(&manifest()).agents();
     let session = agents.create("test").await.unwrap();
     let sdk = SdkHost::new(agents.clone());
-    let mut updates = sdk.subscribe(&session, 0).await.unwrap();
+    let mut updates = sdk
+        .subscribe(&conversation_sdk::cross(&session).unwrap(), 0)
+        .await
+        .unwrap();
 
     // A reply over the frame limit: its `assistant` event is never sent.
     engine.agents().reply(&"b".repeat(1_100_000));
