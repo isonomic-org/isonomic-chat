@@ -40,7 +40,8 @@ impl ConversationView {
     /// Send the person's action on a shown component. Nothing goes for a
     /// component that took one already or has one on its way, nor when
     /// the view cannot send now; a refused action leaves the component
-    /// as it was, and the error is reported.
+    /// as it was, takes back the message shown for it, and the error is
+    /// reported.
     pub fn act(&mut self, action: ComponentAction, cx: &mut Context<Self>) {
         let Some(session) = self.session().filter(|_| self.may_act()) else {
             return;
@@ -72,6 +73,9 @@ impl ConversationView {
                         code = error.code.as_str();
                         "an action was refused"
                     );
+                    // The action's message goes with it: retried, it would
+                    // go as plain words, without the action's token.
+                    this.thread.borrow_mut().drop_send();
                     this.refused(error, cx);
                 }
                 this.rows_changed(cx);

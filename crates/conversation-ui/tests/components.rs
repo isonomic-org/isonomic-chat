@@ -192,6 +192,15 @@ fn an_action_the_host_refuses_leaves_the_carousel_open(cx: &mut TestAppContext) 
         .count();
     assert_eq!(messages, 1, "only the first message reached the host");
     assert!(h.shows(cx, pick_button(&call, 0)), "still open to a pick");
+    // The message shown for the action is taken back: no rejected turn is
+    // left, and nothing to retry as plain words.
+    let turns = h.turns(cx);
+    assert_eq!(turns.len(), 1, "only the first turn");
+    assert_eq!(turns[0].prompt, "Which tent?");
+    assert!(
+        cx.update(|cx| h.view.read(cx).may_act()),
+        "free to act again"
+    );
 }
 
 #[ui::test]

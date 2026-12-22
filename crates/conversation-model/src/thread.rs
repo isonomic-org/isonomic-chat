@@ -168,6 +168,20 @@ impl Thread {
         }
     }
 
+    /// Take back an optimistic send the host refused that cannot be sent
+    /// again as it was, such as an action on a component: no turn is left
+    /// for it, and nothing to retry.
+    pub fn drop_send(&mut self) {
+        if self
+            .turns
+            .last()
+            .is_some_and(|turn| turn.state == TurnState::Sending && turn.ids.is_empty())
+        {
+            self.turns.pop();
+            self.revision += 1;
+        }
+    }
+
     /// The host refused an optimistic send before opening a turn.
     pub fn fail_send(&mut self, message: impl Into<String>) {
         if let Some(turn) = self.turns.last_mut()

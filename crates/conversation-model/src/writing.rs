@@ -13,6 +13,12 @@ use crate::schema::{CallId, Value};
 /// input it had and waits for the recorded call.
 pub const WRITING_MAX: usize = 64 * 1024;
 
+/// Input up to this long is read again on every fragment. Past it, it is
+/// read again once it has grown by an eighth since it was last read, or
+/// once it closes, so a call streamed in small pieces up to
+/// [`WRITING_MAX`] costs work in proportion to its length, not its square.
+const READ_EVERY: usize = 8 * 1024;
+
 /// A call whose input is still arriving.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Writing {
@@ -27,6 +33,10 @@ pub struct Writing {
     /// The input as far as it reads: the text so far, closed off where it
     /// stops. `Null` until any of it reads.
     pub input: Value,
+    /// The scan of `raw`, kept so each fragment is scanned once.
+    scan: Scan,
+    /// How long `raw` was when `input` was last read from it.
+    read_at: usize,
 }
 
 impl Writing {
@@ -38,6 +48,8 @@ impl Writing {
             block,
             raw: String::new(),
             input: Value::Null,
+            scan: Scan::default(),
+            read_at: 0,
         }
     }
 
@@ -46,8 +58,24 @@ impl Writing {
         if self.raw.len() + text.len() > WRITING_MAX {
             return false;
         }
+        let start = self.raw.len();
         self.raw.push_str(text);
-        match partial_input(&self.raw) {
+        for (at, ch) in text.char_indices() {
+            if self.scan.broken {
+                break;
+            }
+            self.scan.step(start + at, ch);
+        }
+        if self.scan.broken {
+            return false;
+        }
+        let len = self.raw.len();
+        let closed = self.scan.stack.is_empty() && !self.scan.in_string;
+        if len > READ_EVERY && !closed && len - self.read_at < self.read_at / 8 {
+            return false;
+        }
+        self.read_at = len;
+        match read(&self.raw, &self.scan) {
             Some(input) if input != self.input => {
                 self.input = input;
                 true
@@ -69,6 +97,11 @@ pub fn partial_input(raw: &str) -> Option<Value> {
             return None;
         }
     }
+    read(raw, &scan)
+}
+
+/// What `raw` reads as, given its scan.
+fn read(raw: &str, scan: &Scan) -> Option<Value> {
     let mut candidates = Vec::new();
     // The whole text, a value string closed where it stops.
     let mut whole = raw.to_owned();
@@ -104,7 +137,7 @@ fn close(text: &str, stack: &[char]) -> String {
 }
 
 /// Where a scan of JSON text stands.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Scan {
     /// The brackets open, outermost first.
     stack: Vec<char>,
@@ -242,5 +275,52 @@ mod tests {
         let long = "x".repeat(WRITING_MAX);
         assert!(!writing.push(&long));
         assert_eq!(writing.raw, r#"{"title": "A"#);
+    }
+
+    /// The input of a call streamed a few bytes at a time up to the limit.
+    fn long_call() -> String {
+        let mut raw = String::from(r#"{"cards": ["#);
+        let mut n = 0;
+        while raw.len() < WRITING_MAX - 64 {
+            if n > 0 {
+                raw.push_str(", ");
+            }
+            raw.push_str(&format!(r#"{{"title": "Card {n}", "body": "Some words"}}"#));
+            n += 1;
+        }
+        raw.push_str("]}");
+        raw
+    }
+
+    #[test]
+    fn pieces_read_as_the_whole_text_does() {
+        let raw = r#"{"title": "Th\"ree", "cards": [{"a": 1}, {"b": [true, null]}]}"#;
+        for size in [1, 2, 3, 7] {
+            let mut writing = Writing::new(CallId::new("c1"), "show_cards".into(), 0);
+            let chars: Vec<char> = raw.chars().collect();
+            for piece in chars.chunks(size) {
+                writing.push(&piece.iter().collect::<String>());
+                if let Some(whole) = partial_input(&writing.raw) {
+                    assert_eq!(writing.input, whole);
+                }
+            }
+            assert_eq!(writing.input, serde_json::from_str::<Value>(raw).unwrap());
+        }
+    }
+
+    #[test]
+    fn a_long_call_in_small_pieces_is_read_in_full_once_it_closes() {
+        let raw = long_call();
+        let mut writing = Writing::new(CallId::new("c1"), "show_cards".into(), 0);
+        let mut reads = 0;
+        for piece in raw.as_bytes().chunks(4) {
+            let before = writing.read_at;
+            writing.push(std::str::from_utf8(piece).unwrap());
+            reads += usize::from(writing.read_at != before);
+        }
+        assert_eq!(writing.input, serde_json::from_str::<Value>(&raw).unwrap());
+        // Every fragment up to `READ_EVERY`, then a few dozen more: the
+        // reading past it is linear in the input, not quadratic.
+        assert!(reads < READ_EVERY / 4 + 64, "{reads} reads");
     }
 }

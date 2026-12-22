@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The kit folds a newer revision of the session event schema than the
-//! SDK's agents interface carries today (`docs/requests.md` O32). Every
+//! SDK's agents interface carries today (`docs/requests.md` O33). Every
 //! newer field is optional and absent unless used, so a value crosses
 //! between the two by its wire form, unchanged: what the SDK sends reads as
 //! the same value here, and what the kit sends reads as the same value

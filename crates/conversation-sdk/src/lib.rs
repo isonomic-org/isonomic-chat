@@ -25,7 +25,7 @@ use conversation_model::{Availability, ModelCatalog, ModelOption, Reply, Update,
 pub use errors::{availability, host_error};
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _, stream};
-use isonomic_client::{Agents, Models, SessionUpdate};
+use isonomic_client::{Agents, Models};
 use isonomic_proto::agents::{
     AnswerQuestion, ClientToolResult, CreateSession, DecideApproval, DecisionInput, ForkPoint,
     ListSessions, PresetId,
@@ -34,7 +34,9 @@ use std::rc::Rc;
 pub use wire::cross;
 
 mod errors;
+mod next;
 mod wire;
+pub use next::{Next, next};
 
 /// The SDK's revision of the session event schema.
 use isonomic_proto::agents::schema as sdk;
@@ -105,41 +107,6 @@ impl SdkHost {
     pub fn with_models(mut self, models: Models) -> Self {
         self.models = Some(models);
         self
-    }
-}
-
-/// What a session stream does with one SDK update.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Next {
-    /// Deliver this update.
-    Update(Update),
-    /// The stream ended after delivering everything up to this `seq`:
-    /// subscribe again from it, missing nothing.
-    Again(Seq),
-    /// End the stream, so the view follows again from its last `seq`.
-    Stop,
-}
-
-/// Sort one SDK update for a session stream: an event, a delta or the end
-/// of the session is delivered; a stream that fell behind is opened again
-/// from where it stopped; a gap is reported and passed over, and the SDK's
-/// stream goes on with the event after it. A kind a later SDK adds ends the stream, so the
-/// view follows again rather than miss what it carried.
-pub fn next(update: SessionUpdate) -> Next {
-    match update {
-        // An event or delta that cannot be read across revisions ends the
-        // stream, so the view follows again; none can, since the kit's
-        // revision only adds optional fields.
-        SessionUpdate::Event(event) => cross(&*event).map_or(Next::Stop, |event| {
-            Next::Update(Update::Event(Box::new(event)))
-        }),
-        SessionUpdate::Delta(delta) => {
-            cross(&delta).map_or(Next::Stop, |delta| Next::Update(Update::Delta(delta)))
-        }
-        SessionUpdate::Ended(_) => Next::Update(Update::Ended),
-        SessionUpdate::Behind { after } => Next::Again(after),
-        SessionUpdate::Gap { after, next } => Next::Update(Update::Gap { after, next }),
-        _ => Next::Stop,
     }
 }
 
@@ -427,7 +394,7 @@ impl ConversationHost for SdkHost {
     fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
         let (session, call) = (session.clone(), call.clone());
         let agents = self.agents.clone();
-        // TODO(isonomic-sdk, requests O32): `tools.result` has no field for
+        // TODO(isonomic-sdk, requests O33): `tools.result` has no field for
         // the person's user-action token yet, so an answer goes without one.
         log::info!(target: "conversation_sdk::answers", call = call.as_str(); "answer sent without a user-action token: the SDK carries none yet");
         async move {
@@ -467,6 +434,7 @@ impl ConversationHost for SdkHost {
                             drop(stream);
                             stream = agents.subscribe(&session, after).await.ok()?;
                         }
+                        Next::Skip => {}
                         Next::Stop => return None,
                     }
                 }
