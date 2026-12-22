@@ -61,6 +61,7 @@ impl ConversationView {
         Rc::make_mut(&mut self.agentic.acting).push(call.clone());
         self.thread.borrow_mut().begin_send(action.text.clone());
         self.rows_changed(cx);
+        let loads = self.loads;
         let request = self.host.act(&session, action);
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
@@ -74,9 +75,12 @@ impl ConversationView {
                         "an action was refused"
                     );
                     // The action's message goes with it: retried, it would
-                    // go as plain words, without the action's token.
-                    this.thread.borrow_mut().drop_send();
-                    this.refused(error, cx);
+                    // go as plain words, without the action's token. Only
+                    // in the thread it was shown in.
+                    if this.loads == loads {
+                        this.thread.borrow_mut().drop_send();
+                    }
+                    this.refused_during(loads, error, cx);
                 }
                 this.rows_changed(cx);
             });

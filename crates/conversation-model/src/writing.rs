@@ -56,7 +56,8 @@ impl Writing {
     /// Add a fragment of input text. Returns whether what reads changed.
     pub fn push(&mut self, text: &str) -> bool {
         if self.raw.len() + text.len() > WRITING_MAX {
-            return false;
+            // At the limit: what is held reads in full, once.
+            return !self.scan.broken && self.read_at < self.raw.len() && self.read();
         }
         let start = self.raw.len();
         self.raw.push_str(text);
@@ -74,7 +75,12 @@ impl Writing {
         if len > READ_EVERY && !closed && len - self.read_at < self.read_at / 8 {
             return false;
         }
-        self.read_at = len;
+        self.read()
+    }
+
+    /// Read `input` from all of `raw`. Returns whether it changed.
+    fn read(&mut self) -> bool {
+        self.read_at = self.raw.len();
         match read(&self.raw, &self.scan) {
             Some(input) if input != self.input => {
                 self.input = input;
@@ -322,5 +328,18 @@ mod tests {
         // Every fragment up to `READ_EVERY`, then a few dozen more: the
         // reading past it is linear in the input, not quadratic.
         assert!(reads < READ_EVERY / 4 + 64, "{reads} reads");
+    }
+
+    #[test]
+    fn input_stopped_at_the_limit_reads_in_full() {
+        let raw = long_call();
+        let cut = &raw[..raw.len() - 2];
+        let mut writing = Writing::new(CallId::new("c1"), "show_cards".into(), 0);
+        for piece in cut.as_bytes().chunks(4) {
+            writing.push(std::str::from_utf8(piece).unwrap());
+        }
+        writing.push(&"x".repeat(WRITING_MAX));
+        assert_eq!(writing.read_at, cut.len());
+        assert_eq!(Some(writing.input.clone()), partial_input(cut));
     }
 }
