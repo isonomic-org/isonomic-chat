@@ -69,6 +69,7 @@ impl Thread {
         if turn.incomplete && turn.state == TurnState::Running && !turn.ids.is_empty() {
             turn.live.clear();
             turn.live_reasoning.clear();
+            turn.writing.clear();
             turn.retrying = None;
             turn.continuing = false;
             turn.state = TurnState::Done;

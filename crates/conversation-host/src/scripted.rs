@@ -10,8 +10,10 @@
 
 use events::compacted;
 
+mod actions;
 mod artifacts;
 mod ask;
+mod components;
 mod end;
 mod events;
 mod fail;
@@ -118,6 +120,27 @@ struct Inner {
     artifacts: BTreeMap<conversation_model::schema::ArtifactId, Vec<artifacts::Version>>,
     artifact_reads: usize,
     refused_reads: usize,
+    /// How user-action tokens are minted, if they are.
+    user_actions: Option<crate::UserActions>,
+    /// Whether the person can act on shown components.
+    takes_actions: bool,
+    /// Every answer to an ask call and the token it carried.
+    answer_tokens: Vec<(
+        conversation_model::schema::CallId,
+        Option<crate::UserActionToken>,
+    )>,
+    /// Every action taken, with its token.
+    actions: Vec<(conversation_model::ComponentAction, crate::UserActionToken)>,
+    /// The display calls whose component has taken its action.
+    acted: std::collections::BTreeSet<conversation_model::schema::CallId>,
+    /// The call whose input each session's open reply is streaming, by
+    /// the id it will be recorded with.
+    streaming: BTreeMap<SessionId, conversation_model::schema::CallId>,
+    /// The other calls each waiting batch approval covers, in order.
+    batches: BTreeMap<
+        conversation_model::schema::ApprovalId,
+        Vec<(conversation_model::schema::CallId, ScriptedTool)>,
+    >,
 }
 
 /// A host that plays scripted replies. Cheap to clone; clones share state.
@@ -356,6 +379,8 @@ impl Inner {
             block,
             kind,
             text: word,
+            call: None,
+            tool: None,
         });
         session
             .subscribers

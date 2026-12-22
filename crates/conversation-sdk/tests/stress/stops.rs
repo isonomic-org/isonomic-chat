@@ -19,7 +19,8 @@ fn a_stop_mid_stream_ends_the_turn_and_the_next_one_runs() {
         let rounds = scaled(200);
         for round in 0..rounds {
             // The model takes the request and says nothing.
-            rig.agents().with(|memory| memory.inject_hang(&session));
+            rig.agents()
+                .with(|memory| memory.inject_hang(&cross(&session)));
             let stalled = thread.turns().len();
             within(30, rig.sdk.send(&session, text("Stall")))
                 .await
@@ -131,7 +132,8 @@ fn a_model_that_stalls_fails_its_turn_not_the_session() {
     let rig = Rig::new();
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.agents().with(|memory| memory.inject_hang(&session));
+        rig.agents()
+            .with(|memory| memory.inject_hang(&cross(&session)));
         within(30, rig.sdk.send(&session, text("Stall")))
             .await
             .expect("send");

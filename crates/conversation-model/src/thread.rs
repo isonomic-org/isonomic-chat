@@ -16,6 +16,7 @@ mod asks;
 mod branch;
 mod gaps;
 mod tools;
+mod writing;
 
 /// The error code of a turn that failed because the conversation no longer
 /// fits the model.
@@ -167,6 +168,20 @@ impl Thread {
         }
     }
 
+    /// Take back an optimistic send the host refused that cannot be sent
+    /// again as it was, such as an action on a component: no turn is left
+    /// for it, and nothing to retry.
+    pub fn drop_send(&mut self) {
+        if self
+            .turns
+            .last()
+            .is_some_and(|turn| turn.state == TurnState::Sending && turn.ids.is_empty())
+        {
+            self.turns.pop();
+            self.revision += 1;
+        }
+    }
+
     /// The host refused an optimistic send before opening a turn.
     pub fn fail_send(&mut self, message: impl Into<String>) {
         if let Some(turn) = self.turns.last_mut()
@@ -206,6 +221,12 @@ impl Thread {
         let target = match delta.kind {
             DeltaKind::Text => &mut turn.live,
             DeltaKind::Reasoning => &mut turn.live_reasoning,
+            DeltaKind::ToolInput => {
+                if writing::fold(turn, delta) {
+                    self.touch(index);
+                }
+                return;
+            }
             _ => return,
         };
         target
@@ -255,6 +276,7 @@ impl Thread {
             Event::User(user) => {
                 if let Some(index) = event.turn.as_ref().and_then(|t| self.turn_index(t)) {
                     self.turns[index].prompt = text_of(&user.content);
+                    self.turns[index].action = crate::ComponentAction::of(&user.content);
                     self.touch(index);
                 }
             }
@@ -341,6 +363,7 @@ impl Thread {
                     turn.error_code = end.error.as_ref().map(|e| e.code.clone());
                     turn.live.clear();
                     turn.live_reasoning.clear();
+                    turn.writing.clear();
                     turn.retrying = None;
                     turn.continuing = false;
                     turn.state = state;
@@ -452,6 +475,7 @@ impl Thread {
         let turn = &mut self.turns[index];
         turn.live.remove(step);
         turn.live_reasoning.remove(step);
+        turn.writing.remove(step);
     }
 
     fn touch(&mut self, index: usize) {

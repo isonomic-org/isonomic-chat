@@ -45,7 +45,10 @@ pub use assistant::{
 };
 pub use bindings::{SurfaceContext, ToolBinding, ToolRegistry, ToolRow, ToolSurface, surface_id};
 pub use copy::ConversationCopy;
-pub use gates::{ApprovalGate, GateBinding, GateContext, GateRegistry, GateShape, PermissionGate};
+pub use gates::{
+    ApprovalGate, BatchGate, GateBinding, GateContext, GateRegistry, GateShape, PermissionGate,
+    TypedGate,
+};
 pub use inference::render::INFERENCE_ID;
 pub use inference::{
     Check, InferenceCopy, InferenceEvent, InferenceSettings, MODELS_FIELD, NAME_FIELD,

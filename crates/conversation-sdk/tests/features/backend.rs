@@ -151,7 +151,11 @@ impl Rig {
         let app = context.client().clone();
         let engine = host.engine().agents();
         let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-            let token = engine.user_action(Some(APP), &session, &approval);
+            let token = engine.user_action(
+                Some(APP),
+                &crate::steps::cross(&session),
+                &crate::steps::cross(&approval),
+            );
             futures::future::ready(Ok(token)).boxed_local()
         });
         let sdk = SdkHost::new(app.agents())
@@ -187,7 +191,11 @@ impl Rig {
             let agents = agents.clone();
             async move {
                 agents
-                    .user_action(&session, &approval, Some(APP))
+                    .user_action(
+                        &crate::steps::cross(&session),
+                        &crate::steps::cross(&approval),
+                        Some(APP),
+                    )
                     .await
                     .map_err(conversation_sdk::host_error)
             }

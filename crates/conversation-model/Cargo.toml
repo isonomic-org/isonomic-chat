@@ -8,6 +8,7 @@ license.workspace = true
 
 [dependencies]
 harness-core.workspace = true
+log.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

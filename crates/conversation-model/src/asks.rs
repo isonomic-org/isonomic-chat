@@ -8,12 +8,13 @@ use crate::schema::{CallId, QuestionId, Value};
 
 /// The ask tools an app may register: the model asks through a component
 /// and the app returns the person's answer as the call's result.
-pub const ASK_TOOLS: [&str; 5] = [
+pub const ASK_TOOLS: [&str; 6] = [
     "ask_form",
     "ask_decisions",
     "ask_time_slot",
     "ask_period",
     "ask_amount",
+    "ask_review",
 ];
 
 /// One choice a question offers.

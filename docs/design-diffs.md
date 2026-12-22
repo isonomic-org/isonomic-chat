@@ -147,6 +147,9 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | W2 | Charts in black | Isonomic UI's first chart colour (green) | Recorded (tokens win until decided) |
 | W3 | Table without a selection column | The sortable table's checkboxes show, doing nothing | Recorded (isonomic-ui #413) |
 | W4 | Current step with its detail as a status line | The detail as the step's first sub-step | Recorded (isonomic-ui #428) |
+| W5 | `show_cards`: title, subtitle, description and meta on each card | The result carousel: the subtitle (else the description) as its quieter line, the meta as its price; a picked card carries the "Chosen" badge | Recorded (isonomic-ui-kit #601; no design yet) |
+| W6 | `show_recommendation`: its points and its own action label | The card's reason and "Accept …"; the points as a list under it; where it cannot be accepted, its text with an "Accepted" line | Recorded (isonomic-ui-kit #599; no design yet) |
+| W7 | A batch of calls under one decision | The approval card with one line a call, not the confirmation card, which totals money | Recorded (no design yet) |
 
 ## Ask widgets and icons
 

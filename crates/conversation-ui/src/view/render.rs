@@ -177,6 +177,7 @@ impl Render for ConversationView {
         self.restore_returned(window, cx);
         let status = self.status(cx);
         let ask = self.ask_card(window, cx);
+        self.sync_typed(window, cx);
         let replies = Rc::new(self.replies.sync(&self.thread.borrow(), cx));
         let thread = self.thread.clone();
         let copy = self.copy.clone();
@@ -329,6 +330,7 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
         // Read-only, an approval card shows without its buttons.
         on_decide: (!this.is_read_only()).then_some(on_decide),
         deciding: this.deciding().to_vec(),
+        typed: Some(this.typed_dialogs()),
         tool_rows: Some(this.tool_rows()),
         gates: this.gates(),
         on_detail: this.on_detail(view),

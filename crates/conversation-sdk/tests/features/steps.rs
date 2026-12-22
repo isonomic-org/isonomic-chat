@@ -6,12 +6,18 @@
 
 use crate::backend::Rig;
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
-use conversation_model::schema::{Block, Concurrency, Effect, SessionId, ToolKind, Value};
+use conversation_model::schema::{Block, SessionId};
 use conversation_model::{Thread, TurnState};
 use futures::StreamExt as _;
+use isonomic_proto::agents::schema::{Concurrency, Effect, ToolKind, Value};
 use isonomic_proto::agents::{ClientToolResult, ToolSpec};
 use std::future::Future;
 use std::time::Duration;
+
+/// A value in the other schema revision.
+pub fn cross<T: serde::Serialize, U: serde::de::DeserializeOwned>(value: &T) -> U {
+    conversation_sdk::cross(value).expect("crosses")
+}
 
 /// `work`, or a failure after `secs` seconds.
 pub async fn within<T>(secs: u64, work: impl Future<Output = T>) -> T {
@@ -146,7 +152,9 @@ impl Rig {
         };
         within(
             self.wait(),
-            self.app.agents().register_client_tools(session, vec![spec]),
+            self.app
+                .agents()
+                .register_client_tools(&cross(session), vec![spec]),
         )
         .await
         .expect("register");
@@ -155,9 +163,9 @@ impl Rig {
     /// Answer the client tool call `call` as the app.
     pub async fn result(&self, session: &SessionId, call: &str, content: &str) {
         let result = ClientToolResult {
-            session: session.clone(),
+            session: cross(session),
             call: call.into(),
-            content: text(content),
+            content: cross(&text(content)),
             error: None,
         };
         within(self.wait(), self.app.agents().tool_result(result))

@@ -69,6 +69,7 @@ pub const ASKS_DRAWN: &[&str] = &[
     "ask_time_slot",
     "ask_period",
     "ask_amount",
+    "ask_review",
 ];
 
 impl ConversationView {

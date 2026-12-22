@@ -61,7 +61,10 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | --- | --- | --- | --- |
 | `ask_amount`'s card | `extra::amount_stepper::AmountStepper`, `component::button::Button` (Skip, Send) | the kit's `AskRegistry` (`asks/amount.rs`) | on main; Send and Skip are plain buttons under the stepper until the component has them (O31) |
 | An answered, skipped, moved-on or expired ask in history | `extra::tool_call_card::ToolCallCard` (the row, with the answer or why none came) | `tools.rs`, from `InstanceState` | **missing**: a read-only answered state on each ask and gate card (O31); placeholder is the row |
-| A call's input still arriving | none | not drawn: no host sends input fragments yet | **missing**: loading placeholders at final size (O31) |
+| A call's input still arriving | `writing(true)` on the result carousel and the recommendation card | the kit's `WidgetRegistry::render_writing`, from `Turn::writing` | on main for `show_cards` and `show_recommendation`; the starter shows and the ask cards are not drawn while written yet |
+| A typed approval (a call that cannot be undone) | `extra::typed_confirm_dialog::TypedConfirmDialog`, in place at its call | the kit's `GateRegistry` (`gates/confirm.rs`, `TypedGate`) | on main; read-only or while deciding, the approval card without buttons |
+| One approval over several calls | `extra::approval_card::ApprovalCard`, one detail line a call | `BatchGate`, `tools.rs` `batch_card` | on main; the confirmation card draws money totals, which a batch has none of |
+| `ask_review`'s card | `component::text::TextView`, `component::input::Textarea`, `component::button::Button` | the kit's `AskRegistry` (`asks/review.rs`) | **missing**: isonomic-ui-kit #600; plain placeholder |
 | A call's detail beside the conversation | the second pane's panel; `extra::code_block::CodeBlock` for a file read | the kit's `ToolSurface::Detail`, Chat `shell::zones` | on main |
 | A call's detail on a narrow window | `component::drawer::Drawer` | Chat `shell::zones` | on main |
 | Open and Close under a call's row | `component::button::Button` (ghost, small) | `tools.rs` | on main |
@@ -82,6 +85,8 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | `show_steps` | `extra::step_trail::StepTrail` | `widgets/steps.rs` | on main; a step's detail is its first sub-step until isonomic-ui #428 (status line without a timer) |
 | `show_metrics` | `extra::stat_grid::StatGrid` | `widgets/metrics.rs` | on main |
 | `show_chart` | `component::chart::{BarChart, LineChart, AreaChart}` | `widgets/chart.rs` | on main; the title is a plain label above the chart |
+| `show_cards` | `extra::result_carousel::ResultCarousel` | `widgets/cards.rs` | on main; the subtitle or description is the quieter line, the meta the price, the pick the badge until isonomic-ui-kit #601 |
+| `show_recommendation` | `extra::recommendation_card::RecommendationCard` | `widgets/recommendation.rs` | on main where it can be accepted; elsewhere its text and an "Accepted" line until isonomic-ui-kit #599 |
 | `show_sources` (next) | none yet | — | **missing**: isonomic-ui #414 (source list) |
 
 ## Built-in tools (the kit's `ToolRegistry`)
@@ -117,4 +122,5 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | isonomic-ui #207 | Thinking indicator (from proposal #14) |
 | isonomic-ui #208 | Stacked list item, for `ContextItem` |
 | isonomic-ui #210 | Sidebar menu item: ellipsis for long labels |
+| isonomic-ui-kit #599, #600, #601 | The widget tier: the recommendation card read-only and accepted, a review card for any draft, the carousel's description line and chosen card |
 | isonomic-ui #413, #414, #428 | Display widgets: read-only sortable table, source list, step status line without a timer |

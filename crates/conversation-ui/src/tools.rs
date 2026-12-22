@@ -50,6 +50,8 @@ pub(crate) struct ToolControls<'a> {
     pub(crate) on_detail: Option<&'a DetailHandler>,
     /// The call whose detail is open.
     pub(crate) opened: Option<&'a CallId>,
+    /// The typed confirm dialogs the view made, by the gate they answer.
+    pub(crate) typed: Option<&'a crate::view::TypedDialogs>,
 }
 
 /// The rows of a turn's tool calls, each followed by the card of a gate
@@ -60,8 +62,7 @@ pub(crate) fn render_tools(
     controls: &ToolControls,
     app: &App,
 ) -> Vec<AnyElement> {
-    let (registry, on_decide, deciding) =
-        (controls.registry, controls.on_decide, controls.deciding);
+    let registry = controls.registry;
     let mut rows = Vec::new();
     // Display widgets are shown under the reply, never as a row.
     for tool in turn.tools.iter().filter(|tool| !tool.is_display()) {
@@ -81,12 +82,9 @@ pub(crate) fn render_tools(
             .into_any_element(),
         };
         rows.push(element);
-        if let Some(approval) = approval {
-            let cx = crate::gates::GateContext {
-                copy,
-                on_decide,
-                busy: deciding.contains(&approval.id),
-            };
+        // A batch's card goes once, after the first call it covers.
+        if let Some(approval) = approval.filter(|a| a.call.as_ref() == Some(&tool.call)) {
+            let cx = gate_context(turn, approval, copy, controls);
             rows.push(controls.gates.render(Some(tool), approval, &cx, app));
         }
         rows.extend(surfaces(tool, copy, controls, app));
@@ -99,14 +97,39 @@ pub(crate) fn render_tools(
             && !turn.tools.iter().any(|t| a.call.as_ref() == Some(&t.call))
     });
     for approval in orphans {
-        let cx = crate::gates::GateContext {
-            copy,
-            on_decide,
-            busy: deciding.contains(&approval.id),
-        };
+        let cx = gate_context(turn, approval, copy, controls);
         rows.push(controls.gates.render(None, approval, &cx, app));
     }
     rows
+}
+
+/// What a gate's card is given: where the answer goes, whether it is on
+/// its way, its typed confirm dialog and the calls a batch covers.
+fn gate_context<'a>(
+    turn: &'a Turn,
+    approval: &Approval,
+    copy: &'a ConversationCopy,
+    controls: &ToolControls<'a>,
+) -> crate::gates::GateContext<'a> {
+    crate::gates::GateContext {
+        copy,
+        on_decide: controls.on_decide,
+        busy: controls.deciding.contains(&approval.id),
+        typed: controls.typed.and_then(|typed| typed.get(&approval.id)),
+        batch: covered(turn, approval),
+    }
+}
+
+/// The calls of a turn an approval covers, in its order. Only a batch
+/// covers more than its own.
+pub(crate) fn covered<'a>(turn: &'a Turn, approval: &Approval) -> Vec<&'a ToolUse> {
+    let ids: Vec<&CallId> = match approval.is_batch() {
+        true => approval.calls.iter().collect(),
+        false => approval.call.iter().collect(),
+    };
+    ids.into_iter()
+        .filter_map(|id| turn.tools.iter().find(|tool| &tool.call == id))
+        .collect()
 }
 
 /// The surfaces a call's binding draws under its row: live output while
@@ -167,6 +190,10 @@ fn surfaces(
 }
 
 /// The name a call goes by: its operation, else the tool's name.
+pub(crate) fn call_name(tool: &ToolUse) -> String {
+    name(tool)
+}
+
 fn name(tool: &ToolUse) -> String {
     tool.target().operation.unwrap_or_else(|| tool.tool.clone())
 }
@@ -300,6 +327,31 @@ pub(crate) fn card(
     card = card.detail(copy.approval_tool.clone(), name(tool));
     for (field, value) in summary_lines(&target.arguments) {
         card = card.detail(field, metrics::clip(&value));
+    }
+    div().w_full().child(card)
+}
+
+/// The card for one decision over several calls to `name`: the host's
+/// words, and one line for each call it covers that the turn recorded.
+pub(crate) fn batch_card(
+    approval: &Approval,
+    name: &str,
+    calls: &[&ToolUse],
+    copy: &ConversationCopy,
+    on_decide: Option<&DecideHandler>,
+    busy: bool,
+) -> impl IntoElement {
+    let count = approval.calls.len().max(calls.len());
+    let mut card = base(
+        approval,
+        copy.batch_title(count, name),
+        copy,
+        on_decide,
+        busy,
+    )
+    .description(metrics::clip(&approval.summary));
+    for (n, call) in calls.iter().enumerate() {
+        card = card.detail(copy.batch_call(n + 1), crate::gates::arguments(call));
     }
     div().w_full().child(card)
 }

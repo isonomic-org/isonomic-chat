@@ -10,12 +10,13 @@ use std::rc::Rc;
 use ui::prelude::*;
 
 /// The ask tools the kit draws with their own components.
-pub const ASK_TOOLS_DRAWN: [&str; 5] = [
+pub const ASK_TOOLS_DRAWN: [&str; 6] = [
     "ask_form",
     "ask_decisions",
     "ask_time_slot",
     "ask_period",
     "ask_amount",
+    "ask_review",
 ];
 
 /// The specs of the ask tools the kit draws, as the engine defines them,

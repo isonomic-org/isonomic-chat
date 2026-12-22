@@ -32,7 +32,7 @@ fn ten_thousand_events_fold_the_same_live_and_replayed() {
         }
         let wrote = started.elapsed();
         until(30, &mut thread, &mut updates, |t| t.title().is_some()).await;
-        let events = rig.agents().log(&session).len() as u64;
+        let events = rig.agents().log(&cross(&session)).len() as u64;
         until(30, &mut thread, &mut updates, |t| t.last_seq() == events).await;
         if turns >= 1_500 {
             assert!(events >= 10_000, "only {events} events");
@@ -95,7 +95,7 @@ fn a_turn_costs_the_same_late_in_a_long_thread() {
             }
             times.push(lap);
         }
-        let events = rig.agents().log(&session).len();
+        let events = rig.agents().log(&cross(&session)).len();
         println!("stress: turn cost: {per_lap} turns per lap, {events} events, laps {times:?}");
         let (first, last) = (times[0], times[laps - 1]);
         assert!(
@@ -107,7 +107,7 @@ fn a_turn_costs_the_same_late_in_a_long_thread() {
 
 /// Whether the engine asked the model for a summary in `session`.
 fn summarized(rig: &Rig, session: &conversation_model::schema::SessionId) -> bool {
-    rig.agents().log(session).iter().any(|event| {
+    rig.agents().log(&cross(session)).iter().any(|event| {
         serde_json::to_string(&event.event)
             .is_ok_and(|json| json.contains(r#""purpose":"summary""#))
     })
@@ -117,7 +117,7 @@ fn summarized(rig: &Rig, session: &conversation_model::schema::SessionId) -> boo
 #[test]
 #[ignore = "known breakage: stress-report H8"]
 fn a_summary_that_fails_does_not_fail_the_persons_turn() {
-    use conversation_model::schema::ErrorInfo;
+    use isonomic_proto::agents::ErrorInfo;
     let long = "medium ".repeat(1_000);
     // How many turns of this size it takes before the engine summarises.
     let rig = Rig::new();

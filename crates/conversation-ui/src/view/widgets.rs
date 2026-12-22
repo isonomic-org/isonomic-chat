@@ -44,15 +44,23 @@ impl ConversationView {
     }
 
     pub(super) fn shelf(&self, view: &WeakEntity<Self>) -> Shelf {
-        let view = view.clone();
+        let (sort, act) = (view.clone(), view.clone());
+        let on_action = self.may_act().then(|| {
+            Rc::new(move |action, _: &mut Window, cx: &mut App| {
+                let _ = act.update(cx, |view, cx| view.act(action, cx));
+            }) as crate::widgets::CallActionHandler
+        });
         Shelf {
             registry: self.widgets.clone(),
             sorts: self.sorts.clone(),
             on_sort: Some(Rc::new(
                 move |call, column, _: &mut Window, cx: &mut App| {
-                    let _ = view.update(cx, |view, cx| view.sort_widget(call, column, cx));
+                    let _ = sort.update(cx, |view, cx| view.sort_widget(call, column, cx));
                 },
             )),
+            taken: self.taken(),
+            on_action,
+            acting: self.acting(),
         }
     }
 }

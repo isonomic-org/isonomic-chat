@@ -6,13 +6,21 @@
 //! [`GateRegistry`] maps a gate's shape to a [`GateBinding`]. A shape the
 //! registry has no binding for gets the approval card, which an app cannot
 //! take away: whatever happens, a gate is drawn, and no binding allows by
-//! default.
+//! default. A gate the host asks to be typed, or that covers several
+//! calls, always gets a card that says so, even from an app's registry
+//! that has no binding for it.
+
+mod confirm;
+
+pub use confirm::{BatchGate, TypedGate};
+pub(crate) use confirm::{TypedText, arguments};
 
 use conversation_model::{Approval, Placement, ToolUse};
 use std::collections::HashMap;
 use std::rc::Rc;
+use ui::extra::typed_confirm_dialog::TypedConfirmDialog;
 use ui::prelude::*;
-use ui::{AnyElement, App};
+use ui::{AnyElement, App, Entity};
 
 use crate::ConversationCopy;
 use crate::tools::DecideHandler;
@@ -27,13 +35,23 @@ pub enum GateShape {
     /// Any other call that acts outward or runs code, or a request about
     /// the whole session.
     Approval,
+    /// A call that cannot be undone: the person types the confirmation.
+    Typed,
+    /// One decision over several calls to the same tool.
+    Batch,
 }
 
 impl GateShape {
-    /// The shape of an approval: a permission when the host named a scope,
-    /// gave a preview or offered to remember; else an approval.
+    /// The shape of an approval: typed when the host asks for it (the
+    /// stricter way wins, whatever else it is); a batch when it covers
+    /// several calls; a permission when the host named a scope, gave a
+    /// preview or offered to remember; else an approval.
     pub fn of(approval: &Approval) -> GateShape {
-        if crate::permission::is_kit(approval) {
+        if approval.typed() {
+            GateShape::Typed
+        } else if approval.is_batch() {
+            GateShape::Batch
+        } else if crate::permission::is_kit(approval) {
             GateShape::Permission
         } else {
             GateShape::Approval
@@ -50,6 +68,11 @@ pub struct GateContext<'a> {
     pub on_decide: Option<&'a DecideHandler>,
     /// Whether the decision is on its way.
     pub busy: bool,
+    /// The typed confirm dialog the view made for this gate, while it
+    /// waits and the person can answer.
+    pub typed: Option<&'a Entity<TypedConfirmDialog>>,
+    /// The calls a batch covers that the turn recorded, in order.
+    pub batch: Vec<&'a ToolUse>,
 }
 
 /// One shape of gate's card.
@@ -83,10 +106,15 @@ impl GateRegistry {
         Self::default()
     }
 
-    /// The permission prompt for tool kits' calls and the approval card
-    /// for the rest.
+    /// The permission prompt for tool kits' calls, the typed confirm
+    /// dialog for calls that cannot be undone, one card for a batch, and
+    /// the approval card for the rest.
     pub fn standard() -> Self {
-        Self::empty().with(PermissionGate).with(ApprovalGate)
+        Self::empty()
+            .with(PermissionGate)
+            .with(ApprovalGate)
+            .with(TypedGate)
+            .with(BatchGate)
     }
 
     /// Add a binding, or replace the one for its shape.
@@ -109,7 +137,8 @@ impl GateRegistry {
             .map_or(Placement::GATE, |binding| binding.placement())
     }
 
-    /// The card for a gate: its shape's binding, else the approval card.
+    /// The card for a gate: its shape's binding, else the kit's own for
+    /// a typed gate or a batch, else the approval card.
     pub fn render(
         &self,
         call: Option<&ToolUse>,
@@ -117,9 +146,12 @@ impl GateRegistry {
         cx: &GateContext,
         app: &App,
     ) -> AnyElement {
-        match self.bindings.get(&GateShape::of(approval)) {
-            Some(binding) => binding.render(call, approval, cx, app),
-            None => ApprovalGate.render(call, approval, cx, app),
+        let shape = GateShape::of(approval);
+        match (self.bindings.get(&shape), shape) {
+            (Some(binding), _) => binding.render(call, approval, cx, app),
+            (None, GateShape::Typed) => TypedGate.render(call, approval, cx, app),
+            (None, GateShape::Batch) => BatchGate.render(call, approval, cx, app),
+            (None, _) => ApprovalGate.render(call, approval, cx, app),
         }
     }
 }
