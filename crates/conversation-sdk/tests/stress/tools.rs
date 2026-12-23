@@ -53,10 +53,19 @@ fn every_call_of_a_long_run_asks_and_only_the_allowed_ones_run() {
             let batch = (calls - start).min(20);
             let index = thread.turns().len();
             ask(&rig, &session, batch, "All done.").await;
-            for n in 0..batch {
+            // One decision covers the calls alike that already wait together.
+            let mut covered = 0;
+            while covered < batch {
                 let asked = next_ask(&mut thread, &mut updates, &seen).await;
+                let approval = thread.turns()[index].pending_approval().expect("asked");
+                let calls = match approval.is_batch() {
+                    true => approval.calls.clone(),
+                    false => approval.call.iter().cloned().collect(),
+                };
+                assert!(!calls.is_empty(), "an approval of nothing");
+                covered += calls.len();
+                let allow = seen.len() % 2 == 0;
                 seen.push(asked.clone());
-                let allow = n % 2 == 0;
                 let decision = if allow {
                     Decision::Allow
                 } else {
@@ -65,25 +74,33 @@ fn every_call_of_a_long_run_asks_and_only_the_allowed_ones_run() {
                 within(30, rig.sdk.decide(&session, &asked, decision))
                     .await
                     .expect("decide");
-                if allow {
-                    let call = thread.turns()[index].tools[n].call.to_string();
-                    rig.result(&session, &call, "Created.").await;
+                // Allowed calls run one after the other.
+                for call in calls.iter().filter(|_| allow) {
+                    rig.result(&session, &call.to_string(), "Created.").await;
+                    until(30, &mut thread, &mut updates, |t| {
+                        let mut tools = t.turns()[index].tools.iter();
+                        tools.any(|tool| tool.call == *call && tool.outcome.is_some())
+                    })
+                    .await;
                 }
             }
+            assert_eq!(covered, batch, "a call was asked about twice");
             until(30, &mut thread, &mut updates, |t| over(t, index)).await;
             let turn = &thread.turns()[index];
             assert_eq!(turn.state, TurnState::Done);
             assert_eq!(turn.reply(), "All done.");
             assert_eq!(turn.tools.len(), batch);
             for (n, tool) in turn.tools.iter().enumerate() {
-                let expected = if n % 2 == 0 {
+                let approval = turn
+                    .approval_for(&tool.call)
+                    .expect("each call is asked about");
+                let expected = if approval.allowed() {
                     ToolOutcome::Ok
                 } else {
                     ToolOutcome::Denied
                 };
                 assert_eq!(tool.outcome, Some(expected), "call {n}");
             }
-            assert_eq!(turn.approvals.len(), batch);
         }
         let waiting = within(30, rig.calls().approvals(None)).await.expect("list");
         assert!(waiting.is_empty());
