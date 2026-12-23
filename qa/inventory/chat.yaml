@@ -1,0 +1,114 @@
+# Every screen of Chat, in every state it can be in. An entry a line, as JSON.
+# id: the story in `crates/chat/tests/screen_stories` that opens it.
+# design: its page in `docs/design/v0.2/screens`. not_here: why it has no story.
+
+
+# Home
+- {"id": "home.empty", "design": "home"}
+- {"id": "home.examples", "design": "home"}
+- {"id": "home.draft", "design": "home"}
+- {"id": "home.long_draft", "design": "home"}
+- {"id": "home.sidebar_closed", "design": "app-shell"}
+- {"id": "home.no_model", "design": "first-run-and-system-states"}
+- {"id": "home.model_downloading", "design": "first-run-and-system-states"}
+- {"id": "home.engine_away", "design": "first-run-and-system-states"}
+- {"id": "home.incognito", "design": "home", "not_here": "Not part of version 1."}
+- {"id": "home.start_page", "design": "home", "not_here": "Not part of version 1."}
+- {"id": "home.setup_guide", "design": "home", "not_here": "Not part of version 1."}
+- {"id": "home.tips", "design": "home", "not_here": "Not part of version 1."}
+- {"id": "home.usage_banner", "design": "first-run-and-system-states", "not_here": "Not built. There is no usage limit to warn of."}
+
+# The sidebar
+- {"id": "rail.empty", "design": "sidebar"}
+- {"id": "rail.one", "design": "sidebar"}
+- {"id": "rail.pinned", "design": "sidebar"}
+- {"id": "rail.thousand", "design": "sidebar"}
+- {"id": "rail.row_menu", "design": "sidebar"}
+- {"id": "rail.folders", "design": "sidebar", "not_here": "Not built. A folder is linked in the window's settings, not in Chat."}
+- {"id": "rail.account", "design": "sidebar", "not_here": "The window's, not Chat's."}
+
+# A conversation
+- {"id": "thread.empty", "design": "thread"}
+- {"id": "thread.short", "design": "thread"}
+- {"id": "thread.long", "design": "thread"}
+- {"id": "thread.second_pane", "design": "app-shell"}
+- {"id": "thread.rename", "design": "app-shell"}
+- {"id": "thread.title_menu", "design": "app-shell"}
+- {"id": "thread.thinking", "design": "thread-states"}
+- {"id": "thread.streaming", "design": "thread-states"}
+- {"id": "thread.stopped", "design": "thread-states"}
+- {"id": "thread.failed", "design": "thread-states"}
+- {"id": "thread.too_long", "design": "thread-states"}
+- {"id": "thread.versions", "design": "thread-states"}
+- {"id": "thread.editing", "design": "thread-states"}
+- {"id": "thread.read_only", "design": "agent-work-and-side-panel"}
+- {"id": "thread.long_draft", "design": "composer"}
+- {"id": "thread.feedback", "design": "thread-states-part-2", "not_here": "Not built. Nothing takes feedback on a reply."}
+- {"id": "thread.older_shell", "design": "basic-chat-page", "not_here": "An older drawing of the same screens."}
+- {"id": "composer.attachments", "design": "attachments", "not_here": "Not part of version 1."}
+- {"id": "composer.menus", "design": "composer-part-2", "not_here": "Not part of version 1. The composer has no plus menu."}
+
+# Over a screen
+- {"id": "model_picker.open", "design": "model-picker"}
+- {"id": "search.recent", "design": "search-and-menus"}
+- {"id": "search.results", "design": "search-and-menus"}
+- {"id": "search.no_match", "design": "search-and-menus"}
+- {"id": "confirm.delete_chat", "design": "search-and-menus"}
+- {"id": "confirm.delete_all", "design": "search-and-menus"}
+- {"id": "menus.account", "design": "search-and-menus", "not_here": "The window's, not Chat's."}
+- {"id": "menus.shortcuts", "design": "search-and-menus", "not_here": "Not built."}
+
+# Settings and projects
+- {"id": "settings.general", "design": "first-run-and-system-states"}
+- {"id": "settings.chats", "design": "first-run-and-system-states"}
+- {"id": "settings.inference", "design": "first-run-and-system-states"}
+- {"id": "settings.inference_form", "design": "first-run-and-system-states"}
+- {"id": "settings.inference_platform", "design": "first-run-and-system-states"}
+- {"id": "settings.inference_not_offered", "design": "first-run-and-system-states"}
+- {"id": "projects.list", "design": "agent-work-and-side-panel"}
+- {"id": "projects.not_offered", "design": "agent-work-and-side-panel"}
+- {"id": "projects.new_worker", "design": "agent-work-and-side-panel"}
+- {"id": "projects.question", "design": "agent-work-and-side-panel"}
+- {"id": "projects.thread", "design": "agent-work-and-side-panel"}
+
+# First run, and pages the design has beyond version 1
+- {"id": "first_run.about_you", "design": "first-run-and-system-states", "not_here": "Not built."}
+- {"id": "system.page_not_found", "design": "first-run-and-system-states", "not_here": "Chat has no addresses to miss."}
+- {"id": "system.toast", "design": "first-run-and-system-states", "not_here": "Not built. Chat says what went wrong in place."}
+- {"id": "memory.pages", "design": "context-memory-and-research", "not_here": "Not part of version 1."}
+- {"id": "research.pages", "design": "context-memory-and-research", "not_here": "Not part of version 1."}
+- {"id": "run.plan_and_checkpoints", "design": "run-control-and-approvals", "not_here": "Not part of version 1."}
+
+# Every component, in a reply
+- {"id": "component.show_table", "design": "agent-work-and-side-panel"}
+- {"id": "component.show_steps", "design": "agent-work-and-side-panel"}
+- {"id": "component.show_metrics", "design": "agent-work-and-side-panel"}
+- {"id": "component.show_chart", "design": "agent-work-and-side-panel"}
+- {"id": "component.show_cards", "design": "agent-work-and-side-panel"}
+- {"id": "component.show_recommendation", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_user", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_form", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_decisions", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_time_slot", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_period", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_amount", "design": "agent-work-and-side-panel"}
+- {"id": "component.ask_review", "design": "agent-work-and-side-panel"}
+- {"id": "component.list_dir", "design": "agent-work-and-side-panel"}
+- {"id": "component.read_file", "design": "agent-work-and-side-panel"}
+- {"id": "component.search_files", "design": "agent-work-and-side-panel"}
+- {"id": "component.write_file", "design": "agent-work-and-side-panel"}
+- {"id": "component.edit_file", "design": "agent-work-and-side-panel"}
+- {"id": "component.move_path", "design": "agent-work-and-side-panel"}
+- {"id": "component.trash_path", "design": "agent-work-and-side-panel"}
+- {"id": "component.skill_view", "design": "agent-work-and-side-panel"}
+- {"id": "component.skill_search", "design": "agent-work-and-side-panel"}
+- {"id": "component.skill_save", "design": "agent-work-and-side-panel"}
+- {"id": "component.approval_card", "design": "run-control-and-approvals"}
+- {"id": "component.permission_prompt", "design": "run-control-and-approvals"}
+- {"id": "component.tool_call", "design": "agent-work-and-side-panel"}
+- {"id": "component.thought", "design": "thread-states"}
+- {"id": "component.run_status", "design": "thread-states-part-2"}
+- {"id": "component.refusal", "design": "agent-work-and-side-panel"}
+- {"id": "component.compaction", "design": "agent-work-and-side-panel"}
+- {"id": "component.unknown_content", "design": "agent-work-and-side-panel"}
+- {"id": "component.markdown", "design": "message-content"}

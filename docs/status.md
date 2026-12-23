@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-23 · Every screen at every size
+
+- **What:** `chat/tests/screen_stories.rs` opens each of Chat's screens and states at seven window sizes and checks names, cut text, contrast, the window's sides and the keyboard. `qa/inventory/chat.yaml` lists them, and a screen without a story fails. `docs/screen-stories.md` says what it can and cannot see.
+- **Fixed:** the fields of the inference form had no names for a screen reader, and its buttons ran past the side of a narrow window with large text.
+- **Filed:** isonomic-ui-kit #616 to #623; the known gaps of the component stories have issues too (#624 to #628 there, #131 to #133 here, isonomic-harness #172), and a gap without one fails the run.
+- **Schedules:** `nightly.yml` (a small window, the stress suite, Windows) and `weekly.yml` (four more sizes, speed on macOS against the numbers kept in `qa/perf`).
+
 ## 2026-12-23 · Does the model pick the right component, asked every night
 
 - **The eval:** `crates/selection-eval` puts 269 prompts through the engine's own loop, with the catalog text a session gets, and scores what the model called from the log. `docs/selection-eval.md` has the groups, the marks and what was decided in scoring.
@@ -86,16 +93,5 @@ Newest first. Every deviation from the plan is recorded here.
 
 - **What:** Views moved to `v1.0.0-rc.6`. It still builds on Isonomic UI `8d32204`, which `UI_REF` (`ef4cf32`) contains, so that pin stays; `Cargo.lock` holds one `isonomic-ui`. The release makes its open types safe to grow: the one change here is that the preview's clock is made with `Time::new`. The preview matches no Views enum and builds no other of its types, so nothing else changed. Also new for previews: links in a view's text take the keyboard focus, capped containers scroll, and a streamed change costs only what it changed.
 - **Tests:** 418 pass, 14 ignored.
-
-## 2026-12-10 · A turn's prompt in its own module
-
-- **What:** the prompt's bubble and its edit field moved from `conversation-ui/src/turn.rs` to `turn/prompt.rs`, unchanged, so the turn's file has room again (14.6 KB). Nothing visible changes.
-- **Tests:** 418 pass, 14 ignored.
-
-## 2026-12-10 · View documents drawn live in the thread
-
-- **What:** a turn's `artifact` events are kept on the turn (`Turn::artifacts`, each at its latest version). A view document (`application/vnd.isonomic.view`) is drawn live under the reply of the turn that last wrote it, in a frame with the word Preview and its title. Its body is read from the host (`ConversationHost::artifact`, `artifacts.get` through the SDK). A new version replaces the source of the same pane, so the state of nodes still there is kept. The view's host refuses everything but the clock (data, queries, calls, links, images, slots, notices, questions, dialogs), and its popups stay inside the frame; the frame says what kind of request was refused (never the names the view wrote) and how many problems the document has. A read that fails says so, and Show preview tries it again. At most four previews draw live in a conversation; the older ones offer Show preview. Views is linked at `v1.0.0-rc.5` through `ui::views`; it needs nothing newer of Isonomic UI than `UI_REF`, and `Cargo.lock` holds one `isonomic-ui`.
-- **Not yet:** no engine writes view documents yet, so this runs against the scripted host only. Choosing between variants of a view waits on an ask the engine does not offer yet. Views are drawn once their call ends, not while they are written. The clock is in UTC.
-- **Tests:** `crates/conversation-ui/tests/previews.rs`: a view drawn in its frame, a new version keeping the view's state, nothing reached outside the frame (the view's own button is refused and nothing opens), a broken document's problems, the live cap and Show preview, and the conversation opened again reading only the newest version, a failed read tried again when asked. 418 pass, 14 ignored (with the gap tests above).
 
 Older entries are in `status-history.md`.

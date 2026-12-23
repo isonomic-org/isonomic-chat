@@ -28,8 +28,12 @@ ui.workspace = true
 
 [dev-dependencies]
 futures = { workspace = true, features = ["executor"] }
+harness-testkit.workspace = true
+image = { version = "0.25", default-features = false }
 isonomic-app = { workspace = true, features = ["test-support"] }
 isonomic-testkit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 ui = { workspace = true, features = ["test-support"] }
 

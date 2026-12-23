@@ -1,0 +1,301 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The screens the stories open, each in one state: what the host holds
+//! before Chat opens, and what the person did to get there.
+
+use conversation_host::{
+    ConversationHost as _, HostError, NewSession, ScriptedHost, ScriptedReply,
+};
+use conversation_model::schema::SessionEvent;
+use conversation_model::{Availability, ModelCatalog, ModelOption};
+use isonomic_chat::{Route, SettingsPage};
+use ui::test::TestWindowExt as _;
+use ui::{ElementId, SharedString};
+
+use crate::parts;
+use crate::scene::Scene;
+use crate::scenes;
+
+/// What stands behind the window.
+pub enum World {
+    /// The example chats, with no host.
+    Demo,
+    /// A scripted host, prepared by this.
+    Live(fn(&ScriptedHost)),
+    /// A recorded log.
+    Log(fn() -> Vec<SessionEvent>),
+}
+
+pub struct State {
+    pub id: String,
+    pub world: World,
+    pub setup: Box<dyn Fn(&mut Scene) + Send + Sync>,
+    /// What is open over the rest of the screen, if anything is.
+    pub within: Option<&'static str>,
+    /// Too long to go all the way through at every size.
+    pub long: bool,
+}
+
+pub fn state(
+    id: impl Into<String>,
+    world: World,
+    setup: impl Fn(&mut Scene) + Send + Sync + 'static,
+) -> State {
+    State {
+        id: id.into(),
+        world,
+        setup: Box::new(setup),
+        within: None,
+        long: false,
+    }
+}
+
+impl State {
+    fn within(self, id: &'static str) -> Self {
+        Self {
+            within: Some(id),
+            ..self
+        }
+    }
+
+    fn long(self) -> Self {
+        Self { long: true, ..self }
+    }
+}
+
+fn nothing(_: &ScriptedHost) {}
+
+fn as_it_opens(_: &mut Scene) {}
+
+pub fn all() -> Vec<State> {
+    let mut all = home();
+    all.extend(rail());
+    all.extend(thread());
+    all.extend(over());
+    all.extend(settings());
+    all.extend(projects());
+    all.extend(parts::all());
+    all
+}
+
+fn home() -> Vec<State> {
+    use World::{Demo, Live};
+    vec![
+        state("home.empty", Live(scenes::models), as_it_opens),
+        state("home.examples", Demo, as_it_opens),
+        state("home.draft", Live(scenes::models), |scene| {
+            draft(scene, "Explain how keys work, in plain terms.")
+        }),
+        state("home.long_draft", Live(scenes::models), |scene| {
+            draft(scene, &LONG.repeat(12))
+        }),
+        state("home.sidebar_closed", Demo, |scene| {
+            scene.shell(|shell, _, cx| shell.set_sidebar_open(false, cx))
+        }),
+        state("home.no_model", Live(scenes::install), as_it_opens),
+        state("home.model_downloading", Live(downloading), as_it_opens),
+        state("home.engine_away", Live(away), as_it_opens),
+    ]
+}
+
+fn rail() -> Vec<State> {
+    use World::{Demo, Live};
+    vec![
+        state("rail.empty", Live(nothing), open_rail),
+        state("rail.one", Live(|host| chats(host, 1)), open_rail),
+        state("rail.pinned", Demo, open_rail),
+        state("rail.thousand", Live(|host| chats(host, 1_000)), open_rail).long(),
+        state("rail.row_menu", Demo, |scene| {
+            open_rail(scene);
+            click(scene, SharedString::from("chat-row-menu-s2"));
+        }),
+    ]
+}
+
+fn thread() -> Vec<State> {
+    use World::{Demo, Live, Log};
+    vec![
+        state("thread.empty", Demo, |scene| {
+            scene.shell(|shell, window, cx| shell.open_session("s2".into(), window, cx))
+        }),
+        state("thread.short", Live(nothing), scenes::earlier_reply),
+        state("thread.long", Log(long_log), |scene| {
+            scene.shell(|shell, window, cx| {
+                let first = shell.sessions()[0].id.clone();
+                shell.open_session(first, window, cx)
+            })
+        })
+        .long(),
+        state("thread.thinking", Live(nothing), scenes::thinking),
+        state("thread.streaming", Live(nothing), scenes::streaming),
+        state("thread.stopped", Live(nothing), scenes::thread),
+        state("thread.failed", Live(nothing), scenes::failed),
+        state("thread.too_long", Live(nothing), scenes::errors),
+        state("thread.versions", Live(nothing), scenes::versions),
+        state("thread.editing", Live(nothing), scenes::editing),
+        state("thread.read_only", Demo, scenes::transcript),
+        state("thread.long_draft", Live(nothing), |scene| {
+            scenes::markdown(scene);
+            scene.shell(|shell, window, cx| {
+                let Route::Session(id) = shell.route().clone() else {
+                    return;
+                };
+                let thread = shell.thread(&id).cloned().expect("a conversation");
+                thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
+            });
+            scene.type_in(&LONG.repeat(4));
+        }),
+        state("thread.second_pane", Demo, |scene| {
+            scene.shell(|shell, window, cx| {
+                shell.open_session("s2".into(), window, cx);
+                shell.set_second_pane_open(true, cx);
+            })
+        }),
+        state("thread.rename", Demo, |scene| {
+            scene.shell(|shell, window, cx| {
+                shell.open_session("s2".into(), window, cx);
+                shell.begin_rename(window, cx);
+            })
+        }),
+        state("thread.title_menu", Demo, |scene| {
+            scene.shell(|shell, window, cx| shell.open_session("s2".into(), window, cx));
+            click(scene, "chat-title-menu");
+        }),
+    ]
+}
+
+/// What opens over a screen.
+fn over() -> Vec<State> {
+    use World::{Demo, Live};
+    let search = |scene: &mut Scene| {
+        scene.shell(|shell, window, cx| shell.open_search(window, cx));
+        scene.frame();
+    };
+    vec![
+        state("search.recent", Demo, search).within("search-palette"),
+        state("search.results", Demo, move |scene| {
+            search(scene);
+            scene.type_in("quantum");
+        })
+        .within("search-palette"),
+        state("search.no_match", Demo, move |scene| {
+            search(scene);
+            scene.type_in("zzzz");
+        })
+        .within("search-palette"),
+        state("model_picker.open", Live(scenes::models), |scene| {
+            click(scene, (ElementId::from("model-picker"), "trigger"))
+        }),
+        state("confirm.delete_chat", Demo, |scene| {
+            scene.shell(|shell, window, cx| {
+                shell.open_session("s2".into(), window, cx);
+                shell.confirm_delete(&"s2".into(), window, cx);
+            })
+        })
+        .within("dialog"),
+        state("confirm.delete_all", Demo, scenes::delete_all_confirm).within("dialog"),
+    ]
+}
+
+fn settings() -> Vec<State> {
+    use World::{Demo, Live};
+    vec![
+        state(
+            "settings.general",
+            Live(scenes::models),
+            scenes::general_settings,
+        ),
+        state("settings.chats", Demo, scenes::settings_chats),
+        state("settings.inference", Demo, |scene| {
+            scene.shell(|shell, _, cx| shell.open_settings_page(SettingsPage::Inference, cx))
+        }),
+        state("settings.inference_form", Demo, scenes::inference_form),
+        state(
+            "settings.inference_platform",
+            Demo,
+            scenes::inference_platform,
+        ),
+        state(
+            "settings.inference_not_offered",
+            Live(nothing),
+            scenes::settings_not_offered,
+        ),
+    ]
+}
+
+fn projects() -> Vec<State> {
+    use World::{Demo, Live};
+    let open = |scene: &mut Scene| scene.shell(|shell, _, cx| shell.open_projects(cx));
+    vec![
+        state("projects.list", Demo, open),
+        state("projects.not_offered", Live(nothing), open),
+        state("projects.new_worker", Demo, scenes::new_worker),
+        state("projects.question", Demo, scenes::worker_question),
+        state("projects.thread", Demo, scenes::coordinator_thread),
+    ]
+}
+
+const LONG: &str = "Compare the three plans we looked at last week, line by line, and say \
+    which one costs least over two years once the move itself is counted. ";
+
+fn draft(scene: &mut Scene, text: &str) {
+    scene.shell(|shell, window, cx| shell.set_draft(text, window, cx))
+}
+
+/// Open the sidebar, which a small window opens without.
+fn open_rail(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.set_sidebar_open(true, cx));
+    scene.frame();
+}
+
+/// Press what has this id, when the screen has it at this size.
+fn click(scene: &mut Scene, id: impl Into<ElementId>) {
+    let id = id.into();
+    scene
+        .cx
+        .update_window(scene.handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+        })
+        .expect("the window is open");
+    scene.settle();
+}
+
+fn chats(host: &ScriptedHost, count: usize) {
+    for n in 1..=count {
+        let new = NewSession {
+            preset: "chat".into(),
+            title: Some(format!(
+                "Chat {n} about the plan for the autumn and what is left"
+            )),
+            ..Default::default()
+        };
+        futures::executor::block_on(host.create(new)).expect("a chat");
+    }
+}
+
+fn downloading(host: &ScriptedHost) {
+    let model = ModelOption {
+        id: "medium".into(),
+        name: "Medium".into(),
+        remote: false,
+        availability: Availability::Downloading,
+    };
+    host.set_models(ModelCatalog::new(vec![model], Some("medium".into())));
+}
+
+fn away(host: &ScriptedHost) {
+    host.refuse_list(HostError::new(
+        "disconnected",
+        "Not connected to the engine.",
+    ));
+    host.script(ScriptedReply::text("Sure."));
+}
+
+/// The longest recorded session, of more than 10,000 events.
+fn long_log() -> Vec<SessionEvent> {
+    let all = harness_testkit::fixtures::all().into_iter();
+    let longest = all.max_by_key(|fixture| fixture.events.len());
+    longest.expect("the recorded sessions").events
+}

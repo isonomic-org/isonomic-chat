@@ -8,7 +8,7 @@ use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use isonomic_chat::{Route, SettingsPage};
 
-use crate::screenshots::Scene;
+use crate::scene::Scene;
 
 const ANSWER: &str = "Public-key cryptography uses **two keys**: one you share and one you keep.\n\n1. Anyone can lock a message with your public key.\n2. Only your private key unlocks it.\n\nThat is how a browser and a server agree on a secret without ever sending it.";
 
