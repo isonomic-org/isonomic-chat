@@ -7,7 +7,8 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | Task | Where | State |
 | --- | --- | --- |
 | Chat may use the hosted models of a provider the person connected | `crates/chat`, `SdkHost` | done |
-| A hosted and a local model asked on a real engine | `docs/real-engine-run.md`, `providers::*` | waiting: a test engine and a provider's key |
+| A hosted and a local model asked on a real engine | `docs/real-engine-run.md`, `providers::*` | done against a stand-in provider; a real one waits on its key |
+| Chat's own window opened while a real engine restarts, by an orderly stop and by a kill | `chat/tests/restart_engine.rs` | done |
 | A model picker that scrolls | isonomic-ui-kit #614 (O35) | filed |
 
 ## 2026-12-23 · Agentic components, tested

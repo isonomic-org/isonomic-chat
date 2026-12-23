@@ -100,15 +100,15 @@ fn a_message_sent_while_a_turn_runs_follows_it_in_order() {
     });
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        within(rig.wait(), rig.sdk.send(&session, text("First")))
+        within(rig.wait(), rig.sdk.send(&session, text("Say one.")))
             .await
             .expect("send");
-        within(rig.wait(), rig.sdk.send(&session, text("Second")))
+        within(rig.wait(), rig.sdk.send(&session, text("Say two.")))
             .await
             .expect("send");
         rig.until(&mut thread, &mut updates, |t| over(t, 1)).await;
         let prompts: Vec<_> = thread.turns().iter().map(|t| t.prompt.as_str()).collect();
-        assert_eq!(prompts, ["First", "Second"]);
+        assert_eq!(prompts, ["Say one.", "Say two."]);
         assert!(thread.turns().iter().all(|t| t.state == TurnState::Done));
     });
 }
