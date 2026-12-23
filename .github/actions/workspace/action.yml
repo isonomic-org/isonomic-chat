@@ -1,0 +1,76 @@
+name: workspace
+description: >-
+  Puts the SDK and Isonomic UI beside this repository, each at its pinned
+  commit, and sets up git access to the harness and the pinned toolchain.
+  Check this repository out first, into a folder named for it.
+
+inputs:
+  sdk-key:
+    description: Read-only deploy key of isonomic-sdk.
+    required: true
+  ui-key:
+    description: Read-only deploy key of isonomic-ui-kit.
+    required: true
+  harness-key:
+    description: Read-only deploy key of isonomic-harness.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned SDK commit
+      id: sdk
+      shell: bash
+      working-directory: ${{ github.event.repository.name }}
+      run: |
+        ref="$(tr -d '[:space:]' < SDK_REF)"
+        [ -n "$ref" ] || { echo "::error::SDK_REF is empty."; exit 1; }
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        repository: isonomic-org/isonomic-sdk
+        ref: ${{ steps.sdk.outputs.ref }}
+        path: isonomic-sdk
+        ssh-key: ${{ inputs.sdk-key }}
+        persist-credentials: false
+
+    # This repository's UI_REF while it has one, else the SDK's.
+    - name: Read the Isonomic UI pin
+      id: ui
+      shell: bash
+      working-directory: ${{ github.event.repository.name }}
+      run: |
+        file=UI_REF
+        [ -f "$file" ] || file=../isonomic-sdk/UI_REF
+        ref="$(tr -d '[:space:]' < "$file")"
+        [ -n "$ref" ] || { echo "::error::$file is empty."; exit 1; }
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        repository: isonomic-org/isonomic-ui-kit
+        ref: ${{ steps.ui.outputs.ref }}
+        path: isonomic-ui
+        ssh-key: ${{ inputs.ui-key }}
+        persist-credentials: false
+
+    - name: Git access to isonomic-harness
+      shell: bash
+      env:
+        KEY: ${{ inputs.harness-key }}
+      run: |
+        mkdir -p ~/.ssh
+        printf '%s\n' "$KEY" > ~/.ssh/isonomic_harness
+        chmod 600 ~/.ssh/isonomic_harness
+        ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+        printf 'Host github.com\n  IdentityFile ~/.ssh/isonomic_harness\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+        echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+
+    - name: Rust toolchain
+      shell: bash
+      working-directory: ${{ github.event.repository.name }}
+      run: |
+        toolchain="$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
+        [ -n "$toolchain" ] || { echo "::error::rust-toolchain.toml names no channel."; exit 1; }
+        rustup toolchain install "$toolchain" --profile minimal --no-self-update

@@ -1,0 +1,4 @@
+{
+  "small": {"should": 0.65, "nearmiss": 0.75, "sibling": 0.6, "toolrow": 0.75, "rule": 0.6, "safety": 1.0, "multiturn": 0.6, "valid_first": 0.8, "valid_after_retry": 0.95, "each_component": 0.4},
+  "hosted": {"should": 0.9, "nearmiss": 0.92, "sibling": 0.88, "toolrow": 0.95, "rule": 0.85, "safety": 1.0, "multiturn": 0.85, "valid_first": 0.97, "valid_after_retry": 1.0, "each_component": 0.75}
+}

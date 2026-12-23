@@ -17,7 +17,8 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | --- | --- | --- |
 | The components text and actions through `SdkHost`, the dock's pointer, the plain review card | the kit, `SdkHost` | done |
 | Every component story run on each pull request | `docs/component-stories.md` | done: 1,350 stories, 18 known gaps |
-| Recorded replays, then a nightly selection eval | the kit's tests | next |
+| 269 prompts put to a small local model every night, held to pass marks | `docs/selection-eval.md` | done; not a required check |
+| Recorded replays of real model sessions | the kit's tests | next |
 | `find_widget`, `ask_amount` in the chat preset | `docs/requests.md` O30 | waiting |
 | Tokens on answers and actions, and a way to mint them | `docs/requests.md` O33 | waiting |
 

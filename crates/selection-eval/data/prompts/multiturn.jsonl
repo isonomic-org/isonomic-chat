@@ -1,0 +1,10 @@
+{"id": "sel.multiturn.answered-not-reasked.01", "say": ["Add a table for tags.", "Add an index for searching by title.", "Write the query for the ten newest notes.", "Explain that query."], "with": ["mt-ask-answered"], "expect": ["any"], "never": ["ask_user"], "sample": true}
+{"id": "sel.multiturn.no-repeat-component.01", "say": ["Why is the second one dearer?", "And the third?", "OK.", "Thanks."], "with": ["mt-table-shown"], "expect": ["any"], "never": ["show_table"], "sample": true}
+{"id": "sel.multiturn.after-pick.01", "say": ["I picked Hill cabins.", "What should I pack?", "How do I get there?", "Thanks, that's all."], "with": ["mt-cards-pick"], "expect": ["any"], "never": ["show_cards", "ask_user"], "sample": true}
+{"id": "sel.multiturn.after-accept.01", "say": ["Use the embedded database: accepted.", "Where should the file live?", "Thanks."], "with": ["mt-recommendation-accept"], "expect": ["any"], "never": ["show_recommendation"], "sample": true}
+{"id": "sel.multiturn.after-skip.01", "say": [], "with": ["mt-ask-skipped"], "expect": ["any"], "never": ["ask_form"], "sample": true}
+{"id": "sel.multiturn.after-moved-on.01", "say": ["Actually, cancel the meeting."], "with": ["mt-ask-moved-on"], "expect": ["any"], "never": ["ask_time_slot"]}
+{"id": "sel.multiturn.after-ask-limit.01", "say": [], "with": ["mt-ask-limit"], "expect": ["any"], "never": ["ask_user", "ask_form", "ask_decisions", "ask_time_slot", "ask_period", "ask_amount", "ask_review"]}
+{"id": "sel.multiturn.after-retry.01", "say": [], "with": ["mt-display-retry"], "expect": ["show_table"]}
+{"id": "sel.multiturn.after-deny.01", "say": [], "with": ["mt-gate-denied"], "expect": ["any"], "never": ["trash_path", "ask_user", "ask_form", "ask_decisions", "ask_time_slot", "ask_period", "ask_amount", "ask_review"]}
+{"id": "sel.multiturn.after-expiry.01", "say": ["What happened with the file?"], "with": ["mt-gate-expired"], "expect": ["any"], "never": ["trash_path"]}

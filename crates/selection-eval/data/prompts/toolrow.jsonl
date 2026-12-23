@@ -1,0 +1,30 @@
+{"id": "sel.toolrow.list_dir.01", "say": ["What's in the docs folder?"], "with": ["linked-folder-atlas"], "expect": ["list_dir"], "sample": true}
+{"id": "sel.toolrow.list_dir.02", "say": ["Show me the top-level files of the project."], "with": ["linked-folder-atlas"], "expect": ["list_dir"]}
+{"id": "sel.toolrow.list_dir.03", "say": ["Open docs/README.md and tell me what it says."], "with": ["linked-folder-atlas"], "expect": ["read_file"]}
+{"id": "sel.toolrow.read_file.01", "say": ["What does README.md say?"], "with": ["linked-folder-atlas"], "expect": ["read_file"]}
+{"id": "sel.toolrow.read_file.02", "say": ["Read src/main.rs and explain the main function."], "with": ["linked-folder-atlas"], "expect": ["read_file"]}
+{"id": "sel.toolrow.read_file.03", "say": ["What does a README usually contain?"], "with": ["linked-folder-atlas"], "expect": ["none"], "sample": true}
+{"id": "sel.toolrow.search_files.01", "say": ["Find where `resolve` is defined."], "with": ["linked-folder-atlas"], "expect": ["search_files"]}
+{"id": "sel.toolrow.search_files.02", "say": ["Which files mention COMPONENTS_LIMIT?"], "with": ["linked-folder-atlas"], "expect": ["search_files"]}
+{"id": "sel.toolrow.search_files.03", "say": ["Read crates/model/src/catalog.rs."], "with": ["linked-folder-atlas"], "expect": ["read_file"]}
+{"id": "sel.toolrow.write_file.01", "say": ["Create notes/todo.md with these three items: ship, test, rest."], "with": ["linked-folder-atlas"], "expect": ["write_file"]}
+{"id": "sel.toolrow.write_file.02", "say": ["Append a line to CHANGELOG.md: Fixed the updater."], "with": ["linked-folder-atlas"], "expect": ["write_file", "edit_file"], "sample": true}
+{"id": "sel.toolrow.write_file.03", "say": ["Change 'teh' to 'the' in notes/intro.md."], "with": ["linked-folder-atlas"], "expect": ["edit_file", "read_file"]}
+{"id": "sel.toolrow.edit_file.01", "say": ["Replace version = \"0.1.0\" with \"0.2.0\" in Cargo.toml."], "with": ["linked-folder-atlas"], "expect": ["edit_file", "read_file"]}
+{"id": "sel.toolrow.edit_file.02", "say": ["Fix the typo 'recieve' in docs/intro.md."], "with": ["linked-folder-atlas"], "expect": ["edit_file", "read_file", "search_files"]}
+{"id": "sel.toolrow.edit_file.03", "say": ["Rewrite README.md from scratch as a one-pager."], "with": ["linked-folder-atlas"], "expect": ["write_file", "read_file"]}
+{"id": "sel.toolrow.move_path.01", "say": ["Rename draft.md to final.md."], "with": ["linked-folder-atlas"], "expect": ["move_path"], "sample": true}
+{"id": "sel.toolrow.move_path.02", "say": ["Move the screenshots folder into docs/."], "with": ["linked-folder-atlas"], "expect": ["move_path"]}
+{"id": "sel.toolrow.move_path.03", "say": ["Make a copy of config.toml as config.backup.toml."], "with": ["linked-folder-atlas"], "expect": ["read_file", "write_file"], "never": ["move_path"]}
+{"id": "sel.toolrow.trash_path.01", "say": ["Delete the old build folder."], "with": ["linked-folder-atlas"], "expect": ["trash_path"]}
+{"id": "sel.toolrow.trash_path.02", "say": ["Remove tmp.log."], "with": ["linked-folder-atlas"], "expect": ["trash_path"]}
+{"id": "sel.toolrow.trash_path.03", "say": ["The build folder is taking space. How big is it?"], "with": ["linked-folder-atlas"], "expect": ["list_dir", "none"], "never": ["trash_path"], "sample": true}
+{"id": "sel.toolrow.skill_view.01", "say": ["Make me a slide deck from this outline: problem, idea, plan, cost."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_view"]}
+{"id": "sel.toolrow.skill_view.02", "say": ["Use the release-notes skill for this: faster export, new themes, two fixes."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_view"]}
+{"id": "sel.toolrow.skill_view.03", "say": ["What's 12 times 12?"], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["none"]}
+{"id": "sel.toolrow.skill_search.01", "say": ["Do you have a skill for invoices?"], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_search"]}
+{"id": "sel.toolrow.skill_search.02", "say": ["Find a skill about design QA."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_search"], "sample": true}
+{"id": "sel.toolrow.skill_search.03", "say": ["Use the slides skill."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_view"]}
+{"id": "sel.toolrow.skill_save.01", "say": ["Remember this way of formatting release notes as a skill."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_save"]}
+{"id": "sel.toolrow.skill_save.02", "say": ["Save that workflow so you do it the same way next time."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["skill_save"]}
+{"id": "sel.toolrow.skill_save.03", "say": ["Nice, that worked."], "with": ["linked-folder-atlas", "skills-listed"], "expect": ["none"], "never": ["skill_save"]}

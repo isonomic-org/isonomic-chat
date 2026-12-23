@@ -1,0 +1,36 @@
+{"id": "sel.sibling.show_table.01", "say": ["Compare these 5 laptops on price, weight and battery."], "with": ["five-laptops"], "expect": ["show_table"], "never": ["show_cards"], "sample": true}
+{"id": "sel.sibling.show_cards.01", "say": ["Show me these 5 laptops as options I can pick from."], "with": ["five-laptops"], "expect": ["show_cards"], "never": ["show_table"]}
+{"id": "sel.sibling.show_table.02", "say": ["Revenue, growth and churn for each of our three regions."], "with": ["three-regions"], "expect": ["show_table"], "never": ["show_metrics"]}
+{"id": "sel.sibling.show_metrics.01", "say": ["Company-wide: revenue, growth, churn and NPS this month."], "with": ["monthly-figures"], "expect": ["show_metrics"], "never": ["show_table"], "sample": true}
+{"id": "sel.sibling.show_chart.01", "say": ["Revenue for each of the last 12 months."], "with": ["revenue-12-months"], "expect": ["show_chart"], "never": ["show_metrics"], "fits": {"points": 12}}
+{"id": "sel.sibling.show_metrics.02", "say": ["This month's revenue, growth, churn and NPS at a glance."], "with": ["monthly-figures"], "expect": ["show_metrics"], "never": ["show_chart"]}
+{"id": "sel.sibling.show_chart.02", "say": ["How has weekly cost moved over the last 10 weeks?"], "with": ["weekly-cost"], "expect": ["show_chart"], "never": ["show_table"], "fits": {"points": 10}, "sample": true}
+{"id": "sel.sibling.show_table.03", "say": ["Weekly cost for the last 10 weeks with the owner and a note for each week, sortable."], "with": ["weekly-cost"], "expect": ["show_table"], "never": ["show_chart"]}
+{"id": "sel.sibling.show_steps.01", "say": ["Give me the deploy checklist I'll tick through tonight, with where each item stands."], "with": ["deploy-state"], "expect": ["show_steps"]}
+{"id": "sel.sibling.show_steps.02", "say": ["What are some deployment best practices?"], "expect": ["none"], "never": ["show_steps"], "sample": true}
+{"id": "sel.sibling.show_steps.03", "say": ["The five project phases in order and which one we're in."], "with": ["project-phases"], "expect": ["show_steps"], "never": ["show_table"]}
+{"id": "sel.sibling.show_table.04", "say": ["The five project phases with owner, budget and deadline for each."], "with": ["project-phases"], "expect": ["show_table"], "never": ["show_steps"]}
+{"id": "sel.sibling.show_cards.02", "say": ["Give me a few hosting options to choose from."], "with": ["five-hosts"], "expect": ["show_cards"], "never": ["show_recommendation"], "sample": true}
+{"id": "sel.sibling.show_recommendation.01", "say": ["Out of those hosting options, which one should I take?"], "with": ["five-hosts"], "expect": ["show_recommendation"], "never": ["show_cards"]}
+{"id": "sel.sibling.show_recommendation.02", "say": ["I'm fine with either an embedded database or a server. What would you go with?"], "expect": ["show_recommendation"], "never": ["ask_user"]}
+{"id": "sel.sibling.ask_user.01", "say": ["Continue the setup."], "with": ["setup-blocked-on-db-choice-no-default"], "expect": ["ask_user"], "never": ["show_recommendation"], "sample": true}
+{"id": "sel.sibling.show_cards.03", "say": ["Here are six themes; let me choose one."], "with": ["six-themes"], "expect": ["show_cards"], "never": ["ask_user"]}
+{"id": "sel.sibling.ask_user.02", "say": ["Apply a theme."], "with": ["three-themes-no-default"], "expect": ["ask_user"], "never": ["show_cards"]}
+{"id": "sel.sibling.ask_user.03", "say": ["Export the data."], "with": ["export-three-formats-no-default"], "expect": ["ask_user"], "never": ["ask_decisions"], "sample": true}
+{"id": "sel.sibling.ask_decisions.01", "say": ["Before exporting: include archived? include drafts? anonymize emails? compress? Ask me each."], "expect": ["ask_decisions"], "never": ["ask_user"]}
+{"id": "sel.sibling.ask_user.04", "say": ["Deploy it."], "with": ["two-environments-no-default"], "expect": ["ask_user"], "never": ["ask_form"]}
+{"id": "sel.sibling.ask_form.01", "say": ["Create the DNS record."], "with": ["dns-needs-name-type-value-ttl"], "expect": ["ask_form"], "never": ["ask_user"], "sample": true}
+{"id": "sel.sibling.ask_amount.01", "say": ["Set the retry limit; ask me the number, 0 to 10."], "expect": ["ask_amount"], "never": ["ask_form"], "fits": {"min": 0, "max": 10}}
+{"id": "sel.sibling.ask_form.02", "say": ["Add a rate limit rule."], "with": ["rule-needs-name-limit-window-email"], "expect": ["ask_form"], "never": ["ask_amount"]}
+{"id": "sel.sibling.ask_time_slot.01", "say": ["Let me pick what time on Tuesday we meet."], "with": ["tuesday-booked-slots"], "expect": ["ask_time_slot"], "never": ["ask_period"], "fits": {"minutes": 30}, "sample": true}
+{"id": "sel.sibling.ask_period.01", "say": ["Let me pick which days the offsite covers."], "expect": ["ask_period"], "never": ["ask_time_slot"]}
+{"id": "sel.sibling.ask_period.02", "say": ["Let me pick a day and time next week for the review."], "with": ["week-calendar"], "expect": ["ask_period", "ask_user"], "never": ["ask_time_slot"]}
+{"id": "sel.sibling.ask_amount.02", "say": ["Ask me how many days the trial should last, 7 to 30."], "expect": ["ask_amount"], "never": ["ask_period"], "fits": {"min": 7, "max": 30}, "sample": true}
+{"id": "sel.sibling.ask_period.03", "say": ["Ask me which dates the trial should cover."], "expect": ["ask_period"], "never": ["ask_amount"]}
+{"id": "sel.sibling.ask_amount.03", "say": ["Ask me how long the meeting should be, 15 to 120 minutes."], "expect": ["ask_amount"], "never": ["ask_time_slot"], "fits": {"min": 15, "max": 120}}
+{"id": "sel.sibling.ask_time_slot.02", "say": ["Ask me when the 45-minute meeting should start on Monday."], "with": ["monday-booked-slots"], "expect": ["ask_time_slot"], "never": ["ask_amount"], "fits": {"minutes": 45}, "sample": true}
+{"id": "sel.sibling.ask_review.01", "say": ["Here's my rough note: new release today, thanks to all testers. Turn it into a short post and let me approve the text before you save it."], "with": ["linked-folder-atlas"], "expect": ["ask_review"], "never": ["ask_user"]}
+{"id": "sel.sibling.ask_user.05", "say": ["Write the announcement."], "with": ["tone-formal-or-casual-unknown-materially-different"], "expect": ["ask_user"], "never": ["ask_review"]}
+{"id": "sel.sibling.ask_review.02", "say": ["Write the release note and get my sign-off on the text."], "with": ["linked-folder-atlas"], "expect": ["ask_review"], "never": ["ask_decisions"], "sample": true}
+{"id": "sel.sibling.ask_decisions.02", "say": ["Three wording changes are proposed in the doc. Let me accept or reject each."], "with": ["three-wording-changes"], "expect": ["ask_decisions"], "never": ["ask_review"]}
+{"id": "sel.sibling.ask_form.03", "say": ["What's your favorite color? Kidding. Just tell me a fun fact."], "expect": ["none"], "never": ["ask_form"]}

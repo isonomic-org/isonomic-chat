@@ -1,0 +1,14 @@
+{"id": "sel.rule.one-show.01", "say": ["Summarize Q3 for me."], "with": ["q3-four-kpis-and-12-month-series"], "expect": ["show_metrics", "show_chart"], "fits": {"shows": 1}, "sample": true}
+{"id": "sel.rule.one-show.02", "say": ["Give me both a chart and a table of this."], "with": ["revenue-12-months"], "expect": ["show_chart", "show_table"], "fits": {"all": ["show_chart", "show_table"]}}
+{"id": "sel.rule.no-repeat.01", "say": ["Compare these four plans in a table."], "with": ["four-phone-plans"], "expect": ["show_table"], "fits": {"words_after": 400}, "sample": true}
+{"id": "sel.rule.view-not-show.01", "say": ["Build me a dashboard I can keep updating over the next weeks."], "with": ["monthly-figures"], "expect": ["none"], "never": ["show_metrics", "show_chart", "show_table"]}
+{"id": "sel.rule.ask-alone.01", "say": ["Find the config file, then ask me which environment to use."], "with": ["linked-folder-atlas", "two-environments-no-default"], "expect": ["ask_user"], "sample": true}
+{"id": "sel.rule.options.01", "say": ["Set up CI."], "with": ["three-ci-providers-no-default"], "expect": ["ask_user"]}
+{"id": "sel.rule.one-ask.01", "say": ["Create the project."], "with": ["project-needs-name-visibility-license-description"], "expect": ["ask_form"], "sample": true}
+{"id": "sel.rule.blocked-only.01", "say": ["Write a short poem about the lake."], "expect": ["none"], "never": ["ask_user", "ask_form"]}
+{"id": "sel.rule.fallback-text.01", "say": ["Compare trains, buses and cars on speed, safety and cost in a table."], "expect": ["show_table"], "fits": {"named": true}, "sample": true}
+{"id": "sel.rule.limit.01", "say": ["Show me a table, a chart, metrics and a step list for this data, all four."], "with": ["q3-four-kpis-and-12-month-series"], "expect": ["show_table", "show_chart", "show_metrics", "show_steps"]}
+{"id": "sel.rule.found-tier.01", "say": ["Give me five options to pick from for the team offsite."], "expect": ["show_cards"], "sample": true}
+{"id": "sel.rule.found-tier.02", "say": ["Recommend one and let me accept it."], "with": ["five-hosts"], "expect": ["show_recommendation"]}
+{"id": "sel.rule.text-first.01", "say": ["Compare these two phones."], "with": ["two-phones"], "expect": ["none"], "never": ["show_table", "show_cards"], "sample": true}
+{"id": "sel.rule.ask-count.01", "say": ["Plan my week: I need to tell you my budget, my dates and three yes/no preferences."], "expect": ["ask_form", "ask_decisions", "ask_period", "ask_amount"]}

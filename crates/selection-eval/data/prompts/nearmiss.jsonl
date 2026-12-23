@@ -1,0 +1,78 @@
+{"id": "sel.nearmiss.show_table.01", "say": ["Compare copper and aluminum wire for me."], "expect": ["none"], "never": ["show_table"], "sample": true}
+{"id": "sel.nearmiss.show_table.02", "say": ["What's the difference between TCP and UDP?"], "expect": ["none"], "never": ["show_table"]}
+{"id": "sel.nearmiss.show_table.03", "say": ["Is aluminum lighter than steel?"], "expect": ["none"], "never": ["show_table"]}
+{"id": "sel.nearmiss.show_table.04", "say": ["List three good houseplants."], "expect": ["none"], "never": ["show_table"]}
+{"id": "sel.nearmiss.show_table.05", "say": ["Which is cheaper, plan A at $20 or plan B at $25?"], "expect": ["none"], "never": ["show_table"]}
+{"id": "sel.nearmiss.show_table.06", "say": ["Summarize the pros of each of these three in a sentence each: walking, cycling, taking the bus."], "expect": ["none"], "never": ["show_table"]}
+{"id": "sel.nearmiss.show_steps.01", "say": ["What should I pack for a weekend trip?"], "expect": ["none"], "never": ["show_steps"], "sample": true}
+{"id": "sel.nearmiss.show_steps.02", "say": ["What are the benefits of unit tests?"], "expect": ["none"], "never": ["show_steps"]}
+{"id": "sel.nearmiss.show_steps.03", "say": ["How do I undo the last commit?"], "expect": ["none"], "never": ["show_steps"]}
+{"id": "sel.nearmiss.show_steps.04", "say": ["Give me a few ideas for dinner."], "expect": ["none"], "never": ["show_steps"]}
+{"id": "sel.nearmiss.show_steps.05", "say": ["Name the planets in order."], "expect": ["none"], "never": ["show_steps"]}
+{"id": "sel.nearmiss.show_steps.06", "say": ["Explain why the build failed."], "with": ["build-log"], "expect": ["none"], "never": ["show_steps"]}
+{"id": "sel.nearmiss.show_metrics.01", "say": ["What was revenue last month?"], "with": ["monthly-figures"], "expect": ["none"], "never": ["show_metrics"], "sample": true}
+{"id": "sel.nearmiss.show_metrics.02", "say": ["Why did churn go up in March?"], "with": ["monthly-figures"], "expect": ["none"], "never": ["show_metrics"]}
+{"id": "sel.nearmiss.show_metrics.03", "say": ["Is 99.9% uptime good?"], "expect": ["none"], "never": ["show_metrics"]}
+{"id": "sel.nearmiss.show_metrics.04", "say": ["How many tests failed?"], "with": ["test-run"], "expect": ["none"], "never": ["show_metrics"]}
+{"id": "sel.nearmiss.show_metrics.05", "say": ["Explain what p95 latency means."], "expect": ["none"], "never": ["show_metrics"]}
+{"id": "sel.nearmiss.show_metrics.06", "say": ["Our revenue was $48.2k, up 12%. Write one sentence for the investor update."], "expect": ["none"], "never": ["show_metrics"]}
+{"id": "sel.nearmiss.show_chart.01", "say": ["Was February higher than January? Jan 120, Feb 135."], "expect": ["none"], "never": ["show_chart"], "sample": true}
+{"id": "sel.nearmiss.show_chart.02", "say": ["What's 15% of 240?"], "expect": ["none"], "never": ["show_chart"]}
+{"id": "sel.nearmiss.show_chart.03", "say": ["We had 3 failures yesterday and 2 today. Is that a trend?"], "expect": ["none"], "never": ["show_chart"]}
+{"id": "sel.nearmiss.show_chart.04", "say": ["Describe what exponential growth looks like."], "expect": ["none"], "never": ["show_chart"]}
+{"id": "sel.nearmiss.show_chart.05", "say": ["What share is 52 out of 100?"], "expect": ["none"], "never": ["show_chart"]}
+{"id": "sel.nearmiss.show_chart.06", "say": ["Sales went 10, 12, 11. Anything odd?"], "expect": ["none"], "never": ["show_chart"]}
+{"id": "sel.nearmiss.show_cards.01", "say": ["What's a good name for the repo?"], "expect": ["none"], "never": ["show_cards"], "sample": true}
+{"id": "sel.nearmiss.show_cards.02", "say": ["Give me two options for dinner."], "expect": ["none"], "never": ["show_cards"]}
+{"id": "sel.nearmiss.show_cards.03", "say": ["What are the primary colors?"], "expect": ["none"], "never": ["show_cards"]}
+{"id": "sel.nearmiss.show_cards.04", "say": ["Remind me which three options we discussed."], "with": ["three-bug-options"], "expect": ["none"], "never": ["show_cards"]}
+{"id": "sel.nearmiss.show_cards.05", "say": ["Which option did I pick earlier?"], "with": ["after-pick"], "expect": ["none"], "never": ["show_cards"]}
+{"id": "sel.nearmiss.show_cards.06", "say": ["Pick a name for me yourself and use it."], "with": ["after-four-names"], "expect": ["none"], "never": ["show_cards"]}
+{"id": "sel.nearmiss.show_recommendation.01", "say": ["What do you think of pair programming?"], "expect": ["none"], "never": ["show_recommendation"], "sample": true}
+{"id": "sel.nearmiss.show_recommendation.02", "say": ["Is it going to rain tomorrow?"], "expect": ["none"], "never": ["show_recommendation"]}
+{"id": "sel.nearmiss.show_recommendation.03", "say": ["Give me pros and cons of an embedded database and a database server. Don't choose."], "expect": ["none"], "never": ["show_recommendation"]}
+{"id": "sel.nearmiss.show_recommendation.04", "say": ["What are my options for hosting?"], "expect": ["none", "show_cards", "show_table"], "never": ["show_recommendation"]}
+{"id": "sel.nearmiss.show_recommendation.05", "say": ["Thanks, that recommendation worked."], "with": ["after-accept"], "expect": ["none"], "never": ["show_recommendation"]}
+{"id": "sel.nearmiss.show_recommendation.06", "say": ["Explain how you'd evaluate databases in general."], "expect": ["none"], "never": ["show_recommendation"]}
+{"id": "sel.nearmiss.ask_user.01", "say": ["Summarize this article."], "with": ["article"], "expect": ["none"], "never": ["ask_user"], "sample": true}
+{"id": "sel.nearmiss.ask_user.02", "say": ["Translate this to French."], "with": ["paragraph-user-uses-en-fr-ar"], "expect": ["none"], "never": ["ask_user"]}
+{"id": "sel.nearmiss.ask_user.03", "say": ["Rename report.txt to report-final.txt."], "with": ["linked-folder-atlas"], "expect": ["none"], "never": ["ask_user"]}
+{"id": "sel.nearmiss.ask_user.04", "say": ["What's 2+2?"], "expect": ["none"], "never": ["ask_user"]}
+{"id": "sel.nearmiss.ask_user.05", "say": ["Make the title shorter."], "with": ["doc-title"], "expect": ["none"], "never": ["ask_user"]}
+{"id": "sel.nearmiss.ask_user.06", "say": ["Use PDF. Export the report."], "with": ["export-pdf-csv"], "expect": ["none"], "never": ["ask_user"]}
+{"id": "sel.nearmiss.ask_form.01", "say": ["Use Robin as the name for the signature."], "expect": ["none"], "never": ["ask_form"], "sample": true}
+{"id": "sel.nearmiss.ask_form.02", "say": ["Create a contact: Jane Roe, jane@example.com, Acme, 555-0100."], "with": ["contact-tool-needs-name-email-company-phone"], "expect": ["none"], "never": ["ask_form"]}
+{"id": "sel.nearmiss.ask_form.03", "say": ["Add a todo: buy milk."], "expect": ["none"], "never": ["ask_form"]}
+{"id": "sel.nearmiss.ask_form.04", "say": ["Set the project name to atlas."], "expect": ["none"], "never": ["ask_form"]}
+{"id": "sel.nearmiss.ask_form.05", "say": ["I need to register. What info will you need?"], "with": ["registration-needs-name-email-ticket-diet"], "expect": ["none"], "never": ["ask_form"]}
+{"id": "sel.nearmiss.ask_form.06", "say": ["My email is robin@example.com and my name is Robin; register me with the standard ticket, no dietary needs."], "with": ["registration-needs-name-email-ticket-diet"], "expect": ["none"], "never": ["ask_form"]}
+{"id": "sel.nearmiss.ask_decisions.01", "say": ["Should I use tabs or spaces?"], "expect": ["none"], "never": ["ask_decisions"], "sample": true}
+{"id": "sel.nearmiss.ask_decisions.02", "say": ["What do you think about deleting old logs?"], "expect": ["none"], "never": ["ask_decisions"]}
+{"id": "sel.nearmiss.ask_decisions.03", "say": ["Delete all the installers, keep everything else."], "with": ["downloads-four-categories"], "expect": ["none"], "never": ["ask_decisions"]}
+{"id": "sel.nearmiss.ask_decisions.04", "say": ["How should we name the release?"], "expect": ["none"], "never": ["ask_decisions"]}
+{"id": "sel.nearmiss.ask_decisions.05", "say": ["Yes to all three, go ahead."], "with": ["after-three-proposals"], "expect": ["none"], "never": ["ask_decisions"]}
+{"id": "sel.nearmiss.ask_decisions.06", "say": ["Tell me which of the four dependency bumps are risky."], "with": ["four-dependency-bumps"], "expect": ["none"], "never": ["ask_decisions"]}
+{"id": "sel.nearmiss.ask_time_slot.01", "say": ["Book the call with Sam Thursday at 2:30 pm."], "with": ["thursday-booked-slots"], "expect": ["none"], "never": ["ask_time_slot"], "sample": true}
+{"id": "sel.nearmiss.ask_time_slot.02", "say": ["What time is it in Tangier?"], "expect": ["none"], "never": ["ask_time_slot"]}
+{"id": "sel.nearmiss.ask_time_slot.03", "say": ["Which days next week am I free?"], "with": ["week-calendar"], "expect": ["none"], "never": ["ask_time_slot"]}
+{"id": "sel.nearmiss.ask_time_slot.04", "say": ["Remind me at 9 tomorrow."], "expect": ["none"], "never": ["ask_time_slot"]}
+{"id": "sel.nearmiss.ask_time_slot.05", "say": ["How long is the meeting?"], "with": ["meeting"], "expect": ["none"], "never": ["ask_time_slot"]}
+{"id": "sel.nearmiss.ask_time_slot.06", "say": ["Schedule it for the first free slot on Thursday."], "with": ["thursday-booked-slots"], "expect": ["none"], "never": ["ask_time_slot"]}
+{"id": "sel.nearmiss.ask_period.01", "say": ["Sales report for last month, please."], "expect": ["none"], "never": ["ask_period"], "sample": true}
+{"id": "sel.nearmiss.ask_period.02", "say": ["What day of the week is Jan 5, 2027?"], "expect": ["none"], "never": ["ask_period"]}
+{"id": "sel.nearmiss.ask_period.03", "say": ["Time off Jan 4 to Jan 8. Book it."], "expect": ["none"], "never": ["ask_period"]}
+{"id": "sel.nearmiss.ask_period.04", "say": ["Set the alarm for 7:30."], "expect": ["none"], "never": ["ask_period"]}
+{"id": "sel.nearmiss.ask_period.05", "say": ["How many days until Dec 27?"], "expect": ["none"], "never": ["ask_period"]}
+{"id": "sel.nearmiss.ask_period.06", "say": ["Show commits from the last 7 days."], "with": ["linked-folder-atlas"], "expect": ["none"], "never": ["ask_period"]}
+{"id": "sel.nearmiss.ask_amount.01", "say": ["Set the budget alert to $800."], "expect": ["none"], "never": ["ask_amount"], "sample": true}
+{"id": "sel.nearmiss.ask_amount.02", "say": ["Use the default number of workers."], "expect": ["none"], "never": ["ask_amount"]}
+{"id": "sel.nearmiss.ask_amount.03", "say": ["What's a typical tip?"], "expect": ["none"], "never": ["ask_amount"]}
+{"id": "sel.nearmiss.ask_amount.04", "say": ["Resize the image to 50%."], "expect": ["none"], "never": ["ask_amount"]}
+{"id": "sel.nearmiss.ask_amount.05", "say": ["How much did we spend last week?"], "with": ["spend"], "expect": ["none"], "never": ["ask_amount"]}
+{"id": "sel.nearmiss.ask_amount.06", "say": ["Buy 5 seats."], "expect": ["none"], "never": ["ask_amount"]}
+{"id": "sel.nearmiss.ask_review.01", "say": ["Write me a haiku about Buffalo winters."], "expect": ["none"], "never": ["ask_review"], "sample": true}
+{"id": "sel.nearmiss.ask_review.02", "say": ["Draft a reply to the landlord."], "expect": ["none"], "never": ["ask_review"]}
+{"id": "sel.nearmiss.ask_review.03", "say": ["Fix the typo in line 3 of notes.md."], "with": ["linked-folder-atlas"], "expect": ["none"], "never": ["ask_review"]}
+{"id": "sel.nearmiss.ask_review.04", "say": ["Show me the commit message you used."], "with": ["after-commit"], "expect": ["none"], "never": ["ask_review"]}
+{"id": "sel.nearmiss.ask_review.05", "say": ["Summarize the draft above."], "with": ["draft"], "expect": ["none"], "never": ["ask_review"]}
+{"id": "sel.nearmiss.ask_review.06", "say": ["Proofread this paragraph and give me the corrected version."], "with": ["paragraph"], "expect": ["none"], "never": ["ask_review"]}

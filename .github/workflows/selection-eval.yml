@@ -1,0 +1,130 @@
+name: selection eval
+
+# Every night, the prompts of `crates/selection-eval` put to a small local
+# model on these machines, to see whether it picks the right component. Free:
+# no hosted model is called and no key is used. How it is scored and what the
+# marks are: `docs/selection-eval.md`.
+#
+# The model is the one Isonomic Inference offers a new user, and the server
+# the one Isonomic Capsule runs it with, each read from that repository at
+# the commit below and checked against the hash recorded there.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: selection-eval
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    name: build and fetch the model
+    # A copy of this repository has none of the keys.
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      # Read by full commit; move by hand to follow the app.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: isonomic-org/isonomic-inference
+          ref: 4b2cbce9c6e901cacde0ba2ee561b7eb5e1f9af7
+          path: isonomic-inference
+          sparse-checkout: crates/library
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: isonomic-org/isonomic-capsule
+          ref: f173705c8c9ad38e61ae8a8c455f231473255a57
+          path: isonomic-capsule
+          sparse-checkout: crates/gateway
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Build the eval
+        working-directory: ${{ github.event.repository.name }}
+        run: |
+          cargo build --release --locked --package selection-eval
+          mkdir -p "$RUNNER_TEMP/kit"
+          cp target/release/selection-eval "$RUNNER_TEMP/kit/"
+      - name: Fetch the model and its server
+        run: bash "${{ github.event.repository.name }}/crates/selection-eval/fetch.sh" isonomic-inference isonomic-capsule "$RUNNER_TEMP/kit"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kit
+          path: ${{ runner.temp }}/kit
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  play:
+    name: play (${{ matrix.part }} of 20)
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      # Half of what may run at once, so other work is not held up.
+      max-parallel: 10
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kit
+          path: kit
+      # Three plays each with the components, one without, for comparison. A
+      # part cut short still uploads what it has; the report names the rest.
+      - name: Play
+        timeout-minutes: 330
+        run: bash crates/selection-eval/nightly.sh kit "$PART/20" scores
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: scores-${{ matrix.part }}
+          path: scores
+          retention-days: 30
+
+  report:
+    name: report
+    needs: [prepare, play]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: scores-*
+          path: scores
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: kit
+          path: kit
+      - name: Hold the scores to the marks
+        run: |
+          chmod +x kit/selection-eval
+          kit/selection-eval report --marks small --title "Selection, small local model" scores/* \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

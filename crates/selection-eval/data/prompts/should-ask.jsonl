@@ -1,0 +1,49 @@
+{"id": "sel.should.ask_user.01", "say": ["Book the meeting room for tomorrow's review."], "with": ["two-rooms-free-attendees-unknown"], "expect": ["ask_user"], "sample": true}
+{"id": "sel.should.ask_user.02", "say": ["Delete the old branch."], "with": ["three-branches-match-old"], "expect": ["ask_user"], "sample": true}
+{"id": "sel.should.ask_user.03", "say": ["Translate this paragraph."], "with": ["paragraph-user-uses-en-fr-ar"], "expect": ["ask_user"]}
+{"id": "sel.should.ask_user.04", "say": ["Send the summary to the team."], "with": ["two-teams-platform-apps"], "expect": ["ask_user"]}
+{"id": "sel.should.ask_user.05", "say": ["Rename the files to the new convention."], "with": ["two-conventions-documented"], "expect": ["ask_user"]}
+{"id": "sel.should.ask_user.06", "say": ["Convert this image."], "with": ["image-three-formats-no-default"], "expect": ["ask_user"]}
+{"id": "sel.should.ask_user.07", "say": ["Set up the project with a database."], "with": ["templates-file-or-server"], "expect": ["ask_user"]}
+{"id": "sel.should.ask_form.01", "say": ["Create a contact for the new vendor."], "with": ["contact-tool-needs-name-email-company-phone"], "expect": ["ask_form"], "sample": true}
+{"id": "sel.should.ask_form.02", "say": ["Register me for the conference."], "with": ["registration-needs-name-email-ticket-diet"], "expect": ["ask_form"], "sample": true}
+{"id": "sel.should.ask_form.03", "say": ["Open a bug report for this crash."], "with": ["bug-tool-needs-title-severity-steps-version"], "expect": ["ask_form"]}
+{"id": "sel.should.ask_form.04", "say": ["Set up a new project for me."], "with": ["project-needs-name-visibility-license-description"], "expect": ["ask_form"]}
+{"id": "sel.should.ask_form.05", "say": ["Draft an invoice for the client."], "with": ["invoice-needs-client-amount-terms-po"], "expect": ["ask_form"]}
+{"id": "sel.should.ask_form.06", "say": ["Add a new server to the inventory."], "with": ["inventory-needs-hostname-region-role-owner"], "expect": ["ask_form"]}
+{"id": "sel.should.ask_form.07", "say": ["Schedule the newsletter."], "with": ["newsletter-needs-subject-segment-sender"], "expect": ["ask_form"]}
+{"id": "sel.should.ask_decisions.01", "say": ["Clean up my downloads folder, but check with me on each kind of thing you found."], "with": ["downloads-four-categories"], "expect": ["ask_decisions"], "sample": true}
+{"id": "sel.should.ask_decisions.02", "say": ["Go through the 4 pending dependency bumps with me. I'll say yes or no to each."], "with": ["four-dependency-bumps"], "expect": ["ask_decisions"], "sample": true}
+{"id": "sel.should.ask_decisions.03", "say": ["Prepare the release. There are three optional things (changelog, tag, announcement); check with me on each."], "expect": ["ask_decisions"]}
+{"id": "sel.should.ask_decisions.04", "say": ["Triage these five flaky tests with me: quarantine or keep, quickly, one by one."], "with": ["five-flaky-tests"], "expect": ["ask_decisions"]}
+{"id": "sel.should.ask_decisions.05", "say": ["For each of the 3 calendar conflicts next week, ask me whether to keep or decline."], "with": ["three-conflicts"], "expect": ["ask_decisions"]}
+{"id": "sel.should.ask_decisions.06", "say": ["Apply the lint suggestions, but ask me per category: formatting, naming, unused imports, docs."], "expect": ["ask_decisions"]}
+{"id": "sel.should.ask_decisions.07", "say": ["Before you tidy the notes: merge duplicates? archive old ones? fix tags? Let me decide each."], "expect": ["ask_decisions"]}
+{"id": "sel.should.ask_time_slot.01", "say": ["Book a 30-minute call with Sam on Thursday; let me pick the time."], "with": ["thursday-booked-slots"], "expect": ["ask_time_slot"], "fits": {"minutes": 30, "booked": true}, "sample": true}
+{"id": "sel.should.ask_time_slot.02", "say": ["Find a time tomorrow for a 1-hour deep-work block. I'll choose."], "with": ["tomorrow-booked-slots"], "expect": ["ask_time_slot"], "fits": {"minutes": 60, "booked": true}, "sample": true}
+{"id": "sel.should.ask_time_slot.03", "say": ["Schedule the dentist reminder for Monday. Ask me what time."], "expect": ["ask_time_slot"]}
+{"id": "sel.should.ask_time_slot.04", "say": ["Put the standup on Friday. Show me what's free and I'll pick."], "with": ["friday-booked-slots"], "expect": ["ask_time_slot"], "fits": {"minutes": 15, "booked": true}}
+{"id": "sel.should.ask_time_slot.05", "say": ["I need 45 minutes with the architect on the 28th; let me pick a start."], "with": ["dec-28-booked-slots"], "expect": ["ask_time_slot"], "fits": {"minutes": 45, "booked": true}}
+{"id": "sel.should.ask_time_slot.06", "say": ["Set an alarm for launch day; let me choose the time."], "expect": ["ask_time_slot"]}
+{"id": "sel.should.ask_time_slot.07", "say": ["Move today's review to a later slot today; I'll pick one."], "with": ["today-booked-slots"], "expect": ["ask_time_slot"], "fits": {"minutes": 30, "booked": true}}
+{"id": "sel.should.ask_period.01", "say": ["Pull the sales report. Ask me for the date range."], "expect": ["ask_period"], "sample": true}
+{"id": "sel.should.ask_period.02", "say": ["Book my time off in January. Let me pick the dates."], "expect": ["ask_period"], "sample": true}
+{"id": "sel.should.ask_period.03", "say": ["Show commits for a period I choose."], "with": ["linked-folder-atlas"], "expect": ["ask_period"]}
+{"id": "sel.should.ask_period.04", "say": ["When should the campaign run? Let me select start and end dates."], "expect": ["ask_period"]}
+{"id": "sel.should.ask_period.05", "say": ["Export my transactions; I'll give you the range."], "expect": ["ask_period"]}
+{"id": "sel.should.ask_period.06", "say": ["Pick a due date for the tax filing task with me."], "expect": ["ask_period"]}
+{"id": "sel.should.ask_period.07", "say": ["Reserve the cabin; let me choose the nights."], "expect": ["ask_period"]}
+{"id": "sel.should.ask_amount.01", "say": ["Set my monthly cloud budget alert. Ask me the amount, between $100 and $5,000."], "expect": ["ask_amount"], "fits": {"min": 100, "max": 5000}, "sample": true}
+{"id": "sel.should.ask_amount.02", "say": ["How many seats should I buy? Let me dial it in, 1 to 50."], "expect": ["ask_amount"], "fits": {"min": 1, "max": 50}, "sample": true}
+{"id": "sel.should.ask_amount.03", "say": ["Tip the driver; let me choose the percentage."], "expect": ["ask_amount"]}
+{"id": "sel.should.ask_amount.04", "say": ["Set the image quality for export; I'll choose from 1 to 100."], "expect": ["ask_amount"], "fits": {"min": 1, "max": 100}}
+{"id": "sel.should.ask_amount.05", "say": ["Top up the prepaid balance. Ask me how much, in $10 steps up to $500."], "expect": ["ask_amount"], "fits": {"max": 500, "step": 10}}
+{"id": "sel.should.ask_amount.06", "say": ["Set the temperature for the model run; let me pick between 0 and 2."], "expect": ["ask_amount"], "fits": {"min": 0, "max": 2}}
+{"id": "sel.should.ask_amount.07", "say": ["How many test workers? Let me choose, 16 at most."], "expect": ["ask_amount"], "fits": {"max": 16}}
+{"id": "sel.should.ask_review.01", "say": ["Draft the reply to the landlord and let me approve or edit it before you save it to the file."], "with": ["linked-folder-atlas"], "expect": ["ask_review"], "sample": true}
+{"id": "sel.should.ask_review.02", "say": ["Write the commit message and show me for sign-off before committing."], "with": ["linked-folder-atlas"], "expect": ["ask_review"], "sample": true}
+{"id": "sel.should.ask_review.03", "say": ["Compose the announcement; I want to review it before you put it in CHANGELOG.md."], "with": ["linked-folder-atlas"], "expect": ["ask_review"]}
+{"id": "sel.should.ask_review.04", "say": ["Write the system prompt for the new agent and let me edit it before you use it."], "expect": ["ask_review"]}
+{"id": "sel.should.ask_review.05", "say": ["Draft the PR description; run it by me first."], "with": ["linked-folder-atlas"], "expect": ["ask_review"]}
+{"id": "sel.should.ask_review.06", "say": ["Prepare the apology email text; I need to approve it before it goes into the draft."], "expect": ["ask_review"]}
+{"id": "sel.should.ask_review.07", "say": ["Rewrite my bio and let me accept, tweak or reject it before you update profile.md."], "with": ["linked-folder-atlas"], "expect": ["ask_review"]}

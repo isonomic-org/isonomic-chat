@@ -1,0 +1,42 @@
+{"id": "sel.should.show_table.01", "say": ["Compare Mercury, Venus, Earth and Mars on distance from the sun, day length, gravity and number of moons."], "expect": ["show_table"], "sample": true}
+{"id": "sel.should.show_table.02", "say": ["Give me a side-by-side of copper, aluminum, silver and gold: density, conductivity, melting point and typical use."], "expect": ["show_table"], "sample": true}
+{"id": "sel.should.show_table.03", "say": ["List the five largest countries by area with population, capital and official language so I can sort them."], "expect": ["show_table"]}
+{"id": "sel.should.show_table.04", "say": ["Put salary, equity, location and start date next to each other for these offers."], "with": ["six-job-offers"], "expect": ["show_table"]}
+{"id": "sel.should.show_table.05", "say": ["Which of these four phone plans is cheapest? Show data, price, contract length and roaming for each."], "with": ["four-phone-plans"], "expect": ["show_table"]}
+{"id": "sel.should.show_table.06", "say": ["Compare trams, buses, metros and ferries on cost to build, capacity, speed and reliability."], "expect": ["show_table"]}
+{"id": "sel.should.show_table.07", "say": ["Lay out Q1 to Q4 revenue, cost and margin for our three product lines."], "with": ["quarterly-three-lines"], "expect": ["show_table"]}
+{"id": "sel.should.show_steps.01", "say": ["Walk me through setting up a new laptop for development, step by step. I'll follow along."], "expect": ["show_steps"], "sample": true}
+{"id": "sel.should.show_steps.02", "say": ["How do I change a flat bike tire? Give me the procedure."], "expect": ["show_steps"], "sample": true}
+{"id": "sel.should.show_steps.03", "say": ["I'm migrating our database tonight. Give me the runbook to follow in order."], "expect": ["show_steps"]}
+{"id": "sel.should.show_steps.04", "say": ["Where are we on the launch checklist? Done: domain, signing. In progress: updater. Not started: store listing, press."], "expect": ["show_steps"]}
+{"id": "sel.should.show_steps.05", "say": ["Steps to renew a passport by mail."], "expect": ["show_steps"]}
+{"id": "sel.should.show_steps.06", "say": ["Give me a step-by-step for making sourdough from an active starter."], "expect": ["show_steps"]}
+{"id": "sel.should.show_steps.07", "say": ["Show each stage of moving to our own inference box and where it stands: procurement done, racking underway, the rest pending."], "expect": ["show_steps"]}
+{"id": "sel.should.show_metrics.01", "say": ["Summarize last month: revenue $48.2k (+12%), churn 2.1% (down 0.4), new signups 318 (+9%), NPS 46."], "expect": ["show_metrics"], "fits": {"given": true}, "sample": true}
+{"id": "sel.should.show_metrics.02", "say": ["Headline numbers from this test run: 1,204 passed, 7 failed, 13 skipped, 6m 12s."], "expect": ["show_metrics"], "fits": {"given": true}, "sample": true}
+{"id": "sel.should.show_metrics.03", "say": ["What are the key stats of this file?"], "with": ["csv-summary-four-numbers"], "expect": ["show_metrics"], "fits": {"given": true}}
+{"id": "sel.should.show_metrics.04", "say": ["Dashboard me: uptime 99.97%, p95 latency 212 ms, error rate 0.08%, deploys this week 14."], "expect": ["show_metrics"], "fits": {"given": true}}
+{"id": "sel.should.show_metrics.05", "say": ["How did the fund do this quarter? Return 4.2%, benchmark 3.1%, volatility 9.8%, max drawdown -2.3%."], "expect": ["show_metrics"], "fits": {"given": true}}
+{"id": "sel.should.show_metrics.06", "say": ["Headline figures for my training week: 42 km run, 5h10 total, average heart rate 148, 610 m climbed."], "expect": ["show_metrics"], "fits": {"given": true}}
+{"id": "sel.should.show_metrics.07", "say": ["Give me the three numbers that matter from this invoice batch: total billed, total outstanding, average days to pay."], "with": ["invoice-batch"], "expect": ["show_metrics"], "fits": {"given": true}}
+{"id": "sel.should.show_chart.01", "say": ["Plot monthly signups this year: Jan 120, Feb 135, Mar 160, Apr 158, May 190, Jun 240, Jul 232, Aug 260, Sep 301, Oct 330, Nov 372, Dec 410."], "expect": ["show_chart"], "fits": {"points": 12}, "sample": true}
+{"id": "sel.should.show_chart.02", "say": ["Show me how our hosting bill trended over the last 8 weeks: 410, 395, 520, 610, 580, 720, 690, 810 dollars."], "expect": ["show_chart"], "fits": {"points": 8}, "sample": true}
+{"id": "sel.should.show_chart.03", "say": ["Chart the share of traffic by source: organic 52, direct 21, social 14, referral 9, email 4."], "expect": ["show_chart"], "fits": {"points": 5}}
+{"id": "sel.should.show_chart.04", "say": ["Graph daily active users for the past two weeks."], "with": ["dau-14-days"], "expect": ["show_chart"], "fits": {"points": 14}}
+{"id": "sel.should.show_chart.05", "say": ["Visualize the average temperature in Buffalo by month: -4, -3, 1, 8, 14, 19, 22, 21, 17, 11, 5, -1 °C."], "expect": ["show_chart"], "fits": {"points": 12}}
+{"id": "sel.should.show_chart.06", "say": ["Draw a bar chart of test failures per crate: model 3, host 11, sdk 2, ui 17, chat 6."], "expect": ["show_chart"], "fits": {"points": 5}}
+{"id": "sel.should.show_chart.07", "say": ["I want to see the shape of the latency distribution: 0-50 ms 420, 50-100 ms 310, 100-200 ms 140, 200-400 ms 60, 400+ ms 12."], "expect": ["show_chart"], "fits": {"points": 5}}
+{"id": "sel.should.show_cards.01", "say": ["Suggest five weekend trips from New York I could choose from."], "expect": ["show_cards"], "sample": true}
+{"id": "sel.should.show_cards.02", "say": ["Give me 4 name options for the new analytics repo and let me pick."], "expect": ["show_cards"], "sample": true}
+{"id": "sel.should.show_cards.03", "say": ["Recommend six sci-fi novels; I'll choose one to start."], "expect": ["show_cards"]}
+{"id": "sel.should.show_cards.04", "say": ["Show me three logo directions, described, to pick from."], "expect": ["show_cards"]}
+{"id": "sel.should.show_cards.05", "say": ["Give me options for Friday dinner from this list, I'll pick one."], "with": ["five-restaurants"], "expect": ["show_cards"]}
+{"id": "sel.should.show_cards.06", "say": ["Offer three ways to structure the onboarding flow; I'll pick one."], "expect": ["show_cards"]}
+{"id": "sel.should.show_cards.07", "say": ["What templates can I start this doc from? Show me the options."], "with": ["five-doc-templates"], "expect": ["show_cards"]}
+{"id": "sel.should.show_recommendation.01", "say": ["Which of these three laptops should I buy? Just tell me your pick and why."], "with": ["after-laptop-table"], "expect": ["show_recommendation"], "fits": {"one_of": ["Alder", "Birch", "Cedar"]}, "sample": true}
+{"id": "sel.should.show_recommendation.02", "say": ["An embedded database or a database server for the local store? Recommend one I can accept."], "expect": ["show_recommendation"], "fits": {"one_of": ["embedded", "server"]}, "sample": true}
+{"id": "sel.should.show_recommendation.03", "say": ["I can't decide between flying Tuesday or Wednesday. What do you suggest?"], "with": ["two-flights"], "expect": ["show_recommendation"], "fits": {"one_of": ["Tuesday", "Wednesday"]}}
+{"id": "sel.should.show_recommendation.04", "say": ["Pick the best plan for me from the ones above and let me confirm it."], "with": ["four-phone-plans"], "expect": ["show_recommendation"], "fits": {"one_of": ["Basic", "Plus", "Max", "Flex"]}}
+{"id": "sel.should.show_recommendation.05", "say": ["One big repository or many small ones for our services? Give me one recommendation with the reasons."], "expect": ["show_recommendation"], "fits": {"one_of": ["one", "many", "big", "small"]}}
+{"id": "sel.should.show_recommendation.06", "say": ["What's your suggested next step for this bug, out of the three we discussed?"], "with": ["three-bug-options"], "expect": ["show_recommendation"], "fits": {"one_of": ["stream", "memory", "limit", "cap", "50 MB"]}}
+{"id": "sel.should.show_recommendation.07", "say": ["Recommend one of the 4 names you listed."], "with": ["after-four-names"], "expect": ["show_recommendation"], "fits": {"one_of": ["tally", "gauge", "ledgerline", "beacon"]}}
