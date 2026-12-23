@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O36 · SDK, harness and engine: delete one chat for good
+
+**To:** isonomic-sdk, isonomic-harness and isonomic-capsule. **Status:** to file. Chat's Delete only archives (`sessions.archive`): the messages stay stored on the computer, and the delete dialogs say so. `sessions.purge` removes them, but only the window may call it, for a whole app. Asked: a `sessions.delete` an app may call for its own sessions, which stops a running turn, removes each session's events, row and host-made files, covers its forks (or refuses and names them), and keeps the app's usage meter and audit record.
+
 ### O35 · Isonomic UI Kit: a long model picker
 
 **To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move. Until then Chat turns on `searchable` past 10 models.
@@ -109,11 +113,7 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 - `TextViewStyle`: list indent, marker gap and marker colour (T6).
 - `MessageActionBar`: button size, pager position, label overrides (T8 to T10).
 
-### O14 · Kit: a host that reports model changes
-
-**To:** this repository (conversation kit). **Status:** done: `ConversationHost::availability` (over `models.info`), and Chat asks it every second while a model is downloading or asked of the window, stopping when it settles. The SDK has no models watch; if it gains one, the poll goes.
-
-Older requests, O0 to O12 and O15 to O20, done or with their repositories (O4 is still open): `requests-archive.md`.
+Older requests, O0 to O12 and O14 to O20, done or with their repositories (O4 is still open): `requests-archive.md`.
 
 ## In
 
