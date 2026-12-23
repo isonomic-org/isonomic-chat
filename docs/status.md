@@ -2,6 +2,10 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-23 · The delete dialogs say what a delete does
+
+- **What:** the two delete dialogs and the Settings line said a chat is permanently deleted. Chat archives it: it leaves Chat and cannot be brought back there, but its messages stay stored on the computer. The words now say so. How a delete works is unchanged; a real one needs a call an app may make (`docs/requests.md` O36).
+
 ## 2026-12-23 · A small run on a real engine
 
 - **Passed:** a local model and a stand-in hosted one both answered, and Chat's own window, opened while the engine was away, showed its chat, history, pin, settings and models once it was back (`chat/tests/restart_engine.rs`), after an orderly stop and after a kill. A real hosted provider has not been run. Detail in `docs/real-engine-run.md`.
