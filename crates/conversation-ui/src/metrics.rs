@@ -23,6 +23,12 @@ pub(crate) fn column_width() -> Pixels {
     px(720.)
 }
 
+/// How far below the top of the conversation a gate the person asked to
+/// see comes to rest.
+pub(crate) fn gate_margin() -> Pixels {
+    px(32.)
+}
+
 /// Widest a dashboard of several columns grows, such as the workers'.
 pub(crate) fn wide_width() -> Pixels {
     px(1080.)

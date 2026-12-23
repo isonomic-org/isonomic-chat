@@ -2,6 +2,14 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Entries before 27 November 2026 are in `promotions-archive.md`.
 
+## 2026-12-23 · Components in the real app
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Offer`, `ConversationHost::offer`, the found group of `components` | `crates/conversation-model` `catalog.rs`, `crates/conversation-host` | Kit | Which components a model can call is the host's to say; what it is told follows, in every app |
+| `ConversationView::{pointed_gate, show_gate}`, `gate_frame_id`, `StatusButton::Show` | `crates/conversation-ui` `view/pointer.rs` | Kit | Every app whose gates go in the turn needs a way back to one scrolled away |
+| The plain card's answers (`view/plain.rs`) | `crates/conversation-ui` | Kit | The fallback for an ask is the same everywhere and must be deny-safe |
+
 ## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and tokens
 
 | Piece | Where | Verdict | Why |
@@ -27,17 +35,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `ToolSurface`, `ToolBinding::offers`, `placement`, `surface` | `crates/conversation-ui` `bindings.rs` | Kit | A tool's live output, result and detail are the tool's, whoever mounts it; `read_file` opens its text as a detail |
 | `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
 | The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
-
-## 2026-12-10 · View previews in the thread
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `ArtifactRef`, `VIEW_MEDIA_TYPE`, `Turn::artifacts` | `crates/conversation-model` `artifacts.rs` | Kit | Any app whose sessions write documents shows them; nothing in it names a product |
-| `ConversationHost::artifact` (a default that refuses) | `crates/conversation-host` | Kit | Mirrors `artifacts.get`; hosts that keep no artifacts need not change |
-| `PreviewFrame`, `PreviewHost` | `crates/conversation-ui` `preview.rs` | Kit | The frame and its refuse-all host are the same wherever a view is drawn |
-| Drawing the previews in the thread, the live cap (`view/previews.rs`) | `crates/conversation-ui` | Kit | Part of the conversation view |
-| `ScriptedArtifact`, `ScriptedTool::writes`, `ScriptedHost::artifact_reads` | `crates/conversation-host` `scripted/artifacts.rs` | Kit | Demo and test hosts only |
-| `ui::views` | `crates/ui` | The one re-export | Views draws with Isonomic UI, so only `crates/ui` names it |
 
 ## 2026-12-06 · The two-pane shell
 

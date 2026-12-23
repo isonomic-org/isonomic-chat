@@ -31,8 +31,8 @@ pub use actions::ComponentAction;
 pub use artifacts::{ArtifactRef, VIEW_MEDIA_TYPE};
 pub use asks::{ASK_TOOLS, Ask, AskChoice, AskState, NoAnswer, Reply};
 pub use catalog::{
-    CATALOG, COMPONENT_RULES, COMPONENTS_LIMIT, CatalogEntry, ComponentKind, components,
-    instructions,
+    CATALOG, COMPONENT_RULES, COMPONENTS_LIMIT, CatalogEntry, ComponentKind, FIND_WIDGET, Offer,
+    components, instructions,
 };
 pub use harness_core as schema;
 pub use input::InputState;

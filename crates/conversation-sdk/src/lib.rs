@@ -21,14 +21,16 @@ use conversation_model::schema::{
     ApprovalId, ArtifactId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq,
     SessionId, ToolSpec, Value,
 };
-use conversation_model::{Availability, ModelCatalog, ModelOption, Reply, Update, display_name};
+use conversation_model::{
+    Availability, ComponentAction, ModelCatalog, ModelOption, Offer, Reply, Update, display_name,
+};
 pub use errors::{availability, host_error};
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _, stream};
 use isonomic_client::{Agents, Models};
 use isonomic_proto::agents::{
     AnswerQuestion, ClientToolResult, CreateSession, DecideApproval, DecisionInput, ForkPoint,
-    ListSessions, PresetId,
+    ListSessions, PresetId, UserActionToken,
 };
 use std::rc::Rc;
 pub use wire::cross;
@@ -45,8 +47,9 @@ use isonomic_proto::agents::schema as sdk;
 /// approval in a session: what `approvals.decide` needs. The host calls it
 /// at once, inside the person's input; only the future it returns is
 /// awaited later.
-pub type UserActions =
-    Rc<dyn Fn(SessionId, ApprovalId) -> LocalBoxFuture<'static, Result<String, HostError>>>;
+pub type UserActions = Rc<
+    dyn Fn(SessionId, ApprovalId) -> LocalBoxFuture<'static, Result<UserActionToken, HostError>>,
+>;
 
 /// What the app adds to each turn it sends, as the person set it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -111,6 +114,33 @@ impl SdkHost {
 }
 
 impl ConversationHost for SdkHost {
+    fn takes_components(&self) -> bool {
+        true
+    }
+
+    /// What the engine's chat preset lists. It offers four of the five
+    /// core asks, not `ask_amount`, and no `find_widget` (requests O30 and
+    /// O33): the model is told of none it could not call.
+    fn offer(&self, component: &str) -> Offer {
+        match (component, Offer::by_spec(component)) {
+            ("ask_amount", _) | (_, Offer::Found) => Offer::Never,
+            (_, offer) => offer,
+        }
+    }
+
+    fn takes_actions(&self) -> bool {
+        true
+    }
+
+    fn act(&self, session: &SessionId, action: ComponentAction) -> HostFuture<()> {
+        // TODO(isonomic-sdk, requests O33): `sessions.send` has no field for
+        // the person's user-action token yet, so an action goes without
+        // one, as their message. An engine that asks for one refuses it,
+        // and the view gives the component back to act on again.
+        log::info!(target: "conversation_sdk::actions", call = action.call.as_str(), component = action.component.as_str(), action = action.action.as_str(); "action sent without a user-action token: the SDK carries none yet");
+        self.send(session, action.blocks())
+    }
+
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
         let agents = self.agents.clone();
         // The engine adds the date, time zone and language to every turn
@@ -128,6 +158,7 @@ impl ConversationHost for SdkHost {
                 title: request.title,
                 location_opt_in: context.location,
                 model: request.model,
+                components: request.components,
             };
             let id: sdk::SessionId = agents.create_with(request).await.map_err(host_error)?;
             cross(&id)

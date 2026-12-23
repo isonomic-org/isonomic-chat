@@ -92,6 +92,8 @@ struct Inner {
     created: Vec<NewSession>,
     /// Whether a new session takes the components text.
     takes_components: bool,
+    /// Whether the model can find the widget tier.
+    finds_widgets: bool,
     refuse_create: Option<HostError>,
     refuse_resume: Option<HostError>,
     refuse_list: Option<HostError>,
@@ -189,6 +191,17 @@ impl ScriptedHost {
     /// carries it does. Off by default.
     pub fn take_components(&self, takes: bool) {
         self.inner.borrow_mut().takes_components = takes;
+    }
+
+    /// Offer the widget tier through `find_widget`, as an engine whose
+    /// preset lists it does. Off by default.
+    pub fn find_widgets(&self, finds: bool) {
+        self.inner.borrow_mut().finds_widgets = finds;
+    }
+
+    /// Whether the model can find the widget tier.
+    pub(crate) fn finds(&self) -> bool {
+        self.inner.borrow().finds_widgets
     }
 
     /// Whether a new session takes the components text.

@@ -98,6 +98,8 @@ pub struct ConversationCopy {
     pub tool_no_result: SharedString,
     /// The status bar while a call waits for the person's approval.
     pub waiting_approval: SharedString,
+    /// The status bar's button that brings that approval into sight.
+    pub show_approval: SharedString,
     /// An approval card's title; `{name}` is the operation or tool.
     pub approval_title: SharedString,
     /// The title of an approval that gates no tool call.
@@ -214,6 +216,8 @@ pub struct ConversationCopy {
     pub review_send_edit: SharedString,
     /// Rejects a draft.
     pub review_reject: SharedString,
+    /// The label of a review's draft on the plain question card.
+    pub review_draft: SharedString,
 }
 
 impl Default for ConversationCopy {
@@ -263,6 +267,7 @@ impl Default for ConversationCopy {
             tool_stopped: "Stopped before it ran".into(),
             tool_no_result: "No result came back".into(),
             waiting_approval: "Waiting for your approval".into(),
+            show_approval: "Show".into(),
             approval_title: "Allow {name}?".into(),
             approval_lone: "Allow this action?".into(),
             approval_app: "App".into(),
@@ -316,6 +321,7 @@ impl Default for ConversationCopy {
             review_edit: "Edit".into(),
             review_send_edit: "Send edited".into(),
             review_reject: "Reject".into(),
+            review_draft: "Draft".into(),
             model_unavailable: "That model isn't installed yet. Download it, or pick another."
                 .into(),
             send_returned: "Your message wasn't sent because another conversation opened. \

@@ -10,7 +10,8 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 - Move the harness pin to `beefcda` or later. The test engine does not build against it yet: `answer_question` and `client_tool_result` take a fifth argument (the token), `CreateOptions` has `components`, `Input` has `user_action`, and `HostError` has `PresetMissing` and `Memory`. Chat then drops `cross` and spells the harness as the SDK does again.
 - Carry `confirm` and `calls` on `approval.request`, and `call`, `tool` and the `tool_output` kind on live deltas (they come with the pin).
-- A user-action token on `tools.result` (an ask's answer with values) and on `sessions.send` (`user_action`, for a component action), minted by the window for `Result` and `Action` targets as it mints one for an approval. `SdkHost` then mints them through its `UserActions`, sends them, and says yes to `takes_actions`; until then answers go without one and no action is offered.
+- A user-action token on `tools.result` (an ask's answer with values) and on `sessions.send` (`user_action`, for a component action), minted by the window for `Result` and `Action` targets as it mints one for an approval. `SdkHost` then mints them through its `UserActions` and sends them; until then answers and actions go without one.
+- A way for an app to mint `Question`, `Result` and `Action` tokens: `AppContext` mints approval tokens only, while the SDK's main already refuses `questions.answer` without one. `SDK_REF` stays at `7615cf3` until then, or `ask_user` would stop working.
 - `batch` in `components` on `sessions.create`, with isonomic-sdk #162, so the engine asks one decision over several calls of an app that draws them.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
@@ -19,9 +20,9 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O30 · Harness and SDK: the components text, the ask cap and how asks end
 
-**To:** isonomic-harness and isonomic-sdk. **Status:** to file. The kit builds the text that tells the model which shows and asks the app draws (`conversation_model::components`: four rules, then one line per show and ask, at most 4,096 bytes; tool rows, events and approvals are no longer in it) and puts it on `NewSession::components`. `SdkHost` sends it only once `takes_components` says yes, which it cannot until the wire has the field. Asked:
+**To:** isonomic-harness and isonomic-sdk. **Status:** to file. The kit builds the text that tells the model which shows and asks the app draws (`conversation_model::components`: four rules, then one line per show and ask, at most 4,096 bytes; tool rows, events and approvals are no longer in it) and puts it on `NewSession::components`. `SdkHost` sends it. It leaves out what the chat preset does not list: `ask_amount`, and the widget tier (`show_cards`, `show_recommendation`, `ask_review`), which waits on `find_widget` and the preset's `found` list. Asked:
 
-- **SDK:** `CreateSession { components: Option<String> }` on `sessions.create` (additive), refused over 4,096 bytes, first-party apps only. Chat then sets `takes_components` to true in `SdkHost` and fills the field; nothing else changes.
+- **SDK:** done (isonomic-sdk #162): `components` on `sessions.create`; `SdkHost` sends it.
 - **Harness:** take `components` on creation and put it in the session's system text after the preset's sections; the rules on asking (ask only when blocked, two to four options and no "other", never for consent) in the chat preset's tools section, since they hold for `ask_user` on every model.
 - **Harness:** the interactive ask cap from 4 to 5, and `ask_amount` in the chat preset's `[ask] tools`. The kit draws it now (Isonomic UI Kit's amount stepper) and Chat offers it; the engine keeps only the preset's list, so the model does not see it yet.
 - **Harness:** per-turn limits in the preset, `display.max_per_turn` 3 and `ask.max_per_turn` 2, with the fallback text or "Ask in words instead" past them.

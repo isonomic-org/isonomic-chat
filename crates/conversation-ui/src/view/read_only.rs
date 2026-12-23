@@ -48,6 +48,10 @@ impl ConversationView {
     /// Whether a status bar button may show: read-only keeps only those
     /// that change nothing on the host.
     pub(super) fn offers(&self, button: StatusButton) -> bool {
-        !self.read_only || matches!(button, StatusButton::Dismiss | StatusButton::Reload)
+        !self.read_only
+            || matches!(
+                button,
+                StatusButton::Dismiss | StatusButton::Reload | StatusButton::Show
+            )
     }
 }

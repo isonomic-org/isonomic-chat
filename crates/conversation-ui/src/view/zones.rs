@@ -117,22 +117,22 @@ impl ConversationView {
     }
 
     /// What the model is told of the components this view draws, for a new
-    /// session: the rules, then the shows and asks it has bindings for.
-    /// `None` when the host cannot send it.
+    /// session: the rules, then the shows and asks it has bindings for and
+    /// the model can call. `None` when the host cannot send it.
     pub fn components_text(&self) -> Option<String> {
         if !self.host.takes_components() {
             return None;
         }
-        let mut offered = self.widgets.names();
+        let mut drawn = self.widgets.names();
         // The question card is always there; the ask tools only when the
         // app offers them to the session.
-        offered.push("ask_user");
-        offered.extend(
+        drawn.push("ask_user");
+        drawn.extend(
             self.asks
                 .names()
                 .into_iter()
                 .filter(|name| self.ask_tools.iter().any(|spec| spec.name == *name)),
         );
-        conversation_model::components(&offered)
+        conversation_model::components(&drawn, |name| self.host.offer(name))
     }
 }
