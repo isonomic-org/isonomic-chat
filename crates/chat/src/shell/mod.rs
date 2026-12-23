@@ -11,6 +11,7 @@ mod general;
 mod layout;
 mod panes;
 mod rail;
+mod reads;
 mod screens;
 mod search;
 mod sessions;

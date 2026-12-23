@@ -129,7 +129,7 @@ fn a_store_the_engine_refuses_says_why() {
     let store = SqlStore::new(app.client().sql());
     host.engine().sql().fail(sql::PIN, "the disk is full");
     let refused = host.runtime().block_on(store.set_pinned("a", true));
-    assert!(refused.is_err_and(|why| why.contains("the disk is full")));
+    assert!(refused.is_err_and(|why| why.message.contains("the disk is full")));
 }
 
 /// store.engine-round-trip

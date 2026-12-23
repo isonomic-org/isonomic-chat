@@ -59,7 +59,7 @@ impl ChatShell {
             async move {
                 request.await.map_err(|e| (e.message, restore))?;
                 if let Some(unpin) = unpin {
-                    unpin.await.map_err(|e| (e, Vec::new()))?;
+                    unpin.await.map_err(|e| (e.message, Vec::new()))?;
                 }
                 Ok(())
             },

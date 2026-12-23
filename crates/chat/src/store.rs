@@ -5,6 +5,8 @@
 //! are pinned, and Chat's general settings. Sessions, titles and history
 //! live in the host; only what Chat alone means is stored here.
 
+use conversation_host::HostError;
+use conversation_sdk::host_error;
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use std::cell::RefCell;
@@ -70,8 +72,8 @@ fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> GeneralSetting
     settings
 }
 
-/// A store's answer; the error is readable.
-pub type StoreFuture<T> = LocalBoxFuture<'static, Result<T, String>>;
+/// A store's answer; the error has the engine's code and a readable message.
+pub type StoreFuture<T> = LocalBoxFuture<'static, Result<T, HostError>>;
 
 /// Where Chat keeps its own state.
 pub trait Store {
@@ -93,15 +95,15 @@ pub struct MemoryStore {
     pins: RefCell<Vec<String>>,
     settings: RefCell<Vec<(String, String)>>,
     /// Why writes fail, while they do.
-    refusing: RefCell<Option<String>>,
+    refusing: RefCell<Option<HostError>>,
     /// Why reads fail, while they do.
-    unreadable: RefCell<Option<String>>,
+    unreadable: RefCell<Option<HostError>>,
 }
 
 impl MemoryStore {
     /// Make every write fail with `reason` until [`Self::accept_writes`].
     pub fn refuse_writes(&self, reason: &str) {
-        *self.refusing.borrow_mut() = Some(reason.to_owned());
+        *self.refusing.borrow_mut() = Some(HostError::new("sql_error", reason));
     }
 
     /// Let writes through again.
@@ -111,7 +113,12 @@ impl MemoryStore {
 
     /// Make every read fail with `reason` until [`Self::accept_reads`].
     pub fn refuse_reads(&self, reason: &str) {
-        *self.unreadable.borrow_mut() = Some(reason.to_owned());
+        self.fail_reads(HostError::new("sql_error", reason));
+    }
+
+    /// Make every read fail with `error` until [`Self::accept_reads`].
+    pub fn fail_reads(&self, error: HostError) {
+        *self.unreadable.borrow_mut() = Some(error);
     }
 
     /// Let reads through again.
@@ -186,11 +193,8 @@ impl Store for SqlStore {
         async move {
             sql.execute(sql::CREATE, Vec::new())
                 .await
-                .map_err(|e| e.to_string())?;
-            let rows = sql
-                .query(sql::LOAD, Vec::new())
-                .await
-                .map_err(|e| e.to_string())?;
+                .map_err(host_error)?;
+            let rows = sql.query(sql::LOAD, Vec::new()).await.map_err(host_error)?;
             let mut seen = BTreeSet::new();
             Ok((0..rows.rows.len())
                 .filter_map(|row| match rows.get(row, "session") {
@@ -210,7 +214,7 @@ impl Store for SqlStore {
             sql.execute(statement, vec![isonomic_proto::SqlValue::Text(session)])
                 .await
                 .map(|_| ())
-                .map_err(|e| e.to_string())
+                .map_err(host_error)
         }
         .boxed_local()
     }
@@ -221,11 +225,11 @@ impl Store for SqlStore {
             // The table may not exist yet when nothing was ever pinned.
             sql.execute(sql::CREATE, Vec::new())
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(host_error)?;
             sql.execute(sql::CLEAR, Vec::new())
                 .await
                 .map(|_| ())
-                .map_err(|e| e.to_string())
+                .map_err(host_error)
         }
         .boxed_local()
     }
@@ -235,11 +239,11 @@ impl Store for SqlStore {
         async move {
             sql.execute(sql::CREATE_SETTINGS, Vec::new())
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(host_error)?;
             let rows = sql
                 .query(sql::LOAD_SETTINGS, Vec::new())
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(host_error)?;
             let text = |row, column| match rows.get(row, column) {
                 Some(isonomic_proto::SqlValue::Text(text)) => Some(text.clone()),
                 _ => None,
@@ -256,16 +260,14 @@ impl Store for SqlStore {
         async move {
             sql.execute(sql::CREATE_SETTINGS, Vec::new())
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(host_error)?;
             for (key, value) in rows {
                 let key = isonomic_proto::SqlValue::Text(key.to_owned());
                 let (statement, params) = match value {
                     Some(value) => (sql::SET, vec![key, isonomic_proto::SqlValue::Text(value)]),
                     None => (sql::UNSET, vec![key]),
                 };
-                sql.execute(statement, params)
-                    .await
-                    .map_err(|e| e.to_string())?;
+                sql.execute(statement, params).await.map_err(host_error)?;
             }
             Ok(())
         }

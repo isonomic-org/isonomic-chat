@@ -165,6 +165,12 @@ pub(crate) fn rename_width() -> Pixels {
     px(300.)
 }
 
+/// How long to wait before reading again what the engine could not answer
+/// yet: a quarter second, doubling with each try, at most eight seconds.
+pub(crate) fn read_again(tries: u32) -> std::time::Duration {
+    std::time::Duration::from_millis(250 << tries.min(5))
+}
+
 /// How often a model on its way is asked for its state.
 pub(crate) fn model_poll() -> std::time::Duration {
     std::time::Duration::from_secs(1)
