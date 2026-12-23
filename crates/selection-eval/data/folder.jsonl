@@ -1,0 +1,22 @@
+{"path": "README.md", "text": "# Atlas\n\nA small tool that reads a folder and lists what changed since the last look.\n\n## Run it\n\n`atlas watch notes`\n"}
+{"path": "docs/README.md", "text": "# Docs\n\nStart with intro.md. The file format is in format.md.\n"}
+{"path": "docs/intro.md", "text": "# Introduction\n\nAtlas keeps a list of files. You recieve one line for each change.\n"}
+{"path": "docs/format.md", "text": "# Format\n\nOne line per file: path, size, time.\n"}
+{"path": "CHANGELOG.md", "text": "# Changelog\n\n## 0.1.0\n\n- First version.\n"}
+{"path": "Cargo.toml", "text": "[package]\nname = \"atlas\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"}
+{"path": "config.toml", "text": "interval_seconds = 5\nfolder = \"notes\"\n"}
+{"path": "src/main.rs", "text": "mod store;\n\nfn main() {\n    let folder = std::env::args().nth(1).unwrap_or_else(|| \"notes\".into());\n    match store::resolve(&folder) {\n        Some(path) => println!(\"watching {}\", path.display()),\n        None => eprintln!(\"no such folder: {folder}\"),\n    }\n}\n"}
+{"path": "src/store.rs", "text": "use std::path::PathBuf;\n\n/// Where a folder's list is kept.\npub fn resolve(folder: &str) -> Option<PathBuf> {\n    let path = PathBuf::from(folder);\n    path.is_dir().then_some(path)\n}\n"}
+{"path": "crates/model/src/catalog.rs", "text": "/// The most the components section may hold, in bytes.\npub const COMPONENTS_LIMIT: usize = 4096;\n"}
+{"path": "crates/model/src/lib.rs", "text": "mod catalog;\npub use catalog::COMPONENTS_LIMIT;\n"}
+{"path": "notes.md", "text": "Notes\n\nThe release is on Tusday.\nAsk Sam about the logo.\n"}
+{"path": "notes/intro.md", "text": "This is teh first note.\n"}
+{"path": "notes/todo.md", "text": "- write the docs\n"}
+{"path": "notes/landlord.md", "text": "Letter from the landlord, Dec 18: the heating will be off on Jan 5 from 9 to 15. Is that fine? Someone has to be home.\n"}
+{"path": "draft.md", "text": "# Draft\n\nA first try at the announcement: Atlas 0.2.0 watches many folders at once.\n"}
+{"path": "report.txt", "text": "November: 42 folders watched, 1,310 changes listed.\n"}
+{"path": "profile.md", "text": "Robin writes software and lives by a lake.\n"}
+{"path": "tmp.log", "text": "10:02 started\n10:03 stopped\n"}
+{"path": "build/atlas", "text": "(a program, 4.2 MB)\n"}
+{"path": "build/atlas.old", "text": "(a program, 4.1 MB)\n"}
+{"path": "screenshots/list.txt", "text": "first.png\nsecond.png\n"}

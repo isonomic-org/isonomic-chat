@@ -1,0 +1,25 @@
+[package]
+name = "selection-eval"
+description = "Asks a real model the prompts that show whether it picks the right component, and scores what it did from the session's log."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+conversation-model.workspace = true
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The engine's own loop, tools and preset at the kit's revision of the
+# event schema, so a prompt meets what it would meet in a real session.
+# (`harness-log` in the workspace is at the SDK's revision.)
+harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-loop = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-preset = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-skills = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-toolkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-tools = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+
+[lints]
+workspace = true

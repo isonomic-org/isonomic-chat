@@ -1,0 +1,8 @@
+{"name": "slides", "does": "Make a slide deck from an outline or notes.", "listed": true}
+{"name": "release-notes", "does": "Write release notes from a list of changes.", "listed": true}
+{"name": "meeting-notes", "does": "Turn a transcript into notes with owners.", "listed": true}
+{"name": "design-qa", "does": "Check a design file for spacing, color and text problems.", "listed": false}
+{"name": "expense-report", "does": "Add up receipts into an expense report.", "listed": false}
+{"name": "invoices", "does": "Write and number invoices for clients.", "listed": false}
+{"name": "resume", "does": "Edit a resume for one job.", "listed": false}
+{"name": "travel-plan", "does": "Plan a trip day by day.", "listed": false}
