@@ -44,16 +44,22 @@ pub const DELETE_TITLE: &str = "Delete chat?";
 /// The dialog's Cancel button.
 pub const CANCEL: &str = "Cancel";
 
-/// The body of the dialog that asks before a chat is deleted.
+/// The body of the dialog that asks before a chat is deleted. A delete
+/// archives the chat in the host, which keeps its messages, and nothing in
+/// Chat lists it again (`docs/requests.md` O36).
 pub fn delete_body(title: &str) -> String {
-    format!("\u{201c}{title}\u{201d} will be permanently deleted. This can\u{2019}t be undone.")
+    format!(
+        "\u{201c}{title}\u{201d} will be removed from Chat, and you can\u{2019}t bring it back. \
+         Its messages stay stored on this computer."
+    )
 }
 /// The Settings page for the chats themselves.
 pub const CHATS_PAGE: &str = "Chats";
 /// The Settings item that deletes every chat.
 pub const DELETE_ALL_ITEM: &str = "Delete all chats";
 /// Under the Settings item.
-pub const DELETE_ALL_HINT: &str = "Permanently delete every chat in the sidebar, pinned ones too.";
+pub const DELETE_ALL_HINT: &str = "Remove every chat from the sidebar, pinned ones too. Their messages \
+     stay stored on this computer.";
 /// The Settings button that asks before every chat is deleted.
 pub const DELETE_ALL: &str = "Delete all";
 /// The title of the dialog that asks before every chat is deleted.
@@ -61,11 +67,14 @@ pub const DELETE_ALL_TITLE: &str = "Delete all chats?";
 
 /// The body of the dialog that asks before every chat is deleted.
 pub fn delete_all_body(count: usize) -> String {
-    let which = match count {
-        1 => "Your only chat".to_owned(),
-        n => format!("All {n} chats"),
+    let (which, them, their) = match count {
+        1 => ("Your only chat".to_owned(), "it", "Its"),
+        n => (format!("All {n} chats"), "them", "Their"),
     };
-    format!("{which} will be permanently deleted. This can\u{2019}t be undone.")
+    format!(
+        "{which} will be removed from Chat, and you can\u{2019}t bring {them} back. \
+         {their} messages stay stored on this computer."
+    )
 }
 /// Shown where the conversation view will be.
 pub const NO_CHATS: &str = "Start a chat and Isonomic will keep track of it here.";
