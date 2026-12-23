@@ -178,11 +178,16 @@ impl ChatShell {
         let host = backend.host.clone();
         let mut request = host.models();
         self.models_failed = false;
+        self.models_loading = true;
         let task = cx.spawn(async move |this, cx| {
             for tries in 0.. {
                 let listed = request.await;
                 let again = listed.as_ref().is_err_and(may_pass);
                 let shown = this.update(cx, |this, cx| {
+                    // Still on its way while it is asked again.
+                    if !again {
+                        this.models_listed(cx);
+                    }
                     this.models_failed = listed.is_err();
                     this.catalog = Some(listed.unwrap_or_default());
                     this.watch_models(cx);

@@ -42,6 +42,7 @@ pub use next::{Next, next};
 
 /// The SDK's revision of the session event schema.
 use isonomic_proto::agents::schema as sdk;
+use isonomic_proto::models::ModelState;
 
 /// The window's user-action token for the person's decision on an
 /// approval in a session: what `approvals.decide` needs. The host calls it
@@ -309,9 +310,14 @@ impl ConversationHost for SdkHost {
                 .map(|m| m.id.clone());
             let mut options = Vec::new();
             for model in listed.into_iter().filter(|m| m.supports("chat")) {
-                // A model whose state cannot be read is offered as unknown,
-                // never as installed.
-                let state = models.info(&model.id).await.map(|d| d.state).ok();
+                // A hosted model has no file and is always ready when listed;
+                // a provider can list hundreds, so none is asked for. A local
+                // one whose state cannot be read is offered as unknown, never
+                // as installed.
+                let state = match model.remote {
+                    true => Some(ModelState::Ready),
+                    false => models.info(&model.id).await.map(|d| d.state).ok(),
+                };
                 options.push(ModelOption {
                     id: model.id,
                     name: display_name(&model.name),

@@ -176,6 +176,15 @@ pub(crate) fn model_poll() -> std::time::Duration {
     std::time::Duration::from_secs(1)
 }
 
+/// How old the model list may be when home or the settings are drawn before
+/// it is asked for again: long enough that drawing does not ask each time.
+pub(crate) fn models_stale() -> std::time::Duration {
+    std::time::Duration::from_secs(5)
+}
+
+/// The model picker gets a search field past this many models.
+pub(crate) const PICKER_SEARCH_FROM: usize = 10;
+
 /// Polls to wait for the window to start a download Chat asked for, before
 /// offering Install again (one minute at `model_poll`).
 pub(crate) const ASK_POLLS: u32 = 60;

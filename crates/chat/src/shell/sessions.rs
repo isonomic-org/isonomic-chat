@@ -123,7 +123,7 @@ impl ChatShell {
     /// the catalog has loaded.
     pub fn missing_model(&self) -> Option<&conversation_model::ModelOption> {
         let catalog = self.catalog.as_ref()?;
-        if catalog.choose(None).is_some() {
+        if catalog.can_answer() {
             return None;
         }
         catalog.recommended().or_else(|| catalog.options().first())
@@ -240,7 +240,7 @@ impl ChatShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ConversationView> {
-        let model = self.model.clone();
+        let model = self.model_for_new_chat();
         let thread = cx.new(|cx| {
             let mut view =
                 ConversationView::new(host, crate::PRESET, copy::conversation(), window, cx);

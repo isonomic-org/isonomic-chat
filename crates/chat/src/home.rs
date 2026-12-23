@@ -97,17 +97,17 @@ fn footer(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> 
         );
     }
     let catalog = shell.catalog().filter(|c| !c.options().is_empty())?;
-    Some(picker(catalog, shell.model(), cx))
+    Some(picker(catalog, shell.model_for_new_chat(), cx))
 }
 
 /// The model picker in the footer: the catalog's models, each noted as
-/// recommended, not installed or downloading. Picking one that is not
+/// recommended, hosted, not installed or downloading. Picking one that is not
 /// installed asks the window to install it.
-fn picker(catalog: &ModelCatalog, picked: Option<&str>, cx: &mut Context<ChatShell>) -> AnyElement {
-    let selected = picked
-        .filter(|id| catalog.get(id).is_some())
-        .or_else(|| catalog.choose(None).map(|o| o.id.as_str()))
-        .map(str::to_owned);
+fn picker(
+    catalog: &ModelCatalog,
+    selected: Option<String>,
+    cx: &mut Context<ChatShell>,
+) -> AnyElement {
     let recommended = catalog.recommended().map(|o| o.id.clone());
     // Design 0.2 model picker B: a "Model" header, the name alone on the
     // trigger, a trailing check and a filled chosen row, no footer.
@@ -122,6 +122,11 @@ fn picker(catalog: &ModelCatalog, picked: Option<&str>, cx: &mut Context<ChatShe
         .row_padding(metrics::picker_row_padding())
         .row_gap(metrics::picker_row_gap())
         .footer(false);
+    // A provider can list hundreds, and the menu does not scroll (O35): typing
+    // narrows it.
+    if catalog.options().len() > metrics::PICKER_SEARCH_FROM {
+        picker = picker.searchable(copy::MODEL_SEARCH);
+    }
     for option in catalog.options() {
         let note = match option.availability {
             Availability::NotInstalled => Some(copy::MODEL_NOT_INSTALLED),
@@ -132,6 +137,11 @@ fn picker(catalog: &ModelCatalog, picked: Option<&str>, cx: &mut Context<ChatShe
             }
             _ => None,
         };
+        let note = note.map(SharedString::from).or_else(|| {
+            option
+                .remote
+                .then(|| copy::hosted(option.provider()).into())
+        });
         let mut entry = PickerOption::new(option.id.clone(), option.name.clone());
         if let Some(note) = note {
             entry = entry.tagline(note);

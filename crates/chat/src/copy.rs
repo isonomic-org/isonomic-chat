@@ -73,7 +73,8 @@ pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SAVE_FAILED: &str = "A change couldn't be saved.";
 
-pub const NO_MODEL: &str = "Chat needs a model on this computer before it can reply.";
+pub const NO_MODEL: &str = "Chat needs a model before it can reply: one on this \
+     computer, or a hosted one from a provider you connect in Settings.";
 /// The title of home's empty state when no chat model is installed.
 pub const NO_MODEL_TITLE: &str = "Install a model to start";
 /// The model picker's header.
@@ -86,6 +87,25 @@ pub const MODEL_NOT_INSTALLED: &str = "Not installed";
 pub const MODEL_DOWNLOADING: &str = "Downloading";
 /// A model's note in the picker: the engine stopped trying it.
 pub const MODEL_UNAVAILABLE: &str = "Unavailable";
+
+/// A model's note in the picker: it runs at this provider the person
+/// connected, not on this computer.
+pub fn hosted(provider: Option<&str>) -> String {
+    match provider {
+        Some(provider) => format!("Hosted \u{b7} {provider}"),
+        None => "Hosted".to_owned(),
+    }
+}
+/// The model picker's search field, once the list is long.
+pub const MODEL_SEARCH: &str = "Search models";
+
+/// A model's name where a note has no place of its own (the settings menu).
+pub fn model_name(model: &conversation_model::ModelOption) -> String {
+    match model.remote {
+        true => format!("{} ({})", model.name, hosted(model.provider())),
+        false => model.name.clone(),
+    }
+}
 
 /// Home's line when the models could not be listed.
 pub const MODELS_FAILED: &str = "Models couldn't load.";
