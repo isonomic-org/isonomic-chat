@@ -281,15 +281,17 @@ fn pins_read_late_leave_the_chats_as_they_are(cx: &mut TestAppContext) {
     });
 }
 
+type Pins = Result<Vec<String>, HostError>;
+
 /// A store whose pins answer only when the test sends the answer.
 #[derive(Default)]
 struct SlowPins {
     kept: MemoryStore,
-    asked: RefCell<Vec<oneshot::Sender<Result<Vec<String>, HostError>>>>,
+    asked: RefCell<Vec<oneshot::Sender<Pins>>>,
 }
 
 impl SlowPins {
-    fn answer(&self, pins: Result<Vec<String>, HostError>) {
+    fn answer(&self, pins: Pins) {
         let asked = self.asked.borrow_mut().pop().expect("a read of the pins");
         asked.send(pins).expect("the read still waits");
     }
