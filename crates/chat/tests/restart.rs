@@ -8,16 +8,19 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{ConversationHost, HostError, ScriptedHost, SessionQuery};
+use conversation_host::{ConversationHost, HostError, NewSession, ScriptedHost, SessionQuery};
 use conversation_model::TurnState;
 use conversation_sdk::SdkHost;
 use conversation_ui::ReasoningDisplay;
+use futures::channel::oneshot;
 use isonomic_app::testing::{OpenApp, TestHost, wait_until};
-use isonomic_chat::store::{MemoryStore, SCHEMA, sql};
+use isonomic_chat::settings::GeneralSettings;
+use isonomic_chat::store::{MemoryStore, SCHEMA, Store, StoreFuture, sql};
 use isonomic_chat::{Backend, Chat, ChatShell};
 use isonomic_proto::sql::{Column, Rows};
 use isonomic_proto::{ErrorCode, SqlValue, WireError};
 use isonomic_testkit::Interface;
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 use ui::test::TestWindowExt as _;
@@ -180,10 +183,24 @@ fn pins_and_settings_show_once_the_database_is_up(cx: &mut TestAppContext) {
     });
 }
 
+/// What the engine answers while its database is not up.
+fn starting() -> HostError {
+    HostError::new("internal", "the database is not available")
+}
+
+fn scripted_chat(host: &ScriptedHost, title: &str) -> String {
+    let new = NewSession {
+        preset: isonomic_chat::PRESET.into(),
+        title: Some(title.into()),
+        ..Default::default()
+    };
+    futures::executor::block_on(host.create(new)).unwrap().0
+}
+
 fn scripted(
     cx: &mut TestAppContext,
     host: &ScriptedHost,
-    store: &Rc<MemoryStore>,
+    store: Rc<dyn Store>,
 ) -> Entity<ChatShell> {
     cx.update(|cx| {
         ui::init(cx);
@@ -191,7 +208,7 @@ fn scripted(
     });
     let backend = Backend {
         host: Rc::new(host.clone()),
-        store: store.clone(),
+        store,
         install_model: None,
     };
     cx.update(|cx| {
@@ -206,17 +223,14 @@ fn scripted(
 /// Settings read late never undo a model picked while they were on the way.
 #[ui::test]
 fn settings_read_late_keep_the_model_picked_meanwhile(cx: &mut TestAppContext) {
-    use isonomic_chat::settings::GeneralSettings;
-    use isonomic_chat::store::Store as _;
-
     let (host, store) = (ScriptedHost::new(), Rc::new(MemoryStore::default()));
     let kept = GeneralSettings {
         default_model: Some("stored".into()),
         ..Default::default()
     };
     futures::executor::block_on(store.save_settings(&kept)).unwrap();
-    store.fail_reads(HostError::new("internal", "the database is not available"));
-    let shell = scripted(cx, &host, &store);
+    store.fail_reads(starting());
+    let shell = scripted(cx, &host, store.clone());
     cx.run_until_parked();
     shell.update(cx, |shell, cx| shell.pick_model("picked".into(), cx));
 
@@ -232,7 +246,7 @@ fn settings_read_late_keep_the_model_picked_meanwhile(cx: &mut TestAppContext) {
 fn a_list_refused_for_good_is_not_asked_again(cx: &mut TestAppContext) {
     let host = ScriptedHost::new();
     host.refuse_list(HostError::new("capability_denied", "Not allowed."));
-    let shell = scripted(cx, &host, &Rc::default());
+    let shell = scripted(cx, &host, Rc::new(MemoryStore::default()));
     cx.run_until_parked();
     cx.executor().advance_clock(Duration::from_secs(60));
     cx.run_until_parked();
@@ -246,22 +260,14 @@ fn a_list_refused_for_good_is_not_asked_again(cx: &mut TestAppContext) {
 /// the person did to them meanwhile.
 #[ui::test]
 fn pins_read_late_leave_the_chats_as_they_are(cx: &mut TestAppContext) {
-    use conversation_host::NewSession;
-    use isonomic_chat::store::Store as _;
-
     let (host, store) = (ScriptedHost::new(), Rc::new(MemoryStore::default()));
-    let chat = |title: &str| {
-        let new = NewSession {
-            preset: isonomic_chat::PRESET.into(),
-            title: Some(title.into()),
-            ..Default::default()
-        };
-        futures::executor::block_on(host.create(new)).unwrap().0
-    };
-    let (lisbon, _) = (chat("Lisbon"), chat("Porto"));
+    let (lisbon, _) = (
+        scripted_chat(&host, "Lisbon"),
+        scripted_chat(&host, "Porto"),
+    );
     futures::executor::block_on(store.set_pinned(&lisbon, true)).unwrap();
-    store.fail_reads(HostError::new("internal", "the database is not available"));
-    let shell = scripted(cx, &host, &store);
+    store.fail_reads(starting());
+    let shell = scripted(cx, &host, store.clone());
     cx.run_until_parked();
     let id = SharedString::from(lisbon);
     assert!(!shell.read_with(cx, |shell, _| pinned(shell, &id)));
@@ -273,4 +279,68 @@ fn pins_read_late_leave_the_chats_as_they_are(cx: &mut TestAppContext) {
         assert_eq!(shell.sessions()[0].id, id, "pinned on top");
         assert_eq!(shell.sessions().len(), 2);
     });
+}
+
+/// A store whose pins answer only when the test sends the answer.
+#[derive(Default)]
+struct SlowPins {
+    kept: MemoryStore,
+    asked: RefCell<Vec<oneshot::Sender<Result<Vec<String>, HostError>>>>,
+}
+
+impl SlowPins {
+    fn answer(&self, pins: Result<Vec<String>, HostError>) {
+        let asked = self.asked.borrow_mut().pop().expect("a read of the pins");
+        asked.send(pins).expect("the read still waits");
+    }
+}
+
+impl Store for SlowPins {
+    fn pins(&self) -> StoreFuture<Vec<String>> {
+        let (answer, read) = oneshot::channel();
+        self.asked.borrow_mut().push(answer);
+        Box::pin(async move { read.await.expect("an answer") })
+    }
+
+    fn set_pinned(&self, session: &str, pinned: bool) -> StoreFuture<()> {
+        self.kept.set_pinned(session, pinned)
+    }
+
+    fn clear_pins(&self) -> StoreFuture<()> {
+        self.kept.clear_pins()
+    }
+
+    fn settings(&self) -> StoreFuture<GeneralSettings> {
+        self.kept.settings()
+    }
+
+    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
+        self.kept.save_settings(settings)
+    }
+}
+
+/// Pins read before the person pinned a chat never undo that pin.
+#[ui::test]
+fn a_pin_set_while_the_pins_are_read_late_stays(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let lisbon: SharedString = scripted_chat(&host, "Lisbon").into();
+    let store = Rc::new(SlowPins::default());
+    let shell = scripted(cx, &host, store.clone());
+    cx.run_until_parked();
+    store.answer(Err(starting()));
+    let asked = |_: &ChatShell| !store.asked.borrow().is_empty();
+    pass_until(cx, &shell, "a second read", asked);
+
+    // Pinned while that read is on its way; its answer is from before.
+    shell.update(cx, |shell, cx| shell.set_pinned(&lisbon, true, cx));
+    cx.run_until_parked();
+    store.answer(Ok(Vec::new()));
+    cx.run_until_parked();
+    assert!(shell.read_with(cx, |shell, _| pinned(shell, &lisbon)));
+
+    // The pins are read again, and that answer has it.
+    pass_until(cx, &shell, "a third read", asked);
+    store.answer(Ok(vec![lisbon.to_string()]));
+    cx.run_until_parked();
+    assert!(shell.read_with(cx, |shell, _| pinned(shell, &lisbon)));
 }

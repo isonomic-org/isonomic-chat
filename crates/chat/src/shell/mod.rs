@@ -94,6 +94,8 @@ pub struct ChatShell {
     /// Chats deleted while unnamed, kept until the host names them.
     leaving: HashMap<SharedString, Entity<ConversationView>>,
     saving: usize,
+    /// How many times a chat was pinned or unpinned here.
+    pin_changes: u64,
     model: Option<String>,
     catalog: Option<conversation_model::ModelCatalog>,
     install_asked: Option<SharedString>,
@@ -153,6 +155,7 @@ impl ChatShell {
             unnamed: HashSet::new(),
             leaving: HashMap::new(),
             saving: 0,
+            pin_changes: 0,
             model: None,
             catalog: None,
             install_asked: None,

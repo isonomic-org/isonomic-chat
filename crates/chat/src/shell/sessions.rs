@@ -319,6 +319,7 @@ impl ChatShell {
         let Some(index) = self.sessions.iter().position(|s| &s.id == id) else {
             return;
         };
+        self.pin_changes += 1;
         let mut session = self.sessions.remove(index);
         session.pinned = pinned;
         let at = self.sessions.iter().take_while(|s| s.pinned).count();

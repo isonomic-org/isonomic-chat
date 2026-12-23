@@ -51,12 +51,23 @@ impl ChatShell {
                     }
                     missing
                 } else {
+                    // An answer from before a pin set here was kept is out
+                    // of date: it is dropped, and the pins are read again.
+                    let Ok((changes, writing)) =
+                        this.update(cx, |this, _| (this.pin_changes, this.is_saving()))
+                    else {
+                        return;
+                    };
                     let pins = backend.store.pins().await;
                     let missing = pins.as_ref().is_err_and(may_pass);
-                    if let Ok(pins) = pins {
-                        let _ = this.update(cx, |this, cx| this.pinned(&pins, cx));
-                    }
-                    missing
+                    let current = this.update(cx, |this, cx| {
+                        let current = !writing && this.pin_changes == changes;
+                        if let (true, Ok(pins)) = (current, &pins) {
+                            this.pinned(pins, cx);
+                        }
+                        current
+                    });
+                    missing || !current.unwrap_or(true)
                 };
                 if !unlisted && !pins_missing {
                     return;
