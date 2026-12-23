@@ -135,7 +135,10 @@ impl ChatShell {
             self.save(
                 async move {
                     let Err(refused) = host.archive_many(&sessions).await else {
-                        return store.clear_pins().await.map_err(|e| (e, Vec::new()));
+                        return store
+                            .clear_pins()
+                            .await
+                            .map_err(|e| (e.message, Vec::new()));
                     };
                     if let Ok(left) = host.list(SessionQuery::default()).await {
                         let gone = named

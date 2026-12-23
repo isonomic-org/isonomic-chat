@@ -7,14 +7,16 @@
 //! reads the opt-in for each new chat. Every setting shown does something:
 //! a response style joins them once the SDK carries one (requests O25).
 
+use conversation_host::HostError;
 use conversation_ui::{ConversationView, ReasoningDisplay};
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
 use ui::prelude::*;
 use ui::{App, Entity, SharedString};
 
 use super::ChatShell;
+use super::reads::may_pass;
 use crate::settings::{GeneralSettings, Shared};
-use crate::{Backend, copy};
+use crate::{Backend, copy, metrics};
 
 /// A page of Settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -111,28 +113,52 @@ impl ChatShell {
         }));
     }
 
-    /// Read the general settings from the store, once at the start.
+    /// Read the general settings from the store at the start, again and
+    /// again while the engine cannot answer yet.
     pub(super) fn load_settings(&mut self, backend: &Backend, cx: &mut Context<Self>) {
-        let read = backend.store.settings();
+        let store = backend.store.clone();
+        let mut read = store.settings();
         cx.spawn(async move |this, cx| {
-            let read = read.await;
-            let _ = this.update(cx, |this, cx| {
-                // Changed meanwhile: that change's save reads the store itself.
-                if this.screens.general.edited {
+            for tries in 0.. {
+                let answer = read.await;
+                let again = answer.as_ref().is_err_and(may_pass);
+                let shown = this.update(cx, |this, cx| this.settings_read(answer, cx));
+                if !again || !shown.unwrap_or(false) {
                     return;
                 }
-                match read {
-                    Ok(settings) => {
-                        this.screens.general.loaded = true;
-                        let before = this.general_settings();
-                        this.apply_settings(&before, settings, cx);
-                    }
-                    Err(_) => this.screens.general.error = Some(copy::SETTINGS_LOAD_FAILED.into()),
-                }
-                cx.notify();
-            });
+                cx.background_executor()
+                    .timer(metrics::read_again(tries))
+                    .await;
+                read = store.settings();
+            }
         })
         .detach();
+    }
+
+    /// Take the settings as the store answered. `false` once they were
+    /// changed here: that change's save reads the store itself.
+    fn settings_read(
+        &mut self,
+        read: Result<GeneralSettings, HostError>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.screens.general.edited {
+            return false;
+        }
+        match read {
+            Ok(settings) => {
+                self.screens.general.loaded = true;
+                self.screens.general.error = None;
+                let before = self.general_settings();
+                // A model picked while they were on their way stays picked.
+                let picked = self.model.clone();
+                self.apply_settings(&before, settings, cx);
+                self.model = picked.or(self.model.take());
+            }
+            Err(_) => self.screens.general.error = Some(copy::SETTINGS_LOAD_FAILED.into()),
+        }
+        cx.notify();
+        true
     }
 
     fn apply_settings(

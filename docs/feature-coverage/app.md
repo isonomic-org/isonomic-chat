@@ -64,6 +64,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | --- | --- | --- | --- |
 | `persist.chats` | Chats, titles and history come back when the app starts again | e2e | `recovery::an_app_that_starts…` |
 | `persist.pins-settings` | Pins and settings survive a new connection | e2e-real | store `on_a_real_engine_pins_and_settings…` |
+| `persist.engine-late` | Chat opened before the engine is back shows chats, history, pins, settings and models once it is | view | chat `restart.rs` |
+| `persist.database-late` | Pins and settings show once the engine's database is up; the chats do not wait | view | chat `restart.rs` |
 | `recovery.follow-from-last` | A dropped stream is followed again from the last event: nothing missed or doubled | e2e | `recovery::following_again`; ui `view.rs`; stress `reconnects` |
 | `recovery.offline` | Calls fail at once while the engine is away, and work after | e2e-mem | `recovery::calls_fail_at_once` |
 | `recovery.gap` | A gap ends the stream so the view follows again | e2e-mem | sdk `turn.rs` `a_gap_ends_the_stream…` |

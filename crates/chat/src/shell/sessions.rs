@@ -5,107 +5,18 @@
 //! pins from Chat's store, and opening, renaming and deleting go through
 //! them. Without a backend the shell shows the static example chats.
 
-use conversation_host::{ConversationHost, SessionEntry, SessionQuery};
+use conversation_host::ConversationHost;
+use conversation_model::Availability;
 use conversation_model::schema::SessionId;
-use conversation_model::{Availability, Branch, newest_first};
 use conversation_ui::{ConversationEvent, ConversationView};
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window};
 
 use super::ChatShell;
-use crate::Backend;
-use crate::demo::SessionSummary;
 use crate::{copy, metrics};
 
 impl ChatShell {
-    /// Load the chats and the pins, newest activity first, pinned on top.
-    ///
-    /// A load replaces the one before it (its task is dropped), and a chat
-    /// deleted while it was on its way stays deleted.
-    pub(super) fn load(&mut self, backend: Backend, cx: &mut Context<Self>) {
-        self.reloading = true;
-        let task = cx.spawn(async move |this, cx| {
-            // Every session: a chat's versions count in the list, so a limit
-            // could push chats out.
-            let query = SessionQuery::default();
-            let listed = backend.host.list(query).await;
-            let pins = backend.store.pins().await;
-            let _ = this.update(cx, |this, cx| {
-                // A store that cannot be read keeps the pins already shown,
-                // in their order, rather than unpinning every chat.
-                let pins: Vec<String> = match pins {
-                    Ok(pins) => pins,
-                    Err(_) => this
-                        .sessions
-                        .iter()
-                        .filter(|s| s.pinned)
-                        .map(|s| s.id.to_string())
-                        .collect(),
-                };
-                match listed {
-                    Ok(entries) => {
-                        // A fork is a version inside its chat, not a chat;
-                        // a chat is as new as its newest version.
-                        let order = newest_first(&branches(&entries));
-                        let mut entries: Vec<_> = entries
-                            .into_iter()
-                            .filter(|entry| entry.forked_from.is_none())
-                            .collect();
-                        entries.sort_by_key(|entry| {
-                            order
-                                .iter()
-                                .position(|(id, _)| *id == entry.id)
-                                .unwrap_or(usize::MAX)
-                        });
-                        let mut sessions: Vec<SessionSummary> = entries
-                            .into_iter()
-                            .map(|entry| {
-                                let id = SharedString::from(entry.id.0.clone());
-                                let pinned = pins.contains(&entry.id.0);
-                                let title = entry.title.unwrap_or_else(|| copy::NEW_CHAT.into());
-                                // The newest change in any of its versions.
-                                let active = order
-                                    .iter()
-                                    .find(|(root, _)| *root == entry.id)
-                                    .map_or(entry.updated_at, |(_, at)| *at);
-                                SessionSummary::new(id, title, pinned).active_at(active)
-                            })
-                            .collect();
-                        // Deleted here after the list was asked for.
-                        sessions.retain(|s| !this.deleted.contains(&s.id));
-                        // Pins keep their pin order; the rest stay newest first.
-                        sessions.sort_by_key(|s| {
-                            pins.iter()
-                                .position(|p| *p == s.id.as_ref())
-                                .unwrap_or(usize::MAX)
-                        });
-                        // Chats started before the list arrived stay, on top.
-                        let listed: Vec<SharedString> =
-                            sessions.iter().map(|s| s.id.clone()).collect();
-                        let mut started: Vec<SessionSummary> = this
-                            .sessions
-                            .drain(..)
-                            .filter(|s| !listed.contains(&s.id))
-                            .collect();
-                        let pinned = sessions.iter().take_while(|s| s.pinned).count();
-                        let rest = sessions.split_off(pinned);
-                        sessions.append(&mut started);
-                        sessions.extend(rest);
-                        this.sessions = sessions;
-                        this.load_error = None;
-                    }
-                    Err(error) => this.load_error = Some(error.message.into()),
-                }
-                this.loaded = true;
-                this.reloading = false;
-                this.loads += 1;
-                cx.notify();
-            });
-        });
-        self._load = Some(task);
-    }
-
     /// Ask the window to install a model, then watch it until it is ready.
     /// `false` if there is no window to ask, or it could not take the
     /// request now.
@@ -216,24 +127,6 @@ impl ChatShell {
             return None;
         }
         catalog.recommended().or_else(|| catalog.options().first())
-    }
-
-    /// Load the models, to know whether any chat model can answer.
-    pub(super) fn load_models(&mut self, backend: &Backend, cx: &mut Context<Self>) {
-        let request = backend.host.models();
-        self.models_failed = false;
-        self.models_loading = true;
-        let task = cx.spawn(async move |this, cx| {
-            let listed = request.await;
-            let _ = this.update(cx, |this, cx| {
-                this.models_listed(cx);
-                this.models_failed = listed.is_err();
-                this.catalog = Some(listed.unwrap_or_default());
-                this.watch_models(cx);
-                cx.notify();
-            });
-        });
-        self._models = Some(task);
     }
 
     /// Whether listing the models failed; home offers to try again.
@@ -426,6 +319,7 @@ impl ChatShell {
         let Some(index) = self.sessions.iter().position(|s| &s.id == id) else {
             return;
         };
+        self.pin_changes += 1;
         let mut session = self.sessions.remove(index);
         session.pinned = pinned;
         let at = self.sessions.iter().take_while(|s| s.pinned).count();
@@ -433,23 +327,10 @@ impl ChatShell {
         if let Some(backend) = &self.backend {
             let request = backend.store.set_pinned(id, pinned);
             self.save(
-                async move { request.await.map_err(|e| (e.to_string(), Vec::new())) },
+                async move { request.await.map_err(|e| (e.message, Vec::new())) },
                 cx,
             );
         }
         cx.notify();
     }
-}
-
-/// The host's list as the version planner reads it.
-fn branches(entries: &[SessionEntry]) -> Vec<Branch> {
-    entries
-        .iter()
-        .map(|entry| Branch {
-            id: entry.id.clone(),
-            forked_from: entry.forked_from.clone(),
-            created_at: entry.created_at,
-            updated_at: entry.updated_at,
-        })
-        .collect()
 }

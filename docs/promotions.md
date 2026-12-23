@@ -2,6 +2,12 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Entries before 27 November 2026 are in `promotions-archive.md`.
 
+## 2026-12-23 · Chats back after a restart
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| Reading again at the start (`shell/reads.rs`) | `crates/chat` | Chat | It fills Chat's own sidebar, pins and settings; the kit's view already follows a session again |
+
 ## 2026-12-23 · Components in the real app
 
 | Piece | Where | Verdict | Why |
