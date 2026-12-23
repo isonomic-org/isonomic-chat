@@ -11,6 +11,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `models.availability` | Each model says whether it can answer now | e2e | `models::each_model_says` |
 | `models.unknown` | An unknown model is refused at create and in availability | e2e | `models::a_chat_on_a…`, `each_model_says…` |
 | `models.every-catalogue` | Every chat model of the catalogue is installed and answers | e2e-real | `install::every_chat_model_of_the_catalogue…`; `models::every_chat_model_in…` with `ISONOMIC_FEATURE_MODELS=all` |
+| `models.hosted` | A connected provider's models are listed beside the local ones, noted Hosted, and answer; new chats stay on a local model until one is picked | e2e | `providers::a_hosted_model_and_a_local_one…`; chat `hosted.rs` |
+| `models.hosted-removed` | A removed provider's models leave, and a chat picked onto one starts on a listed model | e2e | `providers::a_hosted_model_and_a_local_one…`; chat `hosted.rs` |
 | `models.unavailable-in-thread` | A thread whose model is unavailable asks the window to install it | none | — |
 | `models.download` | A model picked before it is installed downloads with progress, then answers | e2e-real | `install::a_cancelled_download…` |
 | `models.download-cancel` | A cancelled download leaves nothing half installed; the next one finishes | e2e-real | `install::a_cancelled_download…` |

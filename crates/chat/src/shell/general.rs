@@ -186,7 +186,8 @@ impl ChatShell {
         let mut models = vec![(SharedString::default(), copy::MODEL_RECOMMENDED.into())];
         if let Some(catalog) = &self.catalog {
             models.extend(
-                (catalog.options().iter()).map(|o| (o.id.clone().into(), o.name.clone().into())),
+                (catalog.options().iter())
+                    .map(|o| (o.id.clone().into(), copy::model_name(o).into())),
             );
         }
         let (read, write) = change(|s, id| s.default_model = (!id.is_empty()).then(|| id.into()));

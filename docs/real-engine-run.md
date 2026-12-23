@@ -121,7 +121,7 @@ Each model installed through `models.download`, then asked "Say hello in one wor
 
 ## What could not run here
 
-- **Remote models.** The engine has no remote model provider yet (isonomic-capsule #100), so every model run was local. When it lands, the same scenarios run on remote models with `ISONOMIC_FEATURE_MODELS` naming them; they need the provider's credentials in the engine.
+- **Hosted models.** The engine had no provider for them on 2026-12-07 (isonomic-capsule #100). It has now, and `providers::*` connects one, asks a hosted and a local model, and removes it; it has not run on a real engine yet and needs a provider's key.
 - **Connections that need an account.** Servers that sign in through a browser or take a pasted key (mail, calendars, documents, code repositories, chat workspaces) need an account for each, which this run did not have. `connectors::*` runs on them unchanged once they are connected in the test engine.
 - **The reference Intel Mac.** Timings and the performance gate are measured there.
 
@@ -149,6 +149,7 @@ cargo test -p conversation-sdk --all-features --test features install::every_cha
 ```
 
 - `ISONOMIC_FEATURE_MODELS`: the per-model scenarios run on each id named, or on every installed chat model with `all`. Unset: the preset's model. With `all`, `models::every_chat_model_in_the_catalogue…` also checks that every catalogue chat model is installed.
+- `ISONOMIC_FEATURE_PROVIDER`: a hosted provider to connect, as `chat <url>` or `messages <url>`, with its key in `ISONOMIC_FEATURE_PROVIDER_KEY` and, if not the first model it lists, the provider's own model id in `ISONOMIC_FEATURE_PROVIDER_MODEL`. One short turn is paid for by that key; the provider is removed at the end.
 - `ISONOMIC_FEATURE_INSTALL`: models to download (`all`, or ids). `ISONOMIC_FEATURE_INSTALL_KEEP=1` keeps what was installed; `ISONOMIC_FEATURE_DOWNLOAD_WAIT` (seconds, default 3600) bounds one download.
 - `ISONOMIC_FEATURE_SERVERS`: local tool servers to add, as `name=program args`, separated by `;`. One already listed under its name is kept.
 - `ISONOMIC_FEATURE_CONNECTORS`: unset, every connection the engine lists, each of which must be ready. Entries are ids or names; `name:operation` also acts through it and denies the call; `name:operation!` marks a server with no operation that only reads, acted on and not read.

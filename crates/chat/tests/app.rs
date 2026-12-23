@@ -42,7 +42,7 @@ fn mine(host: &TestHost) -> Vec<String> {
 }
 
 #[test]
-fn the_manifest_asks_for_agents_with_files_local_models_and_its_own_schema() {
+fn the_manifest_asks_for_agents_with_files_any_model_and_its_own_schema() {
     let manifest = Chat::manifest();
     assert_eq!(manifest.id, "com.isonomic.chat");
     assert_eq!(manifest.id, APP_ID);
@@ -52,14 +52,11 @@ fn the_manifest_asks_for_agents_with_files_local_models_and_its_own_schema() {
         sql: Some(isonomic_app::SqlAccess::default()),
         models: Some(isonomic_app::ModelAccess {
             any: true,
+            remote: true,
             ..Default::default()
         }),
         ..Default::default()
     };
-    assert!(
-        !manifest.capabilities.models.as_ref().unwrap().remote,
-        "local models only"
-    );
     let kits = &manifest.capabilities.agents.as_ref().unwrap().kits;
     assert_eq!(kits, &["files".to_owned()], "the files kit and no other");
     assert_eq!(manifest.capabilities, wanted);

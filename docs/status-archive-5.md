@@ -2,6 +2,13 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-4.md`.
 
+## 2026-12-05 · The coordinator's thread (W8)
+
+- **The kit:** `Workspace::thread` names the coordinator's session for a workspace: where the person and the coordinator talk about its work. `WorkersView` shows a button for it beside the repositories (`WorkersCopy::thread`) and asks its owner to open it (`WorkersEvent::OpenThread`, `open_thread`); a workspace with none shows no button, and asking does nothing.
+- **Chat:** Projects › Coordinator thread opens it in the kit's conversation view on the workers' host (`Route::Thread`, `ChatShell::coordinator_thread`), written in, not read-only, with no model menu and "Write to the coordinator" in the composer. A new worker source closes it, as it closes a transcript. The demo's engine project has a thread with the coordinator's plan; whatever the person writes, it answers at once (`ScriptedHost::standing_reply`; `play_sends_through` plays the sent session's reply through, apart from `play_through`, which plays only an answered session).
+- **Not yet:** on a backend the source is still not offered (O22 now asks for `thread` on each workspace). The coordinator's own reports into the thread arrive as session events, so nothing more is needed here once the engine records the session. The thread's look is not settled yet (design-diffs C9).
+- Tests: `conversation-host/tests/threads.rs` (a workspace names its thread; a standing reply, played through or pumped), `conversation-ui/tests/threads.rs` (opening it, none, a thread on a later read), `chat/tests/threads.rs` (opened written in, the coordinator answers; a new source closes it). Screenshot: new `projects-thread`.
+
 ## 2026-12-09 · SDK at adfdc03, harness at 25a19d8
 
 - **What:** `SDK_REF` moved to `adfdc03` and the harness pins to `25a19d8`. Neither changes the wire or anything an app must do. The harness adds an undo the person confirms after a conflict, which overwrites outside changes and moves what was there to the Trash. Undo is not offered to apps, so nothing here changed. Chat reads no model usage, so the usage meter question does not arise; the meter is not part of version 1. `UI_REF`, the editor pin and the shared checks stay as they were.

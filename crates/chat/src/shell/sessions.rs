@@ -212,7 +212,7 @@ impl ChatShell {
     /// the catalog has loaded.
     pub fn missing_model(&self) -> Option<&conversation_model::ModelOption> {
         let catalog = self.catalog.as_ref()?;
-        if catalog.choose(None).is_some() {
+        if catalog.can_answer() {
             return None;
         }
         catalog.recommended().or_else(|| catalog.options().first())
@@ -222,9 +222,11 @@ impl ChatShell {
     pub(super) fn load_models(&mut self, backend: &Backend, cx: &mut Context<Self>) {
         let request = backend.host.models();
         self.models_failed = false;
+        self.models_loading = true;
         let task = cx.spawn(async move |this, cx| {
             let listed = request.await;
             let _ = this.update(cx, |this, cx| {
+                this.models_listed(cx);
                 this.models_failed = listed.is_err();
                 this.catalog = Some(listed.unwrap_or_default());
                 this.watch_models(cx);
@@ -345,7 +347,7 @@ impl ChatShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ConversationView> {
-        let model = self.model.clone();
+        let model = self.model_for_new_chat();
         let thread = cx.new(|cx| {
             let mut view =
                 ConversationView::new(host, crate::PRESET, copy::conversation(), window, cx);

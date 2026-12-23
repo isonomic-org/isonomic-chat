@@ -38,6 +38,15 @@ pub struct ModelOption {
     pub availability: Availability,
 }
 
+impl ModelOption {
+    /// The provider a hosted model runs at, as its id names it
+    /// (`<provider>/<the provider's own id>`); `None` for a local one.
+    pub fn provider(&self) -> Option<&str> {
+        let (provider, _) = self.id.split_once('/')?;
+        self.remote.then_some(provider)
+    }
+}
+
 /// The models to offer: chat models only, the recommended one first, then
 /// those that can answer, then the rest. Nothing is assumed to exist: a
 /// selection names a model the host listed, or nothing.
@@ -99,14 +108,31 @@ impl ModelCatalog {
     }
 
     /// The model to use: `wanted` if it is listed and can answer, else the
-    /// recommended one if it can, else the first that can, else none.
+    /// recommended one if it can, else the first local one that can, else a
+    /// hosted one, else none. A hosted model is never put in place of a
+    /// local one that is here but cannot answer now (it crashed, or its
+    /// state could not be read): what the person writes does not leave this
+    /// computer unless they pick that, or have only hosted models.
     pub fn choose(&self, wanted: Option<&str>) -> Option<&ModelOption> {
         let usable = |option: &&ModelOption| option.availability.can_answer();
+        let ailing = self.options.iter().any(|o| {
+            let ailing = matches!(
+                o.availability,
+                Availability::Unavailable | Availability::Unknown
+            );
+            !o.remote && ailing
+        });
         wanted
             .and_then(|id| self.get(id))
             .filter(usable)
             .or_else(|| self.recommended().filter(usable))
-            .or_else(|| self.options.iter().find(usable))
+            .or_else(|| self.options.iter().filter(|o| !o.remote).find(usable))
+            .or_else(|| self.options.iter().find(usable).filter(|_| !ailing))
+    }
+
+    /// Whether any listed model can answer now, picked or not.
+    pub fn can_answer(&self) -> bool {
+        self.options.iter().any(|o| o.availability.can_answer())
     }
 }
 

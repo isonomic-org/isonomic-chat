@@ -32,6 +32,7 @@ mod context;
 mod install;
 mod load;
 mod models;
+mod providers;
 mod recovery;
 mod servers;
 mod sessions;

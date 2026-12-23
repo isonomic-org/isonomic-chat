@@ -9,6 +9,7 @@ mod bar;
 mod confirm;
 mod general;
 mod layout;
+mod models;
 mod panes;
 mod rail;
 mod screens;
@@ -97,6 +98,12 @@ pub struct ChatShell {
     catalog: Option<conversation_model::ModelCatalog>,
     install_asked: Option<SharedString>,
     models_failed: bool,
+    /// A listing of the models is on its way.
+    models_loading: bool,
+    /// When the last listing of the models ended.
+    models_listed_at: Option<std::time::Instant>,
+    /// Draws again once a list still fresh when drawn no longer is.
+    _models_due: Option<ui::Task<()>>,
     _models: Option<ui::Task<()>>,
     /// Watches the models on their way, while any is.
     _watch: Option<ui::Task<()>>,
@@ -156,6 +163,9 @@ impl ChatShell {
             catalog: None,
             install_asked: None,
             models_failed: false,
+            models_loading: false,
+            models_listed_at: None,
+            _models_due: None,
             _models: None,
             _watch: None,
             asked_polls: 0,
@@ -413,6 +423,9 @@ impl ChatShell {
     }
 
     fn render_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if matches!(self.route, Route::Home | Route::Settings) {
+            self.refresh_models(cx);
+        }
         if let Some(screen) = self.render_screen(cx) {
             return screen;
         }

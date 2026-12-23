@@ -70,9 +70,13 @@ impl isonomic_app::App for Chat {
                 agents: Some(AgentsAccess {
                     kits: vec![FILES_KIT.into()],
                 }),
-                // Any local model the person has; remote ones stay off.
+                // Any model the person has: those on this computer, and the
+                // hosted ones of a provider they connected in the window.
+                // Connecting one is their opt-in; the window's "Only this
+                // device" still turns every hosted model off.
                 models: Some(ModelAccess {
                     any: true,
+                    remote: true,
                     ..Default::default()
                 }),
                 sql: Some(SqlAccess::default()),

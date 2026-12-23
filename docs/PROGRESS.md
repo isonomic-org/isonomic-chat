@@ -2,6 +2,14 @@
 
 Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
+## 2026-12-23 · Hosted models beside local ones
+
+| Task | Where | State |
+| --- | --- | --- |
+| Chat may use the hosted models of a provider the person connected | `crates/chat`, `SdkHost` | done |
+| A hosted and a local model asked on a real engine | `docs/real-engine-run.md`, `providers::*` | waiting: a test engine and a provider's key |
+| A model picker that scrolls | isonomic-ui-kit #614 (O35) | filed |
+
 ## 2026-12-23 · Agentic components, tested
 
 | Task | Where | State |
