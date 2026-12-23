@@ -2,6 +2,16 @@
 
 Every end-to-end scenario of `docs/feature-coverage.md`, run through the kit's host and the SDK's client against a real engine: its session host, its database, its model service with every chat model of the catalogue, and tool server connections. The run of 2026-12-07 is below; how to run it again is at the end.
 
+## 2026-12-23: a small run, and Chat's window across a restart
+
+On isonomic-capsule `main` at `f173705` (0.9.0), on Linux x86-64 with no graphics processor, with the catalogue's two smallest chat models. It covers a part of the features, so the tables below stay those of 2026-12-07.
+
+- **Local and hosted, both answered** (`providers::*`): a model on the computer, and one reached as a hosted model through a connected provider. The provider was a stand-in on the same machine, speaking the hosted protocol with a key: this proves the connection, the listing, the turn and the removal, not any provider's own service. A real provider has still to be run.
+- **Chat's own window across a restart** (`chat/tests/restart_engine.rs`, new): a chat answered and pinned, Chat opened again while the engine was away, and the chat, its history, its pin, the settings and the models back with nobody asking. Passed after an orderly stop and after `SIGKILL`. `recovery::*` passed both ways too.
+- **The marks removed for isonomic-capsule #117 and #118 hold:** `approvals::*`, `asks::*` and the ask tools (`ask_tools::*`, their first real run) pass, as do `sessions::*`, `models::*`, `load::*`, `context::*`, `socket::*`, `versions::*` and the store's.
+- **Small models vary.** Five scenarios that need a tool call or a question failed at least once, mostly on the smallest model, which answered in text or asked twice, and passed when run again. A model may also ask the person something back; the plain-turn helper now skips that question instead of waiting for ever.
+- **Not run:** `connectors::*` and `servers::*` with a tool server, `install`, the whole catalogue, and the model server killed mid-reply.
+
 ## What ran
 
 - **The engine**, built from isonomic-capsule `main` at `773817d` (0.9.0), with isonomic-inference at its pin `6f71866` and the SDK at the engine's pin `acacbbb`. Profile `high`, on a scratch Capsule.
@@ -25,7 +35,7 @@ No failure is Chat's or the kit's. Both causes are still on the engine's `main` 
 
 ## Known failures
 
-**2026-12-13:** both faults are fixed on the engine's `main` (isonomic-capsule #117 by #123, which serves an app's own tools to the app that owns the session; #118 by #124, which offers the chat preset's engine tools), so the five marks are removed and these scenarios run as usual. They have not run on a real engine since. `Rig::run_known` stays for the next fault. The ask tools' scenarios (`ask_tools::*`) are new and have not run on a real engine yet either.
+**2026-12-13:** both faults are fixed on the engine's `main` (isonomic-capsule #117 by #123, which serves an app's own tools to the app that owns the session; #118 by #124, which offers the chat preset's engine tools), so the five marks are removed and these scenarios run as usual. They ran and passed on 2026-12-23. `Rig::run_known` stays for the next fault. The ask tools' scenarios (`ask_tools::*`) are new; they ran that day too.
 
 Until then, the five failing scenarios were marked with their issue (`Rig::run_known`). In memory they run as usual. On a real engine each still runs and must fail the way its issue says: it then prints `feature: known failure: isonomic-capsule#117: …` and passes, so a real-engine run is green while the fault stands. A failure of another kind fails as usual. Once the engine is fixed the scenario passes and the mark turns that into a failure ("this passes now: remove the known-failure mark"), so the mark is removed with the pin move and not forgotten.
 
@@ -121,13 +131,13 @@ Each model installed through `models.download`, then asked "Say hello in one wor
 
 ## What could not run here
 
-- **Hosted models.** The engine had no provider for them on 2026-12-07 (isonomic-capsule #100). It has now, and `providers::*` connects one, asks a hosted and a local model, and removes it; it has not run on a real engine yet and needs a provider's key.
+- **Hosted models.** The engine had no provider for them on 2026-12-07 (isonomic-capsule #100). It has now, and `providers::*` connects one, asks a hosted and a local model, and removes it; it ran against a stand-in on 2026-12-23 and still needs a real provider's key.
 - **Connections that need an account.** Servers that sign in through a browser or take a pasted key (mail, calendars, documents, code repositories, chat workspaces) need an account for each, which this run did not have. `connectors::*` runs on them unchanged once they are connected in the test engine.
 - **The reference Intel Mac.** Timings and the performance gate are measured there.
 
 ## Running it again
 
-Use a test engine, never a person's: the scenarios create, archive and purge sessions of their own app (`com.isonomic.features`), `servers` adds and removes connections, `install` downloads and removes models, and `store_engine` clears Chat's pins.
+Use a test engine, never a person's: the scenarios create, archive and purge sessions of their own app (`com.isonomic.features`), `servers` adds and removes connections, `install` downloads and removes models, and `store_engine` and `restart_engine` clear Chat's pins and settings.
 
 ```text
 ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock \
@@ -138,7 +148,9 @@ ISONOMIC_FEATURE_CONNECTORS='Files:<operation that changes something>,Memory' \
 ISONOMIC_FEATURE_KILL_MODEL='<command that kills the engine's model server>' \
 ISONOMIC_FEATURE_INSTALL=<smallest chat model id> \
 cargo test -p conversation-sdk --all-features --test features -- --test-threads=1 --nocapture
-ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock cargo test -p isonomic-chat --test store_engine --all-features
+ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock \
+ISONOMIC_ENGINE_RESTART='<the same command>' \
+cargo test -p isonomic-chat --test store_engine --test restart_engine --all-features
 ```
 
 Every model of the catalogue, one at a time (about 330 GB of downloads; only the largest needs to fit at once):

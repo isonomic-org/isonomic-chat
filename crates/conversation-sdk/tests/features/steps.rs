@@ -7,7 +7,7 @@
 use crate::backend::Rig;
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
 use conversation_model::schema::{Block, SessionId};
-use conversation_model::{Thread, TurnState};
+use conversation_model::{Reply, Thread, TurnState};
 use futures::StreamExt as _;
 use isonomic_proto::agents::schema::{Concurrency, Effect, ToolKind, Value};
 use isonomic_proto::agents::{ClientToolResult, ToolSpec};
@@ -113,7 +113,8 @@ impl Rig {
         }
     }
 
-    /// Send `prompt` and fold until its turn is over.
+    /// Send `prompt` and fold until its turn is over. A real model may ask
+    /// the person something back first; that is skipped, so it answers.
     pub async fn turn(
         &self,
         session: &SessionId,
@@ -125,7 +126,26 @@ impl Rig {
         within(self.wait(), self.sdk.send(session, text(prompt)))
             .await
             .expect("send");
-        self.until(thread, updates, |t| over(t, index)).await;
+        let asked = |t: &Thread| t.turns().get(index)?.open_ask().map(|ask| ask.id.clone());
+        let mut skipped = None;
+        while !over(thread, index) {
+            self.until(thread, updates, |t| {
+                over(t, index)
+                    || (!self.in_memory() && asked(t).is_some_and(|q| Some(q) != skipped))
+            })
+            .await;
+            if over(thread, index) {
+                return;
+            }
+            let question = asked(thread).expect("a question");
+            within(
+                self.wait(),
+                self.sdk.answer(session, &question, Reply::Skipped),
+            )
+            .await
+            .expect("skip the question");
+            skipped = Some(question);
+        }
     }
 
     /// Offer `session` one client tool; when `outward`, each call asks the
