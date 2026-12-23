@@ -138,6 +138,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | T14 | Run status bar: Stop while running; Dismiss, Retry, Resume when stopped; Dismiss, Retry on an error; Steer | Isonomic UI's aligned run status bar at `66e93d3`, the same buttons; cut short has Dismiss and Continue; Steer left out | Fixed / Accepted (no steering in version 1) |
 | T15 | Edit box: input 16 / 24 at the padding edge; 34 high buttons; small shadow | Same (buttons 32: token) | Fixed |
 | T16 | Composer dock 720, disclaimer 8 below, 12 bottom padding | Same | — |
+| T17 | No way back to a waiting card scrolled away | The status bar has Show while one waits in the turn | Accepted (no design yet) |
 
 ## Display widgets (Session Lifecycle 0.2, "Display Widgets")
 

@@ -40,7 +40,9 @@ impl ConversationView {
             return Some((RunStatus::Failed, copy.load_failed.clone(), buttons));
         }
         if let Some(notice) = &self.notice {
-            let buttons = vec![StatusButton::Dismiss];
+            // A gate that waits keeps its pointer under a notice.
+            let mut buttons = vec![StatusButton::Dismiss];
+            buttons.extend(self.pointed_gate().map(|_| StatusButton::Show));
             return Some((RunStatus::Stopped, notice.clone(), buttons));
         }
         let thread = self.thread.borrow();
@@ -76,7 +78,12 @@ impl ConversationView {
             } else {
                 copy.working.clone()
             };
-            return Some((RunStatus::Running, words, vec![StatusButton::Stop]));
+            // A gate drawn outside the dock gets a way to it.
+            let mut buttons = vec![StatusButton::Stop];
+            if self.pointed_gate().is_some() {
+                buttons.insert(0, StatusButton::Show);
+            }
+            return Some((RunStatus::Running, words, buttons));
         }
         let message = ending(turn, copy)?;
         let can_continue = thread.input_state().can_continue();
@@ -150,14 +157,16 @@ impl ConversationView {
                     StatusButton::Continue if stopped => self.copy.resume.clone(),
                     StatusButton::Continue => self.copy.continue_label.clone(),
                     StatusButton::Stop => self.copy.stop.clone(),
+                    StatusButton::Show => self.copy.show_approval.clone(),
                 };
-                let click = Box::new(move |_: &mut Window, cx: &mut App| {
+                let click = Box::new(move |window: &mut Window, cx: &mut App| {
                     let _ = view.update(cx, |view, cx| match which {
                         StatusButton::Dismiss => view.dismiss_status(cx),
                         StatusButton::Retry => view.regenerate(index, cx),
                         StatusButton::TryAgain => view.retry(cx),
                         StatusButton::Continue => view.resume(cx),
                         StatusButton::Stop => view.stop(cx),
+                        StatusButton::Show => view.show_gate(window, cx),
                         StatusButton::Reload => view.retry_load(cx),
                     });
                 }) as OnClick;
@@ -178,6 +187,8 @@ impl Render for ConversationView {
         let status = self.status(cx);
         let ask = self.ask_card(window, cx);
         self.sync_typed(window, cx);
+        self.sync_spot(cx);
+        let spot = self.spot();
         let replies = Rc::new(self.replies.sync(&self.thread.borrow(), cx));
         let thread = self.thread.clone();
         let copy = self.copy.clone();
@@ -210,6 +221,10 @@ impl Render for ConversationView {
                     .px_8()
                     .when(index == 0, |this| this.pt_8())
                     .map(|this| if last { this.pb_8() } else { this.pb_6() })
+                    .map(|this| match spot.as_ref().filter(|_| last) {
+                        Some(spot) => spot.mark_row(this),
+                        None => this,
+                    })
                     .child(
                         div()
                             .w_full()
@@ -333,6 +348,7 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
         typed: Some(this.typed_dialogs()),
         tool_rows: Some(this.tool_rows()),
         gates: this.gates(),
+        spot: this.spot(),
         on_detail: this.on_detail(view),
         opened: this.opened_detail().cloned(),
         widgets: Some(this.shelf(view)),

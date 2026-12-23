@@ -50,6 +50,8 @@ pub(crate) struct ToolControls<'a> {
     pub(crate) on_detail: Option<&'a DetailHandler>,
     /// The call whose detail is open.
     pub(crate) opened: Option<&'a CallId>,
+    /// The gate the dock points to, to frame its card.
+    pub(crate) spot: Option<&'a crate::view::pointer::GateSpot>,
     /// The typed confirm dialogs the view made, by the gate they answer.
     pub(crate) typed: Option<&'a crate::view::TypedDialogs>,
 }
@@ -85,7 +87,11 @@ pub(crate) fn render_tools(
         // A batch's card goes once, after the first call it covers.
         if let Some(approval) = approval.filter(|a| a.call.as_ref() == Some(&tool.call)) {
             let cx = gate_context(turn, approval, copy, controls);
-            rows.push(controls.gates.render(Some(tool), approval, &cx, app));
+            rows.push(framed(
+                controls,
+                approval,
+                controls.gates.render(Some(tool), approval, &cx, app),
+            ));
         }
         rows.extend(surfaces(tool, copy, controls, app));
     }
@@ -98,9 +104,22 @@ pub(crate) fn render_tools(
     });
     for approval in orphans {
         let cx = gate_context(turn, approval, copy, controls);
-        rows.push(controls.gates.render(None, approval, &cx, app));
+        rows.push(framed(
+            controls,
+            approval,
+            controls.gates.render(None, approval, &cx, app),
+        ));
     }
     rows
+}
+
+/// A gate's card, in the frame the dock's pointer leads to if it is the
+/// one pointed to.
+fn framed(controls: &ToolControls, approval: &Approval, card: AnyElement) -> AnyElement {
+    match controls.spot {
+        Some(spot) => spot.frame(&approval.id, card),
+        None => card,
+    }
 }
 
 /// What a gate's card is given: where the answer goes, whether it is on

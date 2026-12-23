@@ -2,6 +2,15 @@
 
 Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
+## 2026-12-23 · Agentic components, tested
+
+| Task | Where | State |
+| --- | --- | --- |
+| The components text and actions through `SdkHost`, the dock's pointer, the plain review card | the kit, `SdkHost` | done |
+| Every component story run on each pull request, then recorded replays, then a nightly selection eval | the kit's tests | next |
+| `find_widget`, `ask_amount` in the chat preset | `docs/requests.md` O30 | waiting |
+| Tokens on answers and actions, and a way to mint them | `docs/requests.md` O33 | waiting |
+
 ## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and tokens
 
 | Task | Where | State |
@@ -9,7 +18,7 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | The typed confirm dialog, one card for a batch, `show_cards`, `show_recommendation`, `ask_review`, calls drawn while written, tokens on answers and actions | the kit | done; the harness schema at `beefcda`, `UI_REF` at `7c2f54f` |
 | The SDK at harness `beefcda`, carrying the tokens on `tools.result` and `sessions.send` and `batch` in `components` | `docs/requests.md` O33 | to file; until then `SdkHost` sends no token and offers no action |
 | The recommendation card read-only, a review card for any draft, the carousel's description and chosen card | isonomic-ui-kit #599, #600, #601 (O34) | filed |
-| The component catalog on `sessions.create` | isonomic-sdk #162 | waiting: still open |
+| The component catalog on `sessions.create` | isonomic-sdk #162 | done |
 
 ## 2026-12-13 · Registries and zones
 

@@ -6,12 +6,10 @@
 //! input; anything unclear is no answer.
 
 use super::ConversationView;
-use conversation_model::schema::{QuestionId, Value};
+use conversation_model::schema::QuestionId;
 use conversation_model::{Ask, Reply};
 use std::rc::Rc;
-use ui::extra::question_card::{
-    Question, QuestionAnswer, QuestionCard, QuestionCardEvent, QuestionOption,
-};
+use ui::extra::question_card::{QuestionCard, QuestionCardEvent};
 use ui::prelude::*;
 use ui::{AnyElement, Entity, Subscription, Window};
 
@@ -28,36 +26,6 @@ pub(super) enum Card {
     Question(Entity<QuestionCard>),
     /// The card an ask binding made.
     Bound(crate::AskCard),
-}
-
-/// The person's reply for what the card reports; `None` when it is not a
-/// clear answer, which is never sent.
-pub(crate) fn reply_for(ask: &Ask, answer: &QuestionAnswer) -> Option<Reply> {
-    if ask.tool.is_some() {
-        // An ask tool this build cannot draw: the person's words, as text.
-        return match answer {
-            QuestionAnswer::Text(text) if !text.trim().is_empty() => Some(Reply::Given(
-                Value::object([("text", Value::String(text.trim().to_owned()))]),
-            )),
-            _ => None,
-        };
-    }
-    match answer {
-        QuestionAnswer::Option(id) => ask
-            .choices
-            .iter()
-            .any(|choice| choice.id == id.as_ref())
-            .then(|| Reply::Answered {
-                selected: vec![id.to_string()],
-                text: None,
-            }),
-        QuestionAnswer::Text(text) if !text.trim().is_empty() => Some(Reply::Answered {
-            selected: Vec::new(),
-            text: Some(text.trim().to_owned()),
-        }),
-        // An ask never decides an approval, and empty words are no answer.
-        _ => None,
-    }
 }
 
 /// The asks the kit draws: the question card for `ask_user`, and its own
@@ -191,15 +159,14 @@ impl ConversationView {
     }
 
     fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {
-        let mut question = Question::new(ask.id.as_str().to_owned(), ask.prompt.clone());
-        for choice in &ask.choices {
-            question =
-                question.option(QuestionOption::new(choice.id.clone(), choice.label.clone()));
-        }
+        let question = super::plain::question(ask, &self.copy);
         let card = cx.new(|cx| QuestionCard::new(window, cx).questions([question]));
         let events = cx.subscribe_in(&card, window, move |this, _, event, _, cx| {
             if let QuestionCardEvent::Answered { answer, .. } = event {
-                match this.open_ask().and_then(|ask| reply_for(&ask, answer)) {
+                match this
+                    .open_ask()
+                    .and_then(|ask| super::plain::reply_for(&ask, answer))
+                {
                     Some(reply) => this.answer(reply, cx),
                     // Not a clear answer: nothing is sent, and the card
                     // asks again.
@@ -216,56 +183,5 @@ impl ConversationView {
             card: Card::Question(card),
             _events: Some(events),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::reply_for;
-    use conversation_model::schema::QuestionId;
-    use conversation_model::{Ask, AskChoice, AskState, Reply};
-    use ui::extra::question_card::QuestionAnswer;
-
-    fn ask() -> Ask {
-        Ask {
-            id: QuestionId::new("q1"),
-            call: None,
-            tool: None,
-            input: conversation_model::schema::Value::Null,
-            prompt: "Which room?".into(),
-            choices: vec![AskChoice {
-                id: "a".into(),
-                label: "The small one".into(),
-            }],
-            multiple: false,
-            free_text: true,
-            state: AskState::Open,
-            no_answer: None,
-        }
-    }
-
-    #[test]
-    fn only_a_clear_answer_is_sent() {
-        let ask = ask();
-        assert_eq!(
-            reply_for(&ask, &QuestionAnswer::Option("a".into())),
-            Some(Reply::Answered {
-                selected: vec!["a".into()],
-                text: None
-            })
-        );
-        assert_eq!(
-            reply_for(&ask, &QuestionAnswer::Text("  the big one ".into())),
-            Some(Reply::Answered {
-                selected: Vec::new(),
-                text: Some("the big one".into())
-            })
-        );
-        // A choice it never offered, empty words, and an approval are not
-        // answers.
-        assert_eq!(reply_for(&ask, &QuestionAnswer::Option("z".into())), None);
-        assert_eq!(reply_for(&ask, &QuestionAnswer::Text("   ".into())), None);
-        assert_eq!(reply_for(&ask, &QuestionAnswer::Approve), None);
-        assert_eq!(reply_for(&ask, &QuestionAnswer::Decline), None);
     }
 }

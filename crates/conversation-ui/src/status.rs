@@ -31,6 +31,8 @@ pub enum StatusButton {
     TryAgain,
     /// Carry on with a reply that stopped or was cut short.
     Continue,
+    /// Bring the approval a reply waits on into sight.
+    Show,
     /// Stop the reply being written.
     Stop,
     /// Open the conversation again after it failed to load.
@@ -40,7 +42,7 @@ pub enum StatusButton {
 impl StatusButton {
     /// Whether it is the one primary button: the one that carries on.
     fn primary(self) -> bool {
-        !matches!(self, Self::Dismiss | Self::Retry)
+        !matches!(self, Self::Dismiss | Self::Retry | Self::Show)
     }
 }
 

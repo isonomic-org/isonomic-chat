@@ -57,6 +57,8 @@ pub(crate) struct ReplyControls {
     pub(crate) tool_rows: Option<std::rc::Rc<crate::ToolRegistry>>,
     /// The gates' cards.
     pub(crate) gates: std::rc::Rc<crate::GateRegistry>,
+    /// The gate the dock points to, to frame its card.
+    pub(crate) spot: Option<crate::view::pointer::GateSpot>,
     /// Open or close a call's detail beside the conversation; `None` when
     /// the layout has no room, and the detail shows in the turn.
     pub(crate) on_detail: Option<crate::tools::DetailHandler>,
@@ -183,6 +185,7 @@ fn reply(
         on_detail: controls.on_detail.as_ref(),
         opened: controls.opened.as_ref(),
         typed: controls.typed.as_deref(),
+        spot: controls.spot.as_ref(),
     };
     let tools = crate::tools::render_tools(turn, copy, &tool_controls, cx);
     column = column.children(tools);

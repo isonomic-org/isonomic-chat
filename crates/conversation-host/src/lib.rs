@@ -30,7 +30,7 @@ use conversation_model::schema::{
     ApprovalId, ArtifactId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq,
     SessionId, ToolSpec, TurnId, Value,
 };
-use conversation_model::{Availability, ComponentAction, ModelCatalog, Reply, Update};
+use conversation_model::{Availability, ComponentAction, ModelCatalog, Offer, Reply, Update};
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use futures::stream::LocalBoxStream;
@@ -231,6 +231,17 @@ pub trait ConversationHost {
         false
     }
 
+    /// How the engine behind this host lets the model call a show or ask
+    /// component, so the components text names none it cannot. Core ones
+    /// always; one of the widget tier never, unless the host says its
+    /// engine offers `find_widget` for it.
+    fn offer(&self, component: &str) -> Offer {
+        match Offer::by_spec(component) {
+            Offer::Found => Offer::Never,
+            offer => offer,
+        }
+    }
+
     /// Offer the session the app's own tools, such as its ask tools
     /// (`tools.register_client`). Replaces any offered before.
     fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
@@ -252,8 +263,8 @@ pub trait ConversationHost {
     }
 
     /// Whether the person can act on a shown component through this host
-    /// ([`act`](Self::act)). A host that cannot send an action with its
-    /// user-action token says no, and the view offers no action.
+    /// ([`act`](Self::act)). A host that cannot send one says no, and the
+    /// view offers no action.
     fn takes_actions(&self) -> bool {
         false
     }
@@ -261,7 +272,8 @@ pub trait ConversationHost {
     /// Send the person's action on a shown component: a new message that
     /// carries it ([`ComponentAction::blocks`]), with a user-action token
     /// minted for its call ([`ActionTarget::Action`]), asked for at once,
-    /// inside the person's input. The engine takes one action a
+    /// inside the person's input, where its wire carries one. The engine
+    /// checks it, and takes one action a
     /// component; a refused action leaves it as it was.
     fn act(&self, session: &SessionId, action: ComponentAction) -> HostFuture<()> {
         let _ = (session, action);

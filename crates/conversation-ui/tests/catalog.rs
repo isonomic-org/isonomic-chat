@@ -5,7 +5,9 @@
 //! registered widget, tool row and ask is listed with its kind, and every
 //! listed display, ask and tool row has a binding.
 
-use conversation_model::{CATALOG, COMPONENTS_LIMIT, ComponentKind, components, instructions};
+use conversation_model::{
+    CATALOG, COMPONENTS_LIMIT, ComponentKind, Offer, components, instructions,
+};
 use conversation_ui::{ASKS_DRAWN, ToolRegistry, WidgetRegistry};
 
 fn listed(kind: ComponentKind) -> Vec<&'static str> {
@@ -86,7 +88,7 @@ fn what_a_session_is_told_lists_every_drawn_show_and_ask_and_fits() {
     let mut offered = WidgetRegistry::standard().names();
     offered.extend(ASKS_DRAWN);
     offered.extend(ToolRegistry::standard().names());
-    let text = components(&offered).expect("shows and asks");
+    let text = components(&offered, Offer::by_spec).expect("shows and asks");
     for name in WidgetRegistry::standard()
         .names()
         .into_iter()

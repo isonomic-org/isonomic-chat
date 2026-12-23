@@ -59,8 +59,8 @@ pub use reasoning::ReasoningDisplay;
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{DecideHandler, approval_card_id, detail_button_id, tool_row_id};
 pub use view::{
-    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, ask_tool_specs, preview_id,
-    show_preview_id,
+    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, ask_tool_specs,
+    gate_frame_id, preview_id, show_preview_id,
 };
 pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,

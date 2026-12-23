@@ -341,15 +341,52 @@ pub const COMPONENT_RULES: [&str; 4] = [
     "Something to keep or to work on over several turns is a view, not a show.",
 ];
 
+/// How the model gets to call a show or ask component.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Offer {
+    /// It is offered on every step.
+    Always,
+    /// The model asks for it first, with [`FIND_WIDGET`]; it can then be
+    /// called from the next step on, for the rest of the turn.
+    Found,
+    /// It cannot be called, so the model is not told of it.
+    Never,
+}
+
+impl Offer {
+    /// How the engine's own spec offers a component: a core one always, one
+    /// of the widget tier once found. `ask_user`, the engine's own tool,
+    /// always; a name with no spec never.
+    pub fn by_spec(name: &str) -> Offer {
+        use crate::schema::{ask::ask_spec, display::Tier, display::display_spec};
+        let tier = display_spec(name)
+            .map(|spec| spec.tier)
+            .or_else(|| ask_spec(name).map(|spec| spec.tier));
+        match tier {
+            Some(Tier::Core) => Offer::Always,
+            Some(Tier::Found) => Offer::Found,
+            None if name == "ask_user" => Offer::Always,
+            None => Offer::Never,
+        }
+    }
+}
+
+/// The engine's tool that makes a component of the widget tier callable.
+pub const FIND_WIDGET: &str = "find_widget";
+
 /// The components section sent when a session is created: the rules,
-/// then one line for each show and ask component in `offered`, in catalog
-/// order. Tool rows, events and approvals are left out: the model does not
-/// choose them. Lines that would pass [`COMPONENTS_LIMIT`] are left out
-/// whole. `None` when nothing in `offered` is a show or an ask.
-pub fn components(offered: &[&str]) -> Option<String> {
+/// then one line for each show and ask component in `drawn` that `offer`
+/// says the model can call, in catalog order; those it has to find first
+/// come last, under a line that says how. Tool rows, events and approvals
+/// are left out: the model does not choose them. Lines that would pass
+/// [`COMPONENTS_LIMIT`] are left out whole. `None` when the model can call
+/// none of them.
+pub fn components(drawn: &[&str], offer: impl Fn(&str) -> Offer) -> Option<String> {
     let entries: Vec<_> = CATALOG
         .iter()
-        .filter(|e| matches!(e.kind, Display | Ask) && offered.contains(&e.id))
+        .filter(|e| matches!(e.kind, Display | Ask) && drawn.contains(&e.id))
+        .map(|e| (e, offer(e.id)))
+        .filter(|(_, offer)| *offer != Offer::Never)
         .collect();
     if entries.is_empty() {
         return None;
@@ -358,12 +395,22 @@ pub fn components(offered: &[&str]) -> Option<String> {
     for (n, rule) in COMPONENT_RULES.iter().enumerate() {
         out.push_str(&format!("{}. {rule}\n", n + 1));
     }
-    for kind in [Display, Ask] {
-        let mut heading = Some(match kind {
-            Display => "\nShow (call the tool):\n",
-            _ => "\nAsk the person (call the tool):\n",
-        });
-        for e in entries.iter().filter(|e| e.kind == kind) {
+    let found = format!(
+        "\nFound on request (call {FIND_WIDGET} with the name, then the tool in your next step):\n"
+    );
+    type Pick = fn(ComponentKind, Offer) -> bool;
+    let groups: [(&str, Pick); 3] = [
+        ("\nShow (call the tool):\n", |kind, offer| {
+            kind == Display && offer == Offer::Always
+        }),
+        ("\nAsk the person (call the tool):\n", |kind, offer| {
+            kind == Ask && offer == Offer::Always
+        }),
+        (&found, |_, offer| offer == Offer::Found),
+    ];
+    for (heading, picks) in groups {
+        let mut heading = Some(heading);
+        for (e, _) in entries.iter().filter(|(e, offer)| picks(e.kind, *offer)) {
             let line = format!(
                 "- {}: use for {}; avoid when {}.\n",
                 e.id, e.use_when, e.avoid_when
@@ -387,7 +434,8 @@ mod tests {
 
     #[test]
     fn only_offered_shows_and_asks_are_sent() {
-        let text = components(&["show_table", "ask_amount", "read_file", "tool_call"]).unwrap();
+        let drawn = ["show_table", "ask_amount", "read_file", "tool_call"];
+        let text = components(&drawn, Offer::by_spec).unwrap();
         assert!(text.contains("- show_table:"));
         assert!(text.contains("- ask_amount:"));
         assert!(!text.contains("read_file"));
@@ -396,13 +444,36 @@ mod tests {
         for rule in COMPONENT_RULES {
             assert!(text.contains(rule), "{rule}");
         }
-        assert_eq!(components(&["read_file"]), None);
+        assert_eq!(components(&["read_file"], Offer::by_spec), None);
+    }
+
+    #[test]
+    fn a_component_to_find_first_is_listed_with_how_and_one_out_of_reach_is_not() {
+        let drawn = ["show_table", "show_cards", "ask_review"];
+        let text = components(&drawn, Offer::by_spec).unwrap();
+        let (always, found) = text.split_once("Found on request").unwrap();
+        assert!(always.contains("- show_table:"));
+        assert!(found.contains(FIND_WIDGET));
+        for name in ["show_cards", "ask_review"] {
+            assert!(!always.contains(name), "{name} listed as always offered");
+            assert!(found.contains(&format!("- {name}:")), "{name} missing");
+        }
+
+        let core = |name: &str| match Offer::by_spec(name) {
+            Offer::Found => Offer::Never,
+            offer => offer,
+        };
+        let text = components(&drawn, core).unwrap();
+        for name in ["show_cards", "ask_review", FIND_WIDGET] {
+            assert!(!text.contains(name), "{name} cannot be called");
+        }
+        assert_eq!(components(&["show_cards"], core), None);
     }
 
     #[test]
     fn every_show_and_ask_fits_in_the_limit() {
         let all: Vec<_> = CATALOG.iter().map(|e| e.id).collect();
-        let text = components(&all).unwrap();
+        let text = components(&all, Offer::by_spec).unwrap();
         assert!(text.len() <= COMPONENTS_LIMIT, "{} bytes", text.len());
         for e in CATALOG.iter().filter(|e| matches!(e.kind, Display | Ask)) {
             assert!(text.contains(&format!("- {}:", e.id)), "{}", e.id);

@@ -34,6 +34,8 @@ pub(super) struct Agentic {
     /// The dialogs, and what they report to.
     typed: Rc<TypedDialogs>,
     _typed_events: Vec<Subscription>,
+    /// The gate the dock points to.
+    pub(super) spot: Option<super::pointer::GateSpot>,
 }
 
 impl ConversationView {

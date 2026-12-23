@@ -15,7 +15,7 @@ use conversation_model::schema::{
     PresetId, PresetRef, Principal, PrincipalKind, QuestionId, Remember, Seq, SessionClass,
     SessionId, SessionStart, StepOutcome, StopReason, TitleSource, TurnStart, TurnStop, User,
 };
-use conversation_model::{Availability, ModelCatalog, Reply};
+use conversation_model::{Availability, ModelCatalog, Offer, Reply};
 use futures::channel::mpsc::unbounded;
 use futures::{FutureExt as _, StreamExt as _, future};
 use std::collections::VecDeque;
@@ -23,6 +23,13 @@ use std::collections::VecDeque;
 impl ConversationHost for ScriptedHost {
     fn takes_components(&self) -> bool {
         self.takes()
+    }
+
+    fn offer(&self, component: &str) -> Offer {
+        match Offer::by_spec(component) {
+            Offer::Found if !self.finds() => Offer::Never,
+            offer => offer,
+        }
     }
 
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {

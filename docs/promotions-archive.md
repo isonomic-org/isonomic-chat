@@ -2,6 +2,17 @@
 
 The older entries of `promotions.md`, newest first, moved here to keep that file small. Nothing here is changed.
 
+## 2026-12-10 · View previews in the thread
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `ArtifactRef`, `VIEW_MEDIA_TYPE`, `Turn::artifacts` | `crates/conversation-model` `artifacts.rs` | Kit | Any app whose sessions write documents shows them; nothing in it names a product |
+| `ConversationHost::artifact` (a default that refuses) | `crates/conversation-host` | Kit | Mirrors `artifacts.get`; hosts that keep no artifacts need not change |
+| `PreviewFrame`, `PreviewHost` | `crates/conversation-ui` `preview.rs` | Kit | The frame and its refuse-all host are the same wherever a view is drawn |
+| Drawing the previews in the thread, the live cap (`view/previews.rs`) | `crates/conversation-ui` | Kit | Part of the conversation view |
+| `ScriptedArtifact`, `ScriptedTool::writes`, `ScriptedHost::artifact_reads` | `crates/conversation-host` `scripted/artifacts.rs` | Kit | Demo and test hosts only |
+| `ui::views` | `crates/ui` | The one re-export | Views draws with Isonomic UI, so only `crates/ui` names it |
+
 ## 2026-11-27 · The gallery
 
 | Piece | Where | Verdict | Why |
