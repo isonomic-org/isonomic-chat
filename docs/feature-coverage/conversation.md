@@ -100,6 +100,12 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `components.stories` | Every catalog entry: valid, malformed, arriving, unknown, answered, denied, late, narrow, restarted | view | ui `stories.rs` (`docs/component-stories.md`) |
 | `components.act` | What the person does on a component goes back as their message | e2e-mem | sdk `components.rs`; ui `components.rs` |
 | `asks.plain-review` | A review no binding draws is approved or rejected on the plain card; no draft, no Approve | view | ui `pointer.rs`, `view/plain.rs` |
+| `tools.desk-both` | An app's own tool and an ask in one turn both work | e2e-mem | `session_tools::an_app_tool_and_an_ask…` |
+| `tools.desk-off-screen` | A session no view shows uses the app's tools | e2e-mem | `session_tools::a_session_no_view…` |
+| `tools.desk-app-killed` | An app killed between a tool's work and its answer leaves one result | e2e-mem | `session_tools::an_app_killed…` |
+| `tools.desk-engine-back` | The tools are offered again once the engine is back | e2e-mem | `session_tools::the_tools_are_offered…` |
+| `tools.desk-deny-safe` | A tool that acts waits for the person; a denied one never runs | e2e-mem | `session_tools::a_tool_that_acts…` |
+| `tools.desk-refused` | A failed tool gives its reason, and a refused offer is told | e2e-mem | `session_tools::a_failed_tool…` |
 | `gates.pointer` | Show in the status bar brings a waiting card into sight and focuses it, and decides nothing | view | ui `pointer.rs` |
 | `gates.always-drawn` | A gate gets the approval card whatever gate bindings the app gives | view | ui `placement.rs` |
 | `detail.panel` | A call's detail opens beside the conversation only when the person opens it; in a sheet when two panes do not fit; in the turn with no room | view | ui `placement.rs`; chat `zones.rs` |

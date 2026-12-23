@@ -4,25 +4,18 @@
 //! The assistant panel: a conversation an app keeps beside its own work,
 //! whose model can call tools the app runs itself (`kind: client`).
 //!
-//! The panel is a [`ConversationView`] under a small header, plus the
-//! client side of the app's tools: it registers their specs when a session
-//! starts or opens, hands each client call the model makes to its tool
-//! once, and sends the tool's answer back. It reads the folded thread and
-//! nothing else, so the conversation view and the host stay as they are.
-//!
-//! Deny-safe: a call whose tool declares effects runs only once an
-//! approval for that very call was allowed; a refused or pending one never
-//! runs it. A call to a tool the app does not have is answered with an
-//! error, never guessed at.
+//! The panel is a [`ConversationView`] under a small header, with a tool
+//! desk of its own ([`SessionTools`]) that every conversation it starts
+//! shares: the desk offers the app's tools, runs the calls the model makes
+//! and sends the answers back.
 
-mod client;
 mod render;
 
-use conversation_host::{ConversationHost, HostFuture};
+use conversation_host::{ConversationHost, SessionTools, ToolsEvent};
 use conversation_model::ToolUse;
-use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolSpec};
+use conversation_model::schema::{CallId, SessionId, ToolSpec};
+use futures::StreamExt as _;
 use futures::future::LocalBoxFuture;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{
@@ -31,29 +24,18 @@ use ui::{
 
 use crate::{ConversationCopy, ConversationEvent, ConversationView, ToolBinding};
 
+pub use conversation_host::{ClientChannel, ClientOutcome};
 pub use render::{ASSISTANT_ID, assistant_part_id};
 
-/// What a client tool answers: the content the model reads, or why it
-/// failed, in words the model and the person can read.
-pub type ClientOutcome = Result<Vec<Block>, ErrorInfo>;
-
-/// A tool the app that mounts the panel runs itself. Its row in the thread
+/// A tool the app that mounts a conversation runs itself. Its row in the thread
 /// comes from its [`ToolBinding`] side.
 pub trait ClientTool: ToolBinding {
     /// What the model is told about it. Its kind must be `client`.
     fn spec(&self) -> ToolSpec;
-    /// Run one call. Called at most once per call, on the foreground.
+    /// Run one call, on the foreground. A call left without an answer when
+    /// the app stopped runs again at the next start, so a tool that writes
+    /// keys what it writes on [`ToolUse::call`].
     fn run(&self, call: &ToolUse) -> LocalBoxFuture<'static, ClientOutcome>;
-}
-
-/// The host's side of client tools: the SDK's `tools.register_client` and
-/// `tools.result`. A channel sends each request when it is called, so a
-/// registration made as a session starts goes out before the first send.
-pub trait ClientChannel {
-    /// Offer these tools in `session`, replacing the app's earlier ones.
-    fn register(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()>;
-    /// Answer a client call.
-    fn result(&self, session: &SessionId, call: &CallId, outcome: ClientOutcome) -> HostFuture<()>;
 }
 
 /// The words the panel's own parts show; the conversation's are in
@@ -107,20 +89,15 @@ struct Parts {
 /// A conversation beside the app's work, with the app's client tools.
 pub struct AssistantPanel {
     host: Rc<dyn ConversationHost>,
-    channel: Rc<dyn ClientChannel>,
     tools: Rc<Vec<Rc<dyn ClientTool>>>,
     preset: String,
     copy: Rc<AssistantCopy>,
     view: Entity<ConversationView>,
-    /// The session the tools were last registered in.
-    registered: Option<SessionId>,
-    /// Calls already handed to their tool or answered, never run twice.
-    handled: HashSet<CallId>,
-    /// Each running call's task, until its answer is sent.
-    tasks: HashMap<CallId, Task<()>>,
-    _register: Option<Task<()>>,
+    desk: SessionTools,
+    /// The desk's work, and what it reports.
+    _desk: [Task<()>; 2],
     focus: FocusHandle,
-    _view_events: [Subscription; 2],
+    _view_events: Subscription,
 }
 
 impl EventEmitter<AssistantEvent> for AssistantPanel {}
@@ -171,9 +148,7 @@ impl AssistantPanel {
             preset: String::new(),
             copy,
         };
-        let mut panel = Self::build(parts, Some(session.clone()), window, cx);
-        panel.register(session, cx);
-        panel
+        Self::build(parts, Some(session), window, cx)
     }
 
     fn build(
@@ -183,27 +158,23 @@ impl AssistantPanel {
         cx: &mut Context<Self>,
     ) -> Self {
         let tools = Rc::new(parts.tools);
-        let view = Self::make_view(
-            &parts.host,
-            &tools,
-            &parts.preset,
-            &parts.copy,
-            session,
-            window,
-            cx,
-        );
+        let (desk, serving) = crate::session_tools(parts.host.clone(), parts.channel, cx);
+        desk.set_unknown_tool(parts.copy.unknown_tool.to_string());
+        let reports = Self::listen(&desk, cx);
+        let view = Self::make_view(&parts.host, &parts.preset, &parts.copy, session, window, cx);
+        view.update(cx, |view, cx| {
+            view.set_session_tools(desk.clone());
+            view.set_client_tools(&tools, cx);
+        });
         let view_events = Self::watch(&view, window, cx);
         Self {
             host: parts.host,
-            channel: parts.channel,
             tools,
             preset: parts.preset,
             copy: Rc::new(parts.copy),
             view,
-            registered: None,
-            handled: HashSet::new(),
-            tasks: HashMap::new(),
-            _register: None,
+            desk,
+            _desk: [serving, reports],
             focus: cx.focus_handle(),
             _view_events: view_events,
         }
@@ -211,39 +182,46 @@ impl AssistantPanel {
 
     fn make_view(
         host: &Rc<dyn ConversationHost>,
-        tools: &Rc<Vec<Rc<dyn ClientTool>>>,
         preset: &str,
         copy: &AssistantCopy,
         session: Option<SessionId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ConversationView> {
-        let rows = client::rows(tools);
         let (host, words) = (host.clone(), copy.conversation.clone());
-        cx.new(|cx| {
-            let mut view = match session {
-                Some(session) => ConversationView::open(host, session, words, window, cx),
-                None => ConversationView::new(host, preset.to_owned(), words, window, cx),
-            };
-            view.set_tool_rows(rows, cx);
-            view
+        cx.new(|cx| match session {
+            Some(session) => ConversationView::open(host, session, words, window, cx),
+            None => ConversationView::new(host, preset.to_owned(), words, window, cx),
         })
     }
 
-    /// Follow the view: its events, and each change to its thread.
+    /// Pass on what the desk reports.
+    fn listen(desk: &SessionTools, cx: &mut Context<Self>) -> Task<()> {
+        let mut events = desk.events();
+        cx.spawn(async move |this, cx| {
+            while let Some(event) = events.next().await {
+                let told = this.update(cx, |_, cx| match event {
+                    ToolsEvent::Changed => cx.notify(),
+                    ToolsEvent::Refused(error) => {
+                        cx.emit(AssistantEvent::ClientError(error.message.into()))
+                    }
+                });
+                if told.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    /// Pass on the view's events.
     fn watch(
         view: &Entity<ConversationView>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> [Subscription; 2] {
-        let events = cx.subscribe_in(view, window, |this, _, event, _, cx| {
-            if let ConversationEvent::SessionStarted(session) = event {
-                this.register(session.clone(), cx);
-            }
+    ) -> Subscription {
+        cx.subscribe_in(view, window, |_, _, event, _, cx| {
             cx.emit(AssistantEvent::Conversation(event.clone()));
-        });
-        let changes = cx.observe(view, |this, _, cx| this.dispatch(cx));
-        [events, changes]
+        })
     }
 
     /// The conversation inside.
@@ -258,29 +236,25 @@ impl AssistantPanel {
 
     /// Whether this call was handed to its tool or answered.
     pub fn handled(&self, call: &CallId) -> bool {
-        self.handled.contains(call)
+        self.desk.handled(call)
     }
 
     /// How many calls run in the app now.
     pub fn running(&self) -> usize {
-        self.tasks.len()
+        self.desk.running()
     }
 
-    /// Start over with a new conversation. The old session stays as it is.
+    /// Start over with a new conversation. The old session stays as it is,
+    /// and a reply still being written there can still use the tools.
     pub fn new_conversation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.view = Self::make_view(
-            &self.host,
-            &self.tools,
-            &self.preset,
-            &self.copy,
-            None,
-            window,
-            cx,
-        );
+        self.view = Self::make_view(&self.host, &self.preset, &self.copy, None, window, cx);
         self._view_events = Self::watch(&self.view, window, cx);
-        self.registered = None;
-        self.view
-            .update(cx, |view, cx| view.focus_composer(window, cx));
+        let (desk, tools) = (self.desk.clone(), self.tools.clone());
+        self.view.update(cx, |view, cx| {
+            view.set_session_tools(desk);
+            view.set_client_tools(&tools, cx);
+            view.focus_composer(window, cx);
+        });
         cx.notify();
     }
 

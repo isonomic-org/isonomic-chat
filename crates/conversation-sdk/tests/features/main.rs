@@ -35,6 +35,7 @@ mod models;
 mod providers;
 mod recovery;
 mod servers;
+mod session_tools;
 mod sessions;
 mod socket;
 mod steps;

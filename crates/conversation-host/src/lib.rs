@@ -14,11 +14,16 @@ mod actions;
 mod fixture;
 pub mod inference;
 mod scripted;
+mod tools;
 pub mod workers;
 
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
+pub use tools::{
+    AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
+    Wait,
+};
 pub use workers::{MemoryWorkers, WorkerSource};
 
 pub use scripted::{
@@ -247,6 +252,22 @@ pub trait ConversationHost {
     fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
         let _ = (session, specs);
         Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Return what one of the app's own tools answered a call with
+    /// (`tools.result`). Never an ask's: that is the person's
+    /// ([`answer_call`](Self::answer_call)).
+    fn tool_result(
+        &self,
+        session: &SessionId,
+        call: &CallId,
+        outcome: ClientOutcome,
+    ) -> HostFuture<()> {
+        let _ = (session, call, outcome);
+        Box::pin(std::future::ready(Err(HostError::new(
+            "unsupported",
+            "This host cannot answer a tool call.",
+        ))))
     }
 
     /// Return the person's answer to a call of one of the app's ask tools
