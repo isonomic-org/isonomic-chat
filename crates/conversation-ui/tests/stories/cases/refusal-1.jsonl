@@ -1,0 +1,9 @@
+{"id":"au.refusal.val.01","title":"Model declines","do":[["reply","I can't help with that.",[],{"refuses":true}],["send","Go"],["turn","Refused"],["says","window","I can't help with that."],["hides","status:TryAgain"]]}
+{"id":"au.refusal.val.02","title":"Host refuses a request about the turn (continue)","do":[["reply","One two three four.",[],{}],["send_only","Go"],["write",1],["stop"],["refuse_resume","Not now."],["resume"],["says","window","Not now."],["turns",1]]}
+{"id":"au.refusal.place.01","title":"Position","do":[["reply","I can't help with that.",[],{"refuses":true}],["send","Go"],["says","window","I can't help with that."],["turns",1]]}
+{"id":"au.refusal.a11y.01","title":"Readable text","do":[["reply","I can't help with that.",[],{"refuses":true}],["send","Go"],["says","window","I can't help with that."],["no_button","I can't help with that."]]}
+{"id":"au.refusal.pers.01","title":"Restart","do":[["reply","I can't help with that.",[],{"refuses":true}],["send","Go"],["reopen"],["turn","Refused"],["says","window","I can't help with that."]]}
+{"id":"au.refusal.bad.01","title":"Refusal with empty message","do":[["reply","",[],{"refuses":true}],["send","Go"],["turn","Refused"],["shows","turn-note"]]}
+{"id":"au.refusal.fall.01","title":"Plain note","do":[["zones",["Inline"]],["reply","I can't help with that.",[],{"refuses":true}],["send","Go"],["says","window","I can't help with that."]]}
+{"id":"au.refusal.unk.01","title":"Refusal subtype unknown","do":[["log",[["prompt","Go"],["end","refused",{"reason":"Not this one."}]]],["turn","Refused"],["shows","turn-note"]]}
+{"id":"au.refusal.part.01","title":"Partial reply then refusal","do":[["log",[["prompt","Go"],["say","Here is a start."],["end","refused",{"reason":"Not this one."}]]],["turn","Refused"],["reply_starts","Here is a start."],["says","window","Here is a start."]]}

@@ -242,6 +242,7 @@ fn row(
         (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
         (Some(ToolOutcome::Ok), _) if allowed.is_some() => allowed.clone(),
         (Some(ToolOutcome::Cancelled), _) => Some(copy.tool_stopped.clone()),
+        (Some(ToolOutcome::Timeout), _) => Some(copy.tool_timed_out.clone()),
         _ if bound.is_some() => bound.as_ref().and_then(|row| row.target.clone()),
         (_, Some(connection)) => Some(SharedString::from(connection)),
         _ => None,

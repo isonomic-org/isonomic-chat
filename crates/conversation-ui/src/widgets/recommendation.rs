@@ -18,6 +18,8 @@ use ui::extra::recommendation_card::{RecommendationCard, RecommendationOption};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, div};
 
+use crate::spoken::Spoken as _;
+
 use super::{BindError, WidgetBinding, WidgetContext, WidgetProps, parse};
 
 pub(super) struct Recommendation;
@@ -123,9 +125,11 @@ fn as_text(props: &RecommendationProps, cx: &WidgetContext, app: &App) -> AnyEle
         .when(cx.taken.is_some(), |this| {
             this.child(
                 div()
+                    .id("accepted")
                     .text_sm()
                     .text_color(app.theme().muted_foreground)
-                    .child(cx.copy.accepted.clone()),
+                    .child(cx.copy.accepted.clone())
+                    .note(cx.copy.accepted.clone()),
             )
         })
         .into_any_element()

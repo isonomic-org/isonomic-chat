@@ -97,6 +97,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `asks.amount` | `ask_amount` shows the amount stepper; Send returns the number shown, Skip sends no answer | view | ui `placement.rs` |
 | `asks.frozen` | An answered, skipped, moved-on or expired ask is frozen with why; it is never answered twice | view | ui `placement.rs`; model `asks.rs` |
 | `components.on-create` | A new session is told the shows and asks the view draws, only those its engine lets the model call | e2e-mem | sdk `components.rs`; ui `placement.rs`, `catalog.rs` |
+| `components.stories` | Every catalog entry: valid, malformed, arriving, unknown, answered, denied, late, narrow, restarted | view | ui `stories.rs` (`docs/component-stories.md`) |
 | `components.act` | What the person does on a component goes back as their message | e2e-mem | sdk `components.rs`; ui `components.rs` |
 | `asks.plain-review` | A review no binding draws is approved or rejected on the plain card; no draft, no Approve | view | ui `pointer.rs`, `view/plain.rs` |
 | `gates.pointer` | Show in the status bar brings a waiting card into sight and focuses it, and decides nothing | view | ui `pointer.rs` |

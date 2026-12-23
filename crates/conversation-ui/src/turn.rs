@@ -21,6 +21,7 @@ use ui::extra::thinking_indicator::{OrbState, ThinkingIndicator};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Entity, FocusHandle, SharedString, Window, div};
 
+use crate::spoken::Spoken as _;
 use crate::{ConversationCopy, metrics};
 
 mod prompt;
@@ -126,7 +127,8 @@ pub(crate) fn render_turn(
                 .border_color(cx.theme().border)
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child(note.clone()),
+                .child(note.clone())
+                .spoken(ui::Role::Splitter, note.clone()),
         );
     }
     row.into_any_element()
@@ -247,17 +249,27 @@ fn reply(
         column = column.children(shelf.render(turn, last, copy, cx));
     }
     column = column.children(std::mem::take(&mut controls.previews));
-    for notice in &turn.notices {
+    for (n, notice) in turn.notices.iter().enumerate() {
+        let words = SharedString::from(format!("{} ({})", copy.unknown, notice.kind));
         column = column.child(
             div()
+                .id(ElementId::NamedInteger("turn-notice".into(), n as u64))
                 .text_sm()
                 .text_color(muted)
-                .child(format!("{} ({})", copy.unknown, notice.kind)),
+                .child(words.clone())
+                .note(words),
         );
     }
     if turn.incomplete {
         let incomplete = copy.incomplete.clone();
-        column = column.child(div().text_sm().text_color(muted).child(incomplete));
+        column = column.child(
+            div()
+                .id("turn-incomplete")
+                .text_sm()
+                .text_color(muted)
+                .child(incomplete.clone())
+                .note(incomplete),
+        );
     }
     if let Some(refusal) = &turn.refusal {
         column = column.child(note("turn-note", None, refusal.clone().into(), muted));
@@ -334,7 +346,8 @@ fn note(
         .text_sm()
         .text_color(color)
         .children(icon.map(|icon| Icon::new(icon).small().text_color(color)))
-        .child(text)
+        .child(text.clone())
+        .note(text)
 }
 
 fn or(message: &str, fallback: &SharedString) -> SharedString {

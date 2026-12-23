@@ -8,6 +8,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | --- | --- | --- | --- |
 | `Offer`, `ConversationHost::offer`, the found group of `components` | `crates/conversation-model` `catalog.rs`, `crates/conversation-host` | Kit | Which components a model can call is the host's to say; what it is told follows, in every app |
 | `ConversationView::{pointed_gate, show_gate}`, `gate_frame_id`, `StatusButton::Show` | `crates/conversation-ui` `view/pointer.rs` | Kit | Every app whose gates go in the turn needs a way back to one scrolled away |
+| The component stories and their runner | `crates/conversation-ui/tests/stories` | Kit | They test what every app draws; nothing in them names a product |
 | The plain card's answers (`view/plain.rs`) | `crates/conversation-ui` | Kit | The fallback for an ask is the same everywhere and must be deny-safe |
 
 ## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and tokens

@@ -94,6 +94,8 @@ pub struct ConversationCopy {
     pub tool_denied: SharedString,
     /// A tool call's row once the reply was stopped before it ran.
     pub tool_stopped: SharedString,
+    /// The summary of a call that took too long.
+    pub tool_timed_out: SharedString,
     /// A tool call's row once its turn ended with no result for it.
     pub tool_no_result: SharedString,
     /// The status bar while a call waits for the person's approval.
@@ -265,6 +267,7 @@ impl Default for ConversationCopy {
             tool_waiting: "Waiting for your approval".into(),
             tool_denied: "Denied".into(),
             tool_stopped: "Stopped before it ran".into(),
+            tool_timed_out: "Timed out".into(),
             tool_no_result: "No result came back".into(),
             waiting_approval: "Waiting for your approval".into(),
             show_approval: "Show".into(),

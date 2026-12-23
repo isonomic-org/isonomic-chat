@@ -1,0 +1,14 @@
+{"id":"au.run_status.val.01","title":"Each state: sending, running, waiting for you (ask), waiting for you (gate), done, truncated, stopped, refused, failed, limited, rejected, retrying, reconnecting, closed","see":"conversation-ui/tests/status.rs::the_bar_offers_what_each_state_allows"}
+{"id":"au.run_status.ret.01","title":"Stop","do":[["reply","One two three four five.",[],{}],["send_only","Go"],["write",2],["click","status:Stop"],["turn","Stopped"],["reply_starts","One"]]}
+{"id":"au.run_status.ret.02","title":"Resume / Continue","do":[["reply","One two three four five.",[],{}],["send_only","Go"],["write",2],["stop"],["click","status:Continue"],["turn","Done"],["turns",1],["reply_starts","One two"]]}
+{"id":"au.run_status.ret.03","title":"Retry","do":[["reply","One two three.",[],{"fails":1}],["reply","One two three.",[],{}],["send","Go"],["turn","Failed"],["shows","status:TryAgain"],["click","status:TryAgain"],["turn","Done"],["turns",2],["prompt_is","Go"]]}
+{"id":"au.run_status.deny.01","title":"Escape in the composer while running","do":[["reply","One two three four five.",[],{}],["send_only","Go"],["write",2],["focus_composer"],["press_only","escape"],["settle"],["turn","Stopped"]]}
+{"id":"au.run_status.place.01","title":"Zone","do":[["zones",["Inline","Dock"]],["reply","One two three.",[],{}],["send_only","Go"],["write",1],["shows","status:Stop"],["above","status:Stop","composer"]]}
+{"id":"au.run_status.place.02","title":"With an open ask and a gate pointer","do":[["reply","A.",[["ask","ask_amount","$ask_amount"]]],["send","Go"],["above","status:Stop","ask-card"],["above","ask-card","composer"]]}
+{"id":"au.run_status.a11y.01","title":"Role status","do":[["reply","One two three.",[],{}],["send_only","Go"],["write",1],["shows","status:Stop"],["status","Working"],["says","window","Stop"]]}
+{"id":"au.run_status.pers.01","title":"Restart mid-run","see":"conversation-ui/tests/gaps.rs::a_lost_turn_end_does_not_leave_the_composer_busy"}
+{"id":"au.run_status.fall.01","title":"Catalog fallback: a plain note","do":[["zones",["Inline"]],["reply","One two three.",[],{}],["send_only","Go"],["write",1],["shows","status:Stop"]]}
+{"id":"au.run_status.bad.01","title":"Unknown turn state from a newer host","do":[["log",[["prompt","Go"],["say","One."],["end","someday"]]],["turn_over"]]}
+{"id":"au.run_status.time.01","title":"Retrying after a transient error","see":"conversation-ui/tests/failures.rs::a_passing_error_starts_the_answer_over_without_doubling_it"}
+{"id":"au.run_status.unk.01","title":"Session ended (purged)","see":"conversation-sdk/tests/turn.rs::a_purge_ends_the_stream_and_closes_the_thread"}
+{"id":"au.run_status.part.01","title":"Gap during a run","see":"conversation-ui/tests/gaps.rs::a_lost_end_of_the_last_turn_still_marks_it"}
