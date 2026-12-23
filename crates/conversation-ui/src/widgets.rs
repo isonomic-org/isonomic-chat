@@ -30,6 +30,7 @@ use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, SharedString, TestSupportExt as _, Window, div};
 
 use crate::ConversationCopy;
+use crate::spoken::Spoken as _;
 
 /// A handler for a sort the person asks of a widget: the column, counted
 /// from zero.
@@ -175,11 +176,16 @@ impl WidgetRegistry {
             Shown::Fallback(text) => TextView::markdown(cx.id.clone(), text)
                 .selectable(true)
                 .into_any_element(),
-            Shown::Generic(name) => div()
-                .text_sm()
-                .text_color(app.theme().muted_foreground)
-                .child(format!("{} ({name})", cx.copy.unknown))
-                .into_any_element(),
+            Shown::Generic(name) => {
+                let words = SharedString::from(format!("{} ({name})", cx.copy.unknown));
+                div()
+                    .id("generic")
+                    .text_sm()
+                    .text_color(app.theme().muted_foreground)
+                    .child(words.clone())
+                    .note(words)
+                    .into_any_element()
+            }
         };
         Some(
             v_flex()

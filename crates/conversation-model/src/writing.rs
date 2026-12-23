@@ -92,8 +92,9 @@ impl Writing {
 }
 
 /// What the start of a JSON text reads as: the text closed off where it
-/// stops. A string being written ends where the text does; a key, a
-/// number or a word cut short is left out, with the comma before it.
+/// stops. A string being written ends where the text does, before an escape
+/// cut short; a key, a number or a word cut short is left out, with the
+/// comma before it.
 /// `None` when nothing reads yet, or the text is not JSON.
 pub fn partial_input(raw: &str) -> Option<Value> {
     let mut scan = Scan::default();
@@ -109,17 +110,18 @@ pub fn partial_input(raw: &str) -> Option<Value> {
 /// What `raw` reads as, given its scan.
 fn read(raw: &str, scan: &Scan) -> Option<Value> {
     let mut candidates = Vec::new();
-    // The whole text, a value string closed where it stops.
-    let mut whole = raw.to_owned();
-    if scan.in_string {
-        if scan.string_is_key || scan.escape {
-            whole.clear();
-        } else {
-            whole.push('"');
+    if !scan.in_string {
+        // More digits may follow, and 12 of 120 is not the amount.
+        if !raw.ends_with(|c: char| c.is_ascii_digit()) {
+            candidates.push(close(raw, &scan.stack));
         }
-    }
-    if !whole.is_empty() {
-        candidates.push(close(&whole, &scan.stack));
+    } else if !scan.string_is_key {
+        // A value string, closed where it stops; an escape cut short is
+        // left out.
+        let escape = raw.rfind('\\').unwrap_or(raw.len());
+        for text in [raw, &raw[..escape]] {
+            candidates.push(close(&format!("{text}\""), &scan.stack));
+        }
     }
     // Else, the text up to the last whole value or open bracket.
     if let Some((at, stack)) = &scan.good {
@@ -206,6 +208,7 @@ impl Scan {
             ':' => self.expect_key = false,
             c if c.is_whitespace() => {}
             c if c.is_ascii_alphanumeric() || c == '-' => self.in_word = true,
+            '.' | '+' if self.in_word => {}
             _ => self.broken = true,
         }
     }
@@ -253,9 +256,20 @@ mod tests {
     }
 
     #[test]
+    fn a_string_ends_before_an_escape_cut_short() {
+        for raw in [r#"{"title": "A\"#, r#"{"title": "A\u00"#] {
+            assert_eq!(reads(raw).as_deref(), Some(r#"{"title":"A"}"#), "{raw}");
+        }
+    }
+
+    #[test]
     fn a_number_or_word_cut_short_waits() {
+        assert_eq!(reads(r#"{"a": 1, "b": 12"#).as_deref(), Some(r#"{"a":1}"#));
+        assert_eq!(
+            reads(r#"{"a": -1.5, "b": "x"#).as_deref(),
+            Some(r#"{"a":-1.5,"b":"x"}"#)
+        );
         assert_eq!(reads(r#"{"a": 1, "b": tr"#).as_deref(), Some(r#"{"a":1}"#));
-        assert_eq!(reads(r#"{"a": 12"#).as_deref(), Some(r#"{"a":12}"#));
     }
 
     #[test]
@@ -264,14 +278,6 @@ mod tests {
         assert_eq!(reads("   "), None);
         assert_eq!(reads("{]"), None);
         assert_eq!(reads("<html>"), None);
-    }
-
-    #[test]
-    fn an_escape_cut_short_waits_for_its_character() {
-        assert_eq!(
-            reads(r#"{"a": "x", "b": "line\"#).as_deref(),
-            Some(r#"{"a":"x"}"#)
-        );
     }
 
     #[test]

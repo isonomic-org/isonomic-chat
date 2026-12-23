@@ -41,6 +41,10 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             let Some(ask) = turn.asks.iter_mut().find(|a| a.id == answer.question) else {
                 return false;
             };
+            // The first answer stands.
+            if !ask.is_open() {
+                return false;
+            }
             let empty = answer.selected.is_empty()
                 && answer.text.as_deref().is_none_or(|t| t.trim().is_empty());
             // Deny-safe: a skip, or an answer with nothing in it, is no
@@ -90,10 +94,23 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             let Some(ask) = turn
                 .asks
                 .iter_mut()
-                .find(|ask| ask.tool.is_some() && ask.call.as_ref() == Some(&result.call))
+                .find(|ask| ask.call.as_ref() == Some(&result.call))
             else {
                 return false;
             };
+            // A question's answer is its own event; its call's result only
+            // says that none came in time.
+            if ask.tool.is_none() {
+                let expired = ask.is_open() && result.outcome == ToolOutcome::Timeout;
+                if expired {
+                    ask.state = AskState::Unanswered;
+                    ask.no_answer = Some(NoAnswer::Expired);
+                }
+                return expired;
+            }
+            if !ask.is_open() {
+                return false;
+            }
             (ask.state, ask.no_answer) = given(&result.outcome, &result.content);
             true
         }

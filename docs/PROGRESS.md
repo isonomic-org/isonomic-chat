@@ -7,7 +7,8 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | Task | Where | State |
 | --- | --- | --- |
 | The components text and actions through `SdkHost`, the dock's pointer, the plain review card | the kit, `SdkHost` | done |
-| Every component story run on each pull request, then recorded replays, then a nightly selection eval | the kit's tests | next |
+| Every component story run on each pull request | `docs/component-stories.md` | done: 1,350 stories, 18 known gaps |
+| Recorded replays, then a nightly selection eval | the kit's tests | next |
 | `find_widget`, `ask_amount` in the chat preset | `docs/requests.md` O30 | waiting |
 | Tokens on answers and actions, and a way to mint them | `docs/requests.md` O33 | waiting |
 

@@ -31,6 +31,7 @@ mod metrics;
 mod permission;
 mod preview;
 mod reasoning;
+mod spoken;
 mod status;
 mod tools;
 mod turn;
