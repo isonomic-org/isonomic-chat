@@ -202,7 +202,7 @@ impl AssistantPanel {
             while let Some(event) = events.next().await {
                 let told = this.update(cx, |_, cx| match event {
                     ToolsEvent::Changed => cx.notify(),
-                    ToolsEvent::Refused(error) => {
+                    ToolsEvent::Refused { error, .. } => {
                         cx.emit(AssistantEvent::ClientError(error.message.into()))
                     }
                 });

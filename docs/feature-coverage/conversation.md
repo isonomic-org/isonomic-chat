@@ -105,6 +105,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `tools.desk-app-killed` | An app killed between a tool's work and its answer leaves one result | e2e-mem | `session_tools::an_app_killed…` |
 | `tools.desk-engine-back` | The tools are offered again once the engine is back | e2e-mem | `session_tools::the_tools_are_offered…` |
 | `tools.desk-deny-safe` | A tool that acts waits for the person; a denied one never runs | e2e-mem | `session_tools::a_tool_that_acts…` |
+| `tools.desk-history` | A session opened again runs no call already answered, approved ones included | e2e-mem | `session_tools::a_session_opened_again…` |
+| `tools.desk-after-outage` | A session opened after an outage has its tools before the next message | e2e-mem | `session_tools::a_session_opened_after…` |
 | `tools.desk-refused` | A failed tool gives its reason, and a refused offer is told | e2e-mem | `session_tools::a_failed_tool…` |
 | `gates.pointer` | Show in the status bar brings a waiting card into sight and focuses it, and decides nothing | view | ui `pointer.rs` |
 | `gates.always-drawn` | A gate gets the approval card whatever gate bindings the app gives | view | ui `placement.rs` |

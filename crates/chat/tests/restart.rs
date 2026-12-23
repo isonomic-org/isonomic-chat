@@ -104,6 +104,17 @@ fn earlier_run(cx: &mut TestAppContext, host: &TestHost) -> SharedString {
     id.into()
 }
 
+/// tools.first-message
+#[ui::test]
+fn a_new_chat_offers_its_tools_before_its_first_message(cx: &mut TestAppContext) {
+    let host = TestHost::new();
+    earlier_run(cx, &host);
+    let calls = host.engine().calls();
+    let at = |method: &str| calls.iter().position(|call| call.method == method);
+    let offered = at("tools.register_client").expect("the ask tools are offered");
+    assert!(offered < at("sessions.send").expect("sent"));
+}
+
 fn pinned(shell: &ChatShell, id: &SharedString) -> bool {
     shell.sessions().iter().any(|s| s.id == *id && s.pinned)
 }

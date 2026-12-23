@@ -16,7 +16,7 @@
 pub use conversation_host::{AppTool, SessionTools, ToolsEvent};
 use conversation_host::{
     ClientChannel as _, ClientOutcome, ConversationHost, ForkAt, HostError, HostFuture, NewSession,
-    SessionEntry, SessionQuery, UpdateStream,
+    SessionEntry, SessionHead, SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     ApprovalId, ArtifactId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq,
@@ -447,6 +447,18 @@ impl ConversationHost for SdkHost {
                 error: None,
             };
             agents.tool_result(result).await.map_err(host_error)
+        }
+        .boxed_local()
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        let (agents, session) = (self.agents.clone(), session.clone());
+        async move {
+            let now = agents.open(&cross(&session)?).await.map_err(host_error)?;
+            Ok(SessionHead {
+                seq: now.summary.last_seq,
+                turn_open: now.turn_open.is_some(),
+            })
         }
         .boxed_local()
     }

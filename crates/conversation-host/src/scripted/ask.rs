@@ -8,10 +8,11 @@
 
 use super::tools::{ScriptedTool, Waiting, result};
 use super::{Inner, ScriptedReply};
-use crate::HostError;
+use crate::{ClientOutcome, HostError};
 use conversation_model::Reply;
 use conversation_model::schema::{
-    Answer, CallId, Choice, Decider, DeciderScope, Event, Question, QuestionId, SessionId, Value,
+    Answer, Block, CallId, Choice, Decider, DeciderScope, Event, Question, QuestionId, SessionId,
+    ToolOutcome, Value,
 };
 
 /// A question a scripted reply puts to the person.
@@ -80,6 +81,22 @@ impl Inner {
         call: &CallId,
         answer: Value,
     ) -> Result<(), HostError> {
+        let content = vec![Block::Json {
+            value: answer.clone(),
+        }];
+        self.tool_result(id, call, Ok(content))?;
+        let key = QuestionId::new(call.as_str());
+        self.answers.push((id.clone(), key, Reply::Given(answer)));
+        Ok(())
+    }
+
+    /// The app answered a call of one of its own tools.
+    pub(super) fn tool_result(
+        &mut self,
+        id: &SessionId,
+        call: &CallId,
+        outcome: ClientOutcome,
+    ) -> Result<(), HostError> {
         let open = self.session(id)?.open.as_mut();
         let Some(open) = open.filter(|o| {
             o.waiting
@@ -92,12 +109,16 @@ impl Inner {
             return Ok(());
         };
         let (turn, step) = (open.turn.clone(), open.step.clone());
-        let key = QuestionId::new(call.as_str());
-        self.answers
-            .push((id.clone(), key, Reply::Given(answer.clone())));
         let mut result = result(&waiting.call, &waiting.tool, None);
         if let Event::ToolResult(result) = &mut result {
-            result.content = vec![conversation_model::schema::Block::Json { value: answer }];
+            match outcome {
+                Ok(content) => result.content = content,
+                Err(error) => {
+                    result.outcome = ToolOutcome::Error;
+                    result.content = vec![Block::text(error.message.clone())];
+                    result.error = Some(error);
+                }
+            }
         }
         self.emit(id, Some(&turn), Some(&step), result);
         Ok(())

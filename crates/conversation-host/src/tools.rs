@@ -9,7 +9,9 @@
 //! set replaces the last. So everything an app offers goes through one
 //! [`SessionTools`]: the ask tools a person answers and the tools the app
 //! runs itself, always together in one registration. It is made again when
-//! either set changes, when a session opens, and after each reconnect.
+//! either set changes, when a session opens, and, in a session the desk
+//! follows, after each reconnect. A desk with only asks follows none: an
+//! ask needs a view to answer it, and the view opens the session again.
 //!
 //! Deny-safe: a call whose tool declares effects runs only once an approval
 //! for that very call was allowed. A call to a tool the app does not have
@@ -21,9 +23,11 @@
 //! writes must therefore be safe to run again with the same call, by
 //! keying what it writes on the call's id.
 
+mod serve;
+
 use crate::{ConversationHost, HostError, HostFuture, SessionQuery};
-use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolKind, ToolSpec};
-use conversation_model::{ASK_TOOLS, InputState, Thread, ToolUse, Turn};
+use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolSpec};
+use conversation_model::{ASK_TOOLS, ToolUse, Turn};
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _};
@@ -34,9 +38,6 @@ use std::time::Duration;
 
 /// The error code of a call to a tool the app does not have.
 pub const UNKNOWN_TOOL: &str = "tool.unknown";
-
-/// How many waiting updates are folded in together.
-const BATCH: usize = 512;
 
 /// What a client tool answers: the content the model reads, or why it
 /// failed, in words the model and the person can read.
@@ -80,8 +81,13 @@ impl ClientChannel for HostChannel {
 pub enum ToolsEvent {
     /// A call was handed to its tool, or its answer was sent.
     Changed,
-    /// The host refused a registration, a session or an answer.
-    Refused(HostError),
+    /// The host refused a registration, a session or an answer, for good.
+    Refused {
+        /// The session it was in; `None` for the list of them.
+        session: Option<SessionId>,
+        /// Why.
+        error: HostError,
+    },
 }
 
 /// Waits for a while: the app's own timer.
@@ -98,6 +104,8 @@ struct Session {
     /// A registration is on its way, and whether another must follow it.
     registering: bool,
     again: bool,
+    /// Counts the registrations: a try that waits gives way to a newer one.
+    offers: u64,
     /// Calls handed to their tool or answered, never run twice.
     handled: HashSet<CallId>,
 }
@@ -157,9 +165,13 @@ struct Inner {
 #[derive(Clone)]
 pub struct SessionTools(Rc<Inner>);
 
-/// A dropped connection, or a call that went unanswered: tried again.
+/// A dropped connection, a call that went unanswered, an engine whose
+/// database is not up yet, or updates read too slowly: tried again.
 fn transient(error: &HostError) -> bool {
-    matches!(error.code.as_str(), "disconnected" | "timed_out")
+    matches!(
+        error.code.as_str(),
+        "disconnected" | "timed_out" | "internal" | "overflowed"
+    )
 }
 
 /// A quarter second, doubling with each try, at most eight seconds.
@@ -218,17 +230,21 @@ impl SessionTools {
     }
 
     /// Tools the app runs, beside those it has. One with a name already
-    /// taken replaces it.
+    /// taken replaces it. Add them all before the first
+    /// [`open`](Self::open) or [`catch_up`](Self::catch_up): a call left
+    /// open to a tool not added yet is answered as unknown.
     pub fn add_tools(&self, tools: impl IntoIterator<Item = Rc<dyn AppTool>>) {
+        // The tools' own code runs outside the borrow, their drop too.
+        let tools: Vec<_> = tools.into_iter().map(|t| (t.spec(), t)).collect();
+        let mut replaced = Vec::new();
         let changed = {
             let mut state = self.0.state.borrow_mut();
             let before = state.specs.clone();
-            for tool in tools {
-                let spec = tool.spec();
+            for (spec, tool) in tools {
                 match state.specs.iter().position(|s| s.name == spec.name) {
                     Some(at) => {
                         state.specs[at] = spec;
-                        state.tools[at] = tool;
+                        replaced.push(std::mem::replace(&mut state.tools[at], tool));
                     }
                     None => {
                         state.specs.push(spec);
@@ -238,6 +254,7 @@ impl SessionTools {
             }
             state.specs != before
         };
+        drop(replaced);
         if changed {
             self.offer_everywhere();
         }
@@ -252,33 +269,28 @@ impl SessionTools {
             let mut state = self.0.state.borrow_mut();
             state.sessions.entry(session.clone()).or_default().open = true;
         }
-        self.offer(session);
+        self.offer(session, 0);
         self.follow(session);
     }
 
-    /// Serve every session changed since `since`, in milliseconds since the
-    /// epoch, so that a call left open when the app last stopped is
-    /// answered with no view on it.
+    /// Serve every session changed since `since` (milliseconds since the
+    /// epoch) whose turn is still open, so that a call left when the app
+    /// last stopped is answered with no view on it.
     pub fn catch_up(&self, since: u64) {
         let desk = self.clone();
         self.spawn(async move {
-            let mut tries = 0;
-            let listed = loop {
-                match desk.0.host.list(SessionQuery::default()).await {
-                    Err(error) if transient(&error) => {
-                        (desk.0.wait)(backoff(tries)).await;
-                        tries += 1;
-                    }
-                    listed => break listed,
-                }
+            let host = desk.0.host.clone();
+            let listed = desk.retried(|| host.list(SessionQuery::default())).await;
+            let sessions = match listed {
+                Ok(sessions) => sessions,
+                Err(error) => return desk.refused(None, error),
             };
-            match listed {
-                Ok(sessions) => {
-                    for entry in sessions.iter().filter(|s| s.updated_at >= since) {
-                        desk.open(&entry.id);
-                    }
+            for entry in sessions.into_iter().filter(|s| s.updated_at >= since) {
+                match desk.retried(|| host.head(&entry.id)).await {
+                    Ok(head) if head.turn_open => desk.open(&entry.id),
+                    Ok(_) => {}
+                    Err(error) => desk.refused(Some(&entry.id), error),
                 }
-                Err(error) => desk.tell(ToolsEvent::Refused(error)),
             }
         });
     }
@@ -313,229 +325,21 @@ impl SessionTools {
         let _ = self.0.work.unbounded_send(work.boxed_local());
     }
 
-    fn offer_everywhere(&self) {
-        let open: Vec<SessionId> = {
-            let state = self.0.state.borrow();
-            let open = state.sessions.iter().filter(|(_, s)| s.open);
-            open.map(|(id, _)| id.clone()).collect()
-        };
-        for session in &open {
-            self.offer(session);
-            self.follow(session);
-        }
+    fn refused(&self, session: Option<&SessionId>, error: HostError) {
+        let session = session.cloned();
+        self.tell(ToolsEvent::Refused { session, error });
     }
 
-    /// Offer the tools in `id`, one registration at a time, so the last set
-    /// is the one that stays.
-    fn offer(&self, id: &SessionId) {
-        let Some(specs) = self.begin_offer(id) else {
-            return;
-        };
-        let mut request = self.0.channel.register(id, specs);
-        // Polled at once: the request is on its way before what the app
-        // sends next.
-        let answer = request.as_mut().now_or_never();
-        if matches!(answer, Some(Ok(()))) {
-            self.end_offer(id);
-            return;
-        }
-        let (desk, id) = (self.clone(), id.clone());
-        self.spawn(async move {
-            let mut answer = match answer {
-                Some(answer) => answer,
-                None => request.await,
-            };
-            let mut tries = 0;
-            while let Err(error) = answer {
-                if !transient(&error) {
-                    desk.tell(ToolsEvent::Refused(error));
-                    break;
-                }
-                (desk.0.wait)(backoff(tries)).await;
-                tries += 1;
-                let Some(specs) = desk.offer_now(&id) else {
-                    break;
-                };
-                answer = desk.0.channel.register(&id, specs).await;
-            }
-            desk.end_offer(&id);
-        });
-    }
-
-    /// The set to send in `id`; `None` when there is nothing to send, or
-    /// one is on its way (another then follows it).
-    fn begin_offer(&self, id: &SessionId) -> Option<Vec<ToolSpec>> {
-        let mut state = self.0.state.borrow_mut();
-        let specs = state.offer();
-        let session = state.sessions.get_mut(id).filter(|s| s.open)?;
-        if session.registering {
-            session.again = true;
-            return None;
-        }
-        if specs.is_empty() && !session.offered {
-            return None;
-        }
-        session.registering = true;
-        session.offered = true;
-        Some(specs)
-    }
-
-    /// The set to try again with, as it is now.
-    fn offer_now(&self, id: &SessionId) -> Option<Vec<ToolSpec>> {
-        let mut state = self.0.state.borrow_mut();
-        let specs = state.offer();
-        let session = state.sessions.get_mut(id).filter(|s| s.open)?;
-        session.again = false;
-        Some(specs)
-    }
-
-    fn end_offer(&self, id: &SessionId) {
-        let again = {
-            let mut state = self.0.state.borrow_mut();
-            let Some(session) = state.sessions.get_mut(id) else {
-                return;
-            };
-            session.registering = false;
-            std::mem::take(&mut session.again)
-        };
-        if again {
-            self.offer(id);
-        }
-    }
-
-    /// Follow `id` for its calls, once, and only when the app runs tools:
-    /// asks are the view's.
-    fn follow(&self, id: &SessionId) {
-        {
-            let mut state = self.0.state.borrow_mut();
-            if state.tools.is_empty() {
-                return;
-            }
-            let Some(session) = state.sessions.get_mut(id) else {
-                return;
-            };
-            if !session.open || session.followed {
-                return;
-            }
-            session.followed = true;
-        }
-        self.spawn(self.clone().following(id.clone()));
-    }
-
-    /// Fold the session's log as it comes and run its calls. When the
-    /// stream ends, offer the tools again (a new engine has none) and read
-    /// on from the last event seen.
-    async fn following(self, id: SessionId) {
-        let mut thread = Thread::for_session(id.clone());
+    /// Ask until the host answers or refuses for good.
+    async fn retried<T>(&self, ask: impl Fn() -> HostFuture<T>) -> Result<T, HostError> {
         let mut tries = 0;
         loop {
-            match self.0.host.subscribe(&id, thread.last_seq()).await {
-                Ok(updates) => {
-                    let mut updates = updates.ready_chunks(BATCH);
-                    while let Some(batch) = updates.next().await {
-                        tries = 0;
-                        for update in &batch {
-                            thread.apply(update);
-                        }
-                        self.dispatch(&id, &thread);
-                    }
-                }
-                Err(error) if transient(&error) => {}
-                Err(error) => {
-                    self.close(&id);
-                    self.tell(ToolsEvent::Refused(error));
-                    return;
-                }
-            }
-            if thread.input_state() == InputState::Closed {
-                self.close(&id);
-                return;
-            }
-            (self.0.wait)(backoff(tries)).await;
-            tries += 1;
-            self.offer(&id);
-        }
-    }
-
-    /// The session is over, or the host does not have it.
-    fn close(&self, id: &SessionId) {
-        if let Some(session) = self.0.state.borrow_mut().sessions.get_mut(id) {
-            session.open = false;
-            session.followed = false;
-        }
-    }
-
-    /// Hand each client call of the open turn that may run, and has not
-    /// yet, to its tool. Only the open turn's calls can still be answered.
-    fn dispatch(&self, id: &SessionId, thread: &Thread) {
-        let Some(turn) = thread.turns().last().filter(|t| t.state.is_open()) else {
-            return;
-        };
-        let ready: Vec<ToolUse> = {
-            let state = self.0.state.borrow();
-            let Some(session) = state.sessions.get(id) else {
-                return;
-            };
-            turn.tools
-                .iter()
-                .filter(|call| call.kind == ToolKind::Client && call.outcome.is_none())
-                .filter(|call| !session.handled.contains(&call.call))
-                .filter(|call| !state.is_ask(turn, call) && state.may_run(turn, call))
-                .cloned()
-                .collect()
-        };
-        for call in ready {
-            self.run(id.clone(), call);
-        }
-    }
-
-    fn run(&self, id: SessionId, call: ToolUse) {
-        let (tool, unknown) = {
-            let mut state = self.0.state.borrow_mut();
-            state.running += 1;
-            if let Some(session) = state.sessions.get_mut(&id) {
-                session.handled.insert(call.call.clone());
-            }
-            let tool = state.tool(&call.tool).map(|(tool, _)| tool);
-            (tool, state.unknown_tool.clone())
-        };
-        let work = match tool {
-            Some(tool) => tool.run(&id, &call),
-            None => {
-                futures::future::ready(Err(ErrorInfo::new(UNKNOWN_TOOL, unknown))).boxed_local()
-            }
-        };
-        self.tell(ToolsEvent::Changed);
-        let desk = self.clone();
-        self.spawn(async move {
-            let outcome = work.await;
-            let sent = desk.answer(&id, &call.call, outcome).await;
-            desk.0.state.borrow_mut().running -= 1;
-            if let Err(error) = sent {
-                desk.tell(ToolsEvent::Refused(error));
-            }
-            desk.tell(ToolsEvent::Changed);
-        });
-    }
-
-    /// Send a call's answer until the host has it. A try that went
-    /// unanswered may have arrived: a later one then finds no such call,
-    /// and the answer is there.
-    async fn answer(
-        &self,
-        id: &SessionId,
-        call: &CallId,
-        outcome: ClientOutcome,
-    ) -> Result<(), HostError> {
-        let mut tries = 0;
-        loop {
-            match self.0.channel.result(id, call, outcome.clone()).await {
+            match ask().await {
                 Err(error) if transient(&error) => {
                     (self.0.wait)(backoff(tries)).await;
                     tries += 1;
                 }
-                Err(error) if tries > 0 && error.code == "not_found" => return Ok(()),
-                sent => return sent,
+                answer => return answer,
             }
         }
     }

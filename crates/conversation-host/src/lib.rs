@@ -114,6 +114,15 @@ pub struct SessionEntry {
     pub forked_from: Option<(SessionId, Seq)>,
 }
 
+/// How far a session's log goes, and whether its last turn is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SessionHead {
+    /// The last durable event's `seq`; 0 when there is none.
+    pub seq: Seq,
+    /// Whether a turn is open.
+    pub turn_open: bool,
+}
+
 /// Where a fork leaves its parent: at a turn boundary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForkAt {
@@ -306,6 +315,18 @@ pub trait ConversationHost {
 
     /// Follow a session from just after `from_seq` (0 for everything).
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream>;
+
+    /// How far the session's log goes now (`sessions.open`), so a reader
+    /// that acts on what is open waits for the whole log first. A host
+    /// whose stream hands its whole log over at once may leave this out.
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        let _ = session;
+        let head = SessionHead {
+            seq: 0,
+            turn_open: true,
+        };
+        futures::future::ready(Ok(head)).boxed_local()
+    }
 
     /// The whole body of one version of an artifact `session` wrote
     /// (`artifacts.get`). Hosts that keep no artifacts refuse.

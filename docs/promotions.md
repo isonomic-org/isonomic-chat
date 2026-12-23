@@ -7,6 +7,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | Piece | Where | Verdict | Why |
 | --- | --- | --- | --- |
 | `SessionTools`, `AppTool`, `ClientChannel`, `ClientOutcome`, `HostChannel` | `crates/conversation-host` `tools.rs`, again from `conversation-sdk` | Kit | Every app whose model calls its own tools needs one registration a session and one answer a call. In `conversation-host`, not the SDK crate, because the view and the panel use it and depend on no SDK |
+| `SessionHead`, `ConversationHost::{head, tool_result}` | `crates/conversation-host` | Kit | Mirrors `sessions.open` and `tools.result`; whoever acts on a log must know when it has read all of it |
 | `SdkChannel` | `crates/conversation-sdk` `channel.rs` | Kit | The same two calls for every app on the SDK |
 | `session_tools`, `ConversationView::{set_session_tools, set_client_tools}` | `crates/conversation-ui` `view/ask_tools.rs` | Kit | Runs the desk on the app's foreground; a view adds tools and their rows, and registers nothing itself |
 

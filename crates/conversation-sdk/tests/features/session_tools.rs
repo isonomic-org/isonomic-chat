@@ -364,8 +364,117 @@ fn a_failed_tool_gives_its_reason_and_a_refused_offer_is_told() {
         desk.open(&SessionId::new("ses_none"));
         within(30, async {
             use futures::StreamExt as _;
-            while !matches!(events.next().await, Some(ToolsEvent::Refused(_))) {}
+            while !matches!(
+                events.next().await,
+                Some(ToolsEvent::Refused {
+                    session: Some(_),
+                    ..
+                })
+            ) {}
         })
         .await;
+    }));
+}
+
+/// tools.desk-history
+#[test]
+fn a_session_opened_again_runs_nothing_already_answered() {
+    let rig = Rig::new();
+    if !rig.in_memory() {
+        crate::skip!("the model is scripted");
+    }
+    let note = AddNote {
+        effects: vec![Effect::ActsOutward],
+        ..AddNote::default()
+    };
+    rig.run(async {
+        let session = rig.session().await;
+        let (first, work) = desk(&rig, channel(&rig));
+        first.add_tools(tool(&note));
+        beside(work, async {
+            first.open(&session);
+            for index in 0..20 {
+                calls_note(&rig, "Post it", "Done.");
+                let sent = rig.sdk.send(&session, text("Post a note"));
+                within(30, sent).await.expect("send");
+                let waits = |t: &Thread| {
+                    let turn = t.turns().get(index);
+                    turn.is_some_and(|turn| turn.pending_approval().is_some())
+                };
+                let thread = read(&rig, &session, waits).await;
+                let approval = thread.turns()[index].pending_approval().expect("waits");
+                let allow = conversation_model::schema::Decision::Allow;
+                let decided = rig.sdk.decide(&session, &approval.id, allow);
+                within(30, decided).await.expect("decide");
+                read(&rig, &session, |t| over(t, index)).await;
+            }
+        })
+        .await;
+        assert_eq!(*note.runs.borrow(), 20);
+
+        // The app starts again, many times: the old calls and their
+        // approvals are in the log, and so are their results.
+        for start in 0..20 {
+            let (again, work) = desk(&rig, channel(&rig));
+            again.add_tools(tool(&note));
+            beside(work, async {
+                match start % 2 {
+                    0 => again.open(&session),
+                    _ => again.catch_up(0),
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            })
+            .await;
+        }
+        assert_eq!(*note.runs.borrow(), 20, "an answered call ran again");
+
+        // The desk still runs what comes next.
+        let (again, work) = desk(&rig, channel(&rig));
+        let plain = AddNote::default();
+        again.add_tools(tool(&plain));
+        beside(work, async {
+            again.open(&session);
+            calls_note(&rig, "New", "Added.");
+            let sent = rig.sdk.send(&session, text("Note this"));
+            within(30, sent).await.expect("send");
+            read(&rig, &session, |t| over(t, 20)).await;
+        })
+        .await;
+        assert_eq!(plain.notes(), ["New"]);
+    });
+}
+
+/// tools.desk-after-outage
+#[test]
+fn a_session_opened_after_an_outage_has_its_tools_before_the_next_message() {
+    let rig = Rig::new();
+    if !rig.in_memory() {
+        crate::skip!("a real engine's connection is dropped by restarting it");
+    }
+    let (desk, work) = desk(&rig, channel(&rig));
+    desk.set_asks(asks());
+    rig.run(beside(work, async {
+        let session = rig.session().await;
+        let engine = rig.memory().expect("in memory").engine();
+        engine.go_offline();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        // Refused, and now waiting to try again, longer each time.
+        desk.open(&session);
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        engine.go_online();
+        within(30, async {
+            while rig.sdk.list(Default::default()).await.is_err() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await;
+        desk.open(&session);
+        rig.script(|memory| memory.model.text("Hello."));
+        let sent = rig.sdk.send(&session, text("Hi"));
+        within(30, sent).await.expect("send");
+        let order: Vec<String> = engine.calls().into_iter().map(|c| c.method).collect();
+        let at = |method: &str| order.iter().rposition(|m| m == method);
+        let offered = at("tools.register_client").expect("offered");
+        assert!(offered < at("sessions.send").expect("sent"), "{order:?}");
     }));
 }
