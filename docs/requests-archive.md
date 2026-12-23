@@ -1,6 +1,6 @@
 # Requests, archived
 
-Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026.
+Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026, O14 on 23 Dec 2026.
 
 ### O20 · SDK: an app asks the window for a user-action token
 
@@ -30,6 +30,10 @@ Requests out of this repository that are done or superseded, moved from `request
 - `PromptComposer`: a focus look without the ring colour (design 0.2 keeps the 1 px light border, focused or not; a slightly darker border for keyboard focus at most) (K4). In the comfortable size, a one-line text area, so the empty composer is 96 high; it is about 107 now (K1).
 - Icons: the design's four-point sparkle with a small plus. The catalog's `Sparkles` draws a magic wand, and no icon is a four-point sparkle (H1).
 - `CommandPalette::set_escape_hint`: the chip reads "Esc" on every platform; on macOS it draws a glyph (D3).
+
+### O14 · Kit: a host that reports model changes
+
+**To:** this repository (conversation kit). **Status:** done: `ConversationHost::availability` (over `models.info`), and Chat asks it every second while a model is downloading or asked of the window, stopping when it settles. The SDK has no models watch; if it gains one, the poll goes.
 
 ### O12 · Isonomic UI: a run status bar
 
