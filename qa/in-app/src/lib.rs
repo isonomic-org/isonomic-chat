@@ -145,17 +145,7 @@ impl Computer {
     /// Keep a picture of the window and its element tree beside the logs.
     fn keep_window(&self, chat: &mut Chat) {
         let _ = std::fs::create_dir_all(&self.left);
-        // The app takes an answer only from its window while it is active.
-        let front = Command::new("sh")
-            .args(["-c", "lsappinfo info -only name \"$(lsappinfo front)\""])
-            .output();
-        if let Ok(front) = front {
-            let name = String::from_utf8_lossy(&front.stdout).trim().to_owned();
-            println!(
-                "the app in front: {name}, and this one is {}",
-                chat.app.id()
-            );
-        }
+        println!("in front: {}", in_front());
         let picture = self.left.join("window.png");
         if let Err(e) = chat.call(json!({"call": "shot", "path": picture})) {
             println!("no picture of the window: {e}");
@@ -284,6 +274,30 @@ impl Chat {
         Ok(words.map(|words| words.trim().to_owned()).collect())
     }
 
+    /// Bring the app to the front, as a person's click does. The port's clicks
+    /// do not, and the app takes an answer only from its active window.
+    fn to_front(&self) -> Outcome {
+        let id = self.app.id();
+        let named = format!("first process whose unix id is {id}");
+        let events =
+            format!("tell application \"System Events\" to set frontmost of {named} to true");
+        let running = "$.NSRunningApplication.runningApplicationWithProcessIdentifier";
+        let direct = format!("ObjC.import('AppKit'); {running}({id}).activateWithOptions(3)");
+        let ways: [&[&str]; 2] = [&["-e", &events], &["-l", "JavaScript", "-e", &direct]];
+        for way in ways {
+            let asked = Command::new("osascript").args(way).output();
+            let said = asked.map(|out| String::from_utf8_lossy(&out.stderr).trim().to_owned());
+            let front = until("the front", LOOK_AGAIN * 15, || {
+                Ok(in_front().contains(&format!("\"pid\"={id}")))
+            });
+            if front.is_ok() {
+                return Ok(());
+            }
+            println!("the app did not come to the front: {said:?}");
+        }
+        Err(format!("another app stays in front: {}", in_front()))
+    }
+
     /// A small model may ask something back in place of a reply. Answer it in
     /// words, as a person would, and say whether there was anything to answer.
     pub fn answers_back(&mut self) -> Outcome<bool> {
@@ -297,6 +311,7 @@ impl Chat {
         let skip = json!({"role": "Button", "name": "Skip"});
         let gone = if self.has(own_words.clone())? {
             println!("it asked something, and is answered in words");
+            self.to_front()?;
             self.click(own_words.clone())?;
             self.call(json!({"call": "type", "text": words}))?;
             self.call(json!({"call": "key", "keys": "enter"}))?;
@@ -397,6 +412,15 @@ impl Chat {
         }
         // Dropping it waits for the end of the process.
     }
+}
+
+/// The name and process of the app in front.
+fn in_front() -> String {
+    let ask =
+        "app=$(lsappinfo front); lsappinfo info -only pid $app; lsappinfo info -only name $app";
+    let front = Command::new("sh").args(["-c", ask]).output();
+    let said = front.map(|front| String::from_utf8_lossy(&front.stdout).replace('\n', " "));
+    said.unwrap_or_else(|e| e.to_string())
 }
 
 fn last_lines(file: &Path) -> String {
