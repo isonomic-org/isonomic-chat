@@ -15,6 +15,7 @@ use isonomic_chat::{Backend, ChatShell, ConversationHost, Mark, Route};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::base::{ReduceMotionPreference, Root, set_reduce_motion_preference};
+use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{
     AppContext as _, Bounds, Context, ElementId, Entity, ScrollDelta, SharedString, TestAppContext,
@@ -473,14 +474,15 @@ fn a_waiting_chat_that_comes_back_still_waits(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_link_to_an_archived_chat_waits_until_the_archive_is_read(cx: &mut TestAppContext) {
     let (host, store) = (ScriptedHost::new(), Rc::<MemoryStore>::default());
-    let (lisbon, porto) = (chat(&host, "Lisbon"), chat(&host, "Porto"));
+    let lisbon = chat(&host, "Lisbon");
     Opened::on(cx, &host, &store).act(cx, |shell, window, cx| {
         shell.archive_session(&lisbon, window, cx)
     });
     store.fail_reads(HostError::new("disconnected", "Not connected."));
-    // One that is listed need not wait for it.
-    let listed = format!("isonomic://chat/s/{porto}");
+    // One the list brings need not wait for the archive.
     let one = Opened::on(cx, &host, &store);
+    let porto = chat(&host, "Porto");
+    let listed = format!("isonomic://chat/s/{porto}");
     one.act(cx, |shell, window, cx| {
         shell.open_place(&listed, window, cx)
     });
@@ -490,7 +492,9 @@ fn a_link_to_an_archived_chat_waits_until_the_archive_is_read(cx: &mut TestAppCo
     let link = format!("isonomic://chat/s/{lisbon}");
     again.act(cx, |shell, window, cx| shell.open_place(&link, window, cx));
     let route = |cx: &mut TestAppContext| again.shell.read_with(cx, |s, _| s.route().clone());
-    assert_eq!(route(cx), Route::Home, "not said to be gone");
+    assert_eq!(route(cx), Route::Home);
+    let said = again.act(cx, |_, window, cx| window.notifications(cx).len());
+    assert_eq!(said, 0, "not said to be gone");
     store.accept_reads();
     for _ in 0..4 {
         cx.executor()
