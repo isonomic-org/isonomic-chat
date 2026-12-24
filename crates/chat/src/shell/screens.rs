@@ -63,7 +63,7 @@ impl Screens {
             };
         }
         let inference: Rc<dyn InferenceSource> = Rc::new(demo::inference());
-        let workers = Rc::new(demo::workers(crate::clock::now_ms()));
+        let workers = Rc::new(demo::workers(crate::clock::shown_ms(cx)));
         let inference = cx.new(|cx| InferenceSettings::new(inference, copy::inference(), cx));
         Self {
             settings: Default::default(),

@@ -213,7 +213,7 @@ impl ChatShell {
             id: new_id(),
             name: name.to_owned(),
             about: about.to_owned(),
-            updated_at: crate::clock::now_ms(),
+            updated_at: crate::clock::kept_ms(),
             ..Project::default()
         };
         let made = (backend.store.projects()).make(&project.id, name, about);

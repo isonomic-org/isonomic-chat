@@ -69,7 +69,7 @@ impl Kept {
         if std::mem::replace(&mut self.caught_up, true) {
             return;
         }
-        let since = crate::clock::now_ms().saturating_sub(CATCH_UP_MS);
+        let since = crate::clock::kept_ms().saturating_sub(CATCH_UP_MS);
         let recent = entries.iter().filter(|entry| entry.updated_at >= since);
         self.desk.catch_up_on(recent.map(|entry| entry.id.clone()));
     }

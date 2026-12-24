@@ -22,6 +22,13 @@ Newest first. Every deviation from the plan is recorded here.
 - **On a real engine:** both the pinned one and its newer `main` take the files; a 2B local model finds one row of a 200-line table on each, and the file reads back from the log.
 - **Tests:** `conversation-ui/tests/files.rs`, `chat/tests/files.rs`, `features/files.rs`, host `files`, and three new screens.
 
+## 2026-12-24 · Time on the app's clock
+
+- **What:** every time Chat shows (the greeting, how long ago a chat was active, a project's days, a worker's last report) is read from Isonomic UI's clock, which a UI test of the running app can stop and move. What is kept is still stamped with the computer's own.
+- **Fixed on the way:** the greeting was chosen once, when Chat opened, so a window left open overnight still said good evening in the morning. It follows the day now, and a screen reader hears it as a heading.
+- **Left to the window:** its test port answers with `ChatShell::facts` once Desktop is on this version of Chat.
+- **Tests:** `chat/tests/clock.rs`.
+
 ## 2026-12-24 · Links open chats
 
 - **What:** `isonomic://chat/s/<session>` opens that chat, `/p/<project>` a project's page, and `/new?text=` goes home with the text in the composer. A link never sends, and text typed there already stays above the link's.
@@ -77,7 +84,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **What:** `ChatShell::facts` says which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and nothing a person wrote. `chat/tests/flow.rs` goes the whole way with ids and keys only: ask, answer, deny, stop, quit, start, find the chat; quit mid-reply; a connection dropped mid-reply. The screen stories now ask an id of every control and a role of what can be clicked.
 - **Kept now:** a chat in the sidebar knows the model it was started on (`SessionSummary::model`).
 - **Found:** a chat opened while its reply is being written shows it from its middle until it ends (O39).
-- **Not yet:** the window's port to these facts, and its clock, need a newer Isonomic UI Kit than the one every repository is held at; then Desktop runs the same steps.
+- **Not yet:** the window's port to these facts, then the same steps in Desktop.
 
 ## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
 

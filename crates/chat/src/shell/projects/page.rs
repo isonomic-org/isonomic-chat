@@ -96,7 +96,7 @@ impl ChatShell {
             let id = chat.id.clone();
             let when = chat
                 .active_at
-                .map(|at| copy::days_ago(clock::days_since(at)));
+                .map(|at| copy::days_ago(clock::days_since(at, cx)));
             let name = SharedString::from(format!("project-chat-{}", chat.id));
             let row = MediaListRow::new("row", chat.title.clone())
                 .trailing(

@@ -269,7 +269,7 @@ impl ProjectStore for MemoryProjects {
                 id: id.to_owned(),
                 name: name.to_owned(),
                 about: about.to_owned(),
-                updated_at: crate::clock::now_ms(),
+                updated_at: crate::clock::kept_ms(),
                 ..Project::default()
             });
             Ok(())
@@ -308,7 +308,7 @@ impl ProjectStore for MemoryProjects {
 impl Project {
     /// The project after `change`. A delete changes nothing in it.
     pub(crate) fn apply(&mut self, change: &ProjectChange) {
-        let now = crate::clock::now_ms();
+        let now = crate::clock::kept_ms();
         match change {
             ProjectChange::Describe { name, about } => {
                 (self.name, self.about) = (name.clone(), about.clone());
