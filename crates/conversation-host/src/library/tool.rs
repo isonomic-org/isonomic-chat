@@ -5,7 +5,7 @@
 //! it declares no effects and runs without asking.
 
 use super::page::page;
-use super::{Library, line};
+use super::{Library, line, named_files, same_name};
 use crate::kept::{BAD_INPUT, NOT_FOUND, number, tool_object, tool_type};
 use crate::{AppTool, ClientOutcome, HostError};
 use conversation_model::ToolUse;
@@ -60,7 +60,7 @@ async fn read(library: &Library, session: SessionId, call: &ToolUse) -> Result<S
     let (from, lines) = (count("from_line", 1)?, count("lines", usize::MAX)?);
     let none = || HostError::new(NOT_FOUND, "No files are kept for this conversation.");
     let place = (library.place_of)(session).await?.ok_or_else(none)?;
-    let files = library.store.files(&place).await?;
+    let files = named_files(&*library.store, &place).await?;
     if files.is_empty() {
         return Err(none());
     }
@@ -70,8 +70,7 @@ async fn read(library: &Library, session: SessionId, call: &ToolUse) -> Result<S
         let list: String = files.iter().map(line).collect();
         return page("The files", &list, from, lines).map_err(ended);
     }
-    let same = |name: &str| name.to_lowercase() == asked.to_lowercase();
-    let found = files.iter().find(|file| same(&file.name));
+    let found = files.iter().find(|file| same_name(&file.name, asked));
     let text = match found {
         Some(file) => library.store.text(&place, &file.file).await?,
         None => None,

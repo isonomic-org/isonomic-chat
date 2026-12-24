@@ -360,6 +360,7 @@ impl ChatShell {
             Some(place) => (self.projects.chats).insert(chat.to_string(), place.id.clone()),
             None => self.projects.chats.remove(chat.as_ref()),
         };
+        self.files_of_moved(chat, project, cx);
         // One with no session yet is placed when it has one.
         if !self.unnamed.contains(chat) {
             self.keep_place(chat, project, cx);

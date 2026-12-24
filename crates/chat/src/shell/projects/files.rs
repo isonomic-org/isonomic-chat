@@ -7,7 +7,8 @@
 
 use conversation_host::files::Cut;
 use conversation_host::library::{
-    HOSTED_OPENING, Library, LibraryFile, LibraryStore, PlaceOf, free_name, going, opening,
+    HOSTED_OPENING, Library, LibraryFile, LibraryStore, PlaceOf, free_name, going, named_files,
+    opening,
 };
 use conversation_host::{AppTool, FileStore, HostError};
 use conversation_model::Prompt;
@@ -91,7 +92,7 @@ impl ChatShell {
                 let Ok(before) = this.read_with(cx, changes) else {
                     return;
                 };
-                let read = store.files(&id).await;
+                let read = named_files(&*store, &id).await;
                 let done = this.update(cx, |this, cx| {
                     let still = before.is_some() && changes(this, cx) == before;
                     match read {
@@ -133,6 +134,8 @@ impl ChatShell {
             return Some(adding.clone());
         }
         let adding = Attachments::collecting(store, words(), cx);
+        let room = MOST.saturating_sub(files.kept.as_ref().map_or(0, Vec::len));
+        adding.update(cx, |adding, _| adding.set_most(room));
         let id = project.to_owned();
         let watch = cx.observe(&adding, move |this, _, cx| {
             this.keep_added(&id, cx);
@@ -178,8 +181,8 @@ impl ChatShell {
             self.write_file(
                 async move {
                     let written = write.await;
-                    if written.is_err() {
-                        // Named by nothing.
+                    // After any other error it may have been kept.
+                    if (written.as_ref()).is_err_and(|error| !reads::may_pass(error)) {
                         let _ = blobs.delete(&blob).await;
                     }
                     written
@@ -233,6 +236,20 @@ impl ChatShell {
             },
             cx,
         );
+    }
+
+    /// A chat was moved: one whose first message has not gone yet begins
+    /// with the files of the project it is in now.
+    pub(super) fn files_of_moved(&self, chat: &str, project: Option<&str>, cx: &mut Context<Self>) {
+        let Some(thread) = self.threads.get(chat).cloned() else {
+            return;
+        };
+        let waits = thread.update(cx, |thread, _| {
+            thread.opening_mut().map(Option::take).is_some()
+        });
+        if let Some(project) = project.filter(|_| waits) {
+            self.give_project_files(&thread, project, &Prompt::default(), cx);
+        }
     }
 
     /// Let a new chat's first message carry what its project keeps.

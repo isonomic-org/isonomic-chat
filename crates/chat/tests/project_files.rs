@@ -315,3 +315,52 @@ fn a_chat_never_goes_without_its_projects_files_unsaid(cx: &mut TestAppContext) 
     assert_eq!((turns.len(), turns[0].files.len()), (1, 1));
     assert_eq!(h.blobs.kept().len(), 2);
 }
+
+#[ui::test]
+fn sixty_files_at_once_are_kept(cx: &mut TestAppContext) {
+    let h = Opened::new(cx, &ScriptedHost::new());
+    let project = h.project(cx);
+    let names: Vec<String> = (0..60).map(|n| format!("{n}.txt")).collect();
+    let files: Vec<_> = names.iter().map(|name| (name.as_str(), "a")).collect();
+    h.add(cx, &project, folder("sixty", &files));
+    assert_eq!(h.names(cx, &project).len(), 60);
+}
+
+#[ui::test]
+fn one_name_kept_by_two_windows_is_two_files(cx: &mut TestAppContext) {
+    let h = Opened::new(cx, &ScriptedHost::new());
+    let project = h.project(cx);
+    let other = Opened::on(cx, &h.host, &h.store, h.blobs.clone());
+    other.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    // Its letters are written in parts, as some systems keep names.
+    let name = "re\u{301}sume\u{301}.txt";
+    h.add(cx, &project, folder("first", &[(name, "one")]));
+    other.add(cx, &project, folder("second", &[(name, "two")]));
+    let asked = input(&[("name", "R\u{e9}sum\u{e9} (2).txt")]);
+    let call = ScriptedTool::ask_tool("read_project_file", asked);
+    h.host.script(ScriptedReply::text("Two.").with_tool(call));
+    let turn = h.begin(cx, &project);
+    assert!(
+        turn.tools[0].output.ends_with("\n\ntwo"),
+        "{:?}",
+        turn.tools[0]
+    );
+}
+
+#[ui::test]
+fn a_chat_moved_before_it_began_takes_no_files_along(cx: &mut TestAppContext) {
+    let h = Opened::new(cx, &ScriptedHost::new());
+    let project = h.project(cx);
+    h.add(cx, &project, folder("moved", &[("secret.txt", "a")]));
+    h.host.refuse_next_send(HostError::new("busy", "Busy."));
+    h.begin(cx, &project);
+    let id = h.act(cx, |shell, _, _| shell.sessions()[0].id.clone());
+    h.act(cx, |shell, window, cx| {
+        shell.move_chat(&id, None, window, cx)
+    });
+    h.act(cx, |shell, _, cx| {
+        let thread = shell.thread(&id).cloned().expect("the open chat");
+        thread.update(cx, |thread, cx| thread.retry(cx));
+    });
+    assert!(h.turns(cx)[0].files.is_empty());
+}

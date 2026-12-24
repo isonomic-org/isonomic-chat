@@ -81,13 +81,32 @@ impl Library {
     }
 }
 
+/// Whether a model that writes one means the other: the same letters may be
+/// written in two ways, and a file's name often is in the rarer one.
+fn same_name(one: &str, other: &str) -> bool {
+    let composed = icu_normalizer::ComposingNormalizerBorrowed::new_nfc();
+    let plain = |name: &str| composed.normalize(name.trim()).to_lowercase();
+    plain(one) == plain(other)
+}
+
+/// The files of `place` in `store`, each with a name of its own: two
+/// windows may have kept one of the same name at the same moment.
+pub async fn named_files(
+    store: &dyn LibraryStore,
+    place: &str,
+) -> Result<Vec<LibraryFile>, HostError> {
+    let mut named: Vec<LibraryFile> = Vec::new();
+    for mut file in store.files(place).await? {
+        file.name = free_name(&file.name, &named);
+        named.push(file);
+    }
+    Ok(named)
+}
+
 /// `name`, or with a number when one of `taken` has it: the model asks for a
 /// file by its name.
 pub fn free_name(name: &str, taken: &[LibraryFile]) -> String {
-    let is_free = |name: &str| {
-        let name = name.to_lowercase();
-        taken.iter().all(|file| file.name.to_lowercase() != name)
-    };
+    let is_free = |name: &str| taken.iter().all(|file| !same_name(&file.name, name));
     let (stem, ending) = match name.rsplit_once('.') {
         Some((stem, ending)) if !stem.is_empty() => (stem, format!(".{ending}")),
         _ => (name, String::new()),
@@ -118,7 +137,7 @@ pub async fn opening(
     room: usize,
     reader: &str,
 ) -> Result<Option<String>, HostError> {
-    let files = store.files(place).await?;
+    let files = named_files(store, place).await?;
     if files.is_empty() {
         return Ok(None);
     }

@@ -41,6 +41,20 @@ impl ConversationView {
         self.opening = Some(opening);
     }
 
+    /// Whether the first message is still to go, with what was set to go
+    /// with it. An app may set something else, or nothing.
+    pub fn opening_mut(&mut self) -> Option<&mut Option<Opening>> {
+        let waits = self.opening.is_some() && !self.has_begun();
+        waits.then_some(&mut self.opening)
+    }
+
+    /// Whether the host has a message of this conversation, also one it
+    /// took without saying so in time.
+    fn has_begun(&self) -> bool {
+        let thread = self.thread.borrow();
+        thread.turns().iter().any(|turn| !turn.ids.is_empty())
+    }
+
     /// Let messages carry files, kept in `store`.
     pub fn set_files(&mut self, store: Rc<dyn FileStore>, cx: &mut Context<Self>) {
         let words = self.copy.files.clone();
@@ -138,6 +152,9 @@ impl ConversationView {
         let model = self.model().map(str::to_owned);
         let components = self.components_text();
         let loads = self.loads;
+        if self.has_begun() {
+            self.opening = None;
+        }
         let opening = self.opening.clone();
         self.spawn_request(cx, async move |this, cx| {
             let first = match opening {
