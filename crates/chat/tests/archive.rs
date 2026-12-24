@@ -315,13 +315,15 @@ fn a_long_list_shows_fifty_chats_at_a_time(cx: &mut TestAppContext) {
         shell.open_session(ids[79].clone(), window, cx)
     });
     assert_eq!(shown(&opened, cx), 80);
-    let window = opened.window.into();
-    cx.update_window(window, |_, window, cx| {
-        let down = ScrollDelta::Pixels(point(px(0.), px(-100_000.)));
-        window.scroll(row(5), down, cx);
-    })
-    .expect("the window is open");
-    opened.settle(cx);
+    // The list learns how tall its end is once it comes near.
+    for at in [0, 79] {
+        cx.update_window(opened.window.into(), |_, window, cx| {
+            let down = ScrollDelta::Pixels(point(px(0.), px(-10_000.)));
+            window.scroll(row(at), down, cx);
+        })
+        .expect("the window is open");
+        opened.settle(cx);
+    }
     opened.click(cx, "chats-more");
     assert_eq!(shown(&opened, cx), 130);
 }
