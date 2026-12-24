@@ -294,6 +294,7 @@ impl ChatShell {
                         summary.id = named.clone();
                     }
                     this.place_named(&current, &named, cx);
+                    this.link_from_named(&current, &named);
                     this.threads.remove(&current);
                     this.threads.insert(named.clone(), thread);
                     if this.route == super::Route::Session(current.clone()) {

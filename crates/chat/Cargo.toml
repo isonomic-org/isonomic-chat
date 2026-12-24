@@ -25,6 +25,7 @@ isonomic-client.workspace = true
 isonomic-editor.workspace = true
 isonomic-proto.workspace = true
 toml_edit.workspace = true
+form_urlencoded.workspace = true
 ui.workspace = true
 
 [dev-dependencies]

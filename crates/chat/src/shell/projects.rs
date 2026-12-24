@@ -45,6 +45,8 @@ pub(super) struct Projects {
     /// The project a chat is in, by the chat's id in the sidebar.
     chats: BTreeMap<String, String>,
     loaded: bool,
+    /// How many times they were read.
+    reads: u64,
     error: Option<SharedString>,
     /// How many times something was changed here.
     changes: u64,
@@ -73,6 +75,21 @@ impl Projects {
     /// A chat goes before it had a session.
     pub(super) fn leave(&mut self, chat: &str) {
         self.chats.remove(chat);
+    }
+
+    /// Open the page without giving its composer the keyboard.
+    pub(super) fn leave_keyboard(&mut self) {
+        self.focus = false;
+    }
+
+    /// A project's own composer, once its page was drawn.
+    pub(super) fn composer(&self, id: &str) -> Option<&Entity<Composer>> {
+        self.composers.get(id).map(|page| &page.composer)
+    }
+
+    /// How many times they were read.
+    pub(super) fn answers(&self) -> u64 {
+        self.reads
     }
 
     fn get(&self, id: &str) -> Option<&Project> {
@@ -132,6 +149,7 @@ impl ChatShell {
                     }
                     Err(error) if reads::may_pass(&error) => false,
                     Err(error) => {
+                        this.link_refused(true);
                         this.projects.error = Some(error.message.into());
                         cx.notify();
                         true
@@ -161,6 +179,7 @@ impl ChatShell {
             .retain(|chat, _| self.unnamed.contains(chat.as_str()));
         projects.chats.extend(chats);
         projects.loaded = true;
+        projects.reads += 1;
         projects.error = None;
         let after = projects.words().concat().join("\n");
         if before.is_some_and(|before| before != after) {

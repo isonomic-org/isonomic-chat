@@ -19,7 +19,7 @@ use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
 use ui::{AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, Render, Window};
 
-use crate::ChatShell;
+use crate::{ChatShell, Place};
 
 /// Chat's app id. Settings and data are keyed by it.
 pub const APP_ID: &str = "com.isonomic.chat";
@@ -35,7 +35,9 @@ pub const LINK_PREFIX: &str = "isonomic://chat/";
 pub struct Chat {
     app: AppContext,
     shell: Entity<ChatShell>,
-    opened: Vec<String>,
+    /// Links handed over since Chat was last drawn: only then is there a
+    /// window to open them in.
+    links: Vec<String>,
 }
 
 /// Marks Chat's key bindings as registered, so a second build skips them.
@@ -52,11 +54,6 @@ impl Chat {
     /// The shell: sidebar, header, panel and context panel.
     pub fn shell(&self) -> &Entity<ChatShell> {
         &self.shell
-    }
-
-    /// Deep links handed to Chat so far.
-    pub fn opened(&self) -> &[String] {
-        &self.opened
     }
 }
 
@@ -148,17 +145,17 @@ impl isonomic_app::App for Chat {
         app.new(|_| Chat {
             app: cx,
             shell,
-            opened: Vec::new(),
+            links: Vec::new(),
         })
         .into()
     }
 
     fn open_link(&mut self, url: &str) -> bool {
-        if !url.starts_with(LINK_PREFIX) {
-            return false;
+        let known = Place::of(url).is_some();
+        if known {
+            self.links.push(url.to_owned());
         }
-        self.opened.push(url.to_owned());
-        true
+        known
     }
 
     fn search(&mut self, _q: &str) -> Vec<SearchHit> {
@@ -167,7 +164,13 @@ impl isonomic_app::App for Chat {
 }
 
 impl Render for Chat {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        for link in std::mem::take(&mut self.links) {
+            let shell = self.shell.clone();
+            window.defer(cx, move |window, cx| {
+                shell.update(cx, |shell, cx| shell.open_place(&link, window, cx));
+            });
+        }
         self.shell.clone()
     }
 }

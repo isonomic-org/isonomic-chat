@@ -40,6 +40,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 
 | Id | Feature | Status | Covered by |
 | --- | --- | --- | --- |
+| `chat.links` | A link opens a chat or a project, also one not listed yet, and says when it is gone | view | chat `links.rs`, `app.rs` |
+| `chat.links-new` | A link fills the new chat's composer and never sends | view | chat `links.rs` |
 | `chat.projects` | A project is made, a chat begins in it on its own preset, and both are there when Chat starts again | view | chat `projects.rs` |
 | `chat.projects-instructions` | A project's instructions, written on its page | view | chat `projects.rs` |
 | `chat.projects-list` | Search, sort, pin, archive and restore | view | chat `projects.rs` |
