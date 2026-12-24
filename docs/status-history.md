@@ -2,6 +2,17 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-5.md`.
 
+## 2026-12-10 · Editor v1.0.0-rc.9
+
+- **What:** the editor moved to `v1.0.0-rc.9`. It still needs Isonomic UI at `ef4cf32`, which `UI_REF` is, so that pin and both of the library's patches stay as they were; `Cargo.lock` holds one `isonomic-ui`, and only the editor's crates change version.
+- **Breaking in the editor:** pipe tables in Markdown now load as tables; in an editor that submits on Enter, Enter in a table cell submits; `@` opens the mention menu at once, so `@` then Enter puts in a date; a command's edit that only moves the selection now applies, and running it returns false. Chat links the editor but draws neither its composer nor its replies with it: the composer is Isonomic UI's prompt composer, and replies are its Markdown text view. No command, mention or table of the editor's is used here, so nothing changed and no behaviour of Chat's moved.
+- **Tests:** 418 pass, 14 ignored.
+
+## 2026-12-10 · Views v1.0.0-rc.6
+
+- **What:** Views moved to `v1.0.0-rc.6`. It still builds on Isonomic UI `8d32204`, which `UI_REF` (`ef4cf32`) contains, so that pin stays; `Cargo.lock` holds one `isonomic-ui`. The release makes its open types safe to grow: the one change here is that the preview's clock is made with `Time::new`. The preview matches no Views enum and builds no other of its types, so nothing else changed. Also new for previews: links in a view's text take the keyboard focus, capped containers scroll, and a streamed change costs only what it changed.
+- **Tests:** 418 pass, 14 ignored.
+
 ## 2026-12-10 · A turn's prompt in its own module
 
 - **What:** the prompt's bubble and its edit field moved from `conversation-ui/src/turn.rs` to `turn/prompt.rs`, unchanged, so the turn's file has room again (14.6 KB). Nothing visible changes.
@@ -74,26 +85,3 @@ Older entries are in `status-history.md`.
 - **Deviation:** the restart scenarios build the session host themselves over a store that outlives it (`restarts.rs`), since the in-memory engine cannot restart its host; `conversation-sdk` gained `isonomic-testkit` as a dev-dependency for the engine's fault switches (`Cargo.lock` gained that one edge).
 - Tests: the suite itself; nothing else changed.
 
-## 2026-12-06 · The two-pane shell
-
-- **Frame:** a 44 bar, a 52 rail and two rounded panels. The first joins the sidebar (236) and the conversation; the second pane sits beside it, as wide as the conversation. `shell/panes.rs` draws the frame, `bar.rs` the bar, `rail.rs` the rail.
-- **Bar:** the sidebar's toggle, the open chat's title with More for its menu (pin, rename, delete), the second pane's tab and its toggle. The header inside the panel is gone.
-- **Rail:** the window's shell header in its narrow form at the top (Chat tells the window `Collapsed` for good), Settings at the foot. It stays when the sidebar closes, and then carries New chat, Search and Projects as icon buttons, so a narrow window still reaches them by pointer.
-- **Sidebar:** New chat with Search beside it, Projects, then Pinned and Recents; chat rows carry no icon and the selected one is medium. No wordmark; Pinned no longer folds.
-- **Second pane:** closed until asked for (the bar's toggle, `ToggleSecondPane`); it closes under 1,280, where its toggle is disabled and nothing opens it. Mod-\\ toggles it. It is exactly as wide as the conversation, and the bar's columns start and end with the panels under them (a panel's borders and a column's padding no longer skew the shares). Nothing opens in it yet, so it shows a labelled placeholder.
-- **Names:** the sidebar's and the second pane's toggles carry accessible names, by state. The placeholders are tracked in `docs/name-map.md` (the shell's frame).
-- **Differences:** `docs/design-diffs.md` A1 to A7 (shell), B1 to B8 (sidebar), C21 to C24 (title, rename, delete, the composer).
-- **Asked of others:** what Isonomic UI and the SDK lack for the shell is O28 and O29.
-- **Isonomic UI:** `UI_REF` moved to main (`99445bd`); the components Chat links did not change and `Cargo.lock` did not move.
-- Tests: `chat/tests/panes.rs` (the frame, the second pane's toggle, tab and fit, narrow windows and the first frame, the bar's title and its menu's pin, rename and delete), `rail.rs` (the header's box, the room under the bar, an app switcher in the box), `frame.rs` (the panes' equal widths, the bar's columns over the panels, the rail's buttons with the sidebar closed, the toggles' names, the second pane's key), `app.rs` (the header on the rail); screenshot state `two-panes`, and `SCREENSHOT_ONLY` to draw named states.
-
-## 2026-12-06 · The version 1 batch, second round: Isonomic UI only, fixes
-
-- **Isonomic UI at main:** a `UI_REF` here (`07898bc`) pins Isonomic UI ahead of the SDK's (`cf92803`); the shared workflow reads it first, the SDK at `7206373` builds against it unchanged and `Cargo.lock` did not move. It goes once the SDK moves its own (O27). Locally the sibling checkout sits at `UI_REF`.
-- **Workers on the dashboard:** the hand-built board of tiles is gone; workers draw on Isonomic UI's `MultiAgentDashboard` again (`workers/tiles.rs`, `render.rs`). Its words and buttons are its own: a queued worker shows as Waiting with "Queued" on its line, Open on a worker that asks answers it, and a button the source does not take is refused in the source's words (`WorkersView::press`). `WorkerAction`, `actions`, `act` and the status and action words in `WorkersCopy` went with the board. What the dashboard lacks is O23 (design-diffs C1, C2, C8).
-- **No Style setting:** Settings › General shows the default model, reasoning and the location opt-in. The response style is not shown, stored or sent until the SDK carries one (O25); `TurnContext` has no `style`. A `style` row an earlier build stored is skipped.
-- **Deletes:** a chat still under its local id (`new-N`, started here and not yet named by the host) is never sent to the host. Deleted, alone or with all, its conversation is kept out of sight until the host names its session, which is then archived; one the host refused to create is only dropped (`shell/writes.rs`). When the host refuses some of a delete all, the chats it did archive lose their pins and the rest keep theirs, on either store: no store call is made before its turn.
-- **Reasoning:** a change of the display measures every row again, not only the last.
-- **Settings** (General): the settings' sidebar is 236 wide, its pages carry icons and each group sits on a filled card. What the component cannot do is S2 to S7 and O26. The two-pane shell's differences are A1 to A7, B1 to B8 and C21 to C24.
-- **Not yet:** O23, O25, O26 and O27 are written in `requests.md` but not filed yet.
-- Tests: `chat/tests/delete_all.rs` (pins after a refused archive; a chat the host never named; one deleted before it was named, alone and with all), `conversation-ui/tests/workers/tiles.rs` (statuses on the dashboard's states, Open answering, buttons reaching the source, a source that takes none), `thought.rs` (a change of display on replies off screen; it does not tell the old measuring from the new, which shows only in the list's extent).

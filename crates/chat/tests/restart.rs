@@ -8,6 +8,8 @@
 
 extern crate ui as gpui;
 
+mod support;
+
 use conversation_host::{ConversationHost, HostError, NewSession, ScriptedHost, SessionQuery};
 use conversation_model::TurnState;
 use conversation_sdk::SdkHost;
@@ -108,6 +110,7 @@ fn earlier_run(cx: &mut TestAppContext, host: &TestHost) -> SharedString {
 #[ui::test]
 fn a_new_chat_offers_its_tools_before_its_first_message(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     earlier_run(cx, &host);
     let calls = host.engine().calls();
     let at = |method: &str| calls.iter().position(|call| call.method == method);
@@ -131,6 +134,7 @@ fn settle_until(cx: &mut TestAppContext, done: impl Fn(&mut TestAppContext) -> b
 #[ui::test]
 fn a_message_after_an_outage_goes_with_the_tools(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let id = earlier_run(cx, &host);
     let (app, shell) = open(cx, &host);
     wait_until(cx, &shell, |shell| shell.is_loaded());
@@ -175,6 +179,7 @@ fn pinned(shell: &ChatShell, id: &SharedString) -> bool {
 #[ui::test]
 fn chats_opened_before_the_engine_is_back_show_once_it_is(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let id = earlier_run(cx, &host);
 
     // The engine stops, and Chat starts before it is up again.
@@ -224,6 +229,7 @@ fn chats_opened_before_the_engine_is_back_show_once_it_is(cx: &mut TestAppContex
 #[ui::test]
 fn pins_and_settings_show_once_the_database_is_up(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let id = earlier_run(cx, &host);
     host.engine().fail(
         Interface::Sql,

@@ -55,6 +55,7 @@ fn stored() -> GeneralSettings {
         default_model: Some("large".into()),
         reasoning: ReasoningDisplay::Expanded,
         share_location: true,
+        instructions: "Use metric units.".into(),
     }
 }
 

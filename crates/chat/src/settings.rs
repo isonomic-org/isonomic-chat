@@ -22,6 +22,8 @@ pub struct GeneralSettings {
     /// Whether new chats may use the person's location. Off until they
     /// turn it on.
     pub share_location: bool,
+    /// What the person wants every new chat told, in their own words.
+    pub instructions: String,
 }
 
 impl GeneralSettings {
@@ -38,6 +40,9 @@ impl GeneralSettings {
         }
         if self.share_location != defaults.share_location {
             stored.share_location = self.share_location;
+        }
+        if self.instructions != defaults.instructions {
+            stored.instructions = self.instructions;
         }
         stored
     }

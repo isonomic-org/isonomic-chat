@@ -13,7 +13,11 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use crate::settings::GeneralSettings;
+use conversation_sdk::KeptPreset;
 use conversation_ui::ReasoningDisplay;
+
+pub mod migrations;
+pub mod presets;
 
 /// Chat's schema, declared in its manifest.
 pub const SCHEMA: &str = "chat";
@@ -46,14 +50,19 @@ mod key {
     pub const MODEL: &str = "default_model";
     pub const REASONING: &str = "reasoning";
     pub const LOCATION: &str = "share_location";
+    pub const INSTRUCTIONS: &str = "instructions";
 }
 
 /// Settings as stored rows: a key and a value, or no value for the default.
-fn rows(settings: &GeneralSettings) -> [(&'static str, Option<String>); 3] {
+fn rows(settings: &GeneralSettings) -> [(&'static str, Option<String>); 4] {
     [
         (key::MODEL, settings.default_model.clone()),
         (key::REASONING, Some(settings.reasoning.id().to_owned())),
         (key::LOCATION, Some(settings.share_location.to_string())),
+        (
+            key::INSTRUCTIONS,
+            (!settings.instructions.is_empty()).then(|| settings.instructions.clone()),
+        ),
     ]
 }
 
@@ -66,6 +75,7 @@ fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> GeneralSetting
             key::MODEL => settings.default_model = (!value.is_empty()).then_some(value),
             key::REASONING => settings.reasoning = ReasoningDisplay::from_id(&value),
             key::LOCATION => settings.share_location = value == "true",
+            key::INSTRUCTIONS => settings.instructions = value,
             _ => {}
         }
     }
@@ -94,6 +104,7 @@ pub trait Store {
 pub struct MemoryStore {
     pins: RefCell<Vec<String>>,
     settings: RefCell<Vec<(String, String)>>,
+    presets: RefCell<Vec<KeptPreset>>,
     /// Why writes fail, while they do.
     refusing: RefCell<Option<HostError>>,
     /// Why reads fail, while they do.

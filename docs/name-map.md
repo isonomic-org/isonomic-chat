@@ -102,7 +102,7 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | Piece | Isonomic UI component | Binding | Status |
 | --- | --- | --- | --- |
 | Settings screen, Inference page | `component::setting::{Settings, SettingPage, SettingGroup, SettingItem}` | Chat `shell/screens.rs` | on main |
-| Settings screen, General page: default model, reasoning, style, location | `component::setting::{SettingPage, SettingGroup, SettingItem, SettingField}` (`scrollable_dropdown`, `dropdown`, `switch`) | Chat `shell/general.rs` | `feat/general-settings` |
+| Settings screen, General page: default model, reasoning, style, location | `component::setting::{SettingPage, SettingGroup, SettingItem, SettingField}` (`scrollable_dropdown`, `dropdown`, `switch`), `component::input::Textarea` for the instructions | Chat `shell/general.rs` | `feat/general-settings` |
 | How a written reply's reasoning shows | `extra::thinking_indicator::ThinkingIndicator` (`default_expanded`) | `conversation-ui/src/turn.rs` (`ReasoningDisplay`) | `feat/general-settings` |
 | A saved endpoint | `extra::card::Card`, `extra::status_badge::StatusBadge`, `component::tag::Tag`, `component::button::Button` | `conversation-ui/src/inference/render.rs` | on main |
 | The endpoint form, its fields and the masked key | `extra::labelled_field::LabelledField`, `component::input::Input` (`mask_toggle`) | same | on main |

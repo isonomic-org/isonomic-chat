@@ -26,6 +26,11 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `settings.default-model` | The default model, kept in Chat's schema | e2e | store `settings_are_kept…`, `on_a_real_engine…`; chat `settings.rs` |
 | `settings.reasoning` | Reasoning collapsed, expanded or hidden, in every open chat | e2e | store; chat `settings.rs`; ui `thought.rs` |
 | `settings.location` | Share my location: off by default, sent when a chat is created | e2e | `context::the_location_goes_only…`; store |
+| `settings.instructions` | Instructions for every chat: kept when the box is left, in the system prompt of new chats, gone when cleared | e2e-mem | chat `instructions.rs` |
+| `presets.versions` | A chat keeps the instructions it began with, also after the engine restarts | e2e | `presets::a_session_keeps…`, `an_engine_that_forgot…` |
+| `presets.refused` | A preset the engine refuses is offered once and stops no chat | e2e | `presets::a_preset_the_engine_refuses…` |
+| `presets.windows` | Two windows starting together keep one version | e2e | `presets::two_windows…` |
+| `presets.store-away` | With Chat's store out of reach, chats run the engine's own preset | e2e | `presets::a_store_out_of_reach…` |
 | `context.date-language` | The date and language go with every turn | e2e | `context::*` |
 | `context.location-kept` | A chat keeps the choice it started with | e2e | `context::*` |
 | `settings.errors` | Unreadable settings keep the defaults; a refused write says so | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |

@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O37 · SDK: the in-memory engine and an app's own preset
+
+**To:** isonomic-sdk. **Status:** to file. A real engine takes `local:default` and `local:smallest` in an app's own preset as its own choice. `isonomic-testkit` looks them up among its models and refuses the session, so an app whose preset is derived from `chat` must add both to every test (`crates/chat/tests/support`). It should skip them too.
+
 ### O36 · SDK, harness and engine: delete one chat for good
 
 **To:** isonomic-sdk, isonomic-harness and isonomic-capsule. **Status:** to file. Chat's Delete only archives (`sessions.archive`): the messages stay stored on the computer, and the delete dialogs say so. `sessions.purge` removes them, but only the window may call it, for a whole app. Asked: a `sessions.delete` an app may call for its own sessions, which stops a running turn, removes each session's events, row and host-made files, covers its forks (or refuses and names them), and keeps the app's usage meter and audit record.
@@ -117,14 +121,4 @@ Older requests, O0 to O12 and O14 to O20, done or with their repositories (O4 is
 
 ## In
 
-### I3 · Window: know when a chat list reload has finished
-
-**From:** isonomic-desktop, a scripted pass of the window on the Mac. **Status:** done. `ChatShell::is_reloading()` is true while a load of the list is on its way (the first or a reload), and `ChatShell::loads_finished()` counts the loads that finished, failed ones included: a reload has finished once it passes the count read when it began. `is_loaded()` still says only that the first load finished.
-
-### I2 · Window: a reload must not bring back a deleted chat
-
-**From:** isonomic-desktop, a scripted pass of the window on the Mac. **Status:** done. A list answer that arrived after a delete put the deleted chat back until the next reload. The shell now remembers the chats deleted in it and leaves them out of every list answer; a newer load still replaces an older one (its task is dropped). Chat has no archive of its own, so a delete covers it. Tested with a held list answer on the scripted host (`ScriptedHost::hold_lists`, `release_lists`) in `crates/chat/tests/reload.rs`.
-
-### I1 · Desktop: a Chat app crate the window can mount
-
-**From:** isonomic-desktop (issue #6). **Status:** done. Package `isonomic-chat` at `crates/chat`, type `isonomic_chat::Chat` implementing `isonomic_app::App` with id `com.isonomic.chat`. It pins isonomic-sdk (`SDK_REF`) and isonomic-ui (`UI_REF`) as sibling checkouts by path, the same pins as the window, and is tested with `isonomic_app::testing::TestHost`. Mount it with `isonomic_app::register::<isonomic_chat::Chat>()`. The window must call `ui::init` (Isonomic UI's init) before mounting it, as it does for every app. `open_link` takes `isonomic://chat/...`; `search` returns nothing yet. The manifest asks for no capabilities while Chat runs on static data; it gains `agents` once the SDK's agents interface ships.
+I1 to I3 are done, in `requests-archive.md`.

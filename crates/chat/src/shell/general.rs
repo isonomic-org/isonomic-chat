@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings › General: the model new chats run on, how reasoning shows
-//! and the location opt-in, in Isonomic UI's setting fields. Chat keeps
+//! Settings › General: the model new chats run on, how reasoning shows,
+//! the location opt-in and the person's instructions, in Isonomic UI's setting fields. Chat keeps
 //! them in its store; the kit's view draws reasoning as set, and the host
 //! reads the opt-in for each new chat. Every setting shown does something:
 //! a response style joins them once the SDK carries one (requests O25).
@@ -14,6 +14,7 @@ use ui::prelude::*;
 use ui::{App, Entity, SharedString};
 
 use super::ChatShell;
+use super::instructions::Instructions;
 use super::reads::may_pass;
 use crate::settings::{GeneralSettings, Shared};
 use crate::{Backend, copy, metrics};
@@ -52,6 +53,7 @@ pub(super) struct General {
     /// Whether what the store holds was read; until then a save writes
     /// only what changed over it.
     loaded: bool,
+    pub(super) instructions: Instructions,
     _save: Option<ui::Task<()>>,
 }
 
@@ -104,6 +106,7 @@ impl ChatShell {
                         this.screens.general.loaded = true;
                         this.screens.general.error = None;
                         let before = this.general_settings();
+                        this.instructions_kept(kept.instructions.clone(), false, cx);
                         this.apply_settings(&before, kept, cx);
                     }
                     Err(_) => this.screens.general.error = Some(copy::SETTINGS_SAVE_FAILED.into()),
@@ -150,6 +153,7 @@ impl ChatShell {
                 self.screens.general.loaded = true;
                 self.screens.general.error = None;
                 let before = self.general_settings();
+                self.instructions_kept(settings.instructions.clone(), true, cx);
                 // A model picked while they were on their way stays picked.
                 let picked = self.model.clone();
                 self.apply_settings(&before, settings, cx);
@@ -249,7 +253,12 @@ impl ChatShell {
             )
             .item(SettingItem::new(copy::REASONING, reasoning).description(copy::REASONING_HINT))
             .item(SettingItem::new(copy::LOCATION, location).description(copy::LOCATION_HINT));
-        if let Some(error) = self.screens.general.error.clone() {
+        if let Some(item) = self.instructions_item(cx) {
+            group = group.item(item);
+        }
+        let refused = self.instructions_refused();
+        let refused = refused.then(|| copy::INSTRUCTIONS_REFUSED.into());
+        if let Some(error) = self.screens.general.error.clone().or(refused) {
             group = group.description(error);
         }
         SettingPage::new(copy::GENERAL)

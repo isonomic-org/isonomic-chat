@@ -385,6 +385,7 @@ pub(crate) fn general_settings(scene: &mut Scene) {
                 default_model: Some("medium".into()),
                 reasoning: conversation_ui::ReasoningDisplay::Expanded,
                 share_location: true,
+                instructions: "Keep answers short. Use metric units.".into(),
             },
             cx,
         );
