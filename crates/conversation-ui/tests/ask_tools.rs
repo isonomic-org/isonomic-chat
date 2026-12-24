@@ -7,12 +7,12 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{ConversationHost, ScriptedHost, ScriptedReply, ScriptedTool};
+use conversation_host::{ConversationHost, HostError, ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
 use conversation_model::{AskState, Reply, Turn, TurnState};
 use conversation_ui::{ConversationCopy, ConversationView};
 use std::rc::Rc;
-use ui::test::TestWindowExt as _;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
     AppContext as _, Bounds, ElementId, Entity, TestAppContext, WindowBounds, WindowHandle,
     WindowOptions, base::Root, px, size,
@@ -73,6 +73,24 @@ impl Harness {
                 .update(cx, |view, cx| view.send(prompt.into(), cx))
         });
         self.settle(cx);
+    }
+
+    /// Press the button with this label.
+    fn press(&self, cx: &mut TestAppContext, label: &str) {
+        self.settle(cx);
+        cx.update_window(self.window.into(), |_, window, cx| {
+            let button = window.find_by_label(label);
+            let id = button.path().last().expect("an id").clone();
+            window.click(id, cx);
+        })
+        .expect("the window is open");
+        self.settle(cx);
+    }
+
+    /// Why the last answer was refused, as the card says it.
+    fn says(&self, cx: &mut TestAppContext, reason: Option<&str>) {
+        let said = cx.update(|cx| self.view.read(cx).answer_refused().cloned());
+        assert_eq!(said.as_deref(), reason);
     }
 
     fn answer(&self, cx: &mut TestAppContext, reply: Reply) {
@@ -177,6 +195,96 @@ fn each_ask_tool_shows_its_card(cx: &mut TestAppContext) {
         );
         assert_eq!(h.turns(cx)[0].asks[0].state, AskState::Unanswered);
     }
+}
+
+/// Decisions whose answer is refused: those made before stay made, and the
+/// last one is there to be made again.
+#[ui::test]
+fn a_refused_answer_keeps_the_decisions_made(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let two = r#"{"decisions":[
+      {"id":"d1","title":"Copy the notes?","primary":"Copy","secondary":"Leave them"},
+      {"id":"d2","title":"Tell the team?","primary":"Tell them","secondary":"Not yet"}]}"#;
+    h.host.script(
+        ScriptedReply::text("Done.").with_tool(ScriptedTool::ask_tool("ask_decisions", json(two))),
+    );
+    h.send(cx, "Ask me");
+    h.host
+        .refuse_next_answer(HostError::new("unavailable", "The engine is stopping."));
+    h.press(cx, "Copy");
+    h.press(cx, "Not yet");
+    assert!(h.returned().is_empty(), "refused");
+    h.says(cx, Some("Your answer wasn't sent. The engine is stopping."));
+    h.press(cx, "Not yet");
+    assert_eq!(
+        h.returned(),
+        [json(
+            r#"{"answered":true,"values":{"d1":"primary","d2":"secondary"}}"#
+        )]
+    );
+    h.says(cx, None);
+}
+
+/// A form that was skipped cannot be opened again: a new one is shown.
+#[ui::test]
+fn a_refused_skip_shows_the_form_again(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host.script(
+        ScriptedReply::text("Done.").with_tool(ScriptedTool::ask_tool("ask_form", json(FORM))),
+    );
+    h.send(cx, "Book me a trip");
+    h.host
+        .refuse_next_answer(HostError::new("unavailable", "The engine is stopping."));
+    h.press(cx, "Skip");
+    assert!(h.returned().is_empty(), "refused");
+    h.press(cx, "Skip");
+    assert_eq!(
+        h.returned(),
+        [json(r#"{"answered":false,"reason":"skipped"}"#)]
+    );
+}
+
+/// Escape in the amount's field skips it, and freezes it: after a refusal
+/// it takes an amount again.
+#[ui::test]
+fn an_amount_refused_as_skipped_can_still_be_changed(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let amount = r#"{"label":"Budget","min":100,"max":900,"step":50,"decimals":0,"unit":"$","unit_position":"before"}"#;
+    h.host.script(
+        ScriptedReply::text("Done.").with_tool(ScriptedTool::ask_tool("ask_amount", json(amount))),
+    );
+    h.send(cx, "Plan my trip");
+    h.host
+        .refuse_next_answer(HostError::new("unavailable", "The engine is stopping."));
+    cx.update_window(h.window.into(), |_, window, cx| {
+        let elements = window.elements();
+        let field = elements
+            .iter()
+            .filter(|e| e.path().contains(&ElementId::Name("ask-card".into())))
+            .find_map(|e| {
+                let input = |id: &&ElementId| matches!(id, ElementId::NamedInteger(name, _) if name == "input");
+                e.path().iter().rev().find(input).cloned()
+            });
+        window.click(field.expect("the amount's field"), cx);
+        window.press("escape", cx);
+    })
+    .expect("the window is open");
+    h.settle(cx);
+    h.says(cx, Some("Your answer wasn't sent. The engine is stopping."));
+    h.press(cx, "Increase Budget");
+    let ask = h.turns(cx)[0].asks[0].id.clone();
+    cx.update_window(h.window.into(), |_, window, cx| {
+        window.click(
+            ElementId::Name(format!("ask-send-{}", ask.as_str()).into()),
+            cx,
+        );
+    })
+    .expect("the window is open");
+    h.settle(cx);
+    assert_eq!(
+        h.returned(),
+        [json(r#"{"answered":true,"values":{"value":150.0}}"#)]
+    );
 }
 
 #[ui::test]

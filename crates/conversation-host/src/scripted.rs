@@ -100,6 +100,7 @@ struct Inner {
     /// The next rename, archive or fork fails with this.
     refuse_write: Option<HostError>,
     refuse_send: Option<HostError>,
+    refuse_answer: Option<HostError>,
     /// Sessions whose stream never sends anything.
     stalled: std::collections::BTreeSet<SessionId>,
     /// Whether list answers wait for `release_lists`, and those waiting.

@@ -12,7 +12,7 @@ extern crate ui as gpui;
 mod support;
 
 use conversation_model::{Reply, TurnState};
-use conversation_ui::{ConversationEvent, ConversationView};
+use conversation_ui::{ASK_REFUSED_ID, ConversationEvent, ConversationView};
 use isonomic_app::testing::{TestHost, wait_until};
 use isonomic_app::{App as _, ShellUserActions};
 use isonomic_chat::Chat;
@@ -62,6 +62,8 @@ struct Asked {
     window: AnyWindowHandle,
     view: Entity<ConversationView>,
     refused: Rc<RefCell<Vec<String>>>,
+    /// Set while another app is in front: the window gives no token.
+    away: Gate,
 }
 
 impl Asked {
@@ -78,7 +80,11 @@ impl Asked {
         let gate = Gate::default();
         let taken = gate.clone();
         let shell = host.engine().client_on(host.runtime()).agents();
-        let source = ShellUserActions::new(shell, move |_| taken.swap(false, Ordering::SeqCst));
+        let away = Gate::default();
+        let behind = away.clone();
+        let source = ShellUserActions::new(shell, move |_| {
+            taken.swap(false, Ordering::SeqCst) && !behind.load(Ordering::SeqCst)
+        });
         let (app, _) = host.context::<Chat>();
         let app = app.with_user_actions(Arc::new(source));
         let mut chat = None;
@@ -123,7 +129,26 @@ impl Asked {
             window,
             view,
             refused,
+            away,
         }
+    }
+
+    /// Wait for an answer to be refused; the card is back, and says why.
+    fn turned_down(&self, cx: &mut TestAppContext) {
+        wait_until(cx, &self.view, |view| view.pending_requests() == 0);
+        self.act(cx, |_, _| {});
+        self.act(cx, |window, _| {
+            assert!(window.try_find(ASK_REFUSED_ID).is_some(), "the reason");
+        });
+        self.view.read_with(cx, |view, _| {
+            assert!(view.open_ask().is_some());
+            assert_eq!(
+                view.answer_refused().map(|reason| reason.as_ref()),
+                Some("Your answer wasn't sent. Try again from this window.")
+            );
+        });
+        self.away.store(false, Ordering::SeqCst);
+        self.refused.borrow_mut().clear();
     }
 
     /// One frame drawn, then `act` in the window, as the person.
@@ -224,6 +249,48 @@ fn a_form_skipped_goes_on_without_one(cx: &mut TestAppContext) {
     chat.done(cx, 0, "Not booked.");
 }
 
+/// Words whose answer is refused, as when another app is in front, are
+/// still on the card, with the reason, and go when they are sent again.
+#[ui::test]
+fn words_refused_are_still_there_and_go_the_next_time(cx: &mut TestAppContext) {
+    let chat = Asked::new(cx, WORDS, "Lisbon it is.");
+    chat.away.store(true, Ordering::SeqCst);
+    chat.write(cx, "Or write your own…", "Lisbon");
+    chat.act(cx, |window, cx| window.press("enter", cx));
+    chat.turned_down(cx);
+    chat.act(cx, |window, cx| {
+        let at = point(px(FIRST_ROW.0), px(FIRST_ROW.1));
+        // The card starts below the line with the reason.
+        let line = window.find(ASK_REFUSED_ID).bounds().size.height + px(8.);
+        let at = point(at.x, at.y + line);
+        window.click_with_options("ask-card", ClickOptions::new().with_offset(at), cx);
+    });
+    chat.done(cx, 0, "Lisbon it is.");
+    let answered = chat
+        .view
+        .read_with(cx, |view, _| view.thread().turns()[0].asks[0].clone());
+    assert_eq!(answered.answer_text().as_deref(), Some("Lisbon"));
+}
+
+/// The same for a form: its fields keep what was typed.
+#[ui::test]
+fn a_form_refused_keeps_its_fields(cx: &mut TestAppContext) {
+    let chat = Asked::new(cx, FORM, "Booked for Ana.");
+    chat.away.store(true, Ordering::SeqCst);
+    chat.write(cx, "Your name", "Ana");
+    chat.click(cx, "submit");
+    chat.turned_down(cx);
+    chat.click(cx, "submit");
+    chat.done(cx, 0, "Booked for Ana.");
+    let answered = chat
+        .view
+        .read_with(cx, |view, _| view.thread().turns()[0].asks[0].clone());
+    assert!(
+        format!("{:?}", answered.state).contains("Ana"),
+        "{answered:?}"
+    );
+}
+
 /// A message typed while a question is open: the question goes back as
 /// moved on from, then the message is sent.
 #[ui::test]
@@ -257,6 +324,8 @@ fn without_the_persons_input_nothing_is_sent(cx: &mut TestAppContext) {
     chat.view.read_with(cx, |view, cx| {
         assert!(view.open_ask().is_some());
         assert_eq!(view.composer_text(cx), "Tell me about Porto");
+        let words = &conversation_ui::ConversationCopy::default().not_waiting;
+        assert_eq!(view.notice(), Some(words));
         assert_eq!(view.thread().turns().len(), 1);
     });
 }
@@ -275,5 +344,7 @@ fn a_message_behind_a_refused_answer_goes_back_to_the_composer(cx: &mut TestAppC
     chat.view.read_with(cx, |view, cx| {
         assert!(view.open_ask().is_some());
         assert_eq!(view.composer_text(cx), "Tell me about Porto");
+        let words = &conversation_ui::ConversationCopy::default().not_waiting;
+        assert_eq!(view.notice(), Some(words));
     });
 }

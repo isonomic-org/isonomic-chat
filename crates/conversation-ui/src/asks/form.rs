@@ -7,7 +7,7 @@ use super::{AskBinding, AskCard, AskContext, parse, send};
 use conversation_model::schema::Value;
 use conversation_model::{Ask, Reply};
 use serde::Deserialize;
-use ui::extra::form_card::{FieldKind, FormCard, FormCardEvent, FormField, FormValue};
+use ui::extra::form_card::{FieldKind, FormCard, FormCardEvent, FormField, FormStatus, FormValue};
 use ui::prelude::*;
 use ui::{App, SharedString, Window};
 
@@ -113,6 +113,15 @@ impl AskBinding for Form {
                 .collect::<Vec<_>>();
             send(&on_answer, Reply::Given(Value::object(values)), window, cx);
         });
-        AskCard::new(move |_, _| card.clone().into_any_element()).keep(events)
+        let form = card.clone();
+        AskCard::new(move |_, _| card.clone().into_any_element())
+            .keep(events)
+            .reopens(move |cx| {
+                form.update(cx, |form, cx| {
+                    form.set_status(FormStatus::Editing, cx);
+                    // A skipped form cannot be opened again.
+                    !form.frozen()
+                })
+            })
     }
 }

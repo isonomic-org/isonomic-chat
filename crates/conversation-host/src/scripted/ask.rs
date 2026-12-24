@@ -81,6 +81,9 @@ impl Inner {
         call: &CallId,
         answer: Value,
     ) -> Result<(), HostError> {
+        if let Some(error) = self.refuse_answer.take() {
+            return Err(error);
+        }
         let content = vec![Block::Json {
             value: answer.clone(),
         }];
@@ -166,6 +169,9 @@ impl Inner {
         question: &QuestionId,
         reply: Reply,
     ) -> Result<(), HostError> {
+        if let Some(error) = self.refuse_answer.take() {
+            return Err(error);
+        }
         self.answers
             .push((id.clone(), question.clone(), reply.clone()));
         let open = self.session(id)?.open.as_mut();

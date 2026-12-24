@@ -128,6 +128,10 @@ pub struct ConversationCopy {
     /// The same, in a read-only view, where there is nowhere to type:
     /// `{text}` is the message, shown here instead.
     pub send_returned_read_only: SharedString,
+    /// An answer that was refused, above its card; `{reason}` is why.
+    pub answer_refused: SharedString,
+    /// Under the person's own words, offered again on that card.
+    pub answer_again: SharedString,
     /// A message that could not be kept to wait for the reply, given back.
     pub not_waiting: SharedString,
     /// A message that waited, and may have been sent or not when the app
@@ -344,6 +348,8 @@ impl Default for ConversationCopy {
             send_returned_read_only: "Your message wasn't sent because another conversation \
                 opened: \u{201c}{text}\u{201d}"
                 .into(),
+            answer_refused: "Your answer wasn't sent. {reason}".into(),
+            answer_again: "What you wrote. Send it again.".into(),
             not_waiting: "Your message couldn't be kept to send later. It's back where you type."
                 .into(),
             not_sent: "Not sent \u{b7} {text}".into(),
