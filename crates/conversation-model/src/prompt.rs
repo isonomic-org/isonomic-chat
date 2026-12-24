@@ -20,6 +20,17 @@ impl Prompt {
         self.text.trim().is_empty() && self.files.is_empty()
     }
 
+    /// This message and a later one as one, without a line for empty words.
+    pub fn and(mut self, later: Self) -> Self {
+        self.text = match (self.text.trim().is_empty(), later.text.trim().is_empty()) {
+            (true, _) => later.text,
+            (_, true) => self.text,
+            _ => format!("{}\n{}", self.text, later.text),
+        };
+        self.files.extend(later.files);
+        self
+    }
+
     /// The content to send: the files, then the words about them.
     pub fn blocks(self) -> Vec<Block> {
         let mut blocks: Vec<Block> = self.files.into_iter().map(Block::Attachment).collect();

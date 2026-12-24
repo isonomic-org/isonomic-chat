@@ -149,6 +149,9 @@ pub(crate) fn artifact_height() -> Pixels {
 /// the others offer to show theirs.
 pub(crate) const LIVE_PREVIEWS: usize = 4;
 
+/// How many lines of a file's text show before the rest is asked for.
+pub(crate) const FILE_LINES: usize = 200;
+
 /// The most height the files that cannot go take over the composer: two
 /// rows of them, and a part of the third.
 pub(crate) fn troubles_height() -> Pixels {

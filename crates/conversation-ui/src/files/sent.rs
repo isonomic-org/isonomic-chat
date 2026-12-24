@@ -77,7 +77,11 @@ pub(crate) fn text(file: &schema::Attachment, copy: &FilesCopy) -> AnyElement {
         .min_w_0()
         .gap_4()
         .child(card(file, copy))
-        .child(CodeBlock::new(code, file.text.clone().unwrap_or_default()))
+        .child(
+            CodeBlock::new(code, file.text.clone().unwrap_or_default())
+                // Every line shown is laid out each time it is drawn.
+                .fold_after(crate::metrics::FILE_LINES),
+        )
         .test_support()
         .into_any_element()
 }

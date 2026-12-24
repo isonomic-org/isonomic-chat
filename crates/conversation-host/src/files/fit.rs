@@ -9,41 +9,76 @@ pub const LOCAL_BUDGET: usize = 6_000;
 /// What they share on a hosted model: about 60,000 tokens.
 pub const HOSTED_BUDGET: usize = 240_000;
 
-/// How much of a text was kept.
+/// How much of a text was kept, from its start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cut {
-    /// The lines kept, from the first.
-    pub lines: usize,
-    /// The lines there are.
-    pub of: usize,
+pub enum Cut {
+    /// Whole lines.
+    Lines {
+        /// Those kept.
+        kept: usize,
+        /// Those there are.
+        of: usize,
+    },
+    /// Part of its first line, which is longer than the room there was.
+    Characters {
+        /// Those kept.
+        kept: usize,
+        /// Those there are in the whole text.
+        of: usize,
+    },
 }
 
 impl Cut {
     /// How much of a file's text went, from the text that went: what
     /// [`fit`] wrote in its last line.
     pub fn of_text(text: &str) -> Option<Self> {
-        let last = text.lines().next_back()?;
-        let (lines, of) = last
-            .strip_prefix(NOTE_START)?
-            .strip_suffix(NOTE_END)?
-            .split_once(NOTE_MIDDLE)?;
-        Some(Self {
-            lines: lines.parse().ok()?,
-            of: of.parse().ok()?,
-        })
+        split_note(text).map(|(_, cut)| cut)
     }
 }
 
 const NOTE_START: &str = "[Only the first ";
 const NOTE_MIDDLE: &str = " of ";
-const NOTE_END: &str = " lines.]";
+const LINES_END: &str = " lines.]";
+const CHARACTERS_END: &str = " characters.]";
+
+fn note(cut: Cut) -> String {
+    let (kept, of, end) = match cut {
+        Cut::Lines { kept, of } => (kept, of, LINES_END),
+        Cut::Characters { kept, of } => (kept, of, CHARACTERS_END),
+    };
+    format!("{NOTE_START}{kept}{NOTE_MIDDLE}{of}{end}")
+}
+
+/// A cut text without its note, and what the note says. Nothing follows a
+/// note, not even the end of its line.
+fn split_note(text: &str) -> Option<(&str, Cut)> {
+    let (body, last) = text.rsplit_once('\n').unwrap_or(("", text));
+    let counts = last.strip_prefix(NOTE_START)?;
+    let read = |counts: &str| {
+        let (kept, of) = counts.split_once(NOTE_MIDDLE)?;
+        Some((kept.parse().ok()?, of.parse().ok()?))
+    };
+    let cut = if let Some(counts) = counts.strip_suffix(LINES_END) {
+        read(counts).map(|(kept, of)| Cut::Lines { kept, of })
+    } else {
+        let counts = counts.strip_suffix(CHARACTERS_END)?;
+        read(counts).map(|(kept, of)| Cut::Characters { kept, of })
+    };
+    cut.map(|cut| (body, cut))
+}
 
 /// A file's text, as much of it as any message can carry, with its whole
 /// size. Counting a large text takes a while: make one off the main thread.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileText {
     head: String,
-    chars: usize,
+    /// The characters in `head`.
+    held: usize,
+    /// Whether that is the whole text.
+    whole: bool,
+    /// The characters and the lines of the whole text; the characters are
+    /// not known of one that was cut at a line before.
+    chars: Option<usize>,
     lines: usize,
 }
 
@@ -51,59 +86,130 @@ impl FileText {
     /// What a message needs of `text`.
     pub fn new(text: &str) -> Self {
         let end = text.char_indices().nth(HOSTED_BUDGET);
-        let end = end.map_or(text.len(), |(at, _)| at);
+        let head = &text[..end.map_or(text.len(), |(at, _)| at)];
         Self {
-            head: text[..end].to_owned(),
-            chars: text.chars().count(),
+            head: head.to_owned(),
+            held: head.chars().count(),
+            whole: end.is_none(),
+            chars: Some(text.chars().count()),
             lines: text.lines().count(),
         }
+    }
+
+    /// The text of a message that was not sent after all, as [`fit`] made
+    /// it. What was cut off stays off, and is still counted.
+    pub fn again(text: &str) -> Self {
+        let Some((body, cut)) = split_note(text) else {
+            return Self::new(text);
+        };
+        let (chars, lines) = match cut {
+            Cut::Lines { of, .. } => (None, of),
+            Cut::Characters { of, .. } => (Some(of), 1),
+        };
+        Self {
+            head: body.to_owned(),
+            held: body.chars().count(),
+            whole: false,
+            chars,
+            lines,
+        }
+    }
+
+    /// The most room it can use: a cut one has its note.
+    fn wants(&self) -> usize {
+        match self.whole {
+            true => self.held,
+            false => self.held + 1 + self.longest_note(),
+        }
+    }
+
+    fn longest_note(&self) -> usize {
+        let chars = self.chars.unwrap_or_default();
+        let lines = self.lines;
+        let notes = [
+            note(Cut::Lines {
+                kept: lines,
+                of: lines,
+            }),
+            note(Cut::Characters {
+                kept: chars,
+                of: chars,
+            }),
+        ];
+        notes.iter().map(String::len).max().unwrap_or_default()
+    }
+
+    fn cut_to(&self, room: usize) -> (String, Cut) {
+        let room = room.saturating_sub(self.longest_note() + 1);
+        let end = self.head.char_indices().nth(room);
+        let end = end.map_or(self.head.len(), |(at, _)| at);
+        let kept = &self.head[..end];
+        // What was cut at a line before still ends at one.
+        let ends_a_line = end == self.head.len() && self.chars.is_none();
+        let line_end = match ends_a_line {
+            true => Some(end),
+            false => kept.rfind('\n'),
+        };
+        let (kept, cut) = match (line_end, self.chars) {
+            (Some(at), _) => {
+                let kept = &kept[..at];
+                // Empty lines at the end count too.
+                let lines = kept.matches('\n').count() + 1;
+                (
+                    kept,
+                    Cut::Lines {
+                        kept: lines,
+                        of: self.lines,
+                    },
+                )
+            }
+            (None, Some(of)) => {
+                let chars = kept.chars().count();
+                (kept, Cut::Characters { kept: chars, of })
+            }
+            // Part of a line, of a text whose size is not known any more.
+            (None, None) => (
+                kept,
+                Cut::Lines {
+                    kept: 0,
+                    of: self.lines,
+                },
+            ),
+        };
+        (format!("{kept}\n{}", note(cut)), cut)
     }
 }
 
 /// Cut `texts` so that together they take at most `budget` characters, and
 /// never more than [`HOSTED_BUDGET`]. A short one is kept whole and what it
 /// leaves goes to the others. A text is cut at the end of a line, and says
-/// so in its last line, for the model. One long first line is cut inside.
+/// so in its last line, for the model. A first line longer than the room is
+/// cut inside, and says how many characters are left of the text.
 pub fn fit(texts: &[&FileText], budget: usize) -> Vec<(String, Option<Cut>)> {
     let mut order: Vec<usize> = (0..texts.len()).collect();
-    order.sort_by_key(|&at| texts[at].chars);
+    order.sort_by_key(|&at| texts[at].wants());
     let mut rooms = vec![0; texts.len()];
     let mut left = budget.min(HOSTED_BUDGET);
     for (done, &at) in order.iter().enumerate() {
-        rooms[at] = texts[at].chars.min(left / (texts.len() - done));
+        rooms[at] = texts[at].wants().min(left / (texts.len() - done));
         left -= rooms[at];
     }
     let each = texts.iter().zip(rooms);
-    each.map(|(text, room)| match text.chars <= room {
-        true => (text.head.clone(), None),
+    each.map(|(text, room)| match text.whole && text.held <= room {
+        true => {
+            let mut whole = text.head.clone();
+            // Its own last line may read like the note of a cut.
+            if Cut::of_text(&whole).is_some() {
+                whole.push('\n');
+            }
+            (whole, None)
+        }
         false => {
-            let (kept, cut) = first_lines(text, room);
+            let (kept, cut) = text.cut_to(room);
             (kept, Some(cut))
         }
     })
     .collect()
-}
-
-fn note(cut: Cut) -> String {
-    let Cut { lines, of } = cut;
-    format!("{NOTE_START}{lines}{NOTE_MIDDLE}{of}{NOTE_END}")
-}
-
-fn first_lines(text: &FileText, room: usize) -> (String, Cut) {
-    let (text, of) = (text.head.as_str(), text.lines);
-    // The note is the longest when every line is counted in it.
-    let room = room.saturating_sub(note(Cut { lines: of, of }).chars().count() + 1);
-    let end = text.char_indices().nth(room);
-    let end = end.map_or(text.len(), |(at, _)| at);
-    let kept = match text[..end].rfind('\n') {
-        Some(at) => &text[..at],
-        None => &text[..end],
-    };
-    let cut = Cut {
-        lines: kept.lines().count(),
-        of,
-    };
-    (format!("{kept}\n{}", note(cut)), cut)
 }
 
 #[cfg(test)]
@@ -131,13 +237,12 @@ mod tests {
         assert_eq!(fitted[0], ("short".into(), None));
         let (text, cut) = &fitted[1];
         let cut = cut.expect("it was cut");
-        assert_eq!(cut.of, 5_000);
+        let Cut::Lines { kept, of: 5_000 } = cut else {
+            panic!("{cut:?}");
+        };
         assert_eq!(Cut::of_text(text), Some(cut));
         assert_eq!(Cut::of_text(&long), None);
-        let last = format!(
-            "line {}\n[Only the first {} of 5000 lines.]",
-            cut.lines, cut.lines
-        );
+        let last = format!("line {kept}\n[Only the first {kept} of 5000 lines.]");
         assert!(text.ends_with(&last), "{}", &text[text.len() - 80..]);
         let all: usize = fitted.iter().map(|(text, _)| text.chars().count()).sum();
         assert!((LOCAL_BUDGET - 60..=LOCAL_BUDGET).contains(&all), "{all}");
@@ -155,5 +260,52 @@ mod tests {
                 .iter()
                 .all(|(text, cut)| cut.is_some() && text.starts_with('\u{5e9}'))
         );
+    }
+    #[test]
+    fn a_line_cut_inside_never_says_it_went_whole() {
+        let line = "x".repeat(40_002);
+        for text in [line.clone(), format!("{line}\nb\nc")] {
+            let (kept, cut) = fit(&[&text], LOCAL_BUDGET).remove(0);
+            let Some(Cut::Characters { kept: n, of }) = cut else {
+                panic!("{cut:?}");
+            };
+            assert_eq!(of, text.chars().count());
+            assert_eq!(kept.split_once('\n').expect("a note").0.len(), n);
+            let note = format!("[Only the first {n} of {of} characters.]");
+            assert!(kept.ends_with(&note), "{}", &kept[kept.len() - 60..]);
+            assert_eq!(Cut::of_text(&kept), cut);
+        }
+    }
+
+    #[test]
+    fn a_text_put_back_and_cut_again_keeps_its_count() {
+        let long: String = (1..=50_000).map(|n| format!("{n}\n")).collect();
+        let (sent, first) = fit(&[&long], LOCAL_BUDGET).remove(0);
+        let back = FileText::again(&sent);
+        assert_eq!(
+            super::fit(&[&back], LOCAL_BUDGET),
+            [(sent.clone(), first)],
+            "nothing more is cut when there is room"
+        );
+        let other = FileText::new(&long);
+        let (text, cut) = super::fit(&[&back, &other], LOCAL_BUDGET).remove(0);
+        let Some(Cut::Lines { kept, of: 50_000 }) = cut else {
+            panic!("{cut:?}");
+        };
+        assert!(text.contains(&format!("\n{kept}\n[Only")), "{kept}");
+        assert_eq!(text.matches("[Only").count(), 1);
+
+        let line = "x".repeat(40_002);
+        let (sent, cut) = fit(&[&line], LOCAL_BUDGET).remove(0);
+        let back = FileText::again(&sent);
+        assert_eq!(super::fit(&[&back], LOCAL_BUDGET), [(sent, cut)]);
+    }
+
+    #[test]
+    fn a_whole_text_that_ends_like_a_note_is_not_cut() {
+        let text = "a\n[Only the first 3 of 9 lines.]";
+        let (whole, cut) = fit(&[text], LOCAL_BUDGET).remove(0);
+        assert_eq!((cut, Cut::of_text(&whole)), (None, None));
+        assert_eq!(whole.trim_end(), text);
     }
 }

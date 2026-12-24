@@ -32,6 +32,8 @@ const AT_ONCE: usize = 3;
 const PATIENCE: Duration = Duration::from_secs(60);
 /// The longest name kept, in characters.
 const NAME_LIMIT: usize = 255;
+/// The most files on one message: more would leave each a few words.
+const COUNT_LIMIT: usize = 50;
 
 /// How far a file on a message being written has come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,8 +52,6 @@ pub enum FileState {
 struct Read {
     media_type: String,
     text: FileText,
-    /// How it was cut before, when it was put back.
-    cut: Option<Cut>,
     size: u64,
 }
 
@@ -118,15 +118,12 @@ impl Attachments {
             });
             // What was never sent is kept by nobody.
             cx.on_release(|this, cx| {
-                for item in std::mem::take(&mut this.items) {
-                    if let State::Ready(_, blob) = item.state {
-                        cx.spawn({
-                            let gone = this.store.delete(&blob);
-                            async move |_| drop(gone.await)
-                        })
-                        .detach();
-                    }
-                }
+                let items = std::mem::take(&mut this.items).into_iter();
+                let kept = items.filter_map(|item| match item.state {
+                    State::Ready(_, blob) => Some(blob),
+                    _ => None,
+                });
+                this.let_go(kept, cx);
             })
             .detach();
             Self {
@@ -140,6 +137,14 @@ impl Attachments {
                 _composer_events: events,
             }
         })
+    }
+
+    /// Delete files kept for a message that was never sent.
+    pub(crate) fn let_go(&self, blobs: impl IntoIterator<Item = BlobId>, cx: &mut App) {
+        for blob in blobs {
+            let gone = self.store.delete(&blob);
+            cx.spawn(async move |_| drop(gone.await)).detach();
+        }
     }
 
     /// How many characters the files share: what the model has room for.
@@ -170,10 +175,12 @@ impl Attachments {
     pub fn add(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         for path in paths {
             let name = path.file_name().unwrap_or(path.as_os_str());
-            // One line: the model reads it above the text.
-            let name = name.to_string_lossy();
-            let plain = name.chars().map(|c| if c.is_control() { ' ' } else { c });
-            self.push(plain.take(NAME_LIMIT).collect(), path);
+            let name = one_line(&name.to_string_lossy());
+            let full = self.items.iter().filter(|item| !item.is_trouble()).count() >= COUNT_LIMIT;
+            self.push(name, path);
+            if let Some(item) = self.items.last_mut().filter(|_| full) {
+                item.state = State::Refused(Refusal::TooMany);
+            }
         }
         self.pump(cx);
         self.changed(cx);
@@ -196,8 +203,7 @@ impl Attachments {
             return;
         };
         if let State::Ready(_, blob) = self.items.remove(at).state {
-            let gone = self.store.delete(&blob);
-            cx.spawn(async move |_, _| drop(gone.await)).detach();
+            self.let_go([blob], cx);
         }
         self.changed(cx);
     }
@@ -218,7 +224,7 @@ impl Attachments {
         let mut cuts = self.fitted().into_iter().map(|(_, cut)| cut);
         let state = |item: &Item| match &item.state {
             State::Waiting | State::Reading => FileState::Reading,
-            State::Ready(read, _) => FileState::Ready(cuts.next().flatten().or(read.cut)),
+            State::Ready(..) => FileState::Ready(cuts.next().flatten()),
             State::Refused(why) => FileState::Refused(*why),
             State::Failed => FileState::Failed,
         };
@@ -261,8 +267,7 @@ impl Attachments {
                 let text = file.text.unwrap_or_default();
                 let read = Read {
                     media_type: file.media_type,
-                    cut: Cut::of_text(&text),
-                    text: FileText::new(&text),
+                    text: FileText::again(&text),
                     size: file.bytes,
                 };
                 item.state = State::Ready(read, file.blob);
@@ -297,7 +302,12 @@ impl Attachments {
                 late.await;
                 let _ = this.update(cx, |this, cx| {
                     this.settle(id, attempt, State::Failed);
-                    this.pump(cx);
+                    // The rest would each hold the message as long.
+                    for item in &mut this.items {
+                        if matches!(item.state, State::Waiting) {
+                            item.state = State::Failed;
+                        }
+                    }
                     this.changed(cx);
                 });
             });
@@ -411,6 +421,17 @@ impl Render for Attachments {
     }
 }
 
+/// A file's name on one line, read in one direction: the model reads it
+/// above the text.
+fn one_line(name: &str) -> String {
+    let odd = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{2028}' | '\u{2029}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    };
+    let plain = name.chars().map(|c| if odd(c) { ' ' } else { c });
+    plain.take(NAME_LIMIT).collect()
+}
+
 /// Read a file off the main thread, then keep its bytes.
 async fn keep(store: &Rc<dyn FileStore>, name: String, path: PathBuf, cx: &mut AsyncApp) -> State {
     let read = cx
@@ -459,7 +480,6 @@ fn read_at(name: &str, path: &Path) -> Result<(Read, Vec<u8>), Trouble> {
     let found = read_file(name, &bytes).map_err(Trouble::Refused)?;
     let read = Read {
         text: FileText::new(&found.text),
-        cut: None,
         media_type: found.media_type,
         size: bytes.len() as u64,
     };
