@@ -3,21 +3,25 @@
 
 //! A conversation as one Markdown text, to keep or to send to someone.
 
-use crate::Turn;
+use conversation_model::{Turn, TurnState};
+use markdown::mdast::Node;
+use markdown::{ParseOptions, to_mdast};
 
-/// What the two sides are called in it.
+/// The words it needs beside what was said.
 #[derive(Clone, Copy, Debug)]
-pub struct Sides<'a> {
+pub struct WrittenCopy<'a> {
     /// The person.
     pub person: &'a str,
     /// Who replies.
     pub other: &'a str,
+    /// Under a reply that did not load whole.
+    pub incomplete: &'a str,
 }
 
 /// Write `turns` out under `title`: what the person sent with the names of
 /// its files, what they were asked and answered, and the reply as it
-/// stands. What was thought and which tools ran stay out.
-pub fn written(title: &str, turns: &[Turn], sides: Sides) -> String {
+/// stands, or why there is none. What was thought and which tools ran stay out.
+pub fn written(title: &str, turns: &[Turn], copy: WrittenCopy) -> String {
     let title: Vec<&str> = title.split_whitespace().collect();
     let mut parts = Vec::new();
     if !title.is_empty() {
@@ -29,7 +33,7 @@ pub fn written(title: &str, turns: &[Turn], sides: Sides) -> String {
             .iter()
             .map(|file| format!("- {}", line(&file.name)));
         let files = files.collect::<Vec<_>>().join("\n");
-        side(&mut parts, sides.person, [closed(&turn.prompt), files]);
+        side(&mut parts, copy.person, [closed(&turn.prompt), files]);
         let asked = turn.asks.iter().filter_map(|ask| {
             let answer = line(&ask.answer_text()?);
             let asked = [line(&ask.prompt), answer].into_iter();
@@ -37,7 +41,19 @@ pub fn written(title: &str, turns: &[Turn], sides: Sides) -> String {
             (!asked.is_empty()).then(|| format!("> {}", asked.join("\n>\n> ")))
         });
         let asked = asked.collect::<Vec<_>>().join("\n\n");
-        side(&mut parts, sides.other, [asked, closed(&turn.reply())]);
+        let incomplete = match turn.incomplete {
+            true => format!("*{}*", copy.incomplete),
+            false => String::new(),
+        };
+        let refused = match (&turn.refusal, &turn.state) {
+            (None, TurnState::Refused(why)) => closed(why),
+            _ => String::new(),
+        };
+        side(
+            &mut parts,
+            copy.other,
+            [asked, closed(&turn.reply()), incomplete, refused],
+        );
     }
     let mut text = parts.join("\n\n");
     text.push('\n');
@@ -60,33 +76,26 @@ fn line(text: &str) -> String {
 
 /// The text without empty lines around it. A block of code it leaves open,
 /// as a stopped reply can, is closed, or it would take in all that follows.
+/// One in a list ends with the list.
 fn closed(text: &str) -> String {
-    let mut open: Option<(char, usize)> = None;
-    for line in text.lines() {
-        let (mark, count, rest) = fence(line);
-        open = match open {
-            None if count >= 3 && (mark == '~' || !rest.contains('`')) => Some((mark, count)),
-            Some((of, least)) if mark == of && count >= least && rest.trim().is_empty() => None,
-            open => open,
-        };
-    }
     let mut text = text.trim_end().trim_start_matches(['\r', '\n']).to_owned();
-    if let Some((mark, count)) = open {
+    if !text.contains("```") && !text.contains("~~~") {
+        return text;
+    }
+    let followed = format!("{text}\n\n## .");
+    let Ok(Node::Root(read)) = to_mdast(&followed, &ParseOptions::gfm()) else {
+        return text;
+    };
+    if let Some(Node::Code(code)) = read.children.last()
+        && let Some(at) = &code.position
+        && let Some(opened) = followed.get(at.start.offset..)
+        && let Some(mark @ ('`' | '~')) = opened.chars().next()
+    {
+        let count = opened.chars().take_while(|c| *c == mark).count();
         text.push('\n');
         text.extend(std::iter::repeat_n(mark, count));
     }
     text
-}
-
-/// The run of fence marks a line begins with, and what is after it.
-fn fence(line: &str) -> (char, usize, &str) {
-    let marks = line.trim_start_matches(' ');
-    let mark = marks.chars().next().unwrap_or(' ');
-    if line.len() - marks.len() > 3 || !matches!(mark, '`' | '~') {
-        return (' ', 0, line);
-    }
-    let rest = marks.trim_start_matches(mark);
-    (mark, marks.len() - rest.len(), rest)
 }
 
 #[cfg(test)]
@@ -101,6 +110,9 @@ mod tests {
             "```rs\nlet a;\n```",
             "~~~\n```\n~~~",
             "    ```\nx",
+            "- ```rs\n  let a;\n  ```\n\nafter",
+            "1. step:\n   ```rs\n   let a;",
+            "> ```\n> a",
         ] {
             assert_eq!(closed(whole), whole);
         }
@@ -109,5 +121,6 @@ mod tests {
             "````md\n```\nlet a;\n````"
         );
         assert_eq!(closed("~~~\n~~~ no"), "~~~\n~~~ no\n~~~");
+        assert_eq!(closed("- a\n\n  ```\n"), "- a\n\n  ```");
     }
 }

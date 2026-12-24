@@ -6,8 +6,8 @@ Newest first. Every deviation from the plan is recorded here.
 
 - **What:** a chat's menu, in the sidebar and by its title, has Copy as Markdown and Save as Markdown, which asks where. The text has the chat's title, what the person sent with the names of its files, what they were asked and answered, and the replies.
 - **How:** it is read anew from the log, so the chat need not be open. An open chat is written in the version on show. One that cannot be read says so, and leaves the clipboard as it was.
-- **Not in it:** what was thought, the tools that ran, and artifacts, which are saved from their own panel. A reply still being written is there as far as its finished steps go.
-- **Tests:** chat `written.rs`; model `written.rs`.
+- **Not in it:** what was thought, the tools that ran, and artifacts, which are saved from their own panel. A reply still being written is there as it stands when the chat is open, else as far as its finished steps go.
+- **Tests:** chat `written.rs`; ui `written.rs`.
 
 ## 2026-12-24 · Search finds what was said
 

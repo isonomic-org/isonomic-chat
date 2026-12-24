@@ -13,5 +13,7 @@ pub const COPIED: &str = "Chat copied.";
 pub const FAILED: &str = "The chat couldn't be read. Try again.";
 /// Over what the person sent.
 pub const YOU: &str = "You";
+/// Under a reply that did not load whole.
+pub const PART: &str = "Part of this response couldn't be loaded";
 /// Over each reply.
 pub const CHAT: &str = "Chat";

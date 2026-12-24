@@ -7,7 +7,7 @@
 use conversation_host::kept::ArtifactKind;
 use conversation_host::{HostError, read_conversation};
 use conversation_model::schema::SessionId;
-use conversation_model::{Sides, written};
+use conversation_ui::{WrittenCopy, file_name, written};
 use futures::future::{Either, select};
 use ui::component::WindowExt as _;
 use ui::component::menu::{PopupMenu, PopupMenuItem};
@@ -77,8 +77,9 @@ impl ChatShell {
             return;
         };
         let (title, host) = (chat.title.clone(), backend.host.clone());
+        let id = id.clone();
         let root = SessionId::new(id.to_string());
-        let shown = self.threads.get(id);
+        let shown = self.threads.get(&id);
         let shown = shown.and_then(|thread| thread.read(cx).shown_session());
         let limit = cx.background_executor().timer(metrics::words_limit());
         cx.spawn_in(window, async move |this, cx| {
@@ -88,21 +89,32 @@ impl ChatShell {
                 Either::Right(_) => Err(HostError::new("timed_out", "The log took too long.")),
             };
             let _ = this.update_in(cx, |this, window, cx| {
-                let Ok(turns) = turns else {
+                let Ok(mut turns) = turns else {
                     return say(Notification::error(copy::written::FAILED), window, cx);
                 };
-                let sides = Sides {
+                // The words of a reply still being written are not in the log.
+                let open = this.threads.get(&id).map(|thread| thread.read(cx));
+                let open = open.map(|view| view.thread());
+                if let Some(now) = open.as_ref().and_then(|thread| thread.turns().last())
+                    && let Some(read) = turns.last_mut().filter(|read| read.ids == now.ids)
+                    && now.reply().len() > read.reply().len()
+                {
+                    *read = now.clone();
+                }
+                drop(open);
+                let words = WrittenCopy {
                     person: copy::written::YOU,
                     other: copy::written::CHAT,
+                    incomplete: copy::written::PART,
                 };
-                let text = written(&title, &turns, sides);
+                let text = written(&title, &turns, words);
                 match out {
                     Out::Copied => {
                         cx.write_to_clipboard(ClipboardItem::new_string(text));
                         say(Notification::info(copy::written::COPIED), window, cx);
                     }
                     Out::Saved => {
-                        let name = conversation_ui::file_name(&title, ArtifactKind::Document, None);
+                        let name = file_name(&title, ArtifactKind::Document, None);
                         this.save_file(name.into(), text.into(), cx);
                     }
                 }

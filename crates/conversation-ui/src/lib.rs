@@ -42,6 +42,7 @@ mod turn;
 mod view;
 mod widgets;
 mod workers;
+mod written;
 
 pub use asks::{AnswerHandler, AskBinding, AskCard, AskContext, AskRegistry, DrawCard};
 pub use assistant::{
@@ -78,3 +79,4 @@ pub use workers::{
     Clock, StartField, WORKERS_ID, WorkerStatus, WorkersCopy, WorkersEvent, WorkersView,
     worker_part_id,
 };
+pub use written::{WrittenCopy, written};

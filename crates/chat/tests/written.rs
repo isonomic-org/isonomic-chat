@@ -106,3 +106,23 @@ fn a_chat_that_cannot_be_read_says_so_and_leaves_the_clipboard(cx: &mut TestAppC
     let said = run.act(cx, |window, cx| window.notifications(cx).len());
     assert_eq!(said, 1);
 }
+
+/// chat.copy-running
+#[ui::test]
+fn a_reply_as_it_stands_and_a_refusal_are_copied(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    let run = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::refusal("I will not do that.").with_title("No"));
+    run.ask(cx, "Do it");
+    run.answered(cx);
+    host.script(ScriptedReply::text("one two three four"));
+    run.ask(cx, "Count");
+    host.pump(2);
+    cx.run_until_parked();
+    let shown = run.reads(cx).pop().expect("a turn").1;
+    assert!(!shown.is_empty() && shown.len() < 18, "{shown}");
+    pick(&run, cx, "chat-title-menu", "copy");
+    let text = copied(cx).expect("copied");
+    assert!(text.contains("## Chat\n\nI will not do that.\n\n## You\n\nCount\n\n## Chat"));
+    assert!(text.ends_with(&format!("{}\n", shown.trim_end())), "{text}");
+}
