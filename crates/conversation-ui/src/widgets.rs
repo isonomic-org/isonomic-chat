@@ -17,6 +17,7 @@ mod metrics;
 mod recommendation;
 mod steps;
 mod table;
+pub(crate) use table::one_order;
 
 use conversation_model::schema::{CallId, DisplayOutcome, Value};
 use conversation_model::{ComponentAction, ToolUse, Turn, Writing};

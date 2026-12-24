@@ -18,7 +18,8 @@ use std::rc::Rc;
 use std::task::Poll;
 
 /// Every answer comes a step later. After `lose` writes were kept without
-/// an answer, the connection is away for `away` more requests.
+/// an answer, the connection is away for a long while, and then the
+/// database is not up yet: `away` requests in all.
 #[derive(Default)]
 struct Lossy {
     kept: MemoryArtifacts,
@@ -28,10 +29,13 @@ struct Lossy {
 
 impl Lossy {
     fn later<T: 'static>(&self, answer: HostFuture<T>) -> HostFuture<T> {
-        let gone = self.away.get() > 0;
-        if gone {
-            self.away.set(self.away.get() - 1);
-        }
+        let left = self.away.get();
+        self.away.set(left.saturating_sub(1));
+        let gone = match left {
+            0 => None,
+            1..=3 => Some("internal"),
+            _ => Some("disconnected"),
+        };
         async move {
             let mut asked = false;
             futures::future::poll_fn(|cx| {
@@ -43,8 +47,8 @@ impl Lossy {
             })
             .await;
             match gone {
-                true => Err(HostError::new("disconnected", "Away.")),
-                false => answer.await,
+                Some(code) => Err(HostError::new(code, "Away.")),
+                None => answer.await,
             }
         }
         .boxed_local()
@@ -53,7 +57,7 @@ impl Lossy {
     fn wrote(&self, kept: HostFuture<()>) -> HostFuture<()> {
         if self.lose.get() > 0 {
             self.lose.set(self.lose.get() - 1);
-            self.away.set(3);
+            self.away.set(20);
         }
         self.later(kept)
     }

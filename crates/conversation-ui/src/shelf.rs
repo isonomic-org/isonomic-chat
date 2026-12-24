@@ -123,6 +123,8 @@ struct Opened {
     sort: Option<(usize, bool)>,
     /// The newest version a call told of that was asked for.
     wanted: u32,
+    /// An older version is being brought back.
+    restoring: bool,
     /// The version the person went to; the newest when none.
     picked: Option<u32>,
     failed: bool,
@@ -248,6 +250,11 @@ impl ArtifactShelf {
 
     /// Make a version the newest again.
     pub fn restore(&mut self, id: &str, version: u32, cx: &mut Context<Self>) {
+        let opened = self.opened.entry(id.to_owned()).or_default();
+        // A second click while the first is on its way.
+        if std::mem::replace(&mut opened.restoring, true) {
+            return;
+        }
         let note = ShelfCopy::numbered(&self.copy.restored, version);
         let (artifacts, id) = (self.artifacts.clone(), id.to_owned());
         cx.spawn(async move |this, cx| {
@@ -256,6 +263,7 @@ impl ArtifactShelf {
                 let Some(opened) = this.opened.get_mut(&id) else {
                     return;
                 };
+                opened.restoring = false;
                 match restored {
                     // The change it tells of reads it again.
                     Ok(_) => opened.picked = None,
@@ -307,6 +315,12 @@ impl ArtifactShelf {
                         );
                         opened.failed = true;
                     }
+                }
+                // They went to another version while this one was read.
+                let shown = opened.shown();
+                let bare = shown.is_some_and(|shown| !opened.bodies.contains_key(&shown));
+                if bare && !opened.failed && !opened.gone {
+                    this.read(&key, cx);
                 }
                 cx.notify();
             });

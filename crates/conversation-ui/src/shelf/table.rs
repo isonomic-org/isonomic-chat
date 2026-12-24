@@ -3,6 +3,7 @@
 
 //! Comma-separated values as a table the person can sort.
 
+use crate::widgets::one_order;
 use ui::extra::sortable_table::{SortableTable, TableColumn, TableRow, read_number};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Window};
@@ -10,7 +11,9 @@ use ui::{AnyElement, App, ElementId, Window};
 /// The rows on a page of it.
 const PAGE: usize = 50;
 /// The most cells drawn as a table; a larger one is shown as its text.
-const CELLS: usize = 50_000;
+const CELLS: usize = 20_000;
+/// The most columns, likewise.
+const COLUMNS: usize = 100;
 
 /// The rows of comma-separated text: cells in double quotes may have
 /// commas, line ends and doubled quotes in them. Empty lines are left out.
@@ -54,11 +57,11 @@ pub(super) struct Sheet {
 
 impl Sheet {
     /// The first row names the columns. Every row gets as many cells as the
-    /// longest. None when that would be more than [`CELLS`].
+    /// longest. None when that would be more than [`CELLS`] or [`COLUMNS`].
     pub(super) fn read(text: &str) -> Option<Self> {
         let mut rows = read_csv(text);
         let width = rows.iter().map(Vec::len).max().unwrap_or_default();
-        if width.saturating_mul(rows.len()) > CELLS {
+        if width > COLUMNS || width.saturating_mul(rows.len()) > CELLS {
             return None;
         }
         rows.iter_mut()
@@ -76,15 +79,14 @@ impl Sheet {
             true => TableColumn::number(title),
             false => TableColumn::text(title),
         });
-        let columns = columns.collect();
+        let columns: Vec<TableColumn> = columns.collect();
         let rows = rows.iter().enumerate().map(|(n, row)| {
             let cells = row.iter().map(String::as_str).collect();
             TableRow::new(format!("r{n}"), cells)
         });
-        Some(Self {
-            columns,
-            rows: rows.collect(),
-        })
+        let mut rows: Vec<TableRow> = rows.collect();
+        one_order(&columns, &mut rows);
+        Some(Self { columns, rows })
     }
 
     pub(super) fn draw(
@@ -104,6 +106,7 @@ impl Sheet {
 #[cfg(test)]
 mod tests {
     use super::{Sheet, read_csv};
+    use ui::extra::sortable_table::sorted_order;
 
     #[test]
     fn cells_are_read_with_their_quotes() {
@@ -118,10 +121,32 @@ mod tests {
         assert_eq!(read_csv("a,b"), [["a", "b"]]);
     }
 
+    /// A sort may panic on cells without one order.
+    #[test]
+    fn a_column_of_words_and_numbers_sorts_as_text() {
+        let places = ["Room", "Stage", "Cake", "Sound check", "Hall", "Book"];
+        let cell = |n: usize| match n % 3 {
+            0 => places[n % 6].to_owned(),
+            _ => format!("{} {}", places[n % 6], (n * 37) % 23),
+        };
+        let lines: String = (0..200).map(|n| format!("{},{n}\n", cell(n))).collect();
+        let sheet = Sheet::read(&format!("Place,Cost\n{lines}Hall,\n")).expect("a table");
+        let sorted = |column: usize| -> Vec<String> {
+            let order = sorted_order(&sheet.rows, column, true).into_iter();
+            order
+                .map(|n| sheet.rows[n].cells[column].to_lowercase())
+                .collect()
+        };
+        assert!(sorted(0).is_sorted());
+        let costs = sorted(1);
+        assert_eq!((costs[0].as_str(), costs[200].as_str()), ("", "199"));
+    }
+
     #[test]
     fn a_table_too_large_to_draw_is_not_read() {
         assert!(Sheet::read("a,b\n1").is_some_and(|sheet| sheet.rows.len() == 1));
         let wide = format!("a{}\n{}", ",".repeat(1_000), "x\n".repeat(1_000));
         assert!(Sheet::read(&wide).is_none());
+        assert!(Sheet::read(&",x".repeat(101)).is_none());
     }
 }

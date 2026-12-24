@@ -306,14 +306,20 @@ impl SessionTools {
         let (desk, id, turn, call) = (self.clone(), id.clone(), turn.cloned(), call.clone());
         async move {
             let mut outcome = first.await;
-            let mut tries = 0;
+            let (mut tries, mut unanswered) = (0, 0);
             while let Err(error) = &outcome {
-                let away = error.code == "disconnected";
-                if !transient(&error.code) || (!away && tries >= RUNS) {
+                // Only runs the host was there for count: after a long
+                // absence it may take a while to answer again.
+                unanswered += u32::from(error.code != "disconnected");
+                if !transient(&error.code) || unanswered > RUNS {
                     break;
                 }
                 (desk.0.wait)(backoff(tries)).await;
                 tries += 1;
+                // A stop ended the turn: nobody waits for it any more.
+                if matches!(desk.0.host.head(&id).await, Ok(head) if !head.turn_open) {
+                    break;
+                }
                 outcome = tool.run_in_turn(&id, turn.as_ref(), &call).await;
             }
             outcome
