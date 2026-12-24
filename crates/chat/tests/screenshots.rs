@@ -139,6 +139,28 @@ mod screenshots {
             self.cx.run_until_parked();
         }
 
+        /// Open what the last call of the open conversation made.
+        pub(crate) fn open_detail(&mut self) {
+            let shell = self.shell.clone();
+            self.shell(|_, _, cx| {
+                cx.defer(move |cx| {
+                    let Route::Session(id) = shell.read(cx).route().clone() else {
+                        return;
+                    };
+                    let Some(thread) = shell.read(cx).thread(&id).cloned() else {
+                        return;
+                    };
+                    thread.update(cx, |view, cx| {
+                        let turn = view.thread().turns().last();
+                        let call = turn.and_then(|turn| Some(turn.tools.last()?.call.clone()));
+                        if let Some(call) = call {
+                            view.toggle_detail(call, cx);
+                        }
+                    });
+                });
+            });
+        }
+
         pub(crate) fn host(&self) -> &ScriptedHost {
             self.host.as_ref().expect("a live state")
         }
@@ -467,6 +489,13 @@ mod screenshots {
             live: true,
             before: nothing,
             setup: settings_not_offered,
+        },
+        State {
+            name: "artifact",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifact,
         },
         State {
             name: "home-install-model",

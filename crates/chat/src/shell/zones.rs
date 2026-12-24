@@ -36,7 +36,7 @@ impl ChatShell {
     }
 
     /// The conversation on screen, if one is.
-    fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
+    pub(super) fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
         match &self.route {
             Route::Session(id) => self.threads.get(id),
             _ => None,
@@ -50,6 +50,9 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        if let Some(shelf) = self.shelf().cloned() {
+            shelf.update(cx, |shelf, cx| shelf.forget(cx));
+        }
         let panel = thread
             .read(cx)
             .detail(cx)

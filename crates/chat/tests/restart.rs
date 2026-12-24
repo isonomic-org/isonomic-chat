@@ -367,6 +367,10 @@ impl SlowPins {
 }
 
 impl Store for SlowPins {
+    fn artifacts(&self) -> Rc<dyn conversation_host::ArtifactStore> {
+        self.kept.artifacts()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         let (answer, read) = oneshot::channel();
         self.asked.borrow_mut().push(answer);

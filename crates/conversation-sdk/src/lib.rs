@@ -34,6 +34,7 @@ use isonomic_proto::agents::{
 };
 pub use wire::cross;
 
+pub mod artifacts;
 mod channel;
 mod context;
 mod errors;

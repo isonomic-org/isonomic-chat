@@ -5,12 +5,14 @@
 //! are pinned, and Chat's general settings. Sessions, titles and history
 //! live in the host; only what Chat alone means is stored here.
 
-use conversation_host::HostError;
+use conversation_host::{ArtifactStore, HostError, MemoryArtifacts};
+use conversation_sdk::artifacts::SqlArtifacts;
 use conversation_sdk::host_error;
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use crate::settings::GeneralSettings;
 use conversation_sdk::KeptPreset;
@@ -97,6 +99,8 @@ pub trait Store {
     fn settings(&self) -> StoreFuture<GeneralSettings>;
     /// Keep the general settings.
     fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()>;
+    /// Where the artifacts are kept.
+    fn artifacts(&self) -> Rc<dyn ArtifactStore>;
 }
 
 /// A store in memory, for tests and the dev window.
@@ -105,6 +109,7 @@ pub struct MemoryStore {
     pins: RefCell<Vec<String>>,
     settings: RefCell<Vec<(String, String)>>,
     presets: RefCell<Vec<KeptPreset>>,
+    artifacts: Rc<MemoryArtifacts>,
     /// Why writes fail, while they do.
     refusing: RefCell<Option<HostError>>,
     /// Why reads fail, while they do.
@@ -139,6 +144,10 @@ impl MemoryStore {
 }
 
 impl Store for MemoryStore {
+    fn artifacts(&self) -> Rc<dyn ArtifactStore> {
+        self.artifacts.clone()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         if let Some(reason) = self.unreadable.borrow().clone() {
             return futures::future::ready(Err(reason)).boxed_local();
@@ -199,6 +208,15 @@ impl SqlStore {
 }
 
 impl Store for SqlStore {
+    fn artifacts(&self) -> Rc<dyn ArtifactStore> {
+        let sql = self.sql.clone();
+        let prepare = move || {
+            let sql = sql.clone();
+            async move { migrations::run(&sql).await }.boxed_local()
+        };
+        Rc::new(SqlArtifacts::new(self.sql.clone(), Rc::new(prepare)))
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         let sql = self.sql.clone();
         async move {
