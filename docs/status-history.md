@@ -2,6 +2,41 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-6.md`.
 
+## 2026-12-23 · Chats back after a restart
+
+- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
+- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
+- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
+
+## 2026-12-23 · Every component's stories, played on each pull request
+
+- **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
+- **Bugs they found, fixed:** input still arriving stopped reading at the first decimal number, showed a number cut short as if whole, and lost a string at an escape cut short; `ask_user` with no answer in time read as withdrawn, not expired; a settled ask could be settled again by a later event; a call that took too long did not say so.
+- **Names:** a note under a reply, content this version cannot show, the divider and "Accepted" now have a role and a name for a screen reader (`spoken.rs`).
+
+## 2026-12-23 · The components reach the model in the real app
+
+- **Pin:** `SDK_REF` to `7615cf3` (`components` on `sessions.create`), not the SDK's main: a later change there needs a token on `questions.answer` that an app cannot mint yet (`docs/requests.md` O33).
+- **The catalog:** `SdkHost` takes the components text, so a new session's model is told which shows and asks it can call. A host says how the model reaches each one (`ConversationHost::offer`: always, found on request, never), and the text leaves out what it cannot call: over the SDK, the widget tier (no `find_widget` yet) and `ask_amount` (not in the chat preset), O30.
+- **Actions:** `SdkHost` sends a component action as the person's message, without a token until the SDK carries one (O33); an engine that needs one refuses it and the component can be used again.
+- **The pointer:** when the card that holds the run is drawn in the turn, the status bar has Show, which scrolls to the first waiting card and puts the keyboard on it. It decides nothing, so it stays in read-only.
+- **The plain card:** `ask_review` with no binding shows its draft with Approve and Reject; the person's own words send the draft back rejected with what they said, and with no draft there is no Approve. Whatever the plain card sends is checked against the ask's answer schema first.
+- **Tests:** `conversation-sdk/tests/components.rs` (the text and an action through the SDK's test engine), `conversation-ui/tests/pointer.rs`, and unit tests beside the text and the plain card. 542 pass, 14 ignored.
+
+Older entries are in `status-history.md`.
+
+## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and user-action tokens
+
+- **Pins:** `UI_REF` to `7c2f54f` (Isonomic UI Kit main: frozen states for every ask and gate card, and streaming cards that keep their final size). The harness schema the kit folds moves to `beefcda` (typed confirmation and batch approvals, calls streamed as they are written, the widget tier, tokens on answers and actions). The SDK still pins the harness at `25a19d8`, and its test engine does not build against `beefcda`, so both revisions are built until it moves (`docs/requests.md` O33): `harness-core` and the fixtures at `beefcda` for the kit, `harness-host` and `harness-log` at `25a19d8` for the tests that drive the SDK's test engine. `conversation_sdk::cross` carries every value between the two by its wire form; every newer field is optional, so nothing is lost on the way in, and what the SDK cannot carry yet stays behind on the way out.
+- **Typed confirm:** an approval the host asks to be typed (`confirm: typed`, a call that cannot be undone) is drawn with Isonomic UI Kit's typed confirm dialog: Allow stays off until the call's name is typed; Cancel or Escape denies. A way of confirming from a newer revision is taken as typed. An app's gate registry without a binding for it still gets the dialog, never a one-click card.
+- **Batch:** one decision over several calls (`calls`) is one approval card, after the first call, with a line for each call; the others' rows say they wait. Allow or deny decides once for all of them.
+- **Streamed calls:** `tool_input` deltas that name their call and tool are read as far as they go (`conversation_model::partial_input`: a string being written ends where the text does; a key, number or word cut short waits). `show_cards` and `show_recommendation` are drawn while written, at their final size, taking no input; the recorded call replaces them. A delta that names neither is passed over, as before.
+- **The widget tier:** `show_cards` on the result carousel, `show_recommendation` on the recommendation card, `ask_review` (approve, edit, reject or skip a draft). A card the person picks, or a suggestion they accept, goes to the session as their message with the component action; the component takes one and is frozen from then on, the pick marked. Actions are offered only where the host can send them (`ConversationHost::takes_actions`) and a message could go now.
+- **User-action tokens:** an ask's answer with values and a component action go with a token minted for their call, asked for at once, inside the person's input (`conversation_host::{UserActionToken, ActionTarget, UserActions}`); a skip needs none. A token never shows in `Debug` or a log record. `SdkHost` sends answers without one and offers no actions until the SDK carries the tokens (O33). The scripted host mints, checks and records them as the engine does.
+- **Logs:** structured records (`log` with key-values) for an action sent or refused (`conversation_ui::actions`), a typed gate opened and answered (`conversation_ui::gates`), a call's input reading further (`conversation_model::writing`), an answer sent without a token and a value that could not cross revisions (`conversation_sdk::*`). None holds a token or the person's words.
+- **Not yet:** the recommendation card has no read-only state, so wherever it cannot take an answer the suggestion is its text with an "Accepted" line once accepted (isonomic-ui-kit #599); `ask_review` is a plain placeholder until a review card for a draft that goes to no one exists (#600); the carousel has no description line or chosen mark, so the subtitle or description takes its quieter line and the pick its badge (#601). The starter shows and the ask cards are not drawn while written yet. Running output (`tool_output` deltas) is not shown. The components text on `sessions.create` waits on isonomic-sdk #162.
+- **Tests:** `conversation-model/tests/agentic.rs` (typed and batch approvals, streamed input, actions), `conversation-host/tests/actions.rs` and `gates.rs` (tokens minted, checked and recorded; batches decided once), and the view tests `confirm.rs`, `batch.rs`, `components.rs` and `review.rs` in `conversation-ui` (each card and widget, a show drawn while written, actions and answers with their tokens). 526 pass, 14 ignored.
+
 ## 2026-12-13 · Registries and zones
 
 - **Where a component goes:** each binding declares a `Placement` (a zone it goes in, the zones it takes instead, whether it holds the run); the app says which `Zones` its layout has; `conversation_model::resolve` picks the zone, in a fixed order: the panel becomes a sheet, then the turn; the shelf goes in the turn; the dock stays; nothing ever falls into a modal. Nothing the model writes names a zone.
@@ -12,8 +47,6 @@ Older entries of `status.md`, newest first. Earlier ones are in `status-archive-
 - **What the model is told:** `conversation_model::components` builds the rules and one line per show and ask the view draws, at most 4,096 bytes; tool rows, events and approvals are left out. The full catalog, with `ask_amount`, no longer fits that limit, which is why. The view puts the text on a new session's `components` when its host takes it; the SDK's does not until `sessions.create` has the field (O30). The catalog's "use when" lines are countable now (3 or more items, 2 to 6 numbers).
 - **Docs:** older entries of `promotions.md` and done requests O15 to O20 moved to their archives, to keep the files small.
 - **Tests:** placement and its fallbacks (model), instance states over the recorded asks session (model), the amount card, a frozen ask, the components text and its host check, a gate with no bindings, a detail in the panel, the sheet and the turn (`conversation-ui/tests/placement.rs`, `chat/tests/zones.rs`).
-
-Older entries are in `status-history.md`.
 
 ## 2026-12-13 · Platform at its latest; ask tools and skill rows
 
@@ -61,7 +94,3 @@ Older entries are in `status-history.md`.
 - **A stream that falls behind:** the SDK closes a session stream that holds as much as it keeps unread and says where it stopped. `SdkHost` opens it again from there at once, so the view misses no event and shows no reconnect. If that subscribe fails, the stream ends and the view follows again as after a dropped connection. `tests/behind.rs` covers it with 150 long turns on an unread stream.
 - **Timeouts:** the SDK now gives up on a call that goes unanswered. A follow that times out is tried again, as after a dropped connection, rather than shown as a refusal.
 - **Tests:** 393 pass, 14 ignored (the known stress breakages).
-
-## 2026-12-09 · Isonomic UI renames
-
-- **What:** `UI_REF` moved to `c10e09e`. The copy control is now `CopyButton` (was `Clipboard`); `turn.rs` uses it for the prompt and code-block copy actions. Chat links no key-hint or drawer component, so nothing else changed. `Cargo.lock` is unchanged (Isonomic UI is a path dependency) and holds one `isonomic-ui`; the editor patch still builds. No visual change.

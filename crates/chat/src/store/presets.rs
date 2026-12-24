@@ -8,13 +8,17 @@ use conversation_host::{HostError, HostFuture};
 use conversation_sdk::{CONFLICT, KeptPreset, LEASE, PresetStore, host_error};
 use futures::FutureExt as _;
 use isonomic_proto::SqlValue;
+use isonomic_proto::sql::Rows;
 
 use super::{MemoryStore, SqlStore, migrations};
 
 /// Statements for the presets and their lease.
 pub mod sql {
-    /// Every version kept.
-    pub const KEPT: &str = "select id, version, text from presets order by id, version";
+    /// The versions kept after one of them, a page of them: together they
+    /// can be more than one answer may hold.
+    pub const KEPT: &str = "select id, version, text from presets where (id, version) > ($1::text, $2::bigint) order by id, version limit 25";
+    /// How many are in a page.
+    pub const PAGE: usize = 25;
     /// Keeps a version, unless it is kept already.
     pub const KEEP: &str = "insert into presets (id, version, text) values ($1, $2, $3) on conflict (id, version) do nothing";
     /// The text of one version.
@@ -33,29 +37,40 @@ fn conflict() -> HostError {
     HostError::new(CONFLICT, "that version is kept already")
 }
 
+fn read(rows: &Rows, row: usize) -> Option<KeptPreset> {
+    match (
+        rows.get(row, "id")?,
+        rows.get(row, "version")?,
+        rows.get(row, "text")?,
+    ) {
+        (SqlValue::Text(id), SqlValue::Int(version), SqlValue::Text(text)) => Some(KeptPreset {
+            id: id.clone(),
+            version: u32::try_from(*version).ok()?,
+            text: text.clone(),
+        }),
+        _ => None,
+    }
+}
+
 impl PresetStore for SqlStore {
     fn kept(&self) -> HostFuture<Vec<KeptPreset>> {
         let sql = self.sql.clone();
         async move {
             migrations::run(&sql).await?;
-            let rows = sql.query(sql::KEPT, Vec::new()).await.map_err(host_error)?;
-            let kept = (0..rows.rows.len()).filter_map(|row| {
-                match (
-                    rows.get(row, "id")?,
-                    rows.get(row, "version")?,
-                    rows.get(row, "text")?,
-                ) {
-                    (SqlValue::Text(id), SqlValue::Int(version), SqlValue::Text(text)) => {
-                        Some(KeptPreset {
-                            id: id.clone(),
-                            version: u32::try_from(*version).ok()?,
-                            text: text.clone(),
-                        })
-                    }
-                    _ => None,
+            let mut kept: Vec<KeptPreset> = Vec::new();
+            loop {
+                let last = kept.last();
+                let after = vec![
+                    SqlValue::Text(last.map_or_else(String::new, |last| last.id.clone())),
+                    SqlValue::Int(last.map_or(0, |last| last.version.into())),
+                ];
+                let rows = sql.query(sql::KEPT, after).await.map_err(host_error)?;
+                let before = kept.len();
+                kept.extend((0..rows.rows.len()).filter_map(|row| read(&rows, row)));
+                if rows.rows.len() < sql::PAGE || kept.len() == before {
+                    return Ok(kept);
                 }
-            });
-            Ok(kept.collect())
+            }
         }
         .boxed_local()
     }

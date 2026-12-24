@@ -85,7 +85,7 @@ fn a_chat_from_start_to_end_without_a_mouse(cx: &mut TestAppContext) {
     // Answer a question.
     let ask = ScriptedTool::question("Which day?", &[("mon", "Monday"), ("tue", "Tuesday")]);
     host.script(ScriptedReply::text("Booked.").with_tool(ask));
-    tab_to(&chat, cx, "composer");
+    // No Tab: with Stop gone, the composer has the keyboard again.
     say(&chat, cx, "Book the tram");
     chat.answered(cx);
     assert_eq!(chat.facts(cx).waiting, Some(Waiting::Answer));
@@ -119,6 +119,10 @@ fn a_chat_from_start_to_end_without_a_mouse(cx: &mut TestAppContext) {
     chat.answered(cx);
     press(&chat, cx, "alt-down");
     assert_eq!(chat.facts(cx).chat.as_ref(), Some(&first));
+    host.script(ScriptedReply::text("Still here."));
+    say(&chat, cx, "And this one?");
+    chat.answered(cx);
+    assert_eq!(chat.reads(cx).last().expect("a turn").1, "Still here.");
 
     // Search for the other one.
     press(&chat, cx, &format!("{}-k", held()));

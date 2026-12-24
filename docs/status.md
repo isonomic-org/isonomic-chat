@@ -2,6 +2,29 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · On the newest SDK, with the person's token on every answer
+
+- **Pins:** `SDK_REF` to `743bdb1`, and one harness, `beefcda`, where Chat built two. `UI_REF` is unchanged.
+- **Tokens:** the engine now takes an answer, a skip, an ask card's values and a component action only with a token the window gives while the person clicks or presses a key. The cards report an answer through an event, which comes after the window's gate has shut, so the view asks as the input reaches the card and keeps the token until that input is over (`conversation-ui/src/view/input.rs`, `ConversationHost::hold_action`). Asked for outside their input, nothing is sent, the card comes back, Chat says to try again, and a message meant to follow goes back to the composer.
+- **An engine that stops in order** now ends its streams with a reason. A chat that was deleted or that Chat may no longer read closes; any other follows again once the engine is back (`next.rs`, `view/follow.rs`).
+- **Skills:** the manifest asks for none, so nothing changes there yet.
+- **On a real engine that asks for the tokens:** decisions, answers, skips, ask cards, presets, and Chat's window across a stop and a kill. One scenario did not finish (`turns::a_message_sent_while_a_turn_runs…`): the small model asked a question back, which its script does not answer.
+- **Tests:** `chat/tests/answers.rs` (real clicks and keys, against a gate that shuts as the window's does), `refusals.rs`, `confirm.rs`, `conversation-sdk/tests/mint`, `components.rs`, and the suites that answer.
+
+## 2026-12-24 · Projects: chats kept together, with instructions of their own
+
+- **What:** the Projects page lists the person's projects: New project, search, sort, pin, archive, rename and delete. A project's page has a composer that starts a chat in it, its chats, and its instructions. A chat moves in or out from its row's menu and its title's.
+- **Its own instructions:** each project not put away has presets of its own (`isonomic-chat-p-…`), Chat's usual ones with its name, line and instructions after the person's. A chat runs the instructions it began with: moving one says that only new chats get the new project's.
+- **Asked by name:** `PresetDraft::asked_as` is new, so an app can keep several presets beside its usual one. A preset the engine refuses, or one just deleted, falls back to the usual one. The projects are read again before a chat begins in one, since another window may have changed them.
+- **Kept by the app:** in Chat's schema (migration 3): the projects, and which chat is in which. No id of the person's account or computer is in them.
+- **Artifacts:** a chat now reaches what the other chats in its project made, looked up at each call, so not after either is moved out.
+- **Deleting one** keeps its chats, unless the person picks to remove them too; then the chats are put away first, and the project stays if that fails.
+- **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more. Every version of a preset is kept and none is taken away; they are read a page at a time. The projects are read in one answer of at most 1 MiB: several hundred with full instructions.
+- **The workers' dashboard** shows only when an app gives Chat a worker source; until now the Projects entry said projects were not offered.
+- **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O40).
+- **Fixed on the way:** leaving a screen whose field had the keyboard, or deleting a chat from its menu with the keys, left Tab reaching nothing; the keyboard goes back to Chat (`chat/tests/focus.rs`).
+- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 673 pass, 14 ignored. Its screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
+
 ## 2026-12-24 · Hebrew and Arabic wrap in reading order
 
 - **What:** `UI_REF` to `f086d9a` (Isonomic UI Kit). A second patch, `gpui-pre`, takes the kit's copy of the framework, which wraps right-to-left paragraphs in reading order, and `bidi-direction` is on. The kit also places carets and clicks by where each character is drawn.
@@ -38,7 +61,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Fixed on the way:** sorting a `show_table` column that mixes words and numbers could stop the app, since such cells have no one order; a text column now sorts as text (`one_order`).
 - **Limits:** 200 KB a version; the model reads at most 8,000 bytes at a time and is told where to go on from. A table over 20,000 cells or 100 columns is shown as its text.
 - **Cost:** the tools take about 280 more of a local model's 8,192 tokens, now 2,220 with the engine's own.
-- **Not yet:** renaming or deleting one, a list of them, full screen, and reaching those of other chats in the same project.
+- **Not yet:** renaming or deleting one, a list of them, and full screen.
 - **Tests:** `conversation-host/tests/kept`, the `artifacts` scenario, chat `artifacts.rs` and `store_engine.rs`. A small local model made one and changed it in its next turn on two real engines, and both databases pass the same steps. 644 pass, 14 ignored. The panel was not compared with a design or drawn to a picture yet.
 
 ## 2026-12-24 · Instructions for every chat, on Chat's own presets
@@ -93,24 +116,3 @@ Newest first. Every deviation from the plan is recorded here.
 - **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
 - **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
 - **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
-
-## 2026-12-23 · Chats back after a restart
-
-- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
-- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
-- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
-
-## 2026-12-23 · Every component's stories, played on each pull request
-
-- **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
-- **Bugs they found, fixed:** input still arriving stopped reading at the first decimal number, showed a number cut short as if whole, and lost a string at an escape cut short; `ask_user` with no answer in time read as withdrawn, not expired; a settled ask could be settled again by a later event; a call that took too long did not say so.
-- **Names:** a note under a reply, content this version cannot show, the divider and "Accepted" now have a role and a name for a screen reader (`spoken.rs`).
-
-## 2026-12-23 · The components reach the model in the real app
-
-- **Pin:** `SDK_REF` to `7615cf3` (`components` on `sessions.create`), not the SDK's main: a later change there needs a token on `questions.answer` that an app cannot mint yet (`docs/requests.md` O33).
-- **The catalog:** `SdkHost` takes the components text, so a new session's model is told which shows and asks it can call. A host says how the model reaches each one (`ConversationHost::offer`: always, found on request, never), and the text leaves out what it cannot call: over the SDK, the widget tier (no `find_widget` yet) and `ask_amount` (not in the chat preset), O30.
-- **Actions:** `SdkHost` sends a component action as the person's message, without a token until the SDK carries one (O33); an engine that needs one refuses it and the component can be used again.
-- **The pointer:** when the card that holds the run is drawn in the turn, the status bar has Show, which scrolls to the first waiting card and puts the keyboard on it. It decides nothing, so it stays in read-only.
-- **The plain card:** `ask_review` with no binding shows its draft with Approve and Reject; the person's own words send the draft back rejected with what they said, and with no draft there is no Approve. Whatever the plain card sends is checked against the ask's answer schema first.
-- **Tests:** `conversation-sdk/tests/components.rs` (the text and an action through the SDK's test engine), `conversation-ui/tests/pointer.rs`, and unit tests beside the text and the plain card. 542 pass, 14 ignored.

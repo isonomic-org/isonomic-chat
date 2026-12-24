@@ -108,7 +108,16 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
     };
     let store = SqlStore::new(client.sql());
     runtime.block_on(async {
-        store.clear_pins().await.expect("clear");
+        // An engine just started answers before its database does.
+        let mut cleared = store.clear_pins().await;
+        for _ in 0..100 {
+            if cleared.is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            cleared = store.clear_pins().await;
+        }
+        cleared.expect("clear");
         store.save_settings(&kept).await.expect("save");
     });
 

@@ -371,6 +371,10 @@ impl Store for SlowPins {
         self.kept.artifacts()
     }
 
+    fn projects(&self) -> Rc<dyn isonomic_chat::store::projects::ProjectStore> {
+        self.kept.projects()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         let (answer, read) = oneshot::channel();
         self.asked.borrow_mut().push(answer);

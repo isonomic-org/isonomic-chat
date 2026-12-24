@@ -21,7 +21,9 @@ pub mod workers;
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
-pub use kept::{ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, forks_reach};
+pub use kept::{
+    ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, every_session, forks_reach, origins,
+};
 pub use tools::{
     AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
     Wait,
@@ -300,6 +302,19 @@ pub trait ConversationHost {
     fn takes_actions(&self) -> bool {
         false
     }
+
+    /// The person's click or key press is reaching the control that answers
+    /// `target`: ask the window for its token now, and keep it for what
+    /// that input sends. A window gives a token only while the input is
+    /// being handled, and a control reports what the person did just after.
+    /// Asks nothing of the engine by itself. The caller calls
+    /// [`release_action`](Self::release_action) once the input is over.
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        let _ = (session, target);
+    }
+
+    /// The input is over: let go of a token kept and not used.
+    fn release_action(&self) {}
 
     /// Send the person's action on a shown component: a new message that
     /// carries it ([`ComponentAction::blocks`]), with a user-action token

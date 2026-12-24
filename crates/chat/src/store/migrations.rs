@@ -25,6 +25,8 @@ pub const ALL: &[&[&str]] = &[
     ],
     // 2: the artifacts, their versions and their writes.
     conversation_sdk::artifacts::TABLES,
+    // 3: the projects, and the chats in them.
+    super::projects::TABLES,
 ];
 
 /// Make those this database lacks.

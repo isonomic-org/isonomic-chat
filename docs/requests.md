@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O40 · SDK and Desktop: link a folder to something of the app's
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. A project in Chat should have a folder its chats may read. No window request lets an app ask the person for one and keep the answer. Asked: a `WindowRequest` that shows the folder picker and gives the app a grant it can name when it creates a session, still valid after a restart and one the person can take back.
+
 ### O39 · Harness and SDK: a reply joined in its middle
 
 **To:** isonomic-harness and isonomic-sdk. **Status:** to file. An app that follows a session while a reply is being written gets only the live pieces from then on: Chat opened again mid-reply shows it without its beginning until it ends. Asked: following starts with what the open step has written so far. `chat/tests/flow.rs` holds what happens now, and fails once this lands.
@@ -26,13 +30,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
 
-**To:** isonomic-sdk. **Status:** to file. The kit folds the harness schema at `beefcda` (typed and batch approvals, streamed calls, the widget tier); the SDK pins `25a19d8`, so Chat builds both and crosses every value between them by its wire form (`conversation_sdk::cross`). Asked:
+**To:** isonomic-sdk. **Status:** done at isonomic-sdk `743bdb1` (#179, #182, #185), in use. Chat builds one harness, and a decision, an answer, a skip and a component action each go with the person's token, asked of the window as they click. Left:
 
-- Move the harness pin to `beefcda` or later. The test engine does not build against it yet: `answer_question` and `client_tool_result` take a fifth argument (the token), `CreateOptions` has `components`, `Input` has `user_action`, and `HostError` has `PresetMissing` and `Memory`. Chat then drops `cross` and spells the harness as the SDK does again.
-- Carry `confirm` and `calls` on `approval.request`, and `call`, `tool` and the `tool_output` kind on live deltas (they come with the pin).
-- A user-action token on `tools.result` (an ask's answer with values) and on `sessions.send` (`user_action`, for a component action), minted by the window for `Result` and `Action` targets as it mints one for an approval. `SdkHost` then mints them through its `UserActions` and sends them; until then answers and actions go without one.
-- A way for an app to mint `Question`, `Result` and `Action` tokens: `AppContext` mints approval tokens only, while the SDK's main already refuses `questions.answer` without one. `SDK_REF` stays at `7615cf3` until then, or `ask_user` would stop working.
-- `batch` in `components` on `sessions.create`, with isonomic-sdk #162, so the engine asks one decision over several calls of an app that draws them.
+- **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
+- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), and `user_input` stays open while the events an input set off are delivered, where the real window's gate is shut by then. `chat/tests/answers.rs` brings a gate of its own that behaves as the window's does.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
 

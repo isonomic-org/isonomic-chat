@@ -5,14 +5,21 @@
 //! can use Chat's tools too, and the artifacts those tools make, which open
 //! in the second pane.
 
-use conversation_host::{ClientChannel, HostChannel, SessionEntry, SessionTools};
+use conversation_host::kept::Reach;
+use conversation_host::{
+    ClientChannel, ConversationHost, HostChannel, SessionEntry, SessionTools, every_session,
+    origins,
+};
+use conversation_model::schema::SessionId;
 use conversation_ui::{ArtifactShelf, ConversationView, ShelfCopy, ShelfEvent, ToolRegistry};
+use futures::FutureExt as _;
 use std::path::PathBuf;
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task};
 
 use super::ChatShell;
+use crate::store::projects::ProjectStore;
 use crate::{Backend, copy};
 
 /// A call left open by an app that stopped is answered when its chat
@@ -35,7 +42,7 @@ impl Kept {
         let host = backend.host.clone();
         let channel: Rc<dyn ClientChannel> = Rc::new(HostChannel(host.clone()));
         let (desk, _serving) = conversation_ui::session_tools(host.clone(), channel, cx);
-        let reach = conversation_host::forks_reach(host);
+        let reach = project_reach(host, backend.store.projects());
         let artifacts = conversation_host::Artifacts::new(backend.store.artifacts(), reach);
         desk.set_asks(conversation_ui::ask_tool_specs());
         desk.add_tools(artifacts.tools());
@@ -114,4 +121,28 @@ impl ChatShell {
             cx.notify();
         });
     }
+}
+
+/// Lets a chat reach what its own earlier versions made, and what any chat
+/// in the same project made. Which project a chat is in is looked up at
+/// each call: a chat can be moved while it runs.
+fn project_reach(host: Rc<dyn ConversationHost>, projects: Rc<dyn ProjectStore>) -> Reach {
+    Rc::new(move |session, made_in| {
+        let (host, projects) = (host.clone(), projects.clone());
+        async move {
+            let sessions = every_session(&*host).await?;
+            let from = origins(&sessions, &session);
+            if from.contains(&made_in) {
+                return Ok(true);
+            }
+            let chats = projects.chats().await?;
+            let of = |versions: &[SessionId]| {
+                let mut placed = versions.iter().filter_map(|id| chats.get(id.as_str()));
+                placed.next().cloned()
+            };
+            let project = of(&from);
+            Ok(project.is_some() && project == of(&origins(&sessions, &made_in)))
+        }
+        .boxed_local()
+    })
 }

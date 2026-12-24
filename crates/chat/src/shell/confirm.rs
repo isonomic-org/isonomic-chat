@@ -53,7 +53,13 @@ impl ChatShell {
                 .on_ok(move |_, window, cx| {
                     let id = id.clone();
                     shell
-                        .update(cx, |shell, cx| shell.delete_session(&id, window, cx))
+                        .update(cx, |shell, cx| {
+                            // The open one gives way to home's composer.
+                            if shell.route != Route::Session(id.clone()) {
+                                shell.focus_back(window, cx);
+                            }
+                            shell.delete_session(&id, window, cx)
+                        })
                         .ok();
                     true
                 })
@@ -108,6 +114,13 @@ impl ChatShell {
                 })
         });
         cx.notify();
+    }
+
+    /// Take the focus once a dialog is gone, when the menu's button it
+    /// would go back to went with what was deleted.
+    pub(super) fn focus_back(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let back = self.focus_handle.clone();
+        window.defer(cx, move |window, cx| window.focus(&back, cx));
     }
 
     /// Whether the dialog is asking about deleting every chat.

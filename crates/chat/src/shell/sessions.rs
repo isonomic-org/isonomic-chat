@@ -176,11 +176,12 @@ impl ChatShell {
         self.model.as_deref()
     }
 
-    /// Load the chat list again, after it failed.
+    /// Load the chat list and the projects again, after one failed.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         if let Some(backend) = self.backend.clone() {
             self.load_error = None;
             self.load(backend, cx);
+            self.load_projects(cx);
             cx.notify();
         }
     }
@@ -235,13 +236,13 @@ impl ChatShell {
         &mut self,
         id: SharedString,
         host: Rc<dyn ConversationHost>,
+        preset: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ConversationView> {
         let model = self.model_for_new_chat();
         let thread = cx.new(|cx| {
-            let mut view =
-                ConversationView::new(host, crate::PRESET, copy::conversation(), window, cx);
+            let mut view = ConversationView::new(host, preset, copy::conversation(), window, cx);
             // Home's footer picks the model; the thread's composer has none.
             view.set_model_menu(false, cx);
             // The model picked on home, or in an earlier chat, runs this one.
@@ -284,6 +285,7 @@ impl ChatShell {
                     this.unnamed.remove(&current);
                     *local.borrow_mut() = named.clone();
                     if this.leaving.remove(&current).is_some() {
+                        this.projects.leave(&current);
                         // Deleted before the host named it: archived now.
                         this.archive_left(named, cx);
                         return;
@@ -291,6 +293,7 @@ impl ChatShell {
                     if let Some(summary) = this.sessions.iter_mut().find(|s| s.id == current) {
                         summary.id = named.clone();
                     }
+                    this.place_named(&current, &named, cx);
                     this.threads.remove(&current);
                     this.threads.insert(named.clone(), thread);
                     if this.route == super::Route::Session(current.clone()) {

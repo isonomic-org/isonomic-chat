@@ -75,7 +75,7 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | Layer | Why |
 | --- | --- |
 | `saved_prompts`, `models_group` in the sidebar | Not in Milestone 0; recorded in `design-diffs.md` |
-| `projects_group` in the sidebar | Projects are out of scope for Milestone 0 |
+| `projects_group` in the sidebar | Projects have a page of their own; the sidebar's groups come later |
 | `Chat / Content / Growth Analysis`, `Chat/Conversation Heading/Two Actions` (hidden, Components page) | Reference instances from the kit, not Chat components |
 
 ## Display widgets (the kit's `WidgetRegistry`)
@@ -107,6 +107,7 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | How a written reply's reasoning shows | `extra::thinking_indicator::ThinkingIndicator` (`default_expanded`) | `conversation-ui/src/turn.rs` (`ReasoningDisplay`) | `feat/general-settings` |
 | A saved endpoint | `extra::card::Card`, `extra::status_badge::StatusBadge`, `component::tag::Tag`, `component::button::Button` | `conversation-ui/src/inference/render.rs` | on main |
 | The endpoint form, its fields and the masked key | `extra::labelled_field::LabelledField`, `component::input::Input` (`mask_toggle`) | same | on main |
+| The projects: their cards, a project's page, its dialogs, moving a chat | `extra::card::Card`, `component::empty::Empty`, `component::breadcrumb::Breadcrumb`, `extra::media_list_row::MediaListRow`, `extra::labelled_field::LabelledField`, `component::radio::RadioGroup`, `component::menu::PopupMenu` | Chat `shell/projects/` | this branch |
 | A project's workers, by status, with their actions | `extra::multi_agent_dashboard::MultiAgentDashboard` (`FleetAgent`, `FleetState`, `FleetAction`) | `conversation-ui/src/workers/render.rs`, `tiles.rs` | on main at `07898bc`; its words and buttons are its own until O23 (design-diffs C1, C2, C8) |
 | A project's repositories | `component::tag::Tag` | same | on main |
 | The new-worker form | `extra::card::Card`, `extra::labelled_field::LabelledField`, `component::checkbox::Checkbox` (repositories, workers to start after), `component::radio::RadioGroup` (placement), `component::input::Textarea`, `component::button::Button` | `conversation-ui/src/workers/render.rs` | on main |

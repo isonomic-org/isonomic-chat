@@ -25,7 +25,7 @@ pub use edit::Edit;
 pub use memory::MemoryArtifacts;
 pub use tools::{CHANGE_ARTIFACT, MADE, MAKE_ARTIFACT, Made, READ_ARTIFACT, READ_LIMIT};
 
-use crate::{ConversationHost, HostError, HostFuture, SessionQuery};
+use crate::{ConversationHost, HostError, HostFuture, SessionEntry, SessionQuery};
 use conversation_model::schema::SessionId;
 use futures::FutureExt as _;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
@@ -171,28 +171,38 @@ pub fn forks_reach(host: Rc<dyn ConversationHost>) -> Reach {
     Rc::new(move |session, made_in| {
         let host = host.clone();
         async move {
-            let mut listed = host.list(SessionQuery::default()).await?;
-            let archived = SessionQuery {
-                archived: true,
-                ..Default::default()
-            };
-            listed.extend(host.list(archived).await?);
-            let mut at = session;
-            // One step a session at most, whatever the list says.
-            for _ in 0..listed.len() {
-                let entry = listed.iter().find(|entry| entry.id == at);
-                let Some((parent, _)) = entry.and_then(|entry| entry.forked_from.clone()) else {
-                    break;
-                };
-                if parent == made_in {
-                    return Ok(true);
-                }
-                at = parent;
-            }
-            Ok(false)
+            let sessions = every_session(&*host).await?;
+            Ok(origins(&sessions, &session).contains(&made_in))
         }
         .boxed_local()
     })
+}
+
+/// Every session the host has, the archived ones too.
+pub async fn every_session(host: &dyn ConversationHost) -> Result<Vec<SessionEntry>, HostError> {
+    let mut listed = host.list(SessionQuery::default()).await?;
+    let archived = SessionQuery {
+        archived: true,
+        ..Default::default()
+    };
+    listed.extend(host.list(archived).await?);
+    Ok(listed)
+}
+
+/// A session, then the one it was forked from, and so on to the first.
+pub fn origins(sessions: &[SessionEntry], session: &SessionId) -> Vec<SessionId> {
+    let mut found = vec![session.clone()];
+    let mut at = session;
+    // One step a session at most, whatever the list says.
+    for _ in 0..sessions.len() {
+        let entry = sessions.iter().find(|entry| entry.id == *at);
+        let Some((parent, _)) = entry.and_then(|entry| entry.forked_from.as_ref()) else {
+            break;
+        };
+        found.push(parent.clone());
+        at = parent;
+    }
+    found
 }
 
 /// Where a call to a tool comes from.
@@ -433,8 +443,8 @@ impl Caller {
     }
 }
 
-/// 16 random bytes, as hex.
-fn new_id() -> String {
+/// A new id: 16 random bytes, as hex.
+pub fn new_id() -> String {
     let random = || RandomState::new().hash_one(std::time::Instant::now());
     format!("{:016x}{:016x}", random(), random())
 }
