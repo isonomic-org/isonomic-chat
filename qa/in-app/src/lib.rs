@@ -145,6 +145,17 @@ impl Computer {
     /// Keep a picture of the window and its element tree beside the logs.
     fn keep_window(&self, chat: &mut Chat) {
         let _ = std::fs::create_dir_all(&self.left);
+        // The app takes an answer only from its window while it is active.
+        let front = Command::new("sh")
+            .args(["-c", "lsappinfo info -only name \"$(lsappinfo front)\""])
+            .output();
+        if let Ok(front) = front {
+            let name = String::from_utf8_lossy(&front.stdout).trim().to_owned();
+            println!(
+                "the app in front: {name}, and this one is {}",
+                chat.app.id()
+            );
+        }
         let picture = self.left.join("window.png");
         if let Err(e) = chat.call(json!({"call": "shot", "path": picture})) {
             println!("no picture of the window: {e}");
@@ -153,8 +164,7 @@ impl Computer {
             Ok(tree) => {
                 // In the run's log as well, where it is read first.
                 let texts = tree["texts"].as_array().into_iter().flatten();
-                let seen = texts.filter(|text| text["visible"] == true);
-                let words: Vec<_> = seen.filter_map(|text| text["text"].as_str()).collect();
+                let words: Vec<_> = texts.filter_map(|text| text["text"].as_str()).collect();
                 println!("the window read: {}", words.join(" | "));
                 let mut named = Vec::new();
                 every(&tree["nodes"], &mut |node| {
@@ -277,23 +287,37 @@ impl Chat {
     /// A small model may ask something back in place of a reply. Answer it in
     /// words, as a person would, and say whether there was anything to answer.
     pub fn answers_back(&mut self) -> Outcome<bool> {
+        self.answers_with("Do as you think best, and ask me nothing more.")
+    }
+
+    /// Answer the open question with `words`, if there is one. An answer that
+    /// is not taken fails the run, with what the window says about it.
+    pub fn answers_with(&mut self, words: &str) -> Outcome<bool> {
         let own_words = json!({"role": "TextInput", "name": "Or write your own…"});
         let skip = json!({"role": "Button", "name": "Skip"});
-        if self.has(own_words.clone())? {
-            println!("it asked something back, and is answered in words");
-            self.click(own_words)?;
-            let words = "Do as you think best, and ask me nothing more.";
+        let gone = if self.has(own_words.clone())? {
+            println!("it asked something, and is answered in words");
+            self.click(own_words.clone())?;
             self.call(json!({"call": "type", "text": words}))?;
             self.call(json!({"call": "key", "keys": "enter"}))?;
+            own_words
         } else if self.has(skip.clone())? {
-            println!("it asked something back, which is skipped");
-            self.click(skip)?;
+            println!("it asked something, which is skipped");
+            self.click(skip.clone())?;
+            skip
         } else {
             return Ok(false);
+        };
+        // A refused answer brings the card back, empty, so look for a while.
+        let mut there = 0;
+        for _ in 0..10 {
+            std::thread::sleep(LOOK_AGAIN);
+            there += usize::from(self.has(gone.clone())?);
         }
-        // The card takes a moment to go.
-        std::thread::sleep(LOOK_AGAIN * 5);
-        Ok(true)
+        match there {
+            10 | 9 => Err("the answer to its question was not taken".to_owned()),
+            _ => Ok(true),
+        }
     }
 
     /// Wait for the whole reply of the turn at `index`, and read it.

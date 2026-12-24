@@ -44,6 +44,30 @@ fn a_reply_is_there_after_a_quit() {
     });
 }
 
+/// in-app.answer-a-question
+#[test]
+#[ignore = "takes the desktop app's check build and a model: qa/in-app/README.md"]
+fn a_question_of_the_models_is_answered() {
+    let computer = Computer::new("answer-a-question").expect("a computer");
+    computer.play(|computer| {
+        let mut chat = computer.chat()?;
+        computer.within(&mut chat, |chat| {
+            chat.ask("Ask me with ask_user which colour I like best: red, green or blue.")?;
+            let mut answered = false;
+            // A model that asks in its reply's words has nothing to answer.
+            until("a question or a reply", in_app::REPLY, || {
+                answered = chat.answers_with("Blue.")?;
+                Ok(answered || (!chat.replying()? && !chat.reply(0)?.is_empty()))
+            })?;
+            println!("asked on a card, and answered: {answered}");
+            let reply = chat.answered(0)?;
+            println!("it replied: {reply}");
+            Ok(())
+        })?;
+        computer.quit(chat)
+    });
+}
+
 /// in-app.killed-mid-reply
 #[test]
 #[ignore = "takes the desktop app's check build and a model: qa/in-app/README.md"]
