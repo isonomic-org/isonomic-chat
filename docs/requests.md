@@ -18,13 +18,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
 
-**To:** isonomic-sdk. **Status:** to file. The kit folds the harness schema at `beefcda` (typed and batch approvals, streamed calls, the widget tier); the SDK pins `25a19d8`, so Chat builds both and crosses every value between them by its wire form (`conversation_sdk::cross`). Asked:
+**To:** isonomic-sdk. **Status:** done at isonomic-sdk `743bdb1` (#179, #182, #185), in use. Chat builds one harness, and a decision, an answer, a skip and a component action each go with the person's token, asked of the window as they click. Left:
 
-- Move the harness pin to `beefcda` or later. The test engine does not build against it yet: `answer_question` and `client_tool_result` take a fifth argument (the token), `CreateOptions` has `components`, `Input` has `user_action`, and `HostError` has `PresetMissing` and `Memory`. Chat then drops `cross` and spells the harness as the SDK does again.
-- Carry `confirm` and `calls` on `approval.request`, and `call`, `tool` and the `tool_output` kind on live deltas (they come with the pin).
-- A user-action token on `tools.result` (an ask's answer with values) and on `sessions.send` (`user_action`, for a component action), minted by the window for `Result` and `Action` targets as it mints one for an approval. `SdkHost` then mints them through its `UserActions` and sends them; until then answers and actions go without one.
-- A way for an app to mint `Question`, `Result` and `Action` tokens: `AppContext` mints approval tokens only, while the SDK's main already refuses `questions.answer` without one. `SDK_REF` stays at `7615cf3` until then, or `ask_user` would stop working.
-- `batch` in `components` on `sessions.create`, with isonomic-sdk #162, so the engine asks one decision over several calls of an app that draws them.
+- **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
+- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), as it does for approvals and questions. Until then those two are tested in `conversation-sdk`, not through Chat's window.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
 

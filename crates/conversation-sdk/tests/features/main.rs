@@ -31,6 +31,8 @@ mod connectors;
 mod context;
 mod install;
 mod load;
+#[path = "../mint/mod.rs"]
+mod mint;
 mod models;
 mod presets;
 mod providers;

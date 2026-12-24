@@ -6,16 +6,17 @@
 //! `approvals.decide` with the window's user-action token, and the kit folds
 //! what follows. Without a token the engine refuses the answer.
 
+mod mint;
+
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
 use conversation_model::schema::{ApprovalId, Basis, Block, Decision, SessionId, ToolOutcome};
 use conversation_model::{Thread, TurnState};
 use conversation_sdk::SdkHost;
-use futures::{FutureExt as _, StreamExt as _};
+use futures::StreamExt as _;
 use isonomic_app::testing::TestHost;
 use isonomic_proto::agents::schema as wire;
 use isonomic_proto::agents::{ClientToolResult, ToolSpec};
 use isonomic_proto::manifest::AgentsAccess;
-use std::rc::Rc;
 
 /// Chat's id: a first-party app, which may decide its own approvals.
 const APP: &str = "com.isonomic.chat";
@@ -100,13 +101,7 @@ fn script(host: &TestHost, tool: &str, answer: &str) {
 /// The host with the testkit standing in for the window's token.
 fn sdk(host: &TestHost) -> SdkHost {
     let (app, _) = host.context::<Probe>();
-    let engine = host.engine().clone();
-    let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-        let token = engine
-            .agents()
-            .user_action(Some(APP), &cross(&session), &cross(&approval));
-        futures::future::ready(Ok(token)).boxed_local()
-    });
+    let mint = mint::mint(host.engine().agents(), APP);
     SdkHost::new(app.client().agents()).with_user_actions(mint)
 }
 
@@ -136,6 +131,7 @@ fn an_allowed_call_runs_and_the_reply_follows() {
             call: cross(&call.call),
             content: vec![wire::Block::text("Created.")],
             error: None,
+            user_action: None,
         };
         app.client()
             .agents()

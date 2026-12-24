@@ -11,12 +11,12 @@
 //! model (a turn opens and ends, a call asks first, a denial is not run)
 //! and asks for tool calls in plain words.
 
-use conversation_model::schema::{ApprovalId, SessionId};
+use conversation_host::{ActionTarget, UserActionToken, UserActions, missing_user_action};
 use conversation_sdk::SdkHost;
 use futures::FutureExt as _;
 use isonomic_app::testing::TestHost;
 use isonomic_client::{AppClient, Client, ClientError, Options, unix_connector};
-use isonomic_proto::agents::PurgeReport;
+use isonomic_proto::agents::{CallTarget, PurgeReport};
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
 use std::future::Future;
@@ -150,14 +150,7 @@ impl Rig {
         let (context, _) = host.context::<Probe>();
         let app = context.client().clone();
         let engine = host.engine().agents();
-        let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-            let token = engine.user_action(
-                Some(APP),
-                &crate::steps::cross(&session),
-                &crate::steps::cross(&approval),
-            );
-            futures::future::ready(Ok(token)).boxed_local()
-        });
+        let mint = crate::mint::mint(engine, APP);
         let sdk = SdkHost::new(app.agents())
             .with_models(app.models())
             .with_user_actions(mint);
@@ -187,20 +180,7 @@ impl Rig {
             shell.scoped(token)
         });
         let agents = shell.agents();
-        let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-            let agents = agents.clone();
-            async move {
-                agents
-                    .user_action(
-                        &crate::steps::cross(&session),
-                        &crate::steps::cross(&approval),
-                        Some(APP),
-                    )
-                    .await
-                    .map_err(conversation_sdk::host_error)
-            }
-            .boxed_local()
-        });
+        let mint = by_window(agents);
         let sdk = SdkHost::new(app.agents())
             .with_models(app.models())
             .with_user_actions(mint);
@@ -339,6 +319,39 @@ macro_rules! skip {
 /// The value of `name`, if set and not empty.
 pub fn setting(name: &str) -> Option<String> {
     var(name)
+}
+
+/// The person's tokens from a real engine, asked for as the window does.
+fn by_window(shell: isonomic_client::Agents) -> UserActions {
+    Rc::new(move |session, target| {
+        let (shell, target) = (shell.clone(), target.clone());
+        let session = crate::steps::cross(session);
+        async move {
+            let app = Some(APP);
+            let token = match &target {
+                ActionTarget::Approval(id) => {
+                    let id = crate::steps::cross(id);
+                    shell.user_action(&session, &id, app).await
+                }
+                ActionTarget::Question(id) => {
+                    let id = crate::steps::cross(id);
+                    shell.question_user_action(&session, &id, app).await
+                }
+                ActionTarget::Result(id) => {
+                    let (id, target) = (crate::steps::cross(id), CallTarget::Result);
+                    shell.call_user_action(&session, &id, target, app).await
+                }
+                ActionTarget::Action(id) => {
+                    let (id, target) = (crate::steps::cross(id), CallTarget::Action);
+                    shell.call_user_action(&session, &id, target, app).await
+                }
+                _ => return Err(missing_user_action()),
+            };
+            let token = token.map_err(conversation_sdk::host_error)?;
+            Ok(UserActionToken::new(token.as_str()))
+        }
+        .boxed_local()
+    })
 }
 
 #[cfg(test)]

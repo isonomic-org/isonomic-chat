@@ -4,12 +4,16 @@
 //! Chat as an Isonomic app: the manifest the window shows and grants, and
 //! the root view it mounts.
 
-use conversation_host::HostError;
-use conversation_sdk::{KeptPresets, SdkHost, UserActions};
+use conversation_host::{
+    ActionTarget, HostError, UserActionToken, UserActions, missing_user_action,
+};
+use conversation_model::schema::CallId;
+use conversation_sdk::{KeptPresets, SdkHost};
 use futures::FutureExt as _;
 use isonomic_app::{
     AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
 };
+use isonomic_proto::agents::CallTarget;
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
@@ -69,6 +73,8 @@ impl isonomic_app::App for Chat {
             capabilities: Capabilities {
                 agents: Some(AgentsAccess {
                     kits: vec![FILES_KIT.into()],
+                    // Chat reads no skills yet, so its chats are offered none.
+                    skills: None,
                 }),
                 // Any model the person has: those on this computer, and the
                 // hosted ones of a provider they connected in the window.
@@ -166,25 +172,46 @@ impl Render for Chat {
     }
 }
 
-/// The window's user-action tokens, for the person's answers to approvals.
-/// The window gives one only while the person is clicking or pressing a
-/// key in Chat; otherwise the approval stays pending and they are asked to
-/// answer again.
+/// The window's user-action tokens, for the person's decisions, answers and
+/// actions. The window gives one only while the person is clicking or
+/// pressing a key in Chat; otherwise what they did is not taken, and they
+/// are asked to do it again.
 fn user_actions(cx: AppContext) -> UserActions {
-    Rc::new(move |session, approval| {
+    Rc::new(move |session, target| {
         // The window's ids are the SDK's revision of the schema's.
         let session = isonomic_proto::agents::SessionId::new(session.as_str());
-        let approval = isonomic_proto::agents::ApprovalId::new(approval.as_str());
-        let token = cx.user_action(&session, &approval);
+        let call = |call: &CallId, target| {
+            let call = isonomic_proto::agents::CallId::new(call.as_str());
+            cx.call_user_action(&session, &call, target)
+        };
+        let token = match target {
+            ActionTarget::Approval(approval) => {
+                let approval = isonomic_proto::agents::ApprovalId::new(approval.as_str());
+                cx.user_action(&session, &approval)
+            }
+            ActionTarget::Question(question) => {
+                let question = isonomic_proto::agents::QuestionId::new(question.as_str());
+                cx.question_user_action(&session, &question)
+            }
+            ActionTarget::Result(id) => call(id, CallTarget::Result),
+            ActionTarget::Action(id) => call(id, CallTarget::Action),
+            // A later kind of target has no way to be minted here yet.
+            _ => return async { Err(missing_user_action()) }.boxed_local(),
+        };
+        let again = match target {
+            ActionTarget::Approval(_) => "Allow again from this window.",
+            _ => "Try again from this window.",
+        };
         async move {
-            token.await.map_err(|error| {
+            let token = token.await.map_err(|error| {
                 let message = match &error {
-                    UserActionError::NoUserInput => "Allow again from this window.".to_owned(),
+                    UserActionError::NoUserInput => again.to_owned(),
                     UserActionError::Engine { message, .. } => message.clone(),
                     other => other.to_string(),
                 };
                 HostError::new(error.code(), message)
-            })
+            })?;
+            Ok(UserActionToken::new(token.as_str()))
         }
         .boxed_local()
     })
