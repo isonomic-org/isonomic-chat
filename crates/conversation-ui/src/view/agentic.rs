@@ -13,11 +13,13 @@
 //! Each path writes a structured log record (`conversation_ui::actions`,
 //! `conversation_ui::gates`), never with a token or the person's words.
 
+use super::input::note_repeats;
 use super::{ConversationView, HoldHandler, answers_with};
 use crate::gates::TypedText;
 use conversation_host::ActionTarget;
 use conversation_model::schema::{ApprovalId, CallId, Decision};
 use conversation_model::{Approval, ComponentAction};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
@@ -29,6 +31,8 @@ use ui::{AnyElement, App, Entity, Subscription, Window, div};
 pub(crate) struct TypedDialogs {
     dialogs: HashMap<ApprovalId, Entity<TypedConfirmDialog>>,
     hold: Option<HoldHandler>,
+    /// Whether the input being handled is the repeat of a key held down.
+    repeat: Rc<Cell<bool>>,
 }
 
 impl TypedDialogs {
@@ -42,7 +46,7 @@ impl TypedDialogs {
         match &self.hold {
             Some(hold) if self.dialogs.contains_key(id) => {
                 let (hold, id) = (hold.clone(), id.clone());
-                answers_with(div(), move |cx| hold(&id, cx))
+                note_repeats(answers_with(div(), move |cx| hold(&id, cx)), &self.repeat)
                     .child(card)
                     .into_any_element()
             }
@@ -190,6 +194,10 @@ impl ConversationView {
             };
             let id = approval.id.clone();
             events.push(cx.subscribe(&dialog, move |this, _, event, cx| {
+                // Enter still down since an answer was refused.
+                if this.agentic.typed.repeat.get() {
+                    return;
+                }
                 // Only Confirm, once the word matches, allows.
                 let decision = match event {
                     ConfirmEvent::Confirm => Decision::Allow,
@@ -207,6 +215,7 @@ impl ConversationView {
         }
         let view = cx.weak_entity();
         self.agentic.typed = Rc::new(TypedDialogs {
+            repeat: Rc::default(),
             dialogs: typed,
             hold: Some(Rc::new(move |id: &ApprovalId, cx: &mut App| {
                 let target = ActionTarget::Approval(id.clone());

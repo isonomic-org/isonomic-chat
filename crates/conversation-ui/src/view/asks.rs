@@ -13,8 +13,7 @@ use ui::component::alert::Alert;
 use ui::component::v_flex;
 use ui::extra::question_card::{QuestionCard, QuestionCardEvent};
 use ui::prelude::*;
-use ui::test::TestSupportExt as _;
-use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
+use ui::{AnyElement, Entity, SharedString, Subscription, TestSupportExt as _, Window, div};
 
 /// Element id of the line above an ask's card that says why its last answer
 /// did not go.

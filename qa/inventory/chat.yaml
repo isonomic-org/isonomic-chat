@@ -63,6 +63,7 @@
 - {"id": "thread.file_open", "design": "attachments"}
 - {"id": "thread.waiting", "design": "composer"}
 - {"id": "thread.answer_refused", "design": "thread-states"}
+- {"id": "thread.approval_refused", "design": "thread-states"}
 - {"id": "composer.attachments", "design": "attachments"}
 - {"id": "composer.menus", "design": "composer-part-2", "not_here": "Not part of version 1. The composer has no plus menu."}
 

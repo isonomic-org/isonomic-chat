@@ -10,8 +10,9 @@ use conversation_model::schema::{ApprovalId, CallId, Decision, Effect, Remember,
 use conversation_model::{Approval, Ask, InstanceState, ToolUse, Turn, pretty, summary_lines};
 use std::rc::Rc;
 use std::time::Duration;
-use ui::component::Sizable as _;
+use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::{Sizable as _, v_flex};
 use ui::extra::approval_card::{ApprovalCard, ApprovalRisk, ApprovalStatus};
 use ui::extra::tool_call_card::{ToolCallCard, ToolCallStatus};
 use ui::prelude::*;
@@ -34,6 +35,12 @@ pub fn approval_card_id(approval: &ApprovalId) -> ElementId {
     ElementId::Name(format!("approval-{}", approval.as_str()).into())
 }
 
+/// The element id of the line above an approval's card that says why its
+/// last answer did not go.
+pub fn approval_refused_id(approval: &ApprovalId) -> ElementId {
+    ElementId::Name(format!("approval-refused-{}", approval.as_str()).into())
+}
+
 /// A handler for the person opening or closing a call's detail.
 pub(crate) type DetailHandler = Rc<dyn Fn(CallId, &mut Window, &mut App)>;
 
@@ -44,6 +51,8 @@ pub(crate) struct ToolControls<'a> {
     pub(crate) on_decide: Option<&'a DecideHandler>,
     /// Approvals whose answer is on its way.
     pub(crate) deciding: &'a [ApprovalId],
+    /// Approvals whose last answer did not go, each with why.
+    pub(crate) refused: &'a [crate::view::RefusedDecision],
     /// Open or close a call's detail beside or over the conversation;
     /// `None` when the layout has no room, and the detail shows in the
     /// turn.
@@ -116,10 +125,31 @@ pub(crate) fn render_tools(
 }
 
 /// A gate's card, in the frame the dock's pointer leads to if it is the
-/// one pointed to.
+/// one pointed to. Above it, why the last answer did not go, if it was
+/// refused.
 fn framed(controls: &ToolControls, approval: &Approval, card: AnyElement) -> AnyElement {
+    // Inside the typed gate's wrap, which has to see a repeated key first.
+    let card = crate::view::one_press(div())
+        .w_full()
+        .child(card)
+        .into_any_element();
     let card = match controls.typed {
         Some(typed) => typed.wrap(&approval.id, card),
+        None => card,
+    };
+    let refused = controls.refused.iter().find(|(id, _)| *id == approval.id);
+    let card = match refused {
+        Some((_, reason)) => v_flex()
+            .w_full()
+            .gap_2()
+            .child(
+                div()
+                    .id(approval_refused_id(&approval.id))
+                    .child(Alert::error("reason", reason.clone()))
+                    .test_support(),
+            )
+            .child(card)
+            .into_any_element(),
         None => card,
     };
     match controls.spot {

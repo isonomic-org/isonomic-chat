@@ -245,6 +245,9 @@ impl Inner {
         decision: Decision,
         remember: Option<Remember>,
     ) -> Result<(), HostError> {
+        if let Some(error) = self.refuse_answer.take() {
+            return Err(error);
+        }
         let open = self.session(id)?.open.as_mut();
         let Some(open) = open.filter(|o| {
             o.waiting

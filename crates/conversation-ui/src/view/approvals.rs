@@ -5,13 +5,17 @@
 
 use super::ConversationView;
 use conversation_model::schema::{ApprovalId, Decision, Remember};
+use ui::SharedString;
 use ui::prelude::*;
+
+/// An approval whose last answer did not go, and why.
+pub(crate) type RefusedDecision = (ApprovalId, SharedString);
 
 impl ConversationView {
     /// Answer an approval the session waits on. Only a clear allow allows.
     /// The card stays, busy, until the host records the answer; if the
-    /// answer cannot be sent, the card asks again and the error is
-    /// reported.
+    /// answer cannot be sent, the card asks again, says why, and the error
+    /// is reported. It is never sent again by itself.
     pub fn decide(&mut self, approval: ApprovalId, decision: Decision, cx: &mut Context<Self>) {
         self.decide_remembering(approval, decision, None, cx);
     }
@@ -35,6 +39,7 @@ impl ConversationView {
             Decision::Allow => Decision::Allow,
             _ => Decision::Deny,
         };
+        self.decisions_refused.retain(|(id, _)| id != &approval);
         self.deciding.push(approval.clone());
         self.rows_changed(cx);
         let remember = remember.filter(|_| decision == Decision::Allow);
@@ -48,6 +53,14 @@ impl ConversationView {
             let _ = this.update(cx, |this, cx| {
                 this.deciding.retain(|id| id != &approval);
                 if let Err(error) = result {
+                    if this.loads == loads {
+                        let reason = crate::inference::fill(
+                            &this.copy.answer_refused,
+                            "reason",
+                            &error.message,
+                        );
+                        this.decisions_refused.push((approval, reason));
+                    }
                     this.refused_during(loads, error, cx);
                 }
                 this.rows_changed(cx);
@@ -58,5 +71,20 @@ impl ConversationView {
     /// Approvals whose answer is on its way.
     pub(super) fn deciding(&self) -> &[ApprovalId] {
         &self.deciding
+    }
+
+    /// Approvals whose last answer did not go, each with why.
+    pub(super) fn decisions_refused(&self) -> &[RefusedDecision] {
+        match self.read_only {
+            true => &[],
+            false => &self.decisions_refused,
+        }
+    }
+
+    /// Why the last answer to an approval did not go, if it was refused.
+    pub fn decision_refused(&self, approval: &ApprovalId) -> Option<&SharedString> {
+        self.decisions_refused
+            .iter()
+            .find_map(|(id, reason)| (id == approval).then_some(reason))
     }
 }

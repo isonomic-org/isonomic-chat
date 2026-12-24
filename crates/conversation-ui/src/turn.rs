@@ -53,6 +53,8 @@ pub(crate) struct ReplyControls {
     pub(crate) on_decide: Option<crate::tools::DecideHandler>,
     /// Approvals whose answer is on its way.
     pub(crate) deciding: Vec<conversation_model::schema::ApprovalId>,
+    /// Approvals whose last answer did not go, each with why.
+    pub(crate) refused: Vec<crate::view::RefusedDecision>,
     /// The typed confirm dialogs of the gates waiting.
     pub(crate) typed: Option<std::rc::Rc<crate::view::TypedDialogs>>,
     /// The built-in tools' rows.
@@ -190,6 +192,7 @@ fn reply(
         gates: &controls.gates,
         on_decide: controls.on_decide.as_ref(),
         deciding: &controls.deciding,
+        refused: &controls.refused,
         on_detail: controls.on_detail.as_ref(),
         opened: controls.opened.as_ref(),
         typed: controls.typed.as_deref(),

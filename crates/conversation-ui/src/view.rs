@@ -41,10 +41,12 @@ mod widgets;
 mod zones;
 
 pub(crate) use agentic::TypedDialogs;
+pub(crate) use approvals::RefusedDecision;
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs, session_tools};
 pub use asks::{ASK_REFUSED_ID, ASKS_DRAWN};
 use edit::Editing;
 pub use find::FindCopy;
+pub(crate) use input::one_press;
 pub(crate) use input::{HoldHandler, answers_with};
 pub use pointer::gate_frame_id;
 pub use previews::{preview_id, show_preview_id};
@@ -118,6 +120,8 @@ pub struct ConversationView {
     dismissed: Option<(usize, u64)>,
     /// Approvals whose answer is on its way.
     deciding: Vec<conversation_model::schema::ApprovalId>,
+    /// Approvals whose last answer did not go, each with why.
+    decisions_refused: Vec<approvals::RefusedDecision>,
     /// Actions on their way, and the typed gates' dialogs.
     agentic: agentic::Agentic,
     /// The card of the open question, and replies on their way.
@@ -244,6 +248,7 @@ impl ConversationView {
             load_failed: None,
             dismissed: None,
             deciding: Vec::new(),
+            decisions_refused: Vec::new(),
             agentic: Default::default(),
             ask_card: None,
             answer_refused: None,

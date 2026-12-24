@@ -6,7 +6,7 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O46 · Isonomic UI Kit: give words back after a refused answer
 
-**To:** isonomic-ui-kit. **Status:** to file. `QuestionCard` clears its field as it reports an answer, and takes no text from outside. Asked: a way to put the words back, so they can be edited. Until then Chat offers them as an option. `FormCard`: a way to open a skipped form again; Chat makes a new, empty one.
+**To:** isonomic-ui-kit. **Status:** to file. `QuestionCard` clears its field as it reports an answer, and takes no text from outside. Asked: a way to put the words back, so they can be edited. Until then Chat offers them as an option. `FormCard`: a way to open a skipped form again; Chat makes a new, empty one. `PermissionPrompt`: a busy state, as `ApprovalCard` has; the keyboard cannot reach its scope choices, and its diff's added words have a contrast of 3.6.
 
 ### O45 · Harness: refuse a form that asks for a secret
 

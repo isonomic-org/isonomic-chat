@@ -60,6 +60,7 @@ impl ConversationView {
         self.load_failed = None;
         self.notice = None;
         self.loads += 1;
+        self.decisions_refused.clear();
         self.loaded = false;
         self.stopped_early = std::rc::Weak::new();
         self.turns_gone();
