@@ -306,6 +306,8 @@ impl ChatShell {
                     }
                     if let Some(summary) = this.sessions.iter_mut().find(|s| s.id == current) {
                         summary.id = named.clone();
+                        // It may not be the one that was picked.
+                        summary.model = thread.read(cx).began_on().map(str::to_owned);
                     }
                     this.place_named(&current, &named, cx);
                     this.link_from_named(&current, &named);

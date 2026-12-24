@@ -230,7 +230,7 @@ impl ConversationView {
                     let request = NewSession {
                         preset,
                         title: None,
-                        model,
+                        model: model.clone(),
                         components,
                     };
                     match host.create(request).await {
@@ -243,6 +243,7 @@ impl ConversationView {
                                     if this.loads != loads {
                                         return false;
                                     }
+                                    this.began_on = model;
                                     this.follow(started.clone(), cx);
                                     cx.emit(ConversationEvent::SessionStarted(started));
                                     true

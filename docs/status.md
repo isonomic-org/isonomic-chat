@@ -4,8 +4,8 @@ Newest first. Every deviation from the plan is recorded here.
 
 ## 2026-12-24 · First run, and what a model means
 
-- **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that nothing leaves the computer, or which provider the message is sent to.
-- **Hosted:** once a hosted model is picked, home says so beside its name, and an open chat under its composer, also when it is opened again.
+- **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.
+- **Hosted:** once a hosted model is picked, home says so beside its name, and an open chat under its composer, also when it is opened again. It goes by the model the chat was made with, not the one picked.
 - **No model yet:** home says what is needed, offers the recommended model on this computer, and says what a model here means. A hosted model is never offered to install.
 - **By keyboard:** from the button that installs, the first answer takes writing and Enter. The composer has the keyboard as soon as the model is here.
 - **Scrolled up** in a chat, a round button at the foot goes back to the end, by keyboard too. It is the kit's, and has a test now.

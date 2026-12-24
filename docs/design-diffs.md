@@ -108,7 +108,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | M5 | Rows 8 / 10 padding, 12 gap | Same | Fixed |
 | M6 | No footer | Same | Fixed |
 | M7 | Rows are named for assistive technology | List box options, named by model and note | Fixed |
-| M8 | Taglines, ratings, settings | Two groups, On this computer and Hosted, with one line each: a state, that nothing leaves the computer, or the provider it is sent to | Accepted (version 1: honest data only) |
+| M8 | Taglines, ratings, settings | Two groups, On this computer and Hosted, with one line each: a state, that it runs here, or the provider it is sent to | Accepted (version 1: honest data only) |
 | M9 | Choosing a model that is not installed installs it | Only Not installed asks the window; Downloading and Unavailable do nothing | Fixed |
 | M10 | No search field | One past 10 models: a provider can list hundreds and the menu does not scroll (O35) | Needs UI |
 

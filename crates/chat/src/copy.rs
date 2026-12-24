@@ -117,14 +117,14 @@ pub const NO_MODEL: &str = on_this!(
 /// Under the button that downloads one.
 pub const LOCAL_MODEL: &str = on_this!(
     "A model on this ",
-    " works without the internet, and nothing you write leaves it."
+    " works without the internet, and no provider gets your messages."
 );
 /// The model picker's header.
 pub const MODEL: &str = "Model";
 /// The picker's group of the models here.
 pub const LOCAL: &str = on_this!("On this ", "");
-/// A model's note in the picker: what one here means for the person.
-pub const MODEL_LOCAL: &str = on_this!("Nothing you write leaves this ", "");
+/// A model's note in the picker: where one here runs.
+pub const MODEL_LOCAL: &str = on_this!("Runs on this ", "");
 /// The picker's group of the models that run at a provider.
 pub const HOSTED: &str = "Hosted";
 /// A model's note in the picker: the engine recommends it.

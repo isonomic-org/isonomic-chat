@@ -38,7 +38,7 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O35 · Isonomic UI Kit: a long model picker
 
-**To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move. Until then Chat turns on `searchable` past 10 models.
+**To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move; and a group's name that is read as it stands (a row says "from On this computer"). Until then Chat turns on `searchable` past 10 models.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
 

@@ -10,7 +10,7 @@ extern crate ui as gpui;
 #[allow(dead_code)]
 mod run;
 
-use conversation_host::{ScriptedHost, ScriptedReply};
+use conversation_host::{HostError, ScriptedHost, ScriptedReply};
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use isonomic_chat::Backend;
 use run::Run;
@@ -117,7 +117,7 @@ fn a_hosted_model_says_where_the_message_goes(cx: &mut TestAppContext) {
     );
     assert!(small.0 < other.0 && other.0 < big.0, "the ones here first");
     assert!(small.1.contains("Recommended"), "{}", small.1);
-    assert!(other.1.contains("Nothing you write leaves"), "{}", other.1);
+    assert!(other.1.contains("Runs on this"), "{}", other.1);
     assert!(big.1.contains("Your message is sent to acme"), "{}", big.1);
     run.act(cx, |window, cx| {
         window.click(row_id("model-picker", "acme/big"), cx)
@@ -138,6 +138,41 @@ fn a_hosted_model_says_where_the_message_goes(cx: &mut TestAppContext) {
             .update(cx, |shell, cx| shell.open_session(chat, window, cx))
     });
     assert!(says(&run, cx, "disclaimer").is_some_and(|note| note.contains(goes)));
+}
+
+/// chat.hosted-retried
+#[ui::test]
+fn a_chat_that_began_on_another_model_than_picked_says_so(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    models(&host, Availability::Installed, true);
+    let run = Run::start(cx, &host, &store);
+    run.act(cx, |_, cx| {
+        run.shell
+            .update(cx, |shell, cx| shell.pick_model("acme/big".into(), cx))
+    });
+    // The provider is gone by the time the chat is made.
+    host.refuse_create(HostError::new("model_unavailable", "not here"));
+    run.ask(cx, "Hi");
+    models(&host, Availability::Installed, false);
+    let id = run.facts(cx).chat.expect("a chat is open");
+    host.script(ScriptedReply::text("Hello."));
+    let view = run.act(cx, |_, cx| {
+        let view = run.shell.read(cx).thread(&id).expect("open").clone();
+        view.update(cx, |view, cx| {
+            view.select_model("small".into(), cx);
+            view.retry(cx);
+        });
+        view
+    });
+    run.answered(cx);
+    let began = view.read_with(cx, |view, _| view.began_on().map(str::to_owned));
+    assert_eq!(began.as_deref(), Some("small"));
+    let model = run
+        .shell
+        .read_with(cx, |shell, _| shell.sessions()[0].model.clone());
+    assert_eq!(model.as_deref(), Some("small"));
+    let note = says(&run, cx, "disclaimer").expect("there");
+    assert!(!note.contains("sent to"), "{note}");
 }
 
 /// thread.jump-to-latest
