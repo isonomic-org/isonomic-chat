@@ -13,7 +13,7 @@ use in_app::{Computer, until};
 fn a_reply_is_there_after_a_quit() {
     let computer = Computer::new("ask-quit-find").expect("a computer");
     computer.play(|computer| {
-        let prompt = "Name three large rivers in Europe.";
+        let prompt = "Name three large rivers in Europe. Ask me nothing, just answer.";
         let mut chat = computer.chat()?;
         let reply = computer.within(&mut chat, |chat| {
             chat.ask(prompt)?;
@@ -34,7 +34,7 @@ fn a_reply_is_there_after_a_quit() {
                 return Err(format!("one question was asked, and {asked} are there"));
             }
             // The chat goes on where it was.
-            let next = "Which of them is the longest?";
+            let next = "Which of them is the longest? Just answer.";
             chat.ask(next)?;
             let reply = chat.answered(1)?;
             println!("then it replied: {reply}");
@@ -50,12 +50,15 @@ fn a_reply_is_there_after_a_quit() {
 fn a_reply_outlives_the_app_being_closed_by_force() {
     let computer = Computer::new("killed-mid-reply").expect("a computer");
     computer.play(|computer| {
-        let prompt = "Write the numbers from 1 to 80 in order, separated by commas.";
+        let prompt = "Write the numbers from 1 to 80 in order, separated by commas. Ask me nothing, just write them.";
         let mut chat = computer.chat()?;
         let before = computer.within(&mut chat, |chat| {
             chat.ask(prompt)?;
             let mut before = String::new();
             until("the middle of a reply", in_app::REPLY, || {
+                if chat.answers_back()? {
+                    return Ok(false);
+                }
                 before = chat.reply(0)?;
                 Ok(before.len() > 40)
             })?;
@@ -86,7 +89,7 @@ fn a_reply_outlives_the_app_being_closed_by_force() {
                 return Err(format!("one question was asked, and {asked} are there"));
             }
             // It can still be asked.
-            let next = "Thank you. Now name one river.";
+            let next = "Thank you. Now name one river. Just answer.";
             chat.ask(next)?;
             let reply = chat.answered(1)?;
             println!("then it replied: {reply}");
