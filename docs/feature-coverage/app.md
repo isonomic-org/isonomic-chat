@@ -52,6 +52,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `chat.artifacts-trash` | One renamed, copied, put in the trash, taken out, and deleted for good after a question | view | chat `artifacts/page.rs` |
 | `chat.artifacts-refused` | A change the database refused does not stay on screen | view | chat `artifacts/page.rs` |
 | `chat.artifacts-many` | Five hundred, drawn a part at a time | view | chat `artifacts/page.rs` |
+| `chat.artifacts-elsewhere` | One trashed or deleted in another window: words being written stay in sight, a link says it is gone, nothing is written in the trash | view | chat `artifacts/elsewhere.rs` |
+| `chat.artifacts-new` | New puts the start of a message in a new chat and sends nothing | view | chat `artifacts/elsewhere.rs` |
 | `kept.all` | Listing, renaming, copying, the trash and deleting; no model reaches one in the trash | view | host `kept/` |
 | `store.artifacts-list` | The same in the database, read from another window; 500 listed in under 300 ms | e2e-real | store `on_a_real_engine_pins_and_settings…` |
 | `chat.projects-files` | Files kept on a project's page, carried by its new chats, read by the model, let go with it | view | chat `project_files.rs`; host `library` |

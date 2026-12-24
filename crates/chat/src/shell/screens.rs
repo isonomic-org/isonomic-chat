@@ -123,7 +123,7 @@ impl ChatShell {
         self.screens.transcript = None;
         self.screens.thread = None;
         if matches!(self.route, Route::Transcript(_) | Route::Thread(_)) {
-            self.route = Route::Projects;
+            self.go(Route::Projects, cx);
         }
         cx.notify();
     }
@@ -161,7 +161,7 @@ impl ChatShell {
     /// Open Settings on `page`.
     pub fn open_settings_page(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Settings;
+        self.go(Route::Settings, cx);
         self.screens.settings = (page, self.screens.settings.1 + 1);
         cx.notify();
     }
@@ -169,7 +169,7 @@ impl ChatShell {
     /// Open Projects, reading them again. The demo's lists workers.
     pub fn open_projects(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Projects;
+        self.go(Route::Projects, cx);
         match &self.screens.workers {
             Some((view, _)) => view.update(cx, |view, cx| view.reload(cx)),
             // Another window may have changed them.
@@ -220,7 +220,7 @@ impl ChatShell {
         });
         self.rename = None;
         self.screens.transcript = Some((id.clone(), view));
-        self.route = Route::Transcript(id);
+        self.go(Route::Transcript(id), cx);
         cx.notify();
     }
 
@@ -242,7 +242,7 @@ impl ChatShell {
         });
         self.rename = None;
         self.screens.thread = Some((id.clone(), view));
-        self.route = Route::Thread(id);
+        self.go(Route::Thread(id), cx);
         cx.notify();
     }
 

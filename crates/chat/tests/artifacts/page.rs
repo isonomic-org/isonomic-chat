@@ -12,11 +12,12 @@ use conversation_model::schema::SessionId;
 use isonomic_chat::store::{MemoryStore, Store as _};
 use isonomic_chat::{ArtifactTab, ChatShell, Route};
 use std::rc::Rc;
+use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{Context, SharedString, TestAppContext, Window};
 
 impl Opened {
-    fn on_shell<R>(
+    pub(super) fn on_shell<R>(
         &self,
         cx: &mut TestAppContext,
         act: impl FnOnce(&mut ChatShell, &mut Window, &mut Context<ChatShell>) -> R,
@@ -27,25 +28,25 @@ impl Opened {
         })
     }
 
-    fn titles(&self, cx: &mut TestAppContext) -> Vec<String> {
+    pub(super) fn titles(&self, cx: &mut TestAppContext) -> Vec<String> {
         cx.update(|cx| {
             let shown = self.shell.read(cx).shown_artifacts(cx);
             shown.iter().map(|l| l.artifact.title.clone()).collect()
         })
     }
 
-    fn route(&self, cx: &mut TestAppContext) -> Route {
+    pub(super) fn route(&self, cx: &mut TestAppContext) -> Route {
         cx.update(|cx| self.shell.read(cx).route().clone())
     }
 
     /// Pick an item of a tile's menu.
-    fn menu(&self, cx: &mut TestAppContext, id: &str, item: &'static str) {
+    pub(super) fn menu(&self, cx: &mut TestAppContext, id: &str, item: &'static str) {
         self.click(cx, SharedString::from(format!("artifact-menu-{id}")));
         self.click(cx, item);
     }
 }
 
-fn start(cx: &mut TestAppContext) -> (ScriptedHost, Rc<MemoryStore>) {
+pub(super) fn start(cx: &mut TestAppContext) -> (ScriptedHost, Rc<MemoryStore>) {
     cx.update(|cx| {
         ui::init(cx);
         isonomic_chat::init(cx);
@@ -54,7 +55,7 @@ fn start(cx: &mut TestAppContext) -> (ScriptedHost, Rc<MemoryStore>) {
 }
 
 /// One kept without a chat's help.
-fn keep(store: &MemoryStore, id: &str, kind: ArtifactKind, title: &str, session: &str) {
+pub(super) fn keep(store: &MemoryStore, id: &str, kind: ArtifactKind, title: &str, session: &str) {
     let session = Some(SessionId::new(session));
     let artifact = KeptArtifact {
         id: id.into(),
@@ -158,6 +159,8 @@ fn artifacts_are_found_opened_and_lead_back_to_their_chat(cx: &mut TestAppContex
         shell.open_place(link, window, cx)
     });
     assert_eq!(later.route(cx), Route::Home);
+    let said = later.act(cx, |window, cx| window.notifications(cx).len());
+    assert_eq!(said, 1, "and are told");
 }
 
 /// chat.artifacts-trash

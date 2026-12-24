@@ -183,7 +183,10 @@ impl ArtifactStore for MemoryArtifacts {
     }
 
     fn trash(&self, id: &str, trashed: bool) -> HostFuture<()> {
-        self.with(id, |kept| kept.artifact.trashed = trashed)
+        self.with(id, |kept| {
+            kept.artifact.trashed = trashed;
+            kept.artifact.writes += 1;
+        })
     }
 
     fn delete(&self, id: &str) -> HostFuture<()> {

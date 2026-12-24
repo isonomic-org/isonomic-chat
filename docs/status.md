@@ -8,7 +8,8 @@ Newest first. Every deviation from the plan is recorded here.
 - **A tile's menu:** open its chat (greyed when the chat is gone; an archived one is shown in the archive), rename, duplicate, move to trash. In the trash: restore, or delete for good, which asks first and takes every version from the database. The model can neither read nor change one in the trash, and is told so.
 - **New** begins a chat with "Make a document about " in the composer, for the person to end. It never sends.
 - **Links:** `isonomic://chat/a/<artifact>` opens one, also in the trash, and says when it is gone.
-- **Five hundred:** listed in 25 ms on two real engines (the target is 300); 48 tiles are drawn at a time, with Show more.
+- **Two windows:** words being written stay in sight when the artifact is deleted in another, and a model's write from before it was trashed is refused.
+- **Five hundred:** the database lists them in 25 ms on two real engines (the target is 300); 48 tiles are drawn at a time, with Show more.
 - **Fixed on the way:** Projects, a project's page and Archived did not scroll once they were taller than the window.
 - **Not yet:** nothing empties the trash by itself or all at once. Deleting a chat leaves its artifacts.
 - **Tests:** host `kept/`, chat `artifacts/page.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.

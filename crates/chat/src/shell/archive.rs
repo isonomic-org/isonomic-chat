@@ -57,7 +57,7 @@ impl ChatShell {
     /// Open the Archived screen, reading the chats again.
     pub fn open_archived(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Archived;
+        self.go(Route::Archived, cx);
         self.archive.rows = metrics::ROWS;
         // The sidebar's too: what left one list is in the other.
         self.reload(cx);

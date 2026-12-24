@@ -5,7 +5,8 @@
 //! tools: the store in memory here, an app's database in the app's tests.
 
 use conversation_host::kept::{
-    ArtifactStore, Artifacts, Author, KeptArtifact, KeptVersion, ListedArtifact, Made, PREVIEW,
+    ArtifactStore, ArtifactWrite, Artifacts, Author, KeptArtifact, KeptVersion, ListedArtifact,
+    Made, PREVIEW,
 };
 use conversation_model::ToolUse;
 use conversation_model::schema::{Block, CallId, SessionId, ToolKind, ToolOutcome, TurnId, Value};
@@ -252,7 +253,20 @@ pub async fn lists_and_deletes(store: Rc<dyn ArtifactStore>, later: Rc<dyn Artif
 
     // Out of the trash it is as it was; not in the trash it stays.
     artifacts.delete(&list).await.expect("nothing to do");
+    let before = store.get(&list).await.expect("read").expect("kept");
     artifacts.trash(&list, true).await.expect("trashed");
+    // A write from another window that read it a moment before.
+    let (mut version, body) = store.read(&list, 2).await.expect("read").expect("there");
+    version.version = 3;
+    let late = ArtifactWrite {
+        artifact: list.clone(),
+        write: before.writes + 1,
+        version,
+        over: false,
+        body,
+        call: Some(format!("{run}-late")),
+    };
+    assert!(store.write(late).await.is_err());
     let read = calls.call("a4", "read_artifact", input(&[("id", &list)]));
     let read = read.await;
     assert!(read.output.contains("in the trash"), "{}", read.output);

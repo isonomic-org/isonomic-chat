@@ -192,7 +192,7 @@ impl ChatShell {
             self.refresh_presets(cx);
         }
         if matches!(&self.route, Route::Project(id) if self.projects.get(id).is_none()) {
-            self.route = Route::Projects;
+            self.go(Route::Projects, cx);
         }
         cx.notify();
     }
@@ -203,7 +203,7 @@ impl ChatShell {
             return;
         }
         self.rename = None;
-        self.route = Route::Project(id.to_owned().into());
+        self.go(Route::Project(id.to_owned().into()), cx);
         self.projects.focus = true;
         self.load_project_files(cx);
         cx.notify();
@@ -284,7 +284,7 @@ impl ChatShell {
     /// delete does, and the project stays if the host refuses.
     pub fn delete_project(&mut self, id: &str, chats: bool, cx: &mut Context<Self>) {
         if self.route == Route::Project(id.to_owned().into()) {
-            self.route = Route::Projects;
+            self.go(Route::Projects, cx);
         }
         let inside: Vec<SharedString> = match chats {
             true => self.chats_in(id).iter().map(|s| s.id.clone()).collect(),

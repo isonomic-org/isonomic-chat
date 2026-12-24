@@ -171,7 +171,8 @@ pub trait ArtifactStore {
     fn all(&self) -> HostFuture<Vec<ListedArtifact>>;
     /// Give one another title.
     fn rename(&self, id: &str, title: &str) -> HostFuture<()>;
-    /// Put one in the trash, or take it out. That does not change it.
+    /// Put one in the trash, or take it out. Its text and its age stay;
+    /// it counts as a write, so that one from before is refused.
     fn trash(&self, id: &str, trashed: bool) -> HostFuture<()>;
     /// Delete one that is in the trash, with all it has. One that is not
     /// there stays.

@@ -52,6 +52,9 @@ pub mod sql {
     pub const ALL: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, a.trashed_at is not null as trashed, w.writes, (extract(epoch from a.updated_at) * 1000)::bigint as changed_at, left(v.body, $1::int) as preview from artifacts a join artifact_versions v on v.artifact = a.id and v.version = a.latest join (select artifact, max(write) as writes from artifact_writes group by artifact) w on w.artifact = a.id order by a.updated_at desc, a.id";
     /// Another title.
     pub const RENAME: &str = "update artifacts set title = $2, updated_at = now() where id = $1";
+    /// The number of a write that writes nothing, so that one on its way
+    /// from an older reading is refused.
+    pub const TURN: &str = "insert into artifact_writes (artifact, write, version) select a.id, (select max(w.write) + 1 from artifact_writes w where w.artifact = a.id), a.latest from artifacts a where a.id = $1";
     /// Into the trash.
     pub const TRASH: &str = "update artifacts set trashed_at = now() where id = $1";
     /// Out of it.
@@ -188,7 +191,11 @@ impl ArtifactStore for SqlArtifacts {
 
     fn trash(&self, id: &str, trashed: bool) -> HostFuture<()> {
         let to = if trashed { sql::TRASH } else { sql::UNTRASH };
-        self.one(to, vec![text(id)])
+        let statements = [sql::TURN, to].map(|sql| Statement {
+            sql: sql.to_owned(),
+            params: vec![text(id)],
+        });
+        self.batch(statements.into())
     }
 
     fn delete(&self, id: &str) -> HostFuture<()> {

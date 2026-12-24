@@ -299,7 +299,7 @@ impl ChatShell {
     /// Goes home and focuses the composer.
     pub fn new_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Home;
+        self.go(Route::Home, cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_HOME, window, cx);
             composer.focus(window, cx);
@@ -315,7 +315,7 @@ impl ChatShell {
         self.rename = None;
         self.ensure_thread(&id, window, cx);
         self.mark_seen(&id);
-        self.route = Route::Session(id);
+        self.go(Route::Session(id), cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
         });

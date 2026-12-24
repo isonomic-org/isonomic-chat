@@ -56,7 +56,9 @@ impl RenderOnce for Panel {
             };
         };
         let newest = || opened.bodies.get(&artifact.latest).cloned();
-        if let Some(editing) = &opened.editing {
+        // In the trash nothing is written: what was not kept waits there.
+        let writes = !artifact.trashed || opened.gone;
+        if let Some(editing) = opened.editing.as_ref().filter(|_| writes) {
             let other = editing.has_other(artifact).then(newest);
             let other = other.flatten().map(|body| {
                 let id = SharedString::from(format!("{}-other", artifact.id));

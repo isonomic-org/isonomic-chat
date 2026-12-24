@@ -88,10 +88,14 @@ impl Artifacts {
         Ok(copy)
     }
 
-    /// Put one in the trash, or take it out again.
+    /// Put one in the trash, or take it out again. Someone who read it
+    /// before cannot write in it any more without reading it again.
     pub async fn trash(&self, id: &str, trashed: bool) -> Result<(), HostError> {
         let _writing = self.0.writing.lock().await;
-        self.0.store.trash(id, trashed).await?;
+        // Another window may take the same number of a write: once more.
+        if self.0.store.trash(id, trashed).await.is_err() {
+            self.0.store.trash(id, trashed).await?;
+        }
         self.tell(id);
         Ok(())
     }

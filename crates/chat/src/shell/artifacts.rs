@@ -7,7 +7,7 @@
 
 mod page;
 
-use conversation_host::kept::{ArtifactKind, Artifacts, ListedArtifact};
+use conversation_host::kept::{ArtifactKind, Artifacts, KeptArtifact, ListedArtifact};
 use conversation_host::{HostError, every_session, origins};
 use conversation_ui::ArtifactShelf;
 use futures::StreamExt as _;
@@ -52,8 +52,9 @@ pub(super) struct Page {
     search: Option<Entity<InputState>>,
     /// How many tiles are drawn.
     tiles: usize,
-    /// The one open beside the list.
-    open: Option<String>,
+    /// The one open beside the list, as it was when it was opened: it can
+    /// leave the list while the person writes in it.
+    open: Option<KeptArtifact>,
     _load: Option<Task<()>>,
 }
 
@@ -72,7 +73,7 @@ impl ChatShell {
 
     /// The one open beside the list, if any.
     pub fn open_artifact_id(&self) -> Option<&str> {
-        self.artifacts.open.as_deref()
+        self.artifacts.open.as_ref().map(|open| open.id.as_str())
     }
 
     fn listed_artifact(&self, id: &str) -> Option<&ListedArtifact> {
@@ -106,11 +107,12 @@ impl ChatShell {
 
     /// Open one beside the list.
     pub fn open_artifact(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.listed_artifact(id).is_none() {
+        let Some(listed) = self.listed_artifact(id) else {
             return;
-        }
+        };
+        let open = listed.artifact.clone();
         self.leave_artifact(cx);
-        self.artifacts.open = Some(id.to_owned());
+        self.artifacts.open = Some(open);
         self.set_second_pane_open(true, cx);
     }
 
@@ -148,8 +150,11 @@ impl ChatShell {
         if self.route != Route::Artifacts {
             return None;
         }
-        let listed = self.listed_artifact(self.artifacts.open.as_deref()?)?;
-        Some(ArtifactShelf::panel(self.shelf()?, &listed.artifact))
+        let open = self.artifacts.open.as_ref()?;
+        // One deleted elsewhere: the panel says so, or shows what the
+        // person was writing.
+        let listed = self.listed_artifact(&open.id).map(|l| &l.artifact);
+        Some(ArtifactShelf::panel(self.shelf()?, listed.unwrap_or(open)))
     }
 
     /// Hear of every artifact written from now on: the list on screen is
@@ -216,6 +221,7 @@ impl ChatShell {
                             this.link_refused(super::links::Listing::Artifacts);
                         }
                     }
+                    this.look_again(cx);
                     cx.notify();
                     true
                 });
@@ -226,6 +232,24 @@ impl ChatShell {
                 cx.background_executor().timer(wait).await;
             }
         }));
+    }
+
+    /// One open that is no longer listed was deleted elsewhere: its panel
+    /// reads it again, to say so.
+    fn look_again(&mut self, cx: &mut Context<Self>) {
+        let open = self.open_artifact_id();
+        let gone = open.is_some_and(|id| self.listed_artifact(id).is_none());
+        if let Some(shelf) = self.shelf().filter(|_| gone).cloned() {
+            shelf.update(cx, |shelf, cx| shelf.forget(cx));
+        }
+    }
+
+    /// Go to a screen. One left open beside the artifacts closes.
+    pub(super) fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+        if route != Route::Artifacts && self.artifacts.open.is_some() {
+            self.close_artifact(cx);
+        }
+        self.route = route;
     }
 
     /// Keep a change that is on screen already.
@@ -274,7 +298,7 @@ impl ChatShell {
         let Some(artifacts) = self.kept_artifacts() else {
             return;
         };
-        if self.artifacts.open.as_deref() == Some(id) {
+        if self.open_artifact_id() == Some(id) {
             self.close_artifact(cx);
         }
         let all = &mut self.artifacts.all;
@@ -290,7 +314,7 @@ impl ChatShell {
         let Some(artifacts) = self.kept_artifacts() else {
             return;
         };
-        if self.artifacts.open.as_deref() == Some(id) {
+        if self.open_artifact_id() == Some(id) {
             self.close_artifact(cx);
         }
         if let Some(shelf) = self.shelf().cloned() {

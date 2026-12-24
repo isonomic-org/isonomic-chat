@@ -8,6 +8,7 @@
 extern crate ui as gpui;
 
 mod edits;
+mod elsewhere;
 mod faults;
 mod page;
 
