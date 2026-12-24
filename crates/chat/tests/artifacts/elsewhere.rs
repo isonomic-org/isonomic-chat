@@ -60,6 +60,22 @@ fn what_is_being_written_stays_when_it_is_deleted_elsewhere(cx: &mut TestAppCont
 
 /// chat.artifacts-elsewhere
 #[ui::test]
+fn words_not_saved_when_it_is_trashed_elsewhere_are_told_of_and_come_back(cx: &mut TestAppContext) {
+    let (chat, store) = writing(cx);
+    let kept = store.artifacts();
+    futures::executor::block_on(kept.trash("plan", true)).expect("trashed");
+    chat.act(cx, |window, cx| window.input("mine", cx));
+    wait(&chat, cx);
+    assert_eq!(state(&chat, cx), Some(EditState::Changed));
+    assert!(chat.sees(cx, "artifact-unsaved"));
+    // Then it is deleted there, and the list is read again.
+    futures::executor::block_on(kept.delete("plan")).expect("deleted");
+    chat.menu(cx, "other", "artifact-duplicate");
+    assert!(chat.sees(cx, "artifact-editor-text"), "they are in sight");
+}
+
+/// chat.artifacts-elsewhere
+#[ui::test]
 fn one_in_the_trash_is_not_written_in(cx: &mut TestAppContext) {
     let (chat, store) = writing(cx);
     // Nothing is left of it, which cannot be kept.

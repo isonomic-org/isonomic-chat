@@ -228,6 +228,13 @@ impl ArtifactShelf {
         cx.notify();
     }
 
+    /// Read one that is open again: it may be gone.
+    pub fn read_again(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.opened.contains_key(id) {
+            self.read(id, cx);
+        }
+    }
+
     /// Sort a table by a column; the same one again turns it round.
     fn sort(&mut self, id: &str, column: usize, cx: &mut Context<Self>) {
         if let Some(opened) = self.opened.get_mut(id) {

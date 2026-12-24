@@ -37,6 +37,8 @@ pub struct ShelfCopy {
     pub gone: SharedString,
     /// When it is in the trash.
     pub trashed: SharedString,
+    /// The same, when the person's last words are not kept yet.
+    pub trashed_unsaved: SharedString,
     /// Takes it out.
     pub untrash: SharedString,
     /// Opens the editor.
@@ -80,6 +82,9 @@ impl Default for ShelfCopy {
             try_again: "Try again".into(),
             gone: "This isn't here any more.".into(),
             trashed: "This is in the trash.".into(),
+            trashed_unsaved:
+                "This is in the trash. Your last changes aren\'t saved: restore it to keep them."
+                    .into(),
             untrash: "Restore".into(),
             edit: "Edit".into(),
             edit_label: "Edit {title}".into(),

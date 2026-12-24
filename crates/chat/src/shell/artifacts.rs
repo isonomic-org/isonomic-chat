@@ -237,10 +237,10 @@ impl ChatShell {
     /// One open that is no longer listed was deleted elsewhere: its panel
     /// reads it again, to say so.
     fn look_again(&mut self, cx: &mut Context<Self>) {
-        let open = self.open_artifact_id();
-        let gone = open.is_some_and(|id| self.listed_artifact(id).is_none());
-        if let Some(shelf) = self.shelf().filter(|_| gone).cloned() {
-            shelf.update(cx, |shelf, cx| shelf.forget(cx));
+        let open = self.open_artifact_id().map(str::to_owned);
+        let gone = open.filter(|id| self.listed_artifact(id).is_none());
+        if let (Some(id), Some(shelf)) = (gone, self.shelf().cloned()) {
+            shelf.update(cx, |shelf, cx| shelf.read_again(&id, cx));
         }
     }
 

@@ -135,6 +135,11 @@ impl RenderOnce for Panel {
             });
         let failed = again.map(|again| says(copy.failed.clone(), Some(again.into_any_element())));
         // In the trash it can be read, and taken out to go on with.
+        let unsaved = opened.editing.as_ref().is_some_and(|e| e.unkept(cx));
+        let (name, said) = match unsaved {
+            true => ("artifact-unsaved", copy.trashed_unsaved.clone()),
+            false => ("artifact-trashed", copy.trashed.clone()),
+        };
         let trashed = trashed.then(|| {
             let (shelf, id) = (shelf.clone(), made.id.clone());
             let button = Button::new("artifact-untrash").label(copy.untrash.clone());
@@ -146,7 +151,8 @@ impl RenderOnce for Panel {
                 .items_center()
                 .justify_between()
                 .pb_2()
-                .child(copy.trashed.clone())
+                .gap_2()
+                .child(div().id(name).min_w_0().child(said).test_support())
                 .child(button)
         });
         div()
