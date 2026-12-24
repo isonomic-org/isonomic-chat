@@ -87,6 +87,7 @@ fn manifest() -> isonomic_app::Manifest {
                 remote: true,
                 ..Default::default()
             }),
+            blobs: Some(isonomic_proto::manifest::BlobAccess::default()),
             ..Default::default()
         },
         schemas: vec![],

@@ -2,6 +2,16 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Files in a message
+
+- **What:** files picked with the plus, dropped or pasted go with a message, from home, a project's page or a chat, with words or alone. Text, Markdown, code, CSV, JSON, HTML and Word files are read; a PDF, a picture, a folder or an empty file says why it can't go.
+- **How:** read off the main thread, three at a time, then kept in Chat's own blobs (the manifest now asks for `blobs`, up to 32 MB each: Desktop shows this when it pins). One still being read after a minute fails and can be tried again, so Send is never stuck. One taken off, or never sent, is let go.
+- **Room:** the files of a message share 6,000 characters on a local model and 240,000 on a hosted one. A longer one is cut at the end of a line, and both the chip and the text the model reads say so.
+- **In the chat:** chips over the message; one opens the text beside it, from the session's log, so also after a restart. Editing or trying again keeps them.
+- **Not yet:** files of a project; PDFs and pictures (the engine). Files on a draft are not kept when Chat closes.
+- **On a real engine:** RESULTS
+- **Tests:** `conversation-ui/tests/files.rs`, `chat/tests/files.rs`, `features/files.rs`, host `files`, and three new screens.
+
 ## 2026-12-24 · Links open chats
 
 - **What:** `isonomic://chat/s/<session>` opens that chat, `/p/<project>` a project's page, and `/new?text=` goes home with the text in the composer. A link never sends, and text typed there already stays above the link's.
@@ -108,25 +118,5 @@ Newest first. Every deviation from the plan is recorded here.
 ## 2026-12-23 · A small run on a real engine
 
 - **Passed:** a local model and a stand-in hosted one both answered, and Chat's own window, opened while the engine was away, showed its chat, history, pin, settings and models once it was back (`chat/tests/restart_engine.rs`), after an orderly stop and after a kill. A real hosted provider has not been run. Detail in `docs/real-engine-run.md`.
-
-## 2026-12-23 · Hosted models beside local ones
-
-- **What:** Chat's manifest asks for hosted models too (`ModelAccess::remote`). A provider the person connects in the window lists its models in home's picker, noted Hosted with the provider's id, and in General › Default model. New chats stay on a local model until a hosted one is picked; with none installed, a connected provider is enough to start. A hosted model never stands in for a local one that crashed or could not be read (`ModelCatalog::choose`).
-- **Current without a restart:** home and the settings ask for the list again when they are drawn and it is over five seconds old, since the SDK has no models watch. The list on screen stays if that fails.
-- **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
-- **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
-- **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
-
-## 2026-12-23 · Chats back after a restart
-
-- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
-- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
-- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
-
-## 2026-12-23 · Every component's stories, played on each pull request
-
-- **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
-- **Bugs they found, fixed:** input still arriving stopped reading at the first decimal number, showed a number cut short as if whole, and lost a string at an escape cut short; `ask_user` with no answer in time read as withdrawn, not expired; a settled ask could be settled again by a later event; a call that took too long did not say so.
-- **Names:** a note under a reply, content this version cannot show, the divider and "Accepted" now have a role and a name for a screen reader (`spoken.rs`).
 
 Older entries are in `status-history.md`.

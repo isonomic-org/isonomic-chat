@@ -77,7 +77,7 @@ pub(crate) fn text(file: &schema::Attachment, copy: &FilesCopy) -> AnyElement {
         .min_w_0()
         .gap_4()
         .child(card(file, copy))
-        .child(CodeBlock::new(code, file.text.clone().unwrap_or_default()).line_numbers(true))
+        .child(CodeBlock::new(code, file.text.clone().unwrap_or_default()))
         .test_support()
         .into_any_element()
 }

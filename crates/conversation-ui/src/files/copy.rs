@@ -33,11 +33,11 @@ impl Default for FilesCopy {
     fn default() -> Self {
         Self {
             pdf: "PDFs can't be read yet".into(),
-            picture: "The model can't see pictures yet".into(),
-            too_large: "Too large. The most is 32 MB".into(),
-            folder: "A folder can't be attached. Pick the files in it".into(),
-            empty: "There is no text in this file".into(),
-            unreadable: "This kind of file can't be read".into(),
+            picture: "Pictures can't be read yet".into(),
+            too_large: "Too large, over 32 MB".into(),
+            folder: "Folders can't be attached".into(),
+            empty: "No text in this file".into(),
+            unreadable: "This type can't be read".into(),
             failed: "Couldn't read this file".into(),
             pasted: "Pasted picture".into(),
             cut: "First {n} of {of} lines".into(),

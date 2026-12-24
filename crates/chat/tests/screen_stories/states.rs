@@ -14,6 +14,7 @@ use isonomic_chat::{Route, SettingsPage};
 use ui::test::TestWindowExt as _;
 use ui::{ElementId, SharedString};
 
+use crate::files;
 use crate::parts;
 use crate::scene::Scene;
 use crate::scenes;
@@ -169,6 +170,13 @@ fn thread() -> Vec<State> {
             scenes::made(scene, "table", "Costs of the launch", &text);
         })
         .or_sheet(),
+        state("thread.files", Live(nothing), files::sent),
+        state("thread.file_open", Live(nothing), |scene| {
+            files::sent(scene);
+            files::open(scene);
+        })
+        .or_sheet(),
+        state("composer.attachments", Live(nothing), files::attached),
         state("thread.rename", Demo, |scene| {
             scene.shell(|shell, window, cx| {
                 shell.open_session("s2".into(), window, cx);

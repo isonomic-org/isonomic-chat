@@ -19,6 +19,10 @@ fn main() {
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "screen_stories/files.rs"]
+mod files;
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[allow(dead_code)]
 #[path = "screenshots/scene.rs"]
 mod scene;
@@ -35,6 +39,7 @@ mod screenshots {
 
     use std::rc::Rc;
 
+    use crate::files;
     use crate::scene::Scene;
     use crate::scenes::*;
     use conversation_host::ScriptedHost;
@@ -372,6 +377,23 @@ mod screenshots {
             setup: settings_not_offered,
         },
         State {
+            name: "files-attached",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: files::attached,
+        },
+        State {
+            name: "files-sent",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: |scene| {
+                files::sent(scene);
+                files::open(scene);
+            },
+        },
+        State {
             name: "artifact",
             width: FULL,
             live: true,
@@ -477,7 +499,16 @@ mod screenshots {
                     ..Default::default()
                 },
                 cx,
-                |window, cx| cx.new(|cx| ChatShell::new(backend, window, cx)),
+                |window, cx| {
+                    cx.new(|cx| {
+                        let keeps = backend.is_some();
+                        let mut shell = ChatShell::new(backend, window, cx);
+                        if keeps {
+                            shell.set_files(Rc::new(conversation_host::MemoryFiles::new()), cx);
+                        }
+                        shell
+                    })
+                },
             )
         })
         .expect("open the headless window")

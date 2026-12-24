@@ -54,7 +54,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `home.models-failed` | Models that could not load say so, with Try again | none | — |
 | `composer.thread` | Under a chat the composer reads Reply to…, with no model menu | none | — |
 | `home.disclaimer` | The note under a chat that answers can be wrong | none | — |
-| `composer.attachments` | Text attachments (story 5) | n/a | not in version 1: the attach button is hidden until that is decided (feature-gaps 9) |
+| `composer.attachments` | Files picked, dropped or pasted into both composers | view | ui `files.rs`; chat `files.rs` |
 
 ## The thread
 
@@ -124,6 +124,18 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `thread.load-failed` | A chat that cannot load says so, with Reload | view | ui `status.rs` |
 | `thread.long-message` | A long message arrives whole | e2e | `turns::a_long_message_arrives…`; stress `payloads` |
 | `thread.many-at-once` | Several chats write at once, each its own reply; a stop ends only its own | e2e-real | `load::several_chats_asking_at_once…`; stress `sessions` |
+
+## Files in a message
+
+| Id | Feature | Kind | Covered by |
+| --- | --- | --- | --- |
+| `files.send` | A table of 200 lines is answered from, and is still there when the session is read back | e2e | `files::a_table_of_200…` |
+| `files.let-go` | A file taken off a message is let go, also while it is being kept | e2e | `files::a_large_file…`; ui `files.rs` |
+| `files.cut` | A long file is cut to what the model has room for, and says so | view | host `files`; ui `files.rs`; chat `files.rs` |
+| `files.refused` | A PDF, a picture, a folder, an empty or a damaged file says why and holds nothing up | view | host `files`; ui `files.rs` |
+| `files.again` | A file that failed, or took over a minute, can be tried again | view | ui `files.rs` |
+| `files.versions` | A new version of a turn keeps its files | view | ui `files.rs` |
+| `files.open` | A sent file opens its text beside the chat | view | ui `files.rs` |
 
 ## Artifacts
 

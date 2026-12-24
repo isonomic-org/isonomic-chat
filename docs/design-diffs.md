@@ -90,7 +90,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | --- | --- | --- | --- |
 | K1 | 720 × 96; padding 14 / 12 / 10 / 16; 14 above a 32 toolbar | Same: 96 high empty, home and thread (isonomic-ui `2b8a583`) | Fixed |
 | K2 | Send and stop: round 32, filled `gray/900` | Same | Fixed |
-| K3 | Empty shows voice; plus; context ring | No voice, no plus (attaching off), no ring | Accepted (version 1) |
+| K3 | Empty shows voice; plus; context ring | No voice, no ring | Accepted (version 1) |
 | K4 | The composer never turns blue: light 1 px border, focused or not | Same: quiet focus on both composers (`set_quiet_focus`) | Fixed |
 | K5 | Placeholders and disclaimer | Match exactly | — |
 

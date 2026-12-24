@@ -93,7 +93,12 @@ pub fn play(state: &State, row: &'static Row) -> Played {
     let (handle, shell) = cx
         .update(|cx| {
             ui::open_window(options, cx, |window, cx| {
+                let keeps = backend.is_some();
                 let shell = cx.new(|cx| ChatShell::new(backend, window, cx));
+                if keeps {
+                    let files = Rc::new(conversation_host::MemoryFiles::new());
+                    shell.update(cx, |shell, cx| shell.set_files(files, cx));
+                }
                 // As the window does when it shows Chat.
                 let focus = shell.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);

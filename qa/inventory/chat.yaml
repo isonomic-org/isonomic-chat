@@ -49,7 +49,9 @@
 - {"id": "thread.long_draft", "design": "composer"}
 - {"id": "thread.feedback", "design": "thread-states-part-2", "not_here": "Not built. Nothing takes feedback on a reply."}
 - {"id": "thread.older_shell", "design": "basic-chat-page", "not_here": "An older drawing of the same screens."}
-- {"id": "composer.attachments", "design": "attachments", "not_here": "Not part of version 1."}
+- {"id": "thread.files", "design": "attachments"}
+- {"id": "thread.file_open", "design": "attachments"}
+- {"id": "composer.attachments", "design": "attachments"}
 - {"id": "composer.menus", "design": "composer-part-2", "not_here": "Not part of version 1. The composer has no plus menu."}
 
 # Over a screen

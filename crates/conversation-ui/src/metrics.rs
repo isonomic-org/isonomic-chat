@@ -149,6 +149,12 @@ pub(crate) fn artifact_height() -> Pixels {
 /// the others offer to show theirs.
 pub(crate) const LIVE_PREVIEWS: usize = 4;
 
+/// The most height the files that cannot go take over the composer: two
+/// rows of them, and a part of the third.
+pub(crate) fn troubles_height() -> Pixels {
+    px(148.)
+}
+
 #[cfg(test)]
 mod tests {
     use super::reconnect_wait;

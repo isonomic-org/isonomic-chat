@@ -76,7 +76,7 @@ pub fn read_file(name: &str, bytes: &[u8]) -> Result<ReadFile, Refusal> {
 /// old encoding is read as Western, since nothing in it says which.
 fn plain(bytes: &[u8]) -> Result<String, Refusal> {
     let wide = |of: fn([u8; 2]) -> u16| {
-        let units = bytes[2..].chunks_exact(2).map(|two| of([two[0], two[1]]));
+        let units = bytes[2..].as_chunks().0.iter().map(|two| of(*two));
         char::decode_utf16(units)
             .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
             .collect::<String>()

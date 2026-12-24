@@ -401,6 +401,9 @@ impl Render for Attachments {
         h_flex()
             .id("file-troubles")
             .w_full()
+            // Many at once scroll, and leave the field on screen.
+            .max_h(crate::metrics::troubles_height())
+            .overflow_y_scroll()
             .flex_wrap()
             .gap_2()
             .children(cards)

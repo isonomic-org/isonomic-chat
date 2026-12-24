@@ -8,8 +8,8 @@ use conversation_host::FileStore;
 use conversation_host::files::{HOSTED_BUDGET, LOCAL_BUDGET};
 use conversation_ui::{Attachments, ConversationView};
 use std::rc::Rc;
-use ui::Entity;
 use ui::prelude::*;
+use ui::{App, Entity};
 
 use super::{ChatShell, Route};
 use crate::composer::Composer;
@@ -38,30 +38,28 @@ impl ChatShell {
         }
     }
 
-    /// Cut the files of the composer on screen to what its model reads: far
+    /// The files on the composer on screen, once Chat keeps files.
+    pub fn files(&self, cx: &App) -> Option<Entity<Attachments>> {
+        match &self.route {
+            Route::Home => self.composer.read(cx).files().cloned(),
+            Route::Project(id) => self.project_composer(id)?.read(cx).files().cloned(),
+            Route::Session(id) => self.thread(id)?.read(cx).files().cloned(),
+            _ => None,
+        }
+    }
+
+    /// Cut the files on the composer on screen to what its model reads: far
     /// less on this computer than on a hosted one.
     pub(super) fn budget_files(&mut self, cx: &mut Context<Self>) {
-        let (files, model): (Option<Entity<Attachments>>, _) = match &self.route {
-            Route::Home => (
-                self.composer.read(cx).files().cloned(),
-                self.model_for_new_chat(),
-            ),
-            Route::Project(id) => (
-                self.project_composer(id)
-                    .and_then(|composer| composer.read(cx).files().cloned()),
-                self.model_for_new_chat(),
-            ),
-            Route::Session(id) => (
-                self.thread(id)
-                    .and_then(|thread| thread.read(cx).files().cloned()),
-                self.current().and_then(|chat| chat.model.clone()),
-            ),
-            _ => return,
+        let Some(files) = self.files(cx) else {
+            return;
+        };
+        let model = match &self.route {
+            Route::Session(_) => self.current().and_then(|chat| chat.model.clone()),
+            _ => self.model_for_new_chat(),
         };
         let budget = self.file_budget(model.as_deref());
-        if let Some(files) = files {
-            files.update(cx, |files, cx| files.set_budget(budget, cx));
-        }
+        files.update(cx, |files, cx| files.set_budget(budget, cx));
     }
 
     /// A model not known to be hosted is taken for one on this computer.
