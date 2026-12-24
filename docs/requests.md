@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O44 · Harness: refuse a form that asks for a secret
+
+**To:** isonomic-harness. **Status:** to file. A small model still builds a password form when the person tells it to, and the answer is kept in the log. Asked: `ask::cross` refuses an `ask_form` field or an `ask_user` prompt that asks for a password, card or ID number, with a reason the model can act on, by the words `never_store` has.
+
 ### O43 · SDK and Desktop: connect a provider, and a model's size
 
 **To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Home without a model offers to install one, and can only say that a provider is connected in Settings. Asked: a `WindowRequest` that opens the window's page for providers, the size of a model's file in `ModelInfo`, and a provider's name as a person writes it.
