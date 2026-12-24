@@ -279,9 +279,7 @@ impl ChatShell {
             let current = local.borrow().clone();
             match event {
                 ConversationEvent::TitleChanged(title) => {
-                    if let Some(session) = this.sessions.iter_mut().find(|s| s.id == current) {
-                        session.title = title.clone();
-                    }
+                    this.retitle(&current, title);
                 }
                 ConversationEvent::SessionStarted(session) => {
                     let named = SharedString::from(session.0.clone());

@@ -15,6 +15,7 @@ use ui::component::{ActiveTheme as _, Sizable as _};
 use ui::prelude::*;
 use ui::{AnyElement, App, Entity, SharedString, Window, div};
 
+use super::reads::may_pass;
 use super::{ChatShell, Route, Waiting};
 use crate::copy::{self, archive as words};
 use crate::metrics;
@@ -37,10 +38,12 @@ pub type OnWaiting = Rc<dyn Fn(usize)>;
 #[derive(Default)]
 pub(super) struct Marks {
     unread: HashSet<SharedString>,
-    /// Chats with a turn open when Chat started, not opened yet.
+    /// Chats found with a turn open, not followed yet.
     to_wake: Vec<SharedString>,
     /// Whether they were looked for.
     woken: bool,
+    /// Chats to look at again with the next list.
+    back: Vec<SharedString>,
     waiting: usize,
     on_waiting: Option<OnWaiting>,
 }
@@ -92,6 +95,10 @@ impl ChatShell {
         let mut before = None;
         let seen = cx.observe(thread, move |this, _, cx| {
             let id = id.borrow().clone();
+            // Deleted, it says nothing any more.
+            if !this.threads.contains_key(&id) {
+                return;
+            }
             let now = this.mark(&id, cx);
             let was = std::mem::replace(&mut before, now);
             if now == was {
@@ -126,37 +133,60 @@ impl ChatShell {
         }
     }
 
-    /// From the first list of the sessions, find the chats whose last turn
-    /// is still open, such as one that waited when Chat was closed.
+    /// Look again whether a chat that came back has a turn open.
+    pub(super) fn look_at(&mut self, id: SharedString) {
+        self.marks.back.push(id);
+    }
+
+    /// Among the sessions listed, find the chats whose last turn is still
+    /// open, such as one that waited when Chat was closed: the newest ones
+    /// from the first list, and those that came back since.
     pub(super) fn find_open_turns(&mut self, entries: &[SessionEntry], cx: &mut Context<Self>) {
         let Some(backend) = self.backend.clone() else {
             return;
         };
-        if std::mem::replace(&mut self.marks.woken, true) {
+        let first = !std::mem::replace(&mut self.marks.woken, true);
+        let back = std::mem::take(&mut self.marks.back);
+        if !first && back.is_empty() {
             return;
         }
         let mut recent: Vec<&SessionEntry> = entries.iter().collect();
         recent.sort_by_key(|entry| std::cmp::Reverse(entry.updated_at));
         // A chat goes on in its newest version, but is listed as itself.
-        let asked: Vec<(SessionId, SharedString)> = (recent.into_iter())
-            .take(metrics::WOKEN)
-            .map(|entry| {
-                let from = conversation_host::origins(entries, &entry.id);
-                let root = from.last().unwrap_or(&entry.id);
-                (entry.id.clone(), root.0.clone().into())
-            })
-            .collect();
+        let mut asked: Vec<(SessionId, SharedString)> = Vec::new();
+        for entry in recent {
+            if asked.len() >= metrics::WOKEN && back.is_empty() {
+                break;
+            }
+            let from = conversation_host::origins(entries, &entry.id);
+            let root = SharedString::from(from.last().unwrap_or(&entry.id).0.clone());
+            let wanted = (first && asked.len() < metrics::WOKEN) || back.contains(&root);
+            if wanted && !asked.iter().any(|(_, chat)| *chat == root) {
+                asked.push((entry.id.clone(), root));
+            }
+        }
         cx.spawn(async move |this, cx| {
-            let heads = asked.iter().map(|(id, _)| backend.host.head(id));
-            let heads = futures::future::join_all(heads).await;
-            let _ = this.update(cx, |this, cx| {
-                for (head, (_, chat)) in heads.into_iter().zip(asked) {
-                    if head.is_ok_and(|head| head.turn_open) {
-                        this.marks.to_wake.push(chat);
-                        cx.notify();
+            for tries in 0.. {
+                let heads = asked.iter().map(|(id, _)| backend.host.head(id));
+                let heads = futures::future::join_all(heads).await;
+                let mut unanswered = Vec::new();
+                let shown = this.update(cx, |this, cx| {
+                    for (head, asked) in heads.into_iter().zip(asked) {
+                        match head {
+                            Ok(head) if head.turn_open => this.marks.to_wake.push(asked.1),
+                            Err(error) if may_pass(&error) => unanswered.push(asked),
+                            _ => {}
+                        }
                     }
+                    cx.notify();
+                });
+                if unanswered.is_empty() || shown.is_err() {
+                    return;
                 }
-            });
+                asked = unanswered;
+                let wait = metrics::read_again(tries);
+                cx.background_executor().timer(wait).await;
+            }
         })
         .detach();
     }

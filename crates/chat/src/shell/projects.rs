@@ -23,6 +23,7 @@ use ui::component::notification::Notification;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task, Window};
 
+use super::archive::forget;
 use super::writes::Change;
 use super::{ChatShell, Route, reads};
 use crate::composer::Composer;
@@ -286,8 +287,15 @@ impl ChatShell {
             .map(|chat| SessionId::new(chat.to_string()))
             .collect();
         let project = id.to_owned();
+        self.marks_changed(cx);
+        let (before, done) = self.next_write();
         self.save_then(
             async move {
+                let _done = done;
+                let _ = before.await;
+                if let Err(error) = forget(&backend.store, &named).await {
+                    return Err((error.message, named));
+                }
                 if let Err(refused) = backend.host.archive_many(&sessions).await {
                     return Err((refused.message, named));
                 }
@@ -313,6 +321,7 @@ impl ChatShell {
                         this.sync(&chat, Change::Delete, cx);
                     }
                 }
+                this.marks_changed(cx);
                 this.change_project(&project, ProjectChange::Delete, cx);
             },
             cx,

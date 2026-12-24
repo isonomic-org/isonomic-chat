@@ -13,6 +13,8 @@ pub const RESTORE: &str = "Restore";
 pub const UNDO: &str = "Undo";
 /// What the archive is for.
 pub const NOTE: &str = "Archived chats are out of the sidebar. Restore one to go on with it.";
+/// Ends the question before every chat is deleted, when some are archived.
+pub const STAY: &str = "Archived chats stay.";
 /// When there are none.
 pub const EMPTY: &str = "No archived chats.";
 /// When they could not be read.

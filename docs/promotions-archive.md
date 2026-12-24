@@ -101,6 +101,6 @@ The older entries of `promotions.md`, newest first, moved here to keep that file
 | The status bar above the composer (reconnecting, closed, how the last reply ended, continue and try again) | `crates/conversation-ui` `status` | Kit | Any conversation surface shows the same states with the same actions |
 | Copy under a prompt and a reply, copy in code fences | `crates/conversation-ui` `turn` | Kit | Generic; the label comes from `ConversationCopy::copy` |
 | The centred 720 column and its dock | `crates/conversation-ui` `view`, `metrics::column_width` | Kit | Every conversation surface reads the same way; the app keeps only the disclaimer under it |
-| Icons Chat draws | `crates/chat` `icons` module, with `ALL` for the host | One place to map roles to Isonomic UI icons |
-| Rename and delete of the open chat | `crates/chat` `shell` (header and its menu) | Chat owns rename in the header; persistence moves to the host's session registry through the kit |
-| Key bindings: new chat, toggle sidebar, toggle context panel | `crates/chat` `init` | App navigation: Chat only |
+| Icons Chat draws | `crates/chat` `icons` module, with `ALL` for the host | Chat | One place to map roles to Isonomic UI icons |
+| Rename and delete of the open chat | `crates/chat` `shell` (header and its menu) | Chat | Chat owns rename in the header; persistence moves to the host's session registry through the kit |
+| Key bindings: new chat, toggle sidebar, toggle context panel | `crates/chat` `init` | Chat | App navigation: Chat only |

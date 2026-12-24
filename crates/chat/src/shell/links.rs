@@ -254,6 +254,11 @@ impl ChatShell {
     fn go_to(&mut self, place: &Place, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match place {
             Place::Chat(id) => {
+                if self.archived().iter().any(|chat| chat.id == *id) {
+                    // It is read once it is restored.
+                    self.open_archived(cx);
+                    return true;
+                }
                 if !self.sessions.iter().any(|session| session.id == *id) {
                     return false;
                 }

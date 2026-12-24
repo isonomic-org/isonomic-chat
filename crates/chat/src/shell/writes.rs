@@ -10,6 +10,7 @@ use ui::SharedString;
 use ui::prelude::*;
 
 use super::ChatShell;
+use super::archive::forget;
 
 impl ChatShell {
     /// Drop a deleted chat's conversation. `false` for a chat still under
@@ -42,26 +43,36 @@ impl ChatShell {
             return;
         };
         let session = SessionId::new(id.to_string());
-        // A delete the host refused is undone; one archived but not unpinned
-        // stays done (an archived chat is not listed, pinned or not).
-        let restore: Vec<_> = matches!(change, Change::Delete)
-            .then(|| id.clone())
-            .into_iter()
-            .collect();
-        let (request, unpin) = match change {
-            Change::Rename(title) => (backend.host.rename(&session, title), None),
-            Change::Delete => (
-                backend.host.archive(&session, true),
-                Some(backend.store.set_pinned(id, false)),
-            ),
+        let Change::Rename(title) = change else {
+            return self.delete_stored(id.clone(), cx);
         };
+        let request = backend.host.rename(&session, title);
+        self.save(
+            async move { request.await.map_err(|e| (e.message, Vec::new())) },
+            cx,
+        );
+    }
+
+    /// Delete one chat in the host. A delete the host refused is undone;
+    /// one archived but not unpinned stays done (an archived chat is not
+    /// listed, pinned or not).
+    fn delete_stored(&mut self, id: SharedString, cx: &mut Context<Self>) {
+        let Some(backend) = self.backend.clone() else {
+            return;
+        };
+        let (before, done) = self.next_write();
         self.save(
             async move {
-                request.await.map_err(|e| (e.message, restore))?;
-                if let Some(unpin) = unpin {
-                    unpin.await.map_err(|e| (e.message, Vec::new()))?;
-                }
-                Ok(())
+                let _done = done;
+                let _ = before.await;
+                let session = SessionId::new(id.to_string());
+                let gone = async {
+                    forget(&backend.store, std::slice::from_ref(&id)).await?;
+                    backend.host.archive(&session, true).await
+                };
+                gone.await.map_err(|e| (e.message, vec![id.clone()]))?;
+                let unpin = backend.store.set_pinned(&id, false).await;
+                unpin.map_err(|e| (e.message, Vec::new()))
             },
             cx,
         );
@@ -109,7 +120,7 @@ impl ChatShell {
                     Err((message, restore)) => {
                         this.save_error = Some(message.into());
                         for id in restore {
-                            this.deleted.remove(&id);
+                            this.is_back(id);
                         }
                         this.reload(cx);
                     }

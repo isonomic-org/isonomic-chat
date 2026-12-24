@@ -5,10 +5,11 @@
 //! comes back with Undo, or later with Restore on the Archived screen,
 //! which the row at the end of the sidebar opens.
 
-use conversation_host::{SessionEntry, SessionQuery};
+use conversation_host::{HostError, SessionEntry, SessionQuery};
 use conversation_model::schema::SessionId;
 use futures::channel::oneshot;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::notification::Notification;
 use ui::component::{ActiveTheme as _, Sizable as _, WindowExt as _, v_flex};
@@ -21,12 +22,15 @@ use super::{ChatShell, Route};
 use crate::copy::archive as copy;
 use crate::demo::SessionSummary;
 use crate::metrics;
+use crate::store::Store;
 
 /// The archived chats, as far as they are known.
 #[derive(Default)]
 pub(super) struct Archive {
     /// The last archived first.
     chats: Vec<SessionSummary>,
+    /// Those archived here since the host last listed the others.
+    away: HashSet<SharedString>,
     failed: bool,
     /// How many rows the screen shows.
     rows: usize,
@@ -78,10 +82,10 @@ impl ChatShell {
         }
         let chat = self.sessions.remove(at);
         let title = chat.title.clone();
+        self.archive.chats.retain(|other| other.id != *id);
         self.archive.chats.insert(0, chat);
         self.archive.changes += 1;
-        // A list asked for before this does not bring it back.
-        self.deleted.insert(id.clone());
+        self.archive.away.insert(id.clone());
         if self.route == Route::Session(id.clone()) {
             self.new_chat(window, cx);
         } else {
@@ -100,7 +104,11 @@ impl ChatShell {
                     noted.map_err(|e| (e.message, refused.clone()))?;
                     let session = SessionId::new(chat.clone());
                     if let Err(error) = backend.host.archive(&session, true).await {
-                        let _ = backend.store.set_archived(&chat, false).await;
+                        // With no answer it may be archived all the same,
+                        // and is found by its note then.
+                        if !may_pass(&error) {
+                            let _ = backend.store.set_archived(&chat, false).await;
+                        }
                         return Err((error.message, refused));
                     }
                     Ok(())
@@ -139,8 +147,13 @@ impl ChatShell {
         window.push_notification(notice, cx);
     }
 
-    /// Bring an archived chat back to the sidebar, once the host has.
+    /// Bring an archived chat back to the sidebar, once the host has. One
+    /// that is not archived any more, such as one deleted while its Undo
+    /// was still on screen, stays as it is.
     pub fn restore_session(&mut self, id: &SharedString, cx: &mut Context<Self>) {
+        if !self.archive.chats.iter().any(|chat| chat.id == *id) {
+            return;
+        }
         let Some(backend) = self.backend.clone() else {
             return self.restored(id, cx);
         };
@@ -153,7 +166,8 @@ impl ChatShell {
                 let session = SessionId::new(chat.clone());
                 let back = backend.host.archive(&session, false).await;
                 back.map_err(|e| (e.message, Vec::new()))?;
-                // Still noted, it is not listed: the host has it back.
+                // A note left behind lists nothing while the host has the
+                // chat back, and goes with the chat.
                 let _ = backend.store.set_archived(&chat, false).await;
                 Ok(())
             },
@@ -164,23 +178,68 @@ impl ChatShell {
 
     fn restored(&mut self, id: &SharedString, cx: &mut Context<Self>) {
         self.archive.changes += 1;
-        self.deleted.remove(id);
+        self.archive.away.remove(id);
         let Some(at) = self.archive.chats.iter().position(|chat| chat.id == *id) else {
             return;
         };
         let chat = self.archive.chats.remove(at);
+        self.sessions.retain(|other| other.id != *id);
         self.sessions.push(chat);
-        // Pinned first, as they were; the rest newest first.
+        // Pinned first, the rest newest first; the host's list then says
+        // exactly where, and by what name.
         self.sessions.sort_by_key(|chat| match chat.pinned {
             true => (0, 0),
             false => (1, u64::MAX - chat.active_at.unwrap_or_default()),
         });
+        self.look_at(id.clone());
         self.marks_changed(cx);
+        self.reload(cx);
         cx.notify();
     }
 
-    /// What the next write waits for, and what it drops when it is done.
-    fn next_write(&mut self) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+    /// Whether a host's list, as it says now, leaves this chat out.
+    pub(super) fn is_away(&self, id: &SharedString) -> bool {
+        self.archive.away.contains(id)
+    }
+
+    /// Whether the archived chats could not be read.
+    pub(super) fn archive_failed(&self) -> bool {
+        self.archive.failed
+    }
+
+    /// What tells whether a list of the host's is from after the last
+    /// change made here.
+    pub(super) fn archive_changes(&self) -> Option<u64> {
+        (!self.is_saving()).then_some(self.archive.changes)
+    }
+
+    /// The host lists these, asked when nothing was being changed: none of
+    /// them is archived, whatever was done or refused here before.
+    pub(super) fn not_archived(&mut self, listed: &[SessionEntry]) {
+        self.archive.away.clear();
+        let listed: HashSet<&str> = listed.iter().map(|entry| entry.id.0.as_str()).collect();
+        let gone = |chat: &SessionSummary| !listed.contains(chat.id.as_ref());
+        self.archive.chats.retain(gone);
+    }
+
+    /// A chat's title changed in the host.
+    pub(super) fn retitle(&mut self, id: &SharedString, title: &SharedString) {
+        let chats = self.sessions.iter_mut().chain(&mut self.archive.chats);
+        for chat in chats.filter(|chat| chat.id == *id) {
+            chat.title = title.clone();
+        }
+    }
+
+    /// A chat whose delete or archiving was refused is there again.
+    pub(super) fn is_back(&mut self, id: SharedString) {
+        self.deleted.remove(&id);
+        self.archive.away.remove(&id);
+        self.look_at(id);
+    }
+
+    /// What the next write waits for, and what it drops when it is done:
+    /// a chat's archiving, restoring and deleting happen in that order.
+    pub(super) fn next_write(&mut self) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (done, wait) = oneshot::channel();
         let before = self.archive.writing.replace(wait);
         // Nothing before it: a sender already gone does not hold it up.
@@ -220,7 +279,15 @@ impl ChatShell {
                     }
                     this.archive.failed = noted.is_err() || listed.is_err();
                     if let (Ok(noted), Ok(listed)) = (noted, listed) {
-                        this.archive.chats = archived_chats(&noted, &pins, listed);
+                        let chats = archived_chats(&noted, &pins, listed);
+                        // Archived in another window. The open one stays.
+                        let open = this.route.clone();
+                        this.sessions.retain(|chat| {
+                            open == Route::Session(chat.id.clone())
+                                || !chats.iter().any(|away| away.id == chat.id)
+                        });
+                        this.archive.chats = chats;
+                        this.marks_changed(cx);
                     }
                     cx.notify();
                     !again
@@ -291,6 +358,18 @@ impl ChatShell {
             })
             .into_any_element()
     }
+}
+
+/// Take what is noted of these chats off, before they are deleted: a
+/// deleted chat is archived in the host too, and is never listed here.
+pub(super) async fn forget(store: &Rc<dyn Store>, chats: &[SharedString]) -> Result<(), HostError> {
+    let noted = store.archived().await?;
+    for chat in chats {
+        if noted.iter().any(|id| *id == chat.as_ref()) {
+            store.set_archived(chat, false).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Those the person archived among all the host has archived, the last

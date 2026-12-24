@@ -87,7 +87,8 @@ pub(super) fn render(
     };
     let rows = shell.rows.max(open.map_or(0, |at| at + 1));
     let more = recents.len() > rows;
-    let archived = !shell.archived().is_empty() || shell.route() == &Route::Archived;
+    let archived =
+        !shell.archived().is_empty() || shell.archive_failed() || shell.route() == &Route::Archived;
     if !recents.is_empty() {
         let shown = &recents[..rows.min(recents.len())];
         sidebar = sidebar.child(group(copy::RECENTS, shown, shell, cx));

@@ -201,6 +201,17 @@ fn an_archived_chat_is_found_after_a_restart_and_restored_as_it_was(cx: &mut Tes
 }
 
 #[ui::test]
+fn archived_chats_that_cannot_be_read_can_be_asked_for_again(cx: &mut TestAppContext) {
+    let (host, store) = (ScriptedHost::new(), Rc::<MemoryStore>::default());
+    store.refuse_reads("The disk is full.");
+    let opened = Opened::on(cx, &host, &store);
+    opened.click(cx, "chats-archived");
+    store.accept_reads();
+    opened.click(cx, "archived-retry");
+    assert!(!opened.sees(cx, "archived-retry"));
+}
+
+#[ui::test]
 fn one_the_host_will_not_archive_stays_in_the_sidebar(cx: &mut TestAppContext) {
     let (host, store) = (ScriptedHost::new(), Rc::default());
     let lisbon = chat(&host, "Lisbon");
@@ -326,4 +337,114 @@ fn a_long_list_shows_fifty_chats_at_a_time(cx: &mut TestAppContext) {
     }
     opened.click(cx, "chats-more");
     assert_eq!(shown(&opened, cx), 130);
+}
+
+fn unnoted(store: &MemoryStore) -> bool {
+    block_on(store.archived()).is_ok_and(|noted| noted.is_empty())
+}
+
+#[ui::test]
+fn a_deleted_chat_is_never_archived_again(cx: &mut TestAppContext) {
+    let (host, store) = (ScriptedHost::new(), Rc::default());
+    let ids = ["Lisbon", "Porto", "Faro"].map(|title| chat(&host, title));
+    let opened = Opened::on(cx, &host, &store);
+    // Notes left behind by restores the store refused.
+    for id in &ids {
+        opened.act(cx, |shell, window, cx| {
+            shell.archive_session(id, window, cx)
+        });
+        store.refuse_writes("The disk is full.");
+        opened.act(cx, |shell, _, cx| shell.restore_session(id, cx));
+        store.accept_writes();
+    }
+    assert_eq!(opened.titles(cx).0.len(), 3);
+    assert!(!unnoted(&store));
+    opened.act(cx, |shell, window, cx| {
+        shell.delete_session(&ids[0], window, cx);
+        // An Undo still on screen.
+        shell.restore_session(&ids[0], cx);
+    });
+    opened.act(cx, |shell, window, cx| {
+        shell.delete_all_sessions(window, cx)
+    });
+    assert!(unnoted(&store));
+    opened.act(cx, |shell, _, cx| shell.reload(cx));
+    let none = (strings(&[]), strings(&[]));
+    assert_eq!(opened.titles(cx), none);
+    assert_eq!(Opened::on(cx, &host, &store).titles(cx), none);
+    assert_eq!(put_away(&host).len(), 3);
+}
+
+#[ui::test]
+fn an_archiving_with_no_answer_that_was_done_is_found_under_archived(cx: &mut TestAppContext) {
+    let (host, store) = (ScriptedHost::new(), Rc::default());
+    let lisbon = chat(&host, "Lisbon");
+    let opened = Opened::on(cx, &host, &store);
+    host.refuse_next_write(HostError::new("timed_out", "No answer."));
+    opened.act(cx, |shell, window, cx| {
+        shell.archive_session(&lisbon, window, cx)
+    });
+    assert_eq!(opened.titles(cx), (strings(&["Lisbon"]), strings(&[])));
+    let id = conversation_model::schema::SessionId::new(lisbon.to_string());
+    block_on(host.archive(&id, true)).expect("done after all");
+    let again = Opened::on(cx, &host, &store);
+    assert_eq!(again.titles(cx), (strings(&[]), strings(&["Lisbon"])));
+}
+
+#[ui::test]
+fn two_windows_agree_once_they_read_again(cx: &mut TestAppContext) {
+    let (host, store) = (ScriptedHost::new(), Rc::default());
+    let lisbon = chat(&host, "Lisbon");
+    let one = Opened::on(cx, &host, &store);
+    let two = Opened::on(cx, &host, &store);
+    one.act(cx, |shell, window, cx| {
+        shell.archive_session(&lisbon, window, cx)
+    });
+    two.act(cx, |shell, _, cx| shell.open_archived(cx));
+    let away = (strings(&[]), strings(&["Lisbon"]));
+    assert_eq!(two.titles(cx), away);
+    two.act(cx, |shell, _, cx| shell.restore_session(&lisbon, cx));
+    let back = (strings(&["Lisbon"]), strings(&[]));
+    assert_eq!(two.titles(cx), back);
+    one.act(cx, |shell, _, cx| shell.reload(cx));
+    assert_eq!(one.titles(cx), back);
+}
+
+#[ui::test]
+fn a_waiting_chat_that_comes_back_still_waits(cx: &mut TestAppContext) {
+    let (host, store) = (ScriptedHost::new(), Rc::default());
+    let lisbon = chat(&host, "Lisbon");
+    let opened = Opened::on(cx, &host, &store);
+    let ask = ScriptedTool::question("Which month?", &[("may", "May")]);
+    host.script(ScriptedReply::text("").with_tool(ask));
+    opened.act(cx, |shell, window, cx| {
+        shell.open_session(lisbon.clone(), window, cx);
+        let view = shell.thread(&lisbon).expect("it is open").clone();
+        view.update(cx, |view, cx| view.send("Plan it.".into(), cx));
+    });
+    let waits = |opened: &Opened, cx: &mut TestAppContext| {
+        let count = opened.shell.read_with(cx, |shell, _| shell.waiting());
+        (opened.mark(cx, &lisbon), count)
+    };
+    let still = (Some(Mark::NeedsYou), 1);
+    // Neither archived nor deleted: the host refuses both.
+    let full = || HostError::new("sql_error", "The disk is full.");
+    host.refuse_next_write(full());
+    opened.act(cx, |shell, window, cx| {
+        shell.archive_session(&lisbon, window, cx)
+    });
+    assert_eq!(waits(&opened, cx), still);
+    host.refuse_next_write(full());
+    opened.act(cx, |shell, window, cx| {
+        shell.delete_session(&lisbon, window, cx)
+    });
+    assert_eq!(waits(&opened, cx), still);
+    // Archived, and restored by a Chat that never had it open.
+    opened.act(cx, |shell, window, cx| {
+        shell.archive_session(&lisbon, window, cx)
+    });
+    assert_eq!(waits(&opened, cx).1, 0);
+    let again = Opened::on(cx, &host, &store);
+    again.act(cx, |shell, _, cx| shell.restore_session(&lisbon, cx));
+    assert_eq!(waits(&again, cx), still);
 }

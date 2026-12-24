@@ -42,11 +42,22 @@ impl ChatShell {
                 let pins_missing = if unlisted {
                     // Every session: a chat's versions count in the list, so
                     // a limit could push chats out.
+                    let asked = this.update(cx, |this, _| this.archive_changes());
+                    let Ok(asked) = asked else {
+                        return;
+                    };
                     let listed = backend.host.list(SessionQuery::default()).await;
                     let pins = backend.store.pins().await;
                     unlisted = listed.as_ref().is_err_and(may_pass);
                     let missing = pins.as_ref().is_err_and(may_pass);
-                    if (this.update(cx, |this, cx| this.listed(listed, pins, cx))).is_err() {
+                    let shown = this.update(cx, |this, cx| {
+                        let current = asked.is_some() && this.archive_changes() == asked;
+                        if let (true, Ok(listed)) = (current, &listed) {
+                            this.not_archived(listed);
+                        }
+                        this.listed(listed, pins, cx);
+                    });
+                    if shown.is_err() {
                         return;
                     }
                     missing
@@ -128,6 +139,7 @@ impl ChatShell {
         self.loaded = true;
         self.reloading = false;
         self.loads += 1;
+        self.marks_changed(cx);
         cx.notify();
     }
 
@@ -161,8 +173,8 @@ impl ChatShell {
                     .on_model(entry.model)
             })
             .collect();
-        // Deleted here after the list was asked for.
-        sessions.retain(|s| !self.deleted.contains(&s.id));
+        // Deleted or archived here after the list was asked for.
+        sessions.retain(|s| !self.deleted.contains(&s.id) && !self.is_away(&s.id));
         // Pins keep their pin order; the rest stay newest first.
         sessions.sort_by_key(|s| {
             pins.iter()
