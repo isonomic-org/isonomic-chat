@@ -12,7 +12,7 @@ extern crate ui as gpui;
 #[path = "agentic/harness.rs"]
 mod harness;
 
-use conversation_host::{ScriptedReply, ScriptedTool};
+use conversation_host::{ActionTarget, ScriptedReply, ScriptedTool};
 use conversation_model::schema::{Basis, Confirm, Decision, ToolOutcome};
 use conversation_model::{Approval, TurnState};
 use conversation_ui::{ApprovalGate, GateRegistry, GateShape, approval_card_id};
@@ -195,4 +195,24 @@ fn the_standard_gates_have_the_typed_and_batch_bindings() {
     let shapes = GateRegistry::standard().shapes();
     assert!(shapes.contains(&GateShape::Typed));
     assert!(shapes.contains(&GateShape::Batch));
+}
+
+/// The dialog reports through an event, which arrives once the window has
+/// handled the input. So the token is asked for as the click or the Enter
+/// reaches the dialog, for its gate, and let go when the input is over.
+#[ui::test]
+fn the_persons_input_on_the_dialog_asks_for_its_gates_token(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Typed));
+    let target = ActionTarget::Approval(approval.id.clone());
+    type_word(&h, cx, "delete_file", "delete_file");
+    let (typed, _) = h.host.held();
+    assert!(typed.iter().all(|held| *held == target));
+    h.frame(cx, |window, cx| window.press("enter", cx));
+    cx.run_until_parked();
+    assert_eq!(decision(&h, cx), Some((Decision::Allow, Basis::User)));
+    let (held, over) = h.host.held();
+    assert!(held.len() > typed.len(), "Enter asked too");
+    assert_eq!(held.last(), Some(&target));
+    assert_eq!(over, held.len(), "none is kept past its input");
 }

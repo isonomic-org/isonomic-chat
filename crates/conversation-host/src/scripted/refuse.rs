@@ -20,6 +20,15 @@ impl ScriptedHost {
     }
 }
 
+impl ScriptedHost {
+    /// Refuse to be followed, once for each of `errors`, in order.
+    pub fn refuse_following(&self, errors: impl IntoIterator<Item = HostError>) {
+        let mut errors: Vec<_> = errors.into_iter().collect();
+        errors.reverse();
+        self.inner.borrow_mut().refuse_follow = errors;
+    }
+}
+
 impl Inner {
     /// Whether a write may go ahead: the refusal, once, if one is set.
     pub(super) fn write(&mut self) -> Result<(), HostError> {

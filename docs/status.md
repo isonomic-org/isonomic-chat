@@ -11,6 +11,15 @@ Newest first. Every deviation from the plan is recorded here.
 - **Not yet:** the caret starts before the link's words, since the kit's composer has no way to put it after them. `/a/<artifact>`: nothing makes such a link until there is a list of artifacts. A link to an earlier version of a chat finds no chat.
 - **Tests:** chat `links.rs`, and `app.rs` through the window's own call.
 
+## 2026-12-24 · On the newest SDK, with the person's token on every answer
+
+- **Pins:** `SDK_REF` to `743bdb1`, and one harness, `beefcda`, where Chat built two. `UI_REF` is unchanged.
+- **Tokens:** the engine now takes an answer, a skip, an ask card's values and a component action only with a token the window gives while the person clicks or presses a key. The cards report an answer through an event, which comes after the window's gate has shut, so the view asks as the input reaches the card and keeps the token until that input is over (`conversation-ui/src/view/input.rs`, `ConversationHost::hold_action`). Asked for outside their input, nothing is sent, the card comes back, Chat says to try again, and a message meant to follow goes back to the composer.
+- **An engine that stops in order** now ends its streams with a reason. A chat that was deleted or that Chat may no longer read closes; any other follows again once the engine is back (`next.rs`, `view/follow.rs`).
+- **Skills:** the manifest asks for none, so nothing changes there yet.
+- **On a real engine that asks for the tokens:** decisions, answers, skips, ask cards, presets, and Chat's window across a stop and a kill. One scenario did not finish (`turns::a_message_sent_while_a_turn_runs…`): the small model asked a question back, which its script does not answer.
+- **Tests:** `chat/tests/answers.rs` (real clicks and keys, against a gate that shuts as the window's does), `refusals.rs`, `confirm.rs`, `conversation-sdk/tests/mint`, `components.rs`, and the suites that answer.
+
 ## 2026-12-24 · Projects: chats kept together, with instructions of their own
 
 - **What:** the Projects page lists the person's projects: New project, search, sort, pin, archive, rename and delete. A project's page has a composer that starts a chat in it, its chats, and its instructions. A chat moves in or out from its row's menu and its title's.
@@ -119,14 +128,5 @@ Newest first. Every deviation from the plan is recorded here.
 - **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
 - **Bugs they found, fixed:** input still arriving stopped reading at the first decimal number, showed a number cut short as if whole, and lost a string at an escape cut short; `ask_user` with no answer in time read as withdrawn, not expired; a settled ask could be settled again by a later event; a call that took too long did not say so.
 - **Names:** a note under a reply, content this version cannot show, the divider and "Accepted" now have a role and a name for a screen reader (`spoken.rs`).
-
-## 2026-12-23 · The components reach the model in the real app
-
-- **Pin:** `SDK_REF` to `7615cf3` (`components` on `sessions.create`), not the SDK's main: a later change there needs a token on `questions.answer` that an app cannot mint yet (`docs/requests.md` O33).
-- **The catalog:** `SdkHost` takes the components text, so a new session's model is told which shows and asks it can call. A host says how the model reaches each one (`ConversationHost::offer`: always, found on request, never), and the text leaves out what it cannot call: over the SDK, the widget tier (no `find_widget` yet) and `ask_amount` (not in the chat preset), O30.
-- **Actions:** `SdkHost` sends a component action as the person's message, without a token until the SDK carries one (O33); an engine that needs one refuses it and the component can be used again.
-- **The pointer:** when the card that holds the run is drawn in the turn, the status bar has Show, which scrolls to the first waiting card and puts the keyboard on it. It decides nothing, so it stays in read-only.
-- **The plain card:** `ask_review` with no binding shows its draft with Approve and Reject; the person's own words send the draft back rejected with what they said, and with no draft there is no Approve. Whatever the plain card sends is checked against the ask's answer schema first.
-- **Tests:** `conversation-sdk/tests/components.rs` (the text and an action through the SDK's test engine), `conversation-ui/tests/pointer.rs`, and unit tests beside the text and the plain card. 542 pass, 14 ignored.
 
 Older entries are in `status-history.md`.

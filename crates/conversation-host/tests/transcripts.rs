@@ -5,8 +5,8 @@
 //! it wraps, as it was asked, with no trait default answering instead.
 
 use conversation_host::{
-    ClientOutcome, ConversationHost, ForkAt, HostFuture, MemoryWorkers, NewSession, SessionEntry,
-    SessionHead, SessionQuery, UpdateStream, WorkerSource,
+    ActionTarget, ClientOutcome, ConversationHost, ForkAt, HostFuture, MemoryWorkers, NewSession,
+    SessionEntry, SessionHead, SessionQuery, UpdateStream, WorkerSource,
 };
 use conversation_model::schema::{
     ApprovalId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
@@ -32,6 +32,14 @@ impl Recording {
 }
 
 impl ConversationHost for Recording {
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        drop(self.ok(format!("hold {session} {}", target.kind()), ()));
+    }
+
+    fn release_action(&self) {
+        drop(self.ok("release".into(), ()));
+    }
+
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
         self.ok(
             format!("create {}", request.preset),
@@ -158,7 +166,9 @@ fn every_request_reaches_the_wrapped_host_as_asked() {
     block_on(t.availability("small")).unwrap();
     block_on(t.decide(&s, &approval, Decision::Deny)).unwrap();
     let remember = Some(Remember::Session);
+    t.hold_action(&s, ActionTarget::Approval(approval.clone()));
     block_on(t.decide_remembering(&s, &approval, Decision::Allow, remember)).unwrap();
+    t.release_action();
     block_on(t.answer(&s, &question, Reply::Skipped)).unwrap();
     let call = CallId::new("cal_1");
     block_on(t.answer_call(&s, &call, Value::Null)).unwrap();
@@ -181,7 +191,9 @@ fn every_request_reaches_the_wrapped_host_as_asked() {
             "models",
             "availability small",
             "decide ses_1 apr_1 Deny",
+            "hold ses_1 approval",
             "decide_remembering ses_1 apr_1 Allow Some(Session)",
+            "release",
             "answer ses_1 qst_1",
             "answer_call ses_1 cal_1",
             "register_tools ses_1 0",

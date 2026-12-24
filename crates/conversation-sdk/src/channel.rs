@@ -62,6 +62,8 @@ impl ClientChannel for SdkChannel {
                 call: cross(&call)?,
                 content: cross(&content)?,
                 error: error.as_ref().map(cross).transpose()?,
+                // A tool the app runs itself: no person answered.
+                user_action: None,
             };
             agents.await?.tool_result(result).await.map_err(host_error)
         }
