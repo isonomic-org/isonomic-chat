@@ -3,11 +3,36 @@
 
 //! The list of chats, and moving among them.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Chat, Outcome, SOON, every, first, message_box, until};
 
 impl Chat {
+    /// Print what the window reads and shows, for the run's log, where it is
+    /// read first. Words are told with the turn they are in.
+    pub fn tell(&mut self) -> Outcome<Value> {
+        let tree = self.tree()?;
+        let mut words = Vec::new();
+        for text in tree["texts"].as_array().into_iter().flatten() {
+            let path = text["path"].as_str().unwrap_or_default();
+            let turn = path.split('/').find(|part| part.starts_with("turn-"));
+            let said = text["text"].as_str().unwrap_or_default();
+            words.push(match turn {
+                Some(turn) => format!("{turn}: {said}"),
+                None => said.to_owned(),
+            });
+        }
+        println!("the window read: {}", words.join(" | "));
+        let mut named = Vec::new();
+        every(&tree["nodes"], &mut |node| {
+            if let (Some(name), true) = (node["name"].as_str(), node["state"]["visible"] == true) {
+                named.push(format!("{} {name:?}", node["role"].as_str().unwrap_or("?")));
+            }
+        });
+        println!("and showed: {}", named.join(", "));
+        Ok(tree)
+    }
+
     /// The names of the chats listed beside the open one.
     pub fn listed(&mut self) -> Outcome<Vec<String>> {
         let tree = self.tree()?;

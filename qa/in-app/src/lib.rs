@@ -156,21 +156,8 @@ impl Computer {
         if let Err(e) = chat.call(json!({"call": "shot", "path": picture})) {
             println!("no picture of the window: {e}");
         }
-        match chat.tree() {
+        match chat.tell() {
             Ok(tree) => {
-                // In the run's log as well, where it is read first.
-                let texts = tree["texts"].as_array().into_iter().flatten();
-                let words: Vec<_> = texts.filter_map(|text| text["text"].as_str()).collect();
-                println!("the window read: {}", words.join(" | "));
-                let mut named = Vec::new();
-                every(&tree["nodes"], &mut |node| {
-                    if let (Some(name), true) =
-                        (node["name"].as_str(), node["state"]["visible"] == true)
-                    {
-                        named.push(format!("{} {name:?}", node["role"].as_str().unwrap_or("?")));
-                    }
-                });
-                println!("and showed: {}", named.join(", "));
                 let _ = std::fs::write(self.left.join("tree.json"), format!("{tree:#}"));
             }
             Err(e) => println!("no tree of the window: {e}"),
@@ -340,7 +327,7 @@ impl Chat {
         } else {
             return Ok(false);
         };
-        // A refused answer brings the card back, empty, so look for a while.
+        // A refused answer leaves the card, or brings it back, so look for a while.
         let mut there = 0;
         for _ in 0..10 {
             std::thread::sleep(LOOK_AGAIN);

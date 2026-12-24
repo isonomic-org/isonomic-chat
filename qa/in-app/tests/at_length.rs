@@ -9,9 +9,10 @@ use std::time::{Duration, Instant};
 use in_app::usage::{Usage, middle};
 use in_app::{Chat, Computer, Outcome};
 
-const WORDS: [&str; 10] = [
-    "apple", "river", "candle", "tiger", "window", "planet", "guitar", "bottle", "garden", "silver",
-];
+/// Each chat counts in a hundred of its own, so a number tells whose it is.
+/// Counting ends by itself; a small model asked to repeat a word may never stop.
+const CHATS: u32 = 10;
+const COUNTED: u32 = 25;
 
 /// in-app.ten-at-once
 #[test]
@@ -22,11 +23,12 @@ fn ten_replies_at_once_stay_apart() {
         let mut chat = computer.chat()?;
         computer.within(&mut chat, |chat| {
             let mut ids = Vec::new();
-            for word in WORDS {
+            for chat_number in 1..=CHATS {
                 if !ids.is_empty() {
                     chat.start_another()?;
                 }
-                let ask = format!("Write the word {word} 40 times. Ask me nothing, just write it.");
+                let (from, to) = (chat_number * 100 + 1, chat_number * 100 + COUNTED);
+                let ask = format!("Write the numbers from {from} to {to}. Just write them.");
                 ids.push(chat.ask_in_a_new_chat(&ask)?);
             }
             let mut open = 0;
@@ -43,34 +45,45 @@ fn ten_replies_at_once_stay_apart() {
             }
             // Read twice: what is kept is what was drawn.
             let mut replies = Vec::new();
-            for (id, word) in ids.iter().zip(WORDS) {
+            for (id, chat_number) in ids.iter().zip(1..) {
                 chat.open_chat(id)?;
                 let reply = chat.answered_within(0, in_app::REPLY * 3)?;
-                println!("{word}: {}", reply.chars().take(60).collect::<String>());
+                println!("chat {chat_number}: {}", reply.replace('\n', " "));
                 replies.push(reply);
             }
-            for ((id, word), reply) in ids.iter().zip(WORDS).zip(&replies) {
+            for ((id, chat_number), reply) in ids.iter().zip(1..).zip(&replies) {
                 chat.open_chat(id)?;
                 let again = chat.answered(0)?;
                 if again != *reply {
-                    return Err(format!("{word}: it said {reply:?}, and now {again:?}"));
+                    return Err(format!("it said {reply:?}, and now {again:?}"));
                 }
-                let said = reply.to_lowercase();
-                let crossed = WORDS.iter().find(|other| **other != word && said.contains(**other));
-                if let Some(other) = crossed {
-                    return Err(format!("the reply about {word} speaks of {other}: {reply:?}"));
-                }
-                if !said.contains(word) {
-                    return Err(format!("the reply about {word} does not hold it: {reply:?}"));
-                }
+                counted(chat_number, reply)?;
                 if chat.questions()? != 1 {
-                    return Err(format!("the chat about {word} does not hold one question"));
+                    return Err(format!("chat {chat_number} does not hold one question"));
                 }
             }
             Ok(())
         })?;
         computer.quit(chat)
     });
+}
+
+/// The reply holds the numbers of its own chat, and no other chat's. A small
+/// model may miss one in the middle; its first and last must be there.
+fn counted(chat_number: u32, reply: &str) -> Outcome {
+    let numbers = reply.split(|c: char| !c.is_ascii_digit());
+    let numbers: Vec<u32> = numbers.filter_map(|n| n.parse().ok()).collect();
+    let own = |n: &u32| n / 100 == chat_number;
+    if let Some(other) = numbers.iter().find(|n| **n > 100 && !own(n)) {
+        return Err(format!(
+            "chat {chat_number} holds another's {other}: {reply:?}"
+        ));
+    }
+    let (from, to) = (chat_number * 100 + 1, chat_number * 100 + COUNTED);
+    match numbers.contains(&from) && numbers.contains(&to) {
+        true => Ok(()),
+        false => Err(format!("chat {chat_number} is not whole: {reply:?}")),
+    }
 }
 
 /// How many questions a chat gets before the next one is started.
@@ -151,7 +164,7 @@ fn a_long_session_keeps_its_pace() {
                         return Err(format!("it said {reply:?}, and now {again:?}"));
                     }
                 }
-                before = Some(one);
+                before = one.or(before);
                 if since.elapsed() >= length {
                     break;
                 }
@@ -196,7 +209,8 @@ fn a_long_session_keeps_its_pace() {
         })?;
         computer.quit(chat)?;
 
-        if session.stopped * 50 > session.turns {
+        // A small model leaves a turn empty now and then: one, and one in fifty.
+        if session.stopped > 1 + session.turns / 50 {
             return Err(format!("{} of {} turns did not end", session.stopped, session.turns));
         }
         // A short session says nothing about growth.
@@ -209,13 +223,13 @@ fn a_long_session_keeps_its_pace() {
 }
 
 /// One chat of up to `TURNS` questions; its id, and the index and words of
-/// its last whole reply.
+/// its last whole reply, if it got one.
 fn one_chat(
     chat: &mut Chat,
     session: &mut Session,
     since: Instant,
     length: Duration,
-) -> Outcome<(String, usize, String)> {
+) -> Outcome<Option<(String, usize, String)>> {
     let mut id = String::new();
     let mut last = (0, String::new());
     session.chats += 1;
@@ -230,6 +244,7 @@ fn one_chat(
             Err(why) => {
                 println!("turn {index} is stopped: {why}");
                 session.stopped += 1;
+                chat.tell()?;
                 chat.stop()?;
                 // What is left of it is not compared.
                 break;
@@ -243,8 +258,5 @@ fn one_chat(
             break;
         }
     }
-    if last.1.is_empty() {
-        return Err("a chat got no whole reply".to_owned());
-    }
-    Ok((id, last.0, last.1))
+    Ok((!last.1.is_empty()).then_some((id, last.0, last.1)))
 }
