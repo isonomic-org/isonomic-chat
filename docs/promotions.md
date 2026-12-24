@@ -10,6 +10,14 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `every_session`, `origins`, `new_id` | `crates/conversation-host` `kept.rs` | Kit | Where a session was forked from, and an id for a row of the app's own, are the same for every app |
 | Projects: the tables, the pages, the dialogs, their presets | `crates/chat` `store/projects.rs`, `shell/projects/`, `preset.rs` | Chat | Its grouping of its chats, its words and its layout. If another app groups its sessions the same way, the store moves first |
 
+## 2026-12-24 · Breaking Chat on purpose
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Contained` (no image loaded, only web and mail links) | `crates/conversation-ui` `contained.rs`, private | Kit | Every app that draws a model's words needs it |
+| The keyboard goes back to the composer | `crates/conversation-ui` `view/keyboard.rs` | Kit | It is the conversation's own buttons and cards that go |
+| The keyboard goes to the chat on screen | `crates/chat` `shell/keyboard.rs` | Chat | Only the shell knows which chat that is |
+
 ## 2026-12-24 · What Chat says to a UI test
 
 | Piece | Where | Verdict | Why |

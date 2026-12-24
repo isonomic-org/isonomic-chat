@@ -21,6 +21,7 @@ use ui::extra::thinking_indicator::{OrbState, ThinkingIndicator};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Entity, FocusHandle, SharedString, Window, div};
 
+use crate::contained::Contained as _;
 use crate::spoken::Spoken as _;
 use crate::{ConversationCopy, metrics};
 
@@ -218,6 +219,7 @@ fn reply(
                 .line_height(metrics::text_line())
                 .child(
                     TextView::new(shown)
+                        .contained()
                         // Design 0.2 has one heading level, 18 / 28 semibold; blocks
                         // 12 apart (the text view's own paragraph gap).
                         .style(

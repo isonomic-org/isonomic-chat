@@ -11,6 +11,7 @@ mod facts;
 mod general;
 mod instructions;
 mod kept;
+mod keyboard;
 mod layout;
 mod models;
 mod panes;
@@ -149,8 +150,10 @@ impl ChatShell {
             Some(_) => Vec::new(),
             None => demo::sessions(),
         };
+        let focus_handle = cx.focus_handle();
+        let keyboard = keyboard::keep(&focus_handle, window, cx);
         let mut shell = Self {
-            focus_handle: cx.focus_handle(),
+            focus_handle,
             route: Route::Home,
             sessions,
             next_id: 1,
@@ -190,7 +193,7 @@ impl ChatShell {
             screens,
             projects: projects::Projects::default(),
             day_part: DayPart::from_hour(local_hour()),
-            _subscriptions: vec![subscription, lost],
+            _subscriptions: vec![subscription, keyboard, lost],
         };
         if let Some(backend) = backend {
             shell.load_settings(&backend, cx);

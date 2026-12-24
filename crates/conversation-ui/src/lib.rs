@@ -24,6 +24,7 @@ extern crate ui as gpui;
 mod asks;
 mod assistant;
 mod bindings;
+mod contained;
 mod copy;
 mod gates;
 mod inference;

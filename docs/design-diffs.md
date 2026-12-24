@@ -169,4 +169,10 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | S7 | The selected page is a white row with a border; others `gray/700` | The theme's selected fill | Needs UI (O26) / Accepted (token) |
 | S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and Share my location: what version 1 has and the SDK carries. No Style until the SDK carries it (O25) | Accepted (version 1) |
 
+## A reply's text
+
+| # | Design | Built | Status |
+| --- | --- | --- | --- |
+| R1 | An image or a link of any kind in a reply | An image is left out, and a link that is not to the web or to mail is plain words: loading or opening them would reach outside at the model's word | Accepted (safety) |
+
 Display widgets, ask widgets, artifacts and view previews: `design-diffs-widgets.md`.

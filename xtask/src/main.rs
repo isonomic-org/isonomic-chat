@@ -9,6 +9,10 @@
 //!   variants, renders a tool call or decides an approval.
 //! - **Product terms:** the kit's public names carry no product terms, so
 //!   the kit moves to its own repository as a directory copy.
+//! - **Verdicts:** every attack in `qa/break-it.yaml` has a verdict with its
+//!   reason, and the tests it names are there.
+
+mod verdicts;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -160,6 +164,7 @@ fn check() -> Vec<String> {
     let root = root();
     let mut problems = boundary(&root);
     problems.extend(product_terms(&root));
+    problems.extend(verdicts::check(&root));
     problems
 }
 
@@ -173,7 +178,7 @@ fn main() {
             if !problems.is_empty() {
                 std::process::exit(1);
             }
-            println!("boundary and product-term checks pass");
+            println!("boundary, product-term and verdict checks pass");
         }
         Some(other) => {
             eprintln!("unknown task `{other}`; try `cargo xtask check`");
@@ -189,6 +194,12 @@ mod tests {
     #[test]
     fn the_boundary_holds() {
         let problems = boundary(&root());
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    #[test]
+    fn every_attack_has_its_verdict() {
+        let problems = verdicts::check(&root());
         assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 
