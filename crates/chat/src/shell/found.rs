@@ -4,7 +4,7 @@
 //! The words of every chat, for search: read into Chat's database a moment
 //! after the lists of chats arrive, and after each reply.
 
-use conversation_host::found::{Found, Pace, Places, Texts};
+use conversation_host::found::{Found, Pace, Places, Texts, holds, words as folded};
 use conversation_host::{HostError, every_session};
 use conversation_model::schema::SessionId;
 use futures::FutureExt as _;
@@ -168,12 +168,18 @@ impl ChatShell {
     ) -> impl Future<Output = Vec<Found>> + use<> + 'static {
         let words = self.kept.as_ref().map(|kept| &kept.words);
         let words = words.map(|words| (words.texts.clone(), words.places.clone()));
+        let (every, looked_for) = (self.sessions.iter().chain(self.archived()), folded(&typed));
+        let titled = every.filter(|chat| holds(&chat.title, &looked_for));
+        let titled: HashSet<String> = titled.map(|chat| chat.id.to_string()).collect();
         async move {
             let Some((texts, places)) = words else {
                 return Vec::new();
             };
             // Titles are found all the same.
-            texts.find(&typed, &places).await.unwrap_or_default()
+            texts
+                .find(&typed, &places, &titled)
+                .await
+                .unwrap_or_default()
         }
     }
 

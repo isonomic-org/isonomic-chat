@@ -16,7 +16,7 @@ use conversation_model::schema::{Block, ForkReason, SessionId, TurnId};
 use futures::FutureExt as _;
 use futures::executor::block_on;
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// found.store
@@ -73,7 +73,7 @@ impl Read {
 
     /// The conversation, turn and line of each that has the words.
     fn find(&self, typed: &str, places: &Places) -> Vec<(String, String)> {
-        let found = block_on(self.texts.find(typed, places)).expect("found");
+        let found = block_on(self.texts.find(typed, places, &HashSet::new())).expect("found");
         found.into_iter().map(|f| (f.root, f.line)).collect()
     }
 }

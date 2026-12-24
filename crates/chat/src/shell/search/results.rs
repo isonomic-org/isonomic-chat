@@ -16,7 +16,8 @@ use crate::demo::SessionSummary;
 use crate::shell::Place;
 use crate::{copy, icons, metrics};
 
-/// How many chats typing shows at most.
+/// How many chats typing shows by their title at most; half as many more
+/// may only say it.
 const CHATS: usize = 20;
 /// How many projects, and how many artifacts.
 const OTHERS: usize = 5;
@@ -155,11 +156,11 @@ fn groups(
             *turn = Some(found.turn.clone());
         }
     }
-    // Titles leave room for those that only say it.
-    let only_said = chats.split_off(titled);
-    chats.truncate(CHATS - only_said.len().min(CHATS / 2));
-    chats.extend(only_said);
+    // Those that only say it have room of their own: a title on show stays.
+    let mut only_said = chats.split_off(titled);
     chats.truncate(CHATS);
+    only_said.truncate((CHATS - chats.len()).max(CHATS / 2));
+    chats.extend(only_said);
     let projects = shell.projects().iter().filter(|p| holds(&p.name, &words));
     let projects = projects.take(OTHERS).map(|project| {
         let id = SharedString::from(project.id.clone());

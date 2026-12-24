@@ -297,14 +297,24 @@ fn another_window_neither_brings_a_deleted_chat_back_nor_forgets_a_new_one(
 fn many_titles_leave_room_for_what_was_said(cx: &mut TestAppContext) {
     let (run, ..) = start(cx);
     for n in 0..22 {
-        chat(&run, cx, &format!("Basil {n}"), "Hello", "Hi.");
+        chat(
+            &run,
+            cx,
+            &format!("Basil {n}"),
+            "How do I grow basil?",
+            "Hi.",
+        );
     }
     read(cx);
     let garden = id_of(&run, cx, "Garden");
     search(&run, cx, "basil");
     run.shell.read_with(cx, |shell, cx| {
         let ids = shell.found_ids(cx);
-        assert_eq!(ids.len(), 21, "twenty chats, and a new one about it");
+        assert_eq!(
+            ids.len(),
+            22,
+            "twenty by title, one that says it, a new one"
+        );
         assert!(ids.contains(&garden));
     });
 }

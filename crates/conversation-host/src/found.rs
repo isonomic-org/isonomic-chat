@@ -269,19 +269,31 @@ impl Texts {
     }
 
     /// The conversations in `places` that have every word of `typed`, the
-    /// one where it was said last first.
-    pub async fn find(&self, typed: &str, places: &Places) -> Result<Vec<Found>, HostError> {
+    /// one where it was said last first: at most [`FOUND`] of those that
+    /// are `known` to match by something else, their title say, and as many
+    /// of the others, so that neither crowds out the other.
+    pub async fn find(
+        &self,
+        typed: &str,
+        places: &Places,
+        known: &HashSet<String>,
+    ) -> Result<Vec<Found>, HostError> {
         let words = words(typed);
         if words.is_empty() {
             return Ok(Vec::new());
         }
         let hits = self.store.find(words.clone()).await?;
-        let mut roots = HashSet::new();
-        let first: Vec<Hit> = hits
-            .into_iter()
-            .filter(|hit| places.root(hit).is_some_and(|root| roots.insert(root)))
-            .take(FOUND)
-            .collect();
+        let (mut roots, mut others) = (HashSet::new(), HashSet::new());
+        let mut first = hits;
+        first.retain(|hit| {
+            places.root(hit).is_some_and(|root| {
+                let of = match known.contains(root) {
+                    true => &mut roots,
+                    false => &mut others,
+                };
+                of.len() < FOUND && of.insert(root)
+            })
+        });
         if first.is_empty() {
             return Ok(Vec::new());
         }
