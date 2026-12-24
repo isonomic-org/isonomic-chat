@@ -490,7 +490,10 @@ impl Attachments {
         if again {
             card = card.on_retry(cx.listener(move |this, _, _, cx| this.retry(id, cx)));
         }
-        let frame = div().id(SharedString::from(format!("file-trouble-{id}")));
+        // No wider than the column, so that a long line ends in an ellipsis.
+        let frame = div()
+            .id(SharedString::from(format!("file-trouble-{id}")))
+            .max_w_full();
         Some(frame.child(card).test_support().into_any_element())
     }
 }
