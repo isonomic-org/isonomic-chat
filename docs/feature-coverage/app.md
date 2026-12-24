@@ -75,6 +75,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | --- | --- | --- | --- |
 | `bar.title-menu` | The bar shows the chat's title and its menu | view | chat `panes.rs` |
 | `chat.copy-markdown`, `chat.save-markdown` | A chat copied or saved as Markdown, open or not | view | chat `written.rs` |
+| `home.first-run`, `home.hosted-note` | From no model to the first answer by keyboard; where a hosted model's messages go, on home and in a chat | view | chat `first_run.rs` |
+| `thread.jump-to-latest` | Back to the end of a chat scrolled up | view | chat `first_run.rs` |
 | `bar.sidebar-toggle` | Collapse and expand the sidebar | view | chat `frame.rs`, `shell.rs` |
 | `pane.second` | A second pane beside the conversation | view | chat `panes.rs`, `frame.rs` |
 | `layout.narrow` | The sidebar closes in a narrow window and comes back | view | chat `shell.rs`, `frame.rs` |

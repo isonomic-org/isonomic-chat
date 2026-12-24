@@ -316,6 +316,13 @@ mod screenshots {
             setup: |_| {},
         },
         State {
+            name: "home-model-picker",
+            width: WIDE,
+            live: true,
+            before: models,
+            setup: picker,
+        },
+        State {
             name: "settings-inference",
             width: WIDE,
             live: false,

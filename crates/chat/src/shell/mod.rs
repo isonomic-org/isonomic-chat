@@ -43,7 +43,8 @@ use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::{ActiveTheme as _, v_flex};
 use ui::prelude::*;
 use ui::{
-    AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription, Window, div,
+    AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription,
+    TestSupportExt as _, Window, div,
 };
 
 use conversation_model::Prompt;
@@ -505,6 +506,12 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
+        let model = self.current().and_then(|chat| chat.model.as_deref());
+        let hosted = model.and_then(|model| self.hosted_note(model));
+        let under = match hosted {
+            Some(hosted) => format!("{hosted} {}", copy::DISCLAIMER).into(),
+            None => SharedString::from(copy::DISCLAIMER),
+        };
         v_flex()
             .id("thread")
             .size_full()
@@ -516,7 +523,11 @@ impl ChatShell {
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(copy::DISCLAIMER),
+                    .id("disclaimer")
+                    .role(ui::Role::Label)
+                    .aria_label(under.clone())
+                    .test_support()
+                    .child(under),
             )
             .into_any_element()
     }
