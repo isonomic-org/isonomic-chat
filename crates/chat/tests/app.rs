@@ -206,14 +206,31 @@ fn a_chat_sent_from_home_runs_a_real_turn_and_takes_the_hosts_id(cx: &mut TestAp
 fn the_window_routes_chat_links_to_chat(cx: &mut TestAppContext) {
     let host = TestHost::new();
     support::name_engine_models(&host);
-    let (open, _) = mount(cx, &host);
+    let (open, shell) = mount(cx, &host);
     let chat = open.root::<Chat>(cx);
     let tab = open.tab(cx);
-    assert!(tab.update(cx, |tab, cx| tab.app().open_link("isonomic://chat/s1", cx)));
     assert!(!tab.update(cx, |tab, cx| tab.app().open_link("isonomic://other/x", cx)));
-    chat.read_with(cx, |chat, _| {
-        assert_eq!(chat.opened(), ["isonomic://chat/s1"])
+    assert!(!tab.update(cx, |tab, cx| tab.app().open_link("isonomic://chat/s1", cx)));
+    let link = "isonomic://chat/new?text=Plan%20a+trip";
+    assert!(tab.update(cx, |tab, cx| tab.app().open_link(link, cx)));
+    chat.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    let draft = shell.read_with(cx, |shell, cx| shell.draft(cx));
+    assert_eq!(draft, "Plan a trip");
+
+    // One made since Chat read its list.
+    let (app, _) = host.context::<Chat>();
+    let made = SdkHost::new(app.client().agents()).create(NewSession {
+        preset: "chat".into(),
+        title: Some("Trip to Lisbon".into()),
+        ..Default::default()
     });
+    let made = host.runtime().block_on(made).expect("create");
+    let link = format!("isonomic://chat/s/{}", made.as_str());
+    assert!(tab.update(cx, |tab, cx| tab.app().open_link(&link, cx)));
+    chat.update(cx, |_, cx| cx.notify());
+    let there = Route::Session(made.0.clone().into());
+    wait_until(cx, &shell, |shell| *shell.route() == there);
 }
 
 #[ui::test]

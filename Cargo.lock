@@ -4218,6 +4218,7 @@ dependencies = [
  "conversation-model",
  "conversation-sdk",
  "conversation-ui",
+ "form_urlencoded",
  "futures",
  "harness-host",
  "harness-log 0.1.0 (git+https://github.com/isonomic-org/isonomic-harness.git?rev=25a19d8957bd171787e95c71a704c09173d62a73)",

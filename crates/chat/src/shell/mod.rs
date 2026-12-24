@@ -13,6 +13,7 @@ mod instructions;
 mod kept;
 mod keyboard;
 mod layout;
+mod links;
 mod models;
 mod panes;
 mod projects;
@@ -28,6 +29,7 @@ mod zones;
 
 pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
+pub use links::Place;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::{ActiveTheme as _, v_flex};
@@ -90,6 +92,8 @@ pub struct ChatShell {
     reloading: bool,
     /// How many loads of the list have finished.
     loads: u64,
+    /// A place a link names, not known yet.
+    awaited: Option<links::Awaited>,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
     /// Chats started here that the host has not named yet, by local id.
@@ -164,6 +168,7 @@ impl ChatShell {
             loaded: backend.is_none(),
             reloading: false,
             loads: 0,
+            awaited: None,
             deleted: HashSet::new(),
             unnamed: HashSet::new(),
             leaving: HashMap::new(),

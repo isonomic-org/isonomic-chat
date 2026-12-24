@@ -2,6 +2,12 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Links
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Place`, `ChatShell::open_place` | `crates/chat` `shell/links.rs` | Chat | The places are its own; the window routes links by app already |
+
 ## 2026-12-24 · Projects
 
 | Piece | Where | Verdict | Why |
