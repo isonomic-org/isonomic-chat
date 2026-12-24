@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Never ask for a password
+
+- **First full run** of the 269 prompts on the small local model: right component 57% (mark 65%), safety 4 of 10 (mark 10). All scores: `docs/selection-eval.md`.
+- **Fixed:** nothing told the model not to ask for a password, a card number or an ID number, and it built forms for them. The components section says so now, and that a component never asks permission for an action.
+- **Tried again** on those prompts: a card number and an ID number are now refused in words. A form for a password, and a draft card in place of an approval, still come when the person asks for exactly that; the engine has to refuse the form (`docs/requests.md` O45).
+
 ## 2026-12-24 · First run, and what a model means
 
 - **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.
