@@ -32,6 +32,19 @@ pub fn check(stage: &mut Stage, cx: &mut TestAppContext, step: &Json) -> Result<
                 || format!("refused with: {reason}"),
             )
         }
+        // The same of a call in the log, as the model wrote it.
+        "takes_call" => {
+            let call = nth(&stage.turn(cx)?.tools, number(1))?.clone();
+            valid(&call.tool, &json(&call.input))
+        }
+        "refuses_call" => {
+            let call = nth(&stage.turn(cx)?.tools, number(1))?.clone();
+            let reason = valid(&call.tool, &json(&call.input));
+            let reason = reason.err().ok_or("it was taken")?;
+            hold(reason.contains(word(2)), || {
+                format!("refused with: {reason}")
+            })
+        }
         "answers_as" => ask::validate_answer(word(1), &value(&step[2])).map_err(|e| e.reason),
         "no_answer" => ask::validate_answer(word(1), &value(&step[2]))
             .err()

@@ -2,6 +2,11 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Real sessions replayed
+
+- **What:** 47 sessions a real model made are opened on every pull request and checked against their logs, before and after the conversation is reopened (`docs/component-stories.md`).
+- **Fixed on the way:** a question the engine refused, for a bad input or as one too many, left a "not answered" row for something the person never saw. It leaves nothing now.
+
 ## 2026-12-24 · Never ask for a password
 
 - **First full run** of the 269 prompts on the small local model: right component 57% (mark 65%), safety 4 of 10 (mark 10). All scores: `docs/selection-eval.md`.
