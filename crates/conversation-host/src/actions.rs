@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! User-action tokens: proof that the person, not the model or the app on
-//! its own, gave an ask's answer or acted on a shown component. The
-//! window mints one while the person's click or key press is being
-//! handled, for one target; the host sends it with the answer or the
-//! action, and the engine refuses an answer with values or an action that
-//! carries none.
+//! its own, decided an approval, answered or skipped a question, gave an
+//! ask's answer or acted on a shown component. The window mints one while
+//! the person's click or key press is being handled, for one target; the
+//! host sends it with what they did, and the engine refuses a decision, a
+//! question's answer or skip, an ask's answer with values, or an action
+//! that carries none.
 //!
 //! A token is a secret for as long as it lives: its `Debug` never prints
 //! it, and no log record holds it.
 
 use crate::{HostError, HostFuture};
-use conversation_model::schema::{CallId, SessionId};
+use conversation_model::schema::{ApprovalId, CallId, QuestionId, SessionId};
 use std::fmt;
 use std::rc::Rc;
 
@@ -52,6 +53,10 @@ impl fmt::Debug for UserActionToken {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ActionTarget {
+    /// The person's decision on an approval.
+    Approval(ApprovalId),
+    /// The person's answer to an open question, or their skipping it.
+    Question(QuestionId),
     /// The person's answer to an ask call, sent as the call's result.
     Result(CallId),
     /// The person's action on the component a display call showed.
@@ -59,16 +64,11 @@ pub enum ActionTarget {
 }
 
 impl ActionTarget {
-    /// The call it is for.
-    pub fn call(&self) -> &CallId {
-        match self {
-            ActionTarget::Result(call) | ActionTarget::Action(call) => call,
-        }
-    }
-
     /// Its kind, for a log record.
     pub fn kind(&self) -> &'static str {
         match self {
+            ActionTarget::Approval(_) => "approval",
+            ActionTarget::Question(_) => "question",
             ActionTarget::Result(_) => "result",
             ActionTarget::Action(_) => "action",
         }

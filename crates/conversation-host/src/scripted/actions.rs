@@ -40,6 +40,12 @@ impl ScriptedHost {
         self.inner.borrow().actions.clone()
     }
 
+    /// Every target the view asked a token for as the person's input
+    /// reached its card, in order, and how many of those inputs are over.
+    pub fn held(&self) -> (Vec<ActionTarget>, usize) {
+        self.inner.borrow().held.clone()
+    }
+
     /// Ask for a token for `target`, now.
     fn mint(
         &self,

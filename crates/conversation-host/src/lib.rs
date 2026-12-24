@@ -305,6 +305,19 @@ pub trait ConversationHost {
         false
     }
 
+    /// The person's click or key press is reaching the control that answers
+    /// `target`: ask the window for its token now, and keep it for what
+    /// that input sends. A window gives a token only while the input is
+    /// being handled, and a control reports what the person did just after.
+    /// Asks nothing of the engine by itself. The caller calls
+    /// [`release_action`](Self::release_action) once the input is over.
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        let _ = (session, target);
+    }
+
+    /// The input is over: let go of a token kept and not used.
+    fn release_action(&self) {}
+
     /// Send the person's action on a shown component: a new message that
     /// carries it ([`ComponentAction::blocks`]), with a user-action token
     /// minted for its call ([`ActionTarget::Action`]), asked for at once,

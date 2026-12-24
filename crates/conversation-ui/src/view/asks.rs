@@ -85,6 +85,13 @@ impl ConversationView {
                     && this.loads == loads
                 {
                     this.ask_card = None;
+                    // A message held to follow, whichever reply was refused,
+                    // is not sent later, unasked: back to the composer.
+                    if !this.input_state().can_send()
+                        && let Some(text) = this.queued.take()
+                    {
+                        this.return_unsent(text, cx);
+                    }
                     this.refused(error, cx);
                 }
                 this.flush_queued(cx);

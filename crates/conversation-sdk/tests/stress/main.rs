@@ -28,6 +28,8 @@
 
 mod errors;
 mod memory;
+#[path = "../mint/mod.rs"]
+mod mint;
 mod payloads;
 mod reconnects;
 mod restarts;

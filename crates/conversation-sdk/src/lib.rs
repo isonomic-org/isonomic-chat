@@ -13,11 +13,11 @@
 //! whether they share their location, comes from a
 //! [`TurnContext`] the app hands over with [`SdkHost::with_turn_context`].
 
-pub use conversation_host::{AppTool, SessionTools, ToolsEvent};
 use conversation_host::{
-    ClientChannel as _, ClientOutcome, ConversationHost, ForkAt, HostFuture, NewSession,
-    SessionEntry, SessionHead, SessionQuery, UpdateStream,
+    ActionTarget, ClientChannel as _, ClientOutcome, ConversationHost, ForkAt, HostFuture,
+    NewSession, SessionEntry, SessionHead, SessionQuery, UpdateStream, UserActions,
 };
+pub use conversation_host::{AppTool, SessionTools, ToolsEvent};
 use conversation_model::schema::{
     ApprovalId, ArtifactId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq,
     SessionId, ToolSpec, Value,
@@ -41,9 +41,10 @@ mod errors;
 mod files;
 mod next;
 mod presets;
+mod user_actions;
 mod wire;
 pub use channel::SdkChannel;
-pub use context::{TurnContext, TurnContextSource, UserActions};
+pub use context::{TurnContext, TurnContextSource};
 pub use files::SdkFiles;
 pub use next::{Next, next};
 use presets::Ready;
@@ -58,7 +59,7 @@ use isonomic_proto::models::ModelState;
 pub struct SdkHost {
     agents: Ready,
     models: Option<Models>,
-    user_actions: Option<UserActions>,
+    user_actions: Option<user_actions::Tokens>,
     context: Option<TurnContextSource>,
 }
 
@@ -87,10 +88,11 @@ impl SdkHost {
     }
 
     /// Ask for the window's user-action token when the person decides an
-    /// approval. Without it a decision goes without one, and the engine
-    /// refuses it (`missing_user_action`).
+    /// approval, answers or skips a question, answers an ask with values or
+    /// acts on a shown component. Without it these go without one, and the
+    /// engine refuses them (`missing_user_action`).
     pub fn with_user_actions(mut self, user_actions: UserActions) -> Self {
-        self.user_actions = Some(user_actions);
+        self.user_actions = Some(user_actions::Tokens::new(user_actions));
         self
     }
 
@@ -133,12 +135,19 @@ impl ConversationHost for SdkHost {
     }
 
     fn act(&self, session: &SessionId, action: ComponentAction) -> HostFuture<()> {
-        // TODO(isonomic-sdk, requests O33): `sessions.send` has no field for
-        // the person's user-action token yet, so an action goes without
-        // one, as their message. An engine that asks for one refuses it,
-        // and the view gives the component back to act on again.
-        log::info!(target: "conversation_sdk::actions", call = action.call.as_str(), component = action.component.as_str(), action = action.action.as_str(); "action sent without a user-action token: the SDK carries none yet");
-        self.send(session, action.blocks())
+        self.send_action(session, action)
+    }
+
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        if let Some(tokens) = &self.user_actions {
+            tokens.hold(session, target);
+        }
+    }
+
+    fn release_action(&self) {
+        if let Some(tokens) = &self.user_actions {
+            tokens.release();
+        }
     }
 
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
@@ -167,6 +176,9 @@ impl ConversationHost for SdkHost {
                 location_opt_in: context.location,
                 model: request.model,
                 components: request.components,
+                // The kit draws one approval over several calls.
+                batch: true,
+                project: None,
             };
             let id: sdk::SessionId = agents.create_with(request).await.map_err(host_error)?;
             cross(&id)
@@ -363,7 +375,6 @@ impl ConversationHost for SdkHost {
         remember: Option<Remember>,
     ) -> HostFuture<()> {
         let (agents, session, approval) = (self.agents.get(), session.clone(), approval.clone());
-        let user_actions = self.user_actions.clone();
         // Deny-safe: only a clear allow allows.
         let decision = match decision {
             Decision::Allow => DecisionInput::Allow,
@@ -376,14 +387,9 @@ impl ConversationHost for SdkHost {
             }
             _ => None,
         };
-        // Ask for the token now, while the person's click or key press is
-        // being handled: the window refuses a token asked for later.
-        let token = user_actions.map(|mint| mint(session.clone(), approval.clone()));
+        let token = self.token(&session, ActionTarget::Approval(approval.clone()));
         async move {
-            let token = match token {
-                Some(token) => Some(token.await?),
-                None => None,
-            };
+            let token = token.await?;
             agents
                 .await?
                 .decide_with(DecideApproval {
@@ -406,6 +412,8 @@ impl ConversationHost for SdkHost {
             Reply::Skipped | Reply::MovedOn | Reply::Given(_) => (Vec::new(), None, true),
         };
         let (session, question) = (session.clone(), question.clone());
+        // The engine asks for a token on a skip too.
+        let token = self.token(&session, ActionTarget::Question(question.clone()));
         let agents = self.agents.get();
         async move {
             let answer = AnswerQuestion {
@@ -414,6 +422,7 @@ impl ConversationHost for SdkHost {
                 selected,
                 text,
                 skipped,
+                user_action: token.await?,
             };
             agents.await?.answer(answer).await.map_err(host_error)
         }
@@ -453,15 +462,19 @@ impl ConversationHost for SdkHost {
     fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
         let (session, call) = (session.clone(), call.clone());
         let agents = self.agents.get();
-        // TODO(isonomic-sdk, requests O33): `tools.result` has no field for
-        // the person's user-action token yet, so an answer goes without one.
-        log::info!(target: "conversation_sdk::answers", call = call.as_str(); "answer sent without a user-action token: the SDK carries none yet");
+        // An answer with no values (a skip, a move on) needs no token.
+        let given = answer.get("answered") == Some(&Value::Bool(true));
+        let token = given.then(|| self.token(&session, ActionTarget::Result(call.clone())));
         async move {
             let result = ClientToolResult {
                 session: cross(&session)?,
                 call: cross(&call)?,
                 content: cross(&vec![Block::Json { value: answer }])?,
                 error: None,
+                user_action: match token {
+                    Some(token) => token.await?,
+                    None => None,
+                },
             };
             agents.await?.tool_result(result).await.map_err(host_error)
         }

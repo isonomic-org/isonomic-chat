@@ -21,6 +21,7 @@ mod ask_tools;
 mod asks;
 mod edit;
 mod follow;
+mod input;
 mod keyboard;
 mod models;
 mod notice;
@@ -41,6 +42,7 @@ pub(crate) use agentic::TypedDialogs;
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs, session_tools};
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
+pub(crate) use input::{HoldHandler, answers_with};
 pub use pointer::gate_frame_id;
 pub use previews::{preview_id, show_preview_id};
 use replies::Replies;
@@ -84,6 +86,8 @@ pub struct ConversationView {
     _models: Option<Task<()>>,
     reconnecting: bool,
     reconnects: u32,
+    /// Times in a row the engine said it could not serve the session now.
+    faults: u32,
     _follow: Option<Task<()>>,
     /// Sends, stops, continues, forks and replies, each in its own task.
     requests: Requests,
@@ -198,6 +202,7 @@ impl ConversationView {
             _models: None,
             reconnecting: false,
             reconnects: 0,
+            faults: 0,
             _follow: None,
             requests: Requests::default(),
             loads: 0,
