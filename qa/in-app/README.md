@@ -7,7 +7,7 @@ Runs of Chat in the desktop app's check build: its real window, its real engine 
 | `in-app.ask-quit-find` | A typed question gets a real reply. After a quit and a new start the chat is listed, the question and the reply are the same, and it goes on. |
 | `in-app.killed-mid-reply` | The app is closed by force while a reply is being written. After a new start the question is there once, the reply is whole and starts with what was on screen, and the chat goes on. |
 
-`.github/workflows/in-app.yml` plays them every night on free Macs, Apple silicon and Intel, with this repository's own commit in the app. When this repository pins another SDK or Isonomic UI than the app does, the two do not build together, and the commit the app pins is played instead; the run's summary says which it was. A failed run leaves a picture of the window, its element tree and the logs in the run's artifact.
+`.github/workflows/in-app.yml` plays them every night on free Macs, Apple silicon and Intel, with this repository's own commit in the app. When this repository pins another SDK or Isonomic UI than the app does, the two do not build together, and the commit the app pins is played instead; the run's summary says which it was. The app takes the editor this repository names, since two in one window stop it as it starts. A failed run leaves a picture of the window, its element tree and the logs in the run's artifact.
 
 ## Run them
 

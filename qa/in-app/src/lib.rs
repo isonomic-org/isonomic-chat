@@ -90,7 +90,14 @@ impl Computer {
             if let Err(e) = self.home.keep_logs(&self.left) {
                 println!("its logs could not be kept: {e}");
             }
-            panic!("{why}\nWhat it left is in {}", self.left.display());
+            // A panic at the start is only said there.
+            let said = std::fs::read_to_string(self.home.output()).unwrap_or_default();
+            let lines: Vec<_> = said.lines().collect();
+            let last = lines[lines.len().saturating_sub(40)..].join("\n");
+            panic!(
+                "{why}\nThe app said last:\n{last}\nWhat it left is in {}",
+                self.left.display()
+            );
         }
     }
 

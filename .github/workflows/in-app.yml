@@ -71,6 +71,15 @@ jobs:
           same() { [ "$(tr -d '[:space:]' < "$1")" = "$(tr -d '[:space:]' < "$chat/$1")" ]; }
           if same SDK_REF && same UI_REF; then
             git -C "$chat" rev-parse HEAD > CHAT_REF
+            # Two editors in one window register the same actions, and the
+            # app ends as it starts: it takes the one Chat names.
+            editor=$(grep '^isonomic-editor = ' "$chat/Cargo.toml")
+            if ! grep -qxF "$editor" Cargo.toml; then
+              grep -vE '^isonomic-editor = ' Cargo.toml | awk -v line="$editor" \
+                '{ print } /^\[workspace.dependencies\]$/ { print line }' > Cargo.toml.new
+              mv Cargo.toml.new Cargo.toml
+              echo "The app pins another editor than Chat, and would not start with both: played with Chat's." >> "$GITHUB_STEP_SUMMARY"
+            fi
             echo "Played with Chat at \`$(cat CHAT_REF)\`." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "The app pins another SDK or Isonomic UI: played with the Chat it pins, \`$(cat CHAT_REF)\`." >> "$GITHUB_STEP_SUMMARY"
