@@ -39,6 +39,8 @@ mod recovery;
 mod servers;
 mod session_tools;
 mod sessions;
+// Its test engine listens on a Unix socket.
+#[cfg(unix)]
 mod socket;
 mod steps;
 mod turns;

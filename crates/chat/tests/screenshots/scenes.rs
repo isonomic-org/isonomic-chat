@@ -8,7 +8,7 @@ use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use isonomic_chat::{Route, SettingsPage};
 
-use crate::screenshots::Scene;
+use crate::scene::Scene;
 
 const ANSWER: &str = "Public-key cryptography uses **two keys**: one you share and one you keep.\n\n1. Anyone can lock a message with your public key.\n2. Only your private key unlocks it.\n\nThat is how a browser and a server agree on a secret without ever sending it.";
 
@@ -396,17 +396,18 @@ pub(crate) fn general_settings(scene: &mut Scene) {
 
 /// A document the reply made, open beside the conversation.
 pub(crate) fn artifact(scene: &mut Scene) {
+    let text = "# Launch plan\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n";
+    made(scene, "document", "Launch plan", text);
+}
+
+/// What a reply made, of one kind, open beside the conversation.
+pub(crate) fn made(scene: &mut Scene, kind: &str, title: &str, text: &str) {
     let make = ScriptedTool::ask_tool(
         "make_artifact",
         Value::object([
-            ("kind", Value::from("document")),
-            ("title", Value::from("Launch plan")),
-            (
-                "content",
-                Value::from(
-                    "# Launch plan\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n",
-                ),
-            ),
+            ("kind", Value::from(kind)),
+            ("title", Value::from(title)),
+            ("content", Value::from(text)),
         ]),
     );
     scene

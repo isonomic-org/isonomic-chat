@@ -96,7 +96,7 @@ impl Sheet {
         on_sort: impl Fn(usize, &mut Window, &mut App) + 'static,
     ) -> AnyElement {
         SortableTable::new(id, self.columns.clone(), self.rows.clone())
-            .page_size(PAGE)
+            .when(self.rows.len() > PAGE, |table| table.page_size(PAGE))
             .sort(sort)
             .on_sort(on_sort)
             .into_any_element()

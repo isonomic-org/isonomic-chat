@@ -180,11 +180,13 @@ impl InferenceSettings {
             if let Some(hint) = &f.field.hint {
                 labelled = labelled.hint(hint.clone());
             }
-            labelled.child(input)
+            labelled.input(input)
         });
         let check = form.check.as_ref();
         let footer = CardFooter::new().end(
             h_flex()
+                .flex_wrap()
+                .justify_end()
                 .gap_2()
                 .children(check.map(|check| self.check_badge("form", check)))
                 .child(
@@ -231,14 +233,14 @@ impl InferenceSettings {
                             .required(true)
                             .hint(self.copy.name_hint.clone())
                             .error(missing(super::NAME_FIELD))
-                            .child(Input::new(&form.name)),
+                            .input(Input::new(&form.name)),
                     )
                     .children(fields)
                     .child(
                         LabelledField::new(id("field-models"), self.copy.models.clone())
                             .required(false)
                             .hint(self.copy.models_hint.clone())
-                            .child(Input::new(&form.models)),
+                            .input(Input::new(&form.models)),
                     )
                     .children(gateway.map(|hint| {
                         div()

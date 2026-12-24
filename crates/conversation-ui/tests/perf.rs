@@ -15,6 +15,16 @@
 //!
 //! It prints one line per measure. With `PERF_GATE=1` a measure over its
 //! budget fails the run; without it the run only reports.
+//!
+//! `target/qa/perf.tsv` gets the same numbers beside the kept ones of
+//! `PERF_KEPT`, a file of the same form. The budgets are the reference Mac's,
+//! so on a machine with kept numbers those are the gate instead: with
+//! `PERF_GATE=1` a measure a fifth slower than its kept number fails, and one
+//! over its budget is only said. Kept numbers hold only for the kind of
+//! machine they were measured on; `docs/screen-stories.md` says how the
+//! weekly run keeps them. `PERF_RUNS` measures that often, each
+//! time in a program of its own, and takes the middle, for a machine that
+//! others share.
 
 extern crate ui as gpui;
 
@@ -33,6 +43,7 @@ mod perf {
     use conversation_model::schema::{Block, SessionId};
     use conversation_ui::{ConversationCopy, ConversationView};
     use harness_testkit::fixtures;
+    use std::collections::BTreeMap;
     use std::rc::Rc;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -51,6 +62,19 @@ mod perf {
     const SWITCH: Duration = Duration::from_millis(150);
     /// One frame at 60 a second.
     const FRAME: Duration = Duration::from_micros(16_667);
+    /// What is measured, on how much, and its budget.
+    const MEASURES: [(&str, &str, Duration); 4] = [
+        ("open the long thread", "10,000 events", OPEN),
+        ("slowest frame scrolling it", "10,000 events", FRAME),
+        (
+            "first switch between conversations",
+            "1,000 messages",
+            SWITCH,
+        ),
+        ("slowest later switch", "1,000 messages", SWITCH),
+    ];
+    /// How many times its kept number a measure may take.
+    const SLOWER: f64 = 1.2;
     /// Wheel steps up the long thread, and how far each goes.
     const SCROLLS: usize = 120;
     const SCROLL_BY: f32 = 240.;
@@ -74,6 +98,83 @@ mod perf {
     }
 
     pub fn run() {
+        // One run of several: measure, and say only the numbers.
+        if std::env::var_os(ONE).is_some() {
+            for took in measure() {
+                println!("{ONE} {}", took.as_nanos());
+            }
+            return;
+        }
+        if cfg!(debug_assertions) {
+            println!("perf: a debug build; its numbers say nothing. Use --release.");
+        }
+        let runs = std::env::var("PERF_RUNS").ok();
+        let runs = runs.map_or(1, |n| n.parse().expect("PERF_RUNS is a number"));
+        let mut took: [Vec<Duration>; 4] = Default::default();
+        for _ in 0..runs {
+            for (all, one) in took.iter_mut().zip(apart()) {
+                all.push(one);
+            }
+        }
+        let kept = kept();
+        let mut over = Vec::new();
+        let mut table = String::from("measure\tsize\tms\tratio\n");
+        for ((name, size, budget), mut took) in MEASURES.into_iter().zip(took) {
+            took.sort();
+            let took = took[took.len() / 2];
+            let ms = took.as_secs_f64() * 1e3;
+            let state = if took <= budget { "within" } else { "OVER" };
+            let budget_ms = budget.as_secs_f64() * 1e3;
+            println!("perf: {name}: {ms:.1} ms ({state} {budget_ms:.1} ms)");
+            // A measure with no kept number yet has no ratio, and its budget
+            // is its gate.
+            let ratio = kept.get(name).map(|kept| ms / kept);
+            if ratio.is_none() && took > budget {
+                over.push(format!("{name} is over its budget"));
+            }
+            if let Some(ratio) = ratio.filter(|ratio| *ratio > SLOWER) {
+                over.push(format!("{name} takes {ratio:.2} times its kept number"));
+            }
+            let ratio = ratio.map_or("-".into(), |ratio| format!("{ratio:.2}"));
+            table += &format!("{name}\t{size}\t{ms:.1}\t{ratio}\n");
+        }
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/qa");
+        std::fs::create_dir_all(folder).expect("target/qa");
+        std::fs::write(format!("{folder}/perf.tsv"), table).expect("perf.tsv");
+
+        if !over.is_empty() {
+            eprintln!("perf: {}", over.join("; "));
+            if std::env::var_os("PERF_GATE").is_some() {
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// Set for a run of this program that only measures.
+    const ONE: &str = "PERF_ONE";
+
+    /// The measures, taken in a program of their own: opening and the first
+    /// switch count what a program does once, such as reading fonts.
+    fn apart() -> [Duration; 4] {
+        let program = std::env::current_exe().expect("this program");
+        let run = std::process::Command::new(program)
+            .env(ONE, "1")
+            .output()
+            .expect("a run of its own");
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(
+            run.status.success(),
+            "the run failed: {said}{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let lines = said.lines().filter_map(|line| line.strip_prefix(ONE));
+        let took: Vec<Duration> = lines
+            .map(|line| Duration::from_nanos(line.trim().parse().expect("a number")))
+            .collect();
+        took.try_into().expect("a number for each measure")
+    }
+
+    fn measure() -> [Duration; 4] {
         let mut cx = HeadlessAppContext::with_platform(
             ui::platform::current_platform(true).text_system(),
             Arc::new(AllAssets),
@@ -81,38 +182,25 @@ mod perf {
         );
         cx.allow_parking();
         cx.update(ui::init);
-        if cfg!(debug_assertions) {
-            println!("perf: a debug build; its numbers say nothing. Use --release.");
-        }
-
-        let mut over = Vec::new();
-        let mut report = |name: &str, took: Duration, budget: Duration| {
-            let state = if took <= budget { "within" } else { "OVER" };
-            println!(
-                "perf: {name}: {:.1} ms ({state} {:.1} ms)",
-                took.as_secs_f64() * 1e3,
-                budget.as_secs_f64() * 1e3
-            );
-            if took > budget {
-                over.push(name.to_owned());
-            }
-        };
-
         let (open, frame) = long_thread(&mut cx);
-        report("open the 10,000-event thread", open, OPEN);
-        report("slowest frame scrolling it", frame, FRAME);
         let (first, later) = switches(&mut cx);
-        report(
-            "first switch between 1,000-message conversations",
-            first,
-            SWITCH,
-        );
-        report("slowest later switch", later, SWITCH);
+        [open, frame, first, later]
+    }
 
-        if std::env::var_os("PERF_GATE").is_some() && !over.is_empty() {
-            eprintln!("perf: over budget: {}", over.join("; "));
-            std::process::exit(1);
-        }
+    /// The numbers kept from an earlier run, by measure.
+    fn kept() -> BTreeMap<String, f64> {
+        let Some(path) = std::env::var_os("PERF_KEPT") else {
+            return BTreeMap::new();
+        };
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.to_string_lossy()));
+        let rows = text.lines().skip(1).map(|row| {
+            let mut cells = row.split('\t');
+            let (name, ms) = (cells.next(), cells.nth(1));
+            let ms = ms.and_then(|ms| ms.parse().ok());
+            (name.unwrap_or_default().to_owned(), ms.expect(row))
+        });
+        rows.collect()
     }
 
     fn options() -> WindowOptions {
