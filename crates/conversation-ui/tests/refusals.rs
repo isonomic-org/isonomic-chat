@@ -144,3 +144,63 @@ fn a_refused_edit_keeps_the_prompt_and_the_next_save_works(cx: &mut TestAppConte
     );
     assert_eq!(cx.update(|cx| view.read(cx).versions(0)), Some((2, 1)));
 }
+
+/// An engine that is stopping refuses with `internal` until it is gone and
+/// back: the chat keeps trying, and goes on.
+#[ui::test]
+fn a_chat_follows_again_after_an_engine_that_was_stopping(cx: &mut TestAppContext) {
+    let (host, view, _window, events) = open(cx);
+    say(cx, &host, &view, "Hello", "Hi.");
+    let stopping = || HostError::new("internal", "the engine is stopping");
+    host.refuse_following([stopping(), stopping()]);
+    host.disconnect();
+    for _ in 0..4 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(10));
+        cx.run_until_parked();
+    }
+    assert!(!cx.update(|cx| view.read(cx).is_reconnecting()));
+    let errors = events.borrow();
+    let told = errors
+        .iter()
+        .any(|e| matches!(e, ConversationEvent::HostError(_)));
+    assert!(!told, "nothing for the person to do");
+    drop(errors);
+    say(cx, &host, &view, "Still there?", "Yes.");
+}
+
+/// An engine that never can read the session says so too, with the same
+/// code: after a while the person is told.
+#[ui::test]
+fn a_session_the_engine_cannot_read_is_told_in_the_end(cx: &mut TestAppContext) {
+    let (host, view, _window, events) = open(cx);
+    say(cx, &host, &view, "Hello", "Hi.");
+    host.refuse_following((0..50).map(|_| HostError::new("internal", "session store: broken")));
+    host.disconnect();
+    for _ in 0..20 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(10));
+        cx.run_until_parked();
+    }
+    assert!(!cx.update(|cx| view.read(cx).is_reconnecting()));
+    let events = events.borrow();
+    let told = |e: &&ConversationEvent| matches!(e, ConversationEvent::HostError(m) if m.contains("broken"));
+    assert_eq!(events.iter().filter(told).count(), 1);
+}
+
+/// A chat that may not be read any more says so, and does not go on saying
+/// that it reconnects.
+#[ui::test]
+fn a_chat_refused_for_good_stops_reconnecting(cx: &mut TestAppContext) {
+    let (host, view, _window, events) = open(cx);
+    say(cx, &host, &view, "Hello", "Hi.");
+    host.refuse_following([HostError::new("capability_denied", "Not yours to read.")]);
+    host.disconnect();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(10));
+    cx.run_until_parked();
+    assert!(!cx.update(|cx| view.read(cx).is_reconnecting()));
+    let events = events.borrow();
+    let told = |e: &ConversationEvent| matches!(e, ConversationEvent::HostError(m) if m.contains("Not yours"));
+    assert!(events.iter().any(told));
+}

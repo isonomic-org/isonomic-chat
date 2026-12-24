@@ -112,6 +112,11 @@ pub(crate) fn clip(value: &str) -> String {
     }
 }
 
+/// How many times in a row a session the engine cannot serve now is asked
+/// for again before the person is told: about half a minute, longer than an
+/// engine takes to stop.
+pub(crate) const FAULTS_IN_A_ROW: u32 = 7;
+
 /// How long to wait before following a session again after its stream
 /// ended: a quarter second, doubling with each try, at most eight seconds.
 pub(crate) fn reconnect_wait(tries: u32) -> Duration {

@@ -4,7 +4,7 @@
 //! Drawing a conversation: the column of turns, the status bar, the
 //! composer.
 
-use super::ConversationView;
+use super::{ConversationView, answers_with};
 use crate::metrics;
 use crate::status::{OnClick, Status, StatusButton};
 use crate::turn::{ReplyControls, ending, render_turn};
@@ -248,6 +248,12 @@ impl Render for ConversationView {
         .with_row_style(StyleRefinement::default().px_0().pb_0())
         .with_bottom_fade(cx.theme().background);
 
+        let asked = |from_composer: bool| {
+            let view = cx.weak_entity();
+            move |cx: &mut App| {
+                let _ = view.update(cx, |view, cx| view.hold_ask(from_composer, cx));
+            }
+        };
         v_flex()
             .id("conversation")
             .track_focus(&self.focus)
@@ -268,7 +274,7 @@ impl Render for ConversationView {
                     // The scroller reaches past the card on every side, for
                     // the card's edge and shadow.
                     .children(ask.map(|card| {
-                        v_flex()
+                        answers_with(v_flex(), asked(false))
                             .id("ask-card")
                             .w_full()
                             .max_w(metrics::column_width())
@@ -290,7 +296,7 @@ impl Render for ConversationView {
                     // Read-only, there is nothing to write in.
                     .when(!self.read_only, |dock| {
                         dock.child(
-                            div()
+                            answers_with(div(), asked(true))
                                 .id("composer")
                                 .flex_none()
                                 .w_full()

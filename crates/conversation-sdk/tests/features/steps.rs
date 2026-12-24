@@ -187,6 +187,7 @@ impl Rig {
             call: call.into(),
             content: cross(&text(content)),
             error: None,
+            user_action: None,
         };
         within(self.wait(), self.app.agents().tool_result(result))
             .await

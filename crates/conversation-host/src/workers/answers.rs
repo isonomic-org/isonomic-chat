@@ -6,6 +6,7 @@
 //! whose session it was, as a coordinator would.
 
 use super::MemoryWorkers;
+use crate::ActionTarget;
 use crate::{
     ClientOutcome, ConversationHost, ForkAt, HostFuture, NewSession, SessionEntry, SessionHead,
     SessionQuery, UpdateStream,
@@ -34,6 +35,14 @@ impl Answers {
 }
 
 impl ConversationHost for Answers {
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        self.host.hold_action(session, target)
+    }
+
+    fn release_action(&self) {
+        self.host.release_action()
+    }
+
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
         self.host.create(request)
     }
