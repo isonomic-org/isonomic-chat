@@ -235,14 +235,18 @@ impl ChatShell {
     /// Whether the person is in the middle of something: a dialog, the
     /// search, or a field with words in it.
     fn is_busy(&self, window: &mut Window, cx: &mut App) -> bool {
-        self.is_searching()
+        // What one link left without a field stays so for the next.
+        (self.rested && self.focus_handle.is_focused(window))
+            || self.is_searching()
             || (has_layers(window) && window.has_active_dialog(cx))
             || field_now(window, cx).is_some_and(|(_, text)| !text.trim().is_empty())
     }
 
     /// Give the keyboard to no field. The Enter a busy person was about to
     /// press would otherwise send what a link just put in the composer.
-    fn rest_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+    fn rest_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.rested = true;
+        self.projects.leave_keyboard();
         window.focus(&self.focus_handle, cx);
     }
 

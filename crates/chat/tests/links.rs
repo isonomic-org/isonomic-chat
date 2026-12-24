@@ -310,6 +310,63 @@ fn an_enter_on_its_way_sends_nothing(cx: &mut TestAppContext) {
     }
 }
 
+/// chat.links: nor a project's own draft, nor after a second link, nor
+/// once a late answer comes.
+#[ui::test]
+fn an_enter_on_its_way_sends_nothing_after_any_link(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let chat = Opened::new(cx, &host);
+    let enter = |cx: &mut TestAppContext| {
+        cx.update_window(chat.window.into(), |_, window, cx| {
+            window.press("enter", cx)
+        })
+        .expect("the window is open");
+        chat.settle(cx);
+        assert!(host.created().iter().all(|new| new.title.is_some()));
+        assert!(host.created().len() <= 1, "{:?}", host.created());
+    };
+    chat.act(cx, |shell, _, cx| shell.make_project("One", "", cx));
+    let there = chat.route(cx);
+    let Route::Project(id) = &there else {
+        panic!("not on its page: {there:?}");
+    };
+    // Its own composer has the keyboard as its page opens.
+    cx.simulate_input(chat.window.into(), "Mine");
+    chat.act(cx, |shell, window, cx| shell.new_chat(window, cx));
+
+    let begin = |cx: &mut TestAppContext| {
+        chat.act(cx, FIELDS[0]);
+        cx.simulate_input(chat.window.into(), "My proj");
+    };
+    begin(cx);
+    assert!(chat.open(cx, &format!("isonomic://chat/p/{id}")));
+    assert_eq!(chat.route(cx), there);
+    enter(cx);
+    assert_eq!(chat.route(cx), there, "nothing was sent");
+
+    begin(cx);
+    assert!(chat.open(cx, "isonomic://chat/new?text=Plan"));
+    assert!(chat.open(cx, "isonomic://chat/new?text=Trip"));
+    enter(cx);
+    assert_eq!(chat.draft(cx), "Plan\nTrip");
+
+    begin(cx);
+    host.hold_lists();
+    let (late, link) = made(&host, "First");
+    assert!(chat.open(cx, &link));
+    release(cx, &host, &chat);
+    assert_eq!(chat.route(cx), late);
+    cx.simulate_input(chat.window.into(), "zz");
+    let Route::Session(id) = &late else {
+        panic!("not a chat: {late:?}");
+    };
+    let typed = chat.shell.read_with(cx, |shell, cx| {
+        let thread = shell.thread(id).expect("a chat");
+        thread.read(cx).composer_text(cx)
+    });
+    assert_eq!(typed, "", "no field took the keyboard");
+}
+
 /// chat.links-new: with nothing begun, the person can type at once.
 #[ui::test]
 fn a_link_leaves_the_composer_ready(cx: &mut TestAppContext) {

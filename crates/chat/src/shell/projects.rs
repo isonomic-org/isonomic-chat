@@ -77,6 +77,11 @@ impl Projects {
         self.chats.remove(chat);
     }
 
+    /// Open the page without giving its composer the keyboard.
+    pub(super) fn leave_keyboard(&mut self) {
+        self.focus = false;
+    }
+
     /// A project's own composer, once its page was drawn.
     pub(super) fn composer(&self, id: &str) -> Option<&Entity<Composer>> {
         self.composers.get(id).map(|page| &page.composer)

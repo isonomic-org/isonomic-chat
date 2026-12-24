@@ -94,6 +94,8 @@ pub struct ChatShell {
     loads: u64,
     /// A place a link names, not known yet.
     awaited: Option<links::Awaited>,
+    /// Whether a link left the keyboard to no field.
+    rested: bool,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
     /// Chats started here that the host has not named yet, by local id.
@@ -169,6 +171,7 @@ impl ChatShell {
             reloading: false,
             loads: 0,
             awaited: None,
+            rested: false,
             deleted: HashSet::new(),
             unnamed: HashSet::new(),
             leaving: HashMap::new(),
