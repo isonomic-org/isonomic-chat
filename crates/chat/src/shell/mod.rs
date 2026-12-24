@@ -137,21 +137,13 @@ impl ChatShell {
                     ComposerEvent::Submit(text) => this.start_session(text, None, window, cx),
                 },
             );
-        // A screen that goes takes the focus with it, and with no focus Tab
-        // reaches nothing: Chat takes it back, if it is on screen still.
-        let lost = cx.on_focus_lost(window, |this, window, cx| {
-            let left = window.focus_lost_restore_target(cx);
-            if left.is_some_and(|left| this.focus_handle.contains(&left, window)) {
-                window.focus(&this.focus_handle, cx);
-            }
-        });
         let screens = screens::Screens::new(backend.is_none(), window, cx);
         let sessions = match backend {
             Some(_) => Vec::new(),
             None => demo::sessions(),
         };
         let focus_handle = cx.focus_handle();
-        let keyboard = keyboard::keep(&focus_handle, window, cx);
+        let [lost, out] = keyboard::keep(&focus_handle, window, cx);
         let mut shell = Self {
             focus_handle,
             route: Route::Home,
@@ -193,7 +185,7 @@ impl ChatShell {
             screens,
             projects: projects::Projects::default(),
             day_part: DayPart::from_hour(local_hour()),
-            _subscriptions: vec![subscription, keyboard, lost],
+            _subscriptions: vec![subscription, lost, out],
         };
         if let Some(backend) = backend {
             shell.load_settings(&backend, cx);
