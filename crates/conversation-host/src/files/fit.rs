@@ -309,7 +309,7 @@ mod tests {
     fn a_text_cut_three_times_still_says_part_of_a_line() {
         let lines = "y".repeat(3_000) + &"\nmore".repeat(12);
         let mut text = FileText::new(&lines);
-        for (budget, whole) in [(3_060, true), (2_000, false), (1_000, false)] {
+        for (budget, whole) in [(3_050, true), (2_000, false), (1_000, false)] {
             let (cut, how) = super::fit(&[&text], budget).remove(0);
             let Some(Cut::Lines { kept, of: 13 }) = how else {
                 panic!("{how:?}");

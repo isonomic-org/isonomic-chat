@@ -235,7 +235,20 @@ fn no_order_of_events_answers_twice_or_allows_undecided() {
 /// Everything drawn, in words and in places.
 fn drawn(stage: &Stage, cx: &mut TestAppContext) -> String {
     let words = stage.words(cx, "window").expect("the window");
-    format!("{words}\n{}", stage.places(cx))
+    without_running_time(&format!("{words}\n{}", stage.places(cx)))
+}
+
+/// A call still running says how long it has run by the real clock, which is
+/// no part of the log: two reads of one log may differ there and nowhere else.
+fn without_running_time(drawn: &str) -> String {
+    let mut parts = drawn.split("running, ");
+    let mut same = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end = part.find(['"', '\n']).unwrap_or(part.len());
+        same.push_str("running, ");
+        same.push_str(&part[end..]);
+    }
+    same
 }
 
 #[ui::test]
