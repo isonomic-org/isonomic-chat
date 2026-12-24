@@ -9,7 +9,7 @@ Isonomic Chat and the conversation kit. `docs/spec.md` is the product specificat
 - This repository is public. Never commit secrets, keys, tokens or private notes: everything pushed is visible to anyone.
 - This repository is licensed GPL-3.0-or-later: keep LICENSE at the root unmodified, keep `license = "GPL-3.0-or-later"` in every Cargo.toml, and start every new source file with `Copyright 2026 Anud Inc.` and `SPDX-License-Identifier: GPL-3.0-or-later`. Never remove an existing copyright or licence notice.
 - In code, comments, commits, branches, issues and pull requests, never name a third-party product or company, or an older product name. No attribution lines in commit messages or pull request descriptions.
-- Required checks: "rust / fmt, clippy, test (ubuntu-latest)" and "rust / file sizes and names". macOS runs after merge.
+- Required checks: "rust / fmt, clippy, test (ubuntu-latest)" and "rust / file sizes and names". After a merge, `mac.yml` runs every test on Apple silicon and Intel Macs.
 - Performance targets are measured on a 2020 13-inch Intel Mac.
 
 ## Rules

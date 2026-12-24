@@ -3,7 +3,8 @@ name: build
 # Builds of Chat for macOS, Linux and Windows, never published.
 #
 # Every push to main, and every manual run of main, builds the standalone Chat
-# window (`examples/dev`) in release mode on the three systems, and each leg
+# window (`examples/dev`) in release mode on the three systems, for both kinds
+# of Mac, and each leg
 # uploads its package to private storage. The program holds code from private
 # repositories and this repository is public, so nothing is kept as an artifact
 # of the run or published as a release, and there is no other way out: a leg
@@ -11,12 +12,10 @@ name: build
 #
 # Where it goes comes from repository variables; no key is stored here.
 #
-# Cost: macOS minutes are the dear ones. The macOS leg builds Intel only (the
-# Mac the performance targets are measured on), a newer push to main cancels
-# the push build before it, and the build cache is kept, so a merge pays for
-# at most one warm build per system. A manual run has its own group: it
-# neither cancels a push build nor is cancelled by one. A cancelled run is
-# still billed for the minutes it ran.
+# Only standard machines, which are free for a public repository. A newer push
+# to main cancels the push build before it, and the build cache is kept. A
+# manual run has its own group: it neither cancels a push build nor is
+# cancelled by one.
 
 on:
   push:
@@ -50,11 +49,16 @@ jobs:
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             archive: isonomic-chat-linux-x86_64.tar.gz
-          # The hosted runner is Apple silicon; the build is for Intel.
+          # Both are built on Apple silicon, the first for Intel. `mac.yml`
+          # runs the tests on each kind of Mac.
           - name: macos-x86_64
             os: macos-latest
             target: x86_64-apple-darwin
             archive: isonomic-chat-macos-x86_64.tar.gz
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            archive: isonomic-chat-macos-arm64.tar.gz
           - name: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc

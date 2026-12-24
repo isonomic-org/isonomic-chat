@@ -1,0 +1,65 @@
+name: mac
+
+# Every test on both kinds of Mac, on free machines, after each merge to main.
+# macOS is the first system Chat is for. Not a required check: pull requests
+# are held to the tests on Linux. It runs on merges and not on a schedule, so
+# that a failure is found with the change that made it.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Only when what it runs is changed.
+  pull_request:
+    paths:
+      - .github/workflows/mac.yml
+      - .github/actions/workspace/**
+
+# A run on main is finished, and the newest merge waits for it.
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  test:
+    name: tests on ${{ matrix.name }}
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            os: macos-latest
+          - name: Intel
+            os: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Test
+        run: |
+          uname -m
+          cargo test --locked --workspace --all-features --no-fail-fast

@@ -23,10 +23,16 @@ async fn next_ask(
     fresh(thread).expect("an approval waits")
 }
 
-/// A turn that calls the tool `act` `calls` times, each asking first.
-async fn ask(rig: &Rig, session: &SessionId, calls: usize, answer: &str) {
-    let script: Vec<(&str, &str)> = (0..calls)
-        .map(|_| ("act", r#"{"operation":"x"}"#))
+/// A turn that calls `tools` in one step, all of which ask first.
+async fn ask(
+    rig: &Rig,
+    session: &SessionId,
+    tools: impl IntoIterator<Item = &'static str>,
+    answer: &str,
+) {
+    let script: Vec<(&str, &str)> = tools
+        .into_iter()
+        .map(|tool| (tool, r#"{"operation":"x"}"#))
         .collect();
     rig.agents().with(|memory| {
         memory.model.calls(&script);
@@ -44,7 +50,7 @@ fn only_the_allowed_calls_of_a_long_run_run() {
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "act").await;
+        rig.offer(&session, &["act", "post"]).await;
         let calls = scaled(60);
         // The preset runs the first eight calls of a step and refuses the
         // rest, so ask in several turns.
@@ -52,16 +58,24 @@ fn only_the_allowed_calls_of_a_long_run_run() {
         let mut seen = Vec::new();
         for (turn, start) in (0..calls).step_by(STEP).enumerate() {
             let batch = (calls - start).min(STEP);
-            // A denial stands for the calls of its step to the same tool that
-            // still wait: they end denied without being asked about. So each
-            // turn is denied somewhere else: nowhere, midway, at once.
-            let denied = [batch, batch / 2, 0][turn % 3];
             let index = thread.turns().len();
-            ask(&rig, &session, batch, "All done.").await;
-            for n in 0..batch.min(denied + 1) {
+            // One question stands for the calls of a step to one tool. Each
+            // turn calls two tools, and is denied somewhere else: nowhere,
+            // at the second, at both.
+            let first = batch / 2;
+            let tool = |n: usize| if n < first { "act" } else { "post" };
+            let allowed = [batch, first, 0][turn % 3];
+            ask(&rig, &session, (0..batch).map(tool), "All done.").await;
+            let mut asks = 0;
+            for own in [0..first, first..batch] {
+                if own.is_empty() {
+                    continue;
+                }
+                asks += 1;
                 let asked = next_ask(&mut thread, &mut updates, &seen).await;
                 seen.push(asked.clone());
-                let decision = if n < denied {
+                let allow = own.end <= allowed;
+                let decision = if allow {
                     Decision::Allow
                 } else {
                     Decision::Deny
@@ -69,7 +83,7 @@ fn only_the_allowed_calls_of_a_long_run_run() {
                 within(30, rig.sdk.decide(&session, &asked, decision))
                     .await
                     .expect("decide");
-                if n < denied {
+                for n in own.filter(|_| allow) {
                     let call = thread.turns()[index].tools[n].call.to_string();
                     rig.result(&session, &call, "Created.").await;
                 }
@@ -80,14 +94,14 @@ fn only_the_allowed_calls_of_a_long_run_run() {
             assert_eq!(turn.reply(), "All done.");
             assert_eq!(turn.tools.len(), batch);
             for (n, tool) in turn.tools.iter().enumerate() {
-                let expected = if n < denied {
+                let expected = if n < allowed {
                     ToolOutcome::Ok
                 } else {
                     ToolOutcome::Denied
                 };
                 assert_eq!(tool.outcome, Some(expected), "call {n}");
             }
-            assert_eq!(turn.approvals.len(), batch.min(denied + 1));
+            assert_eq!(turn.approvals.len(), asks);
         }
         let waiting = within(30, rig.calls().approvals(None)).await.expect("list");
         assert!(waiting.is_empty());
@@ -102,10 +116,10 @@ fn one_answer_wins_when_many_race_for_an_approval() {
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "act").await;
+        rig.offer(&session, &["act"]).await;
         for round in 0..scaled(20) {
             let index = thread.turns().len();
-            ask(&rig, &session, 1, "Understood.").await;
+            ask(&rig, &session, ["act"], "Understood.").await;
             let asked = next_ask(&mut thread, &mut updates, &[]).await;
             // The first answer sent is a denial; forty-nine allows follow.
             let answers = (0..50).map(|n| {
@@ -140,8 +154,8 @@ fn an_approval_nobody_answers_is_denied_when_its_time_is_up() {
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "act").await;
-        ask(&rig, &session, 1, "I did not do it.").await;
+        rig.offer(&session, &["act"]).await;
+        ask(&rig, &session, ["act"], "I did not do it.").await;
         let asked = next_ask(&mut thread, &mut updates, &[]).await;
         // Past the preset's ten minutes, then one watchdog look.
         rig.agents().advance(600_001);
@@ -211,8 +225,8 @@ fn a_call_its_app_never_answers_ends_by_itself() {
     let rig = Rig::new();
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "act").await;
-        ask(&rig, &session, 1, "Never written.").await;
+        rig.offer(&session, &["act"]).await;
+        ask(&rig, &session, ["act"], "Never written.").await;
         let asked = next_ask(&mut thread, &mut updates, &[]).await;
         within(30, rig.sdk.decide(&session, &asked, Decision::Allow))
             .await
