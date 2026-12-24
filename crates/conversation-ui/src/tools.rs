@@ -128,6 +128,11 @@ pub(crate) fn render_tools(
 /// one pointed to. Above it, why the last answer did not go, if it was
 /// refused.
 fn framed(controls: &ToolControls, approval: &Approval, card: AnyElement) -> AnyElement {
+    // Inside the typed gate's wrap, which has to see a repeated key first.
+    let card = crate::view::one_press(div())
+        .w_full()
+        .child(card)
+        .into_any_element();
     let card = match controls.typed {
         Some(typed) => typed.wrap(&approval.id, card),
         None => card,

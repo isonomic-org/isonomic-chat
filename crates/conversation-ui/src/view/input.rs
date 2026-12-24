@@ -11,6 +11,7 @@
 use super::ConversationView;
 use conversation_host::ActionTarget;
 use conversation_model::schema::ApprovalId;
+use std::cell::Cell;
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{App, InteractiveElement, KeyDownEvent};
@@ -31,6 +32,28 @@ pub(crate) fn answers_with<E: InteractiveElement>(card: E, hold: impl Fn(&mut Ap
         })
         // A focused button is pressed on the release of Enter or Space.
         .capture_key_up(move |_, _, cx| key_up(cx))
+}
+
+/// Keep the repeats of a key held down from `card`: one press answers
+/// once, so a key still down when an answer is refused does not send it
+/// again. The arrows, which scroll, repeat.
+pub(crate) fn one_press<E: InteractiveElement>(card: E) -> E {
+    card.capture_key_down(|event: &KeyDownEvent, _, cx| {
+        let answers = matches!(event.keystroke.key.as_str(), "enter" | "escape" | "space");
+        if event.is_held && answers {
+            cx.stop_propagation();
+        }
+    })
+}
+
+/// Keep in `repeat` whether the input `card` handles now is the repeat of
+/// a key held down: a text field takes Enter as an action, which
+/// [`one_press`] cannot keep from it.
+pub(super) fn note_repeats<E: InteractiveElement>(card: E, repeat: &Rc<Cell<bool>>) -> E {
+    let (key, up, down) = (repeat.clone(), repeat.clone(), repeat.clone());
+    card.capture_key_down(move |event: &KeyDownEvent, _, _| key.set(event.is_held))
+        .capture_any_mouse_down(move |_, _, _| down.set(false))
+        .capture_any_mouse_up(move |_, _, _| up.set(false))
 }
 
 impl ConversationView {

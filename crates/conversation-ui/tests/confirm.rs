@@ -20,7 +20,7 @@ use conversation_ui::{
 };
 use harness::{Harness, json, open, part};
 use std::time::Duration;
-use ui::test::{TestQueryExt as _, TestWindowExt as _};
+use ui::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
 use ui::{ElementId, TestAppContext};
 
 /// The dialog's buttons.
@@ -129,6 +129,22 @@ fn a_refused_confirm_says_why_and_waits_for_the_person(cx: &mut TestAppContext) 
     assert_ne!(go.disabled(), Some(true), "the word is still there");
     h.click(cx, GO);
     assert_eq!(decision(&h, cx), Some((Decision::Allow, Basis::User)));
+    assert!(!h.shows(cx, approval_refused_id(&approval.id)));
+}
+
+/// Enter held down in the field confirms once, whatever became of it.
+#[ui::test]
+fn enter_held_past_a_refusal_confirms_nothing(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Typed));
+    type_word(&h, cx, "delete_file", "delete_file");
+    refuse(&h);
+    for held in [false, true, true] {
+        h.frame(cx, |window, cx| window.key_down("enter", held, cx));
+        still_waits(&h, cx, &approval);
+    }
+    // Read-only, there is nothing to answer again.
+    h.update(cx, |view, cx| view.set_read_only(true, cx));
     assert!(!h.shows(cx, approval_refused_id(&approval.id)));
 }
 

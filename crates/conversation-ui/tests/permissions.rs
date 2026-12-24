@@ -18,7 +18,7 @@ use conversation_ui::{
 };
 use harness_testkit::fixtures;
 use std::rc::Rc;
-use ui::test::{TestQueryExt as _, TestWindowExt as _};
+use ui::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
 use ui::{
     AppContext as _, Bounds, ElementId, Entity, TestAppContext, WindowBounds, WindowHandle,
     WindowOptions, base::Root, px, size,
@@ -204,6 +204,41 @@ fn a_refused_allow_never_reads_as_allowed(cx: &mut TestAppContext) {
     let turn = h.last(cx);
     assert_eq!(turn.state, TurnState::Done);
     assert_eq!(turn.approvals[0].remembered, Some(Remember::Session));
+}
+
+/// A key held down answers once: its repeats do not send a refused answer
+/// again.
+#[ui::test]
+fn a_key_held_past_a_refusal_answers_nothing(cx: &mut TestAppContext) {
+    for key in ["secondary-enter", "escape"] {
+        let h = open(cx);
+        h.host
+            .script(ScriptedReply::text("Done.").with_tool(edit(None, true)));
+        h.send(cx, "Make Alex the owner of the brief.");
+        let approval = h.last(cx).pending_approval().expect("it asks").id.clone();
+        h.host
+            .refuse_next_answer(HostError::new("unavailable", "The engine is stopping."));
+        // Show, then Tab: the keyboard is on the prompt itself.
+        cx.update_window(h.window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            h.view.update(cx, |view, cx| view.show_gate(window, cx));
+            window.render_frame(cx);
+            window.press("tab", cx);
+        })
+        .expect("the window is open");
+        for held in [false, true, true] {
+            cx.update_window(h.window.into(), |_, window, cx| {
+                window.key_down(key, held, cx);
+            })
+            .expect("the window is open");
+            h.settle(cx);
+            assert!(
+                h.shows(cx, approval_refused_id(&approval)),
+                "{key}: refused"
+            );
+            assert!(h.last(cx).pending_approval().is_some(), "{key}: undecided");
+        }
+    }
 }
 
 #[ui::test]

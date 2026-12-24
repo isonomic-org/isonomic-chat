@@ -7,7 +7,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Fixed (#165):** an answer the engine or the window refused brought the card back empty, without a word. The card stays now, with what was put in it, and a line above it says why the answer didn't go.
 - **Differs from the issue:** the person's own words come back as an option to send again, not in the field, which the kit's card clears (`docs/requests.md` O46). A form that was skipped comes back empty.
 - **A message sent in place of an answer** came back to the composer with the wrong reason, that another conversation opened. It has the right one now.
-- **An approval refused** waits again, undecided, with the same line above it. The permission prompt read "Allowed this once" after a refusal, though nothing was allowed; it shows an answer only once the engine has it.
+- **An approval refused** waits again, undecided, with the same line above it. The permission prompt read "Allowed this once" after a refusal, though nothing was allowed; it shows an answer only once the engine has it. A key held down answers once.
 
 ## 2026-12-24 · Chat's page in the window's Settings
 

@@ -75,7 +75,10 @@ impl ConversationView {
 
     /// Approvals whose last answer did not go, each with why.
     pub(super) fn decisions_refused(&self) -> &[RefusedDecision] {
-        &self.decisions_refused
+        match self.read_only {
+            true => &[],
+            false => &self.decisions_refused,
+        }
     }
 
     /// Why the last answer to an approval did not go, if it was refused.
