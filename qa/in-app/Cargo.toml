@@ -1,0 +1,18 @@
+# Copyright 2026 Anud Inc.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Outside this repository's workspace: it needs a checkout of the desktop app
+# beside this one, which nothing else here does. README.md says how to run it.
+[workspace]
+
+[package]
+name = "in-app"
+description = "Chat in the real desktop app, on its real engine, worked over the app's test port"
+version = "0.0.1"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+app-driver = { path = "../../../isonomic-desktop/crates/app-driver" }
+serde_json = "1"

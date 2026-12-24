@@ -1,0 +1,111 @@
+name: in the app
+
+# Chat in the real desktop app: its check build in its real window, on its
+# real engine with one small model, on free Macs. What is played and how to
+# run it by hand: `qa/in-app/README.md`. Not a required check, and nothing in
+# it is paid: the model runs on the machine itself.
+
+on:
+  schedule:
+    - cron: "40 5 * * *"
+  workflow_dispatch:
+  # Only when what it runs is changed.
+  pull_request:
+    paths:
+      - .github/workflows/in-app.yml
+      - qa/in-app/**
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The app's sibling repositories are public and fetched over HTTPS.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+
+jobs:
+  app:
+    name: in the app, ${{ matrix.name }}
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    # Each kind of Mac on its own. One that is building is left to finish, so
+    # that its build is kept for the next; the newest commit waits for it.
+    concurrency:
+      group: in-app-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            os: macos-latest
+          - name: Intel
+            os: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Two folders: the app's own script puts a second checkout of this
+      # repository beside the app.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: runs/isonomic-chat
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: isonomic-org/isonomic-desktop
+          path: app/isonomic-desktop
+          # Its build number is the commit count.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The app beside this repository
+        working-directory: app/isonomic-desktop
+        run: |
+          ln -s "$PWD" ../../runs/isonomic-desktop
+          echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+          # The build cache reads the manifests of every sibling.
+          packaging/ci/prepare.sh --engine
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
+        with:
+          toolchain: "1.98"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app/isonomic-desktop
+          cache-on-failure: true
+      - name: The app's check build
+        working-directory: app/isonomic-desktop
+        run: |
+          app=$(../../runs/isonomic-chat/qa/in-app/app.sh ../../runs/isonomic-chat)
+          echo "ISONOMIC_APP=$app" >> "$GITHUB_ENV"
+      - name: A small model
+        run: |
+          model=$(runs/isonomic-chat/qa/in-app/model.sh app/isonomic-inference "$RUNNER_TEMP/model")
+          echo "ISONOMIC_APP_MODEL=$model" >> "$GITHUB_ENV"
+      - name: Play the runs
+        working-directory: runs/isonomic-chat/qa/in-app
+        env:
+          # A change to the runs is played three times: they work a real
+          # window at a real machine's pace, and one pass proves little.
+          TIMES: ${{ github.event_name == 'pull_request' && 3 || 1 }}
+        run: |
+          cargo test --locked --no-run
+          failed=0
+          for time in $(seq "$TIMES"); do
+            echo "== time $time of $TIMES"
+            cargo test --locked --test chat_in_the_app -- --ignored --nocapture --test-threads=1 || failed=$((failed + 1))
+          done
+          echo "$failed of $TIMES failed" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$failed" = 0 ]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: in-app-${{ matrix.os }}
+          path: runs/isonomic-chat/target/in-app
+          retention-days: 7
+          if-no-files-found: ignore
