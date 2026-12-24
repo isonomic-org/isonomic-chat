@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O45 · Harness: refuse a form that asks for a secret
+
+**To:** isonomic-harness. **Status:** to file. A small model still builds a password form when told to, and the answer stays in the log. Asked: `ask::cross` refuses an `ask_form` field or `ask_user` prompt for a password, card or ID number, by `never_store`'s words.
+
 ### O44 · SDK and Desktop: Chat's page in Settings
 
 **To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Chat hands over its page (SDK `7f50671`). Asked of the window: start the settings over its own store, draw `page_data()`, ask an act's question, and open the asking app's page. Of the SDK: a way to say that an act is off (nothing to delete), and to know that a change was kept, not only refused.
