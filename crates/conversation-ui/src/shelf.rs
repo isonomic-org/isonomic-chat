@@ -118,12 +118,33 @@ struct Opened {
     /// It and its versions, once read.
     read: Option<(KeptArtifact, Vec<KeptVersion>)>,
     /// The texts read, by version.
-    bodies: HashMap<u32, SharedString>,
+    bodies: HashMap<u32, Text>,
+    /// How the person sorted its table.
+    sort: Option<(usize, bool)>,
+    /// The newest version a call told of that was asked for.
+    wanted: u32,
     /// The version the person went to; the newest when none.
     picked: Option<u32>,
     failed: bool,
     gone: bool,
     reading: Option<Task<()>>,
+}
+
+/// The text of a version, and the table it is, if it is one.
+#[derive(Clone)]
+struct Text {
+    text: SharedString,
+    sheet: Option<Rc<table::Sheet>>,
+}
+
+impl Text {
+    fn new(kind: ArtifactKind, text: String) -> Self {
+        let sheet = (kind == ArtifactKind::Table).then(|| table::Sheet::read(&text));
+        Self {
+            sheet: sheet.flatten().map(Rc::new),
+            text: text.into(),
+        }
+    }
 }
 
 impl Opened {
@@ -186,7 +207,14 @@ impl ArtifactShelf {
     pub fn shown(&self, id: &str) -> Option<(u32, Option<SharedString>)> {
         let opened = self.opened.get(id)?;
         let version = opened.shown()?;
-        Some((version, opened.bodies.get(&version).cloned()))
+        let body = opened.bodies.get(&version).map(|body| body.text.clone());
+        Some((version, body))
+    }
+
+    /// How the person sorted an artifact's table: the column, and whether
+    /// it goes up.
+    pub fn sorted(&self, id: &str) -> Option<(usize, bool)> {
+        self.opened.get(id)?.sort
     }
 
     /// Go to a version, or to the newest.
@@ -201,6 +229,21 @@ impl ArtifactShelf {
             self.read(id, cx);
         }
         cx.notify();
+    }
+
+    /// Read each again when it is next shown: another window may have
+    /// changed it. For when the person opens or closes a panel.
+    pub fn forget(&mut self, cx: &mut Context<Self>) {
+        self.opened.clear();
+        cx.notify();
+    }
+
+    /// Sort a table by a column; the same one again turns it round.
+    fn sort(&mut self, id: &str, column: usize, cx: &mut Context<Self>) {
+        if let Some(opened) = self.opened.get_mut(id) {
+            opened.sort = Some(crate::widgets::next_sort(opened.sort, column));
+            cx.notify();
+        }
     }
 
     /// Make a version the newest again.
@@ -251,7 +294,7 @@ impl ArtifactShelf {
                         let latest = artifact.latest;
                         opened.bodies.retain(|version, _| *version < latest);
                         let shown = picked.unwrap_or(latest);
-                        opened.bodies.insert(shown, body.into());
+                        opened.bodies.insert(shown, Text::new(artifact.kind, body));
                         opened.read = Some((artifact, versions));
                         opened.gone = false;
                     }
@@ -273,12 +316,10 @@ impl ArtifactShelf {
 
     /// Read what a call made if the shelf does not have it yet.
     fn want(&mut self, made: &Made, cx: &mut Context<Self>) {
-        let had = self.opened.get(&made.id).is_some_and(|opened| {
-            let read = opened.read.as_ref();
-            let newest = read.is_some_and(|(artifact, _)| artifact.latest >= made.version);
-            newest || opened.reading.is_some() || opened.failed || opened.gone
-        });
-        if !had {
+        let opened = self.opened.entry(made.id.clone()).or_default();
+        // Once a version: a store may never have it.
+        if opened.wanted < made.version {
+            opened.wanted = made.version;
             self.read(&made.id, cx);
         }
     }

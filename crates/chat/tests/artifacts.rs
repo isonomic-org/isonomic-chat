@@ -215,6 +215,38 @@ fn an_artifact_is_made_changed_opened_and_brought_back(cx: &mut TestAppContext) 
     assert_eq!(again.shown(cx, &id), Some((3, Some(TEXT.into()))));
 }
 
+/// chat.artifacts-table
+#[ui::test]
+fn a_table_is_sorted_by_a_click_on_a_column(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ui::init(cx);
+        isonomic_chat::init(cx);
+    });
+    let (host, store) = (ScriptedHost::new(), Rc::new(MemoryStore::default()));
+    let chat = Opened::new(cx, &host, &store);
+    let draft = [
+        ("title", "Costs"),
+        ("kind", "table"),
+        ("content", "Item,Cost\nHall,30\nBand,20\n"),
+    ];
+    let call = chat.turn(cx, "make_artifact", text(&draft));
+    chat.click(cx, conversation_ui::detail_button_id(&call.call));
+    let id = made(&call).id;
+    let sorted =
+        |cx: &mut TestAppContext| cx.update(|cx| chat.shell.read(cx).shelf()?.read(cx).sorted(&id));
+    assert_eq!(sorted(cx), None);
+    let head = |n: usize| {
+        let table = ElementId::from(SharedString::from(format!("{id}-v1")));
+        ElementId::NamedChild(table.into(), format!("head-{n}").into())
+    };
+    chat.click(cx, head(1));
+    assert_eq!(sorted(cx), Some((1, true)));
+    chat.click(cx, head(1));
+    assert_eq!(sorted(cx), Some((1, false)));
+    chat.click(cx, head(0));
+    assert_eq!(sorted(cx), Some((0, true)));
+}
+
 /// A call left without an answer when Chat stopped is answered when it
 /// starts again, with no chat open.
 #[ui::test]
@@ -241,10 +273,17 @@ fn a_call_left_open_is_answered_at_the_next_start(cx: &mut TestAppContext) {
     for _ in 0..4 {
         host.finish();
     }
-    let chat = Opened::new(cx, &host, &store);
-    chat.act(cx, |_, _| {});
     let listed = futures::executor::block_on(host.list(Default::default()));
     let session = &listed.expect("listed")[0].id;
     let head = futures::executor::block_on(host.head(session)).expect("a head");
+    assert!(head.turn_open, "the call waits");
+    let chat = Opened::new(cx, &host, &store);
+    chat.act(cx, |_, _| {});
+    let head = futures::executor::block_on(host.head(session)).expect("a head");
     assert!(!head.turn_open, "the turn went on and ended");
+    let store = store.artifacts();
+    let made =
+        futures::executor::block_on(store.written(&format!("{}/call_0001", session.as_str())));
+    let (artifact, version) = made.expect("read").expect("the call made it");
+    assert_eq!((artifact.title.as_str(), version), ("Notes", 1));
 }

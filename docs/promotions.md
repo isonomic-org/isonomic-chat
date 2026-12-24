@@ -9,7 +9,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `Artifacts`, `ArtifactStore`, `ArtifactKind`, `Reach`, `forks_reach`, `Made`, the three tools | `crates/conversation-host` `kept.rs`, `kept/` | Kit | Any app whose model writes something to keep needs the same versions, limits and calls that write once. Who may reach one is the app's (`Reach`) |
 | `SqlArtifacts`, `TABLES` | `crates/conversation-sdk` `artifacts.rs` | Kit | The same tables in each app's own schema; the app makes them with its migrations |
 | `ArtifactShelf`, `ShelfCopy`, `ShelfEvent`, `read_csv` | `crates/conversation-ui` `shelf.rs`, `shelf/` | Kit | The card and the panel are the same everywhere; the words, closing and saving a file are the app's |
-| `AppTool::run_in_turn`, `SessionTools::catch_up_on` | `crates/conversation-host` `tools.rs` | Kit | A tool that keeps one version a turn must know the turn; an app that has listed its sessions need not list them twice |
+| `AppTool::{run_in_turn, runs_again}`, `SessionTools::catch_up_on` | `crates/conversation-host` `tools.rs` | Kit | A tool that keeps one version a turn must know the turn; an app that has listed its sessions need not list them twice |
 | One desk and one shelf for the shell, the save dialog, when to make one (`preset.rs`) | `crates/chat` `shell/kept.rs`, `preset.rs` | Chat | Its layout, its files and its text |
 
 ## 2026-12-24 · One tool desk, and an app's own presets

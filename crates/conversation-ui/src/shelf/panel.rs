@@ -6,15 +6,19 @@
 
 use conversation_host::kept::{ArtifactKind, KeptArtifact, KeptVersion, Made};
 use std::rc::Rc;
+use std::sync::Arc;
 use ui::component::button::Button;
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::text::TextView;
 use ui::extra::artifact_panel::{ArtifactPanel, ArtifactVersion};
 use ui::extra::code_block::CodeBlock;
 use ui::prelude::*;
-use ui::{AnyElement, App, ElementId, Entity, SharedString, TestSupportExt as _, Window, div};
+use ui::{
+    AnyElement, App, ElementId, Entity, ImageCacheError, ImageSource, SharedString,
+    TestSupportExt as _, Window, div,
+};
 
-use super::{ArtifactShelf, ShelfCopy, ShelfEvent, table};
+use super::{ArtifactShelf, ShelfCopy, ShelfEvent, Text};
 use crate::metrics;
 
 /// What a call made, drawn from the shelf, which reads it when it is first
@@ -60,7 +64,14 @@ impl RenderOnce for Panel {
         .kind(copy.kind(artifact.kind))
         .min_height(metrics::artifact_height());
         for version in versions {
-            panel = panel.version(face(artifact, version, body(version), &copy));
+            let on_sort = {
+                let (shelf, id) = (shelf.clone(), made.id.clone());
+                move |column, cx: &mut App| {
+                    shelf.update(cx, |shelf, cx| shelf.sort(&id, column, cx))
+                }
+            };
+            let sort = (opened.sort, Rc::new(on_sort) as OnSort);
+            panel = panel.version(face(artifact, version, body(version), sort, &copy));
         }
         if let Some(shown) = shown {
             panel = panel.selected_version(shown);
@@ -113,15 +124,18 @@ fn says(words: SharedString, button: Option<AnyElement>) -> AnyElement {
         .into_any_element()
 }
 
+type OnSort = Rc<dyn Fn(usize, &mut App)>;
+
 /// One version as the panel has it. Only a text that was read is drawn.
 fn face(
     artifact: &KeptArtifact,
     version: &KeptVersion,
-    body: Option<SharedString>,
+    body: Option<Text>,
+    (sort, on_sort): (Option<(usize, bool)>, OnSort),
     copy: &ShelfCopy,
 ) -> ArtifactVersion {
     let label = format!("v{}", version.version);
-    let Some(body) = body else {
+    let Some(Text { text: body, sheet }) = body else {
         let loading = copy.loading.clone();
         return ArtifactVersion::new(label, "").preview(move |_, _| says(loading.clone(), None));
     };
@@ -135,8 +149,15 @@ fn face(
         let drawn = match kind {
             ArtifactKind::Document => TextView::markdown(id.clone(), body.clone())
                 .selectable(true)
+                .image_source(|_| no_image())
                 .into_any_element(),
-            ArtifactKind::Table => table::draw(id.clone(), &body),
+            ArtifactKind::Table => match &sheet {
+                Some(sheet) => {
+                    let on_sort = on_sort.clone();
+                    sheet.draw(id.clone(), sort, move |column, _, cx| on_sort(column, cx))
+                }
+                None => code(id.clone(), &body, None),
+            },
             ArtifactKind::Code => code(id.clone(), &body, language.as_deref()),
             // Shown as text: nothing the model writes is run.
             ArtifactKind::Page => code(id.clone(), &body, Some("html")),
@@ -149,6 +170,13 @@ fn face(
             .child(drawn)
             .into_any_element()
     })
+}
+
+/// Nothing in the place of a document's image: loading one would tell its
+/// address, with whatever the model wrote in it, to someone else.
+fn no_image() -> ImageSource {
+    let none = |_: &mut Window, _: &mut App| Some(Err(ImageCacheError::Asset("not loaded".into())));
+    ImageSource::Custom(Arc::new(none))
 }
 
 fn code(id: ElementId, body: &SharedString, language: Option<&str>) -> AnyElement {
@@ -167,6 +195,8 @@ pub(super) fn file_name(title: &str, kind: ArtifactKind, language: Option<&str>)
         c => c,
     };
     let name: String = title.chars().map(safe).take(80).collect();
+    // A file system takes 255 bytes at most.
+    let name = &name[..name.floor_char_boundary(200)];
     let name = name.trim().trim_matches('.').trim();
     let name = if name.is_empty() { "Untitled" } else { name };
     let ending = match kind {
@@ -227,6 +257,9 @@ mod tests {
             "merge.py"
         );
         assert_eq!(name("..", ArtifactKind::Page, None), "Untitled.html");
+        let faces = "\u{1f600}".repeat(90);
+        let long = file_name(&faces, ArtifactKind::Document, None);
+        assert_eq!(long.len(), 203);
         assert_eq!(name("\u{5e9}", ArtifactKind::Code, None), "\u{5e9}.txt");
     }
 }

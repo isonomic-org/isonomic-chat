@@ -50,6 +50,9 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        if let Some(shelf) = self.shelf().cloned() {
+            shelf.update(cx, |shelf, cx| shelf.forget(cx));
+        }
         let panel = thread
             .read(cx)
             .detail(cx)

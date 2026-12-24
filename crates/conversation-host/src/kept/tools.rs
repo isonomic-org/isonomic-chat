@@ -88,7 +88,7 @@ impl Artifacts {
             .collect()
     }
 
-    /// The text of the newest version, or of `version`, from a line on.
+    /// The text of the newest version, or of `version`, from a byte on.
     async fn page(
         &self,
         session: &SessionId,
@@ -100,32 +100,24 @@ impl Artifacts {
         let version = version.unwrap_or(artifact.latest);
         let read = self.0.store.read(id, version).await?;
         let (_, body) = read.ok_or_else(no_version)?;
-        let lines: Vec<&str> = body.split_inclusive('\n').collect();
-        let from = from.max(1);
-        if from > lines.len() {
-            let message = format!("It has {} lines.", lines.len());
-            return Err(HostError::new(NOT_FOUND, message));
+        let (from, all) = (body.floor_char_boundary(from), body.len());
+        if from == all {
+            return Err(HostError::new(NOT_FOUND, format!("It ends at {all}.")));
         }
-        let (mut text, mut to) = (String::new(), from - 1);
-        for line in &lines[from - 1..] {
-            if text.len() + line.len() > READ_LIMIT {
-                break;
-            }
-            text.push_str(line);
-            to += 1;
-        }
-        if text.is_empty() {
-            // One long line: its start, rather than nothing.
-            let line = lines[from - 1];
-            text = line[..line.floor_char_boundary(READ_LIMIT)].to_owned();
-            to = from;
+        let mut to = body.floor_char_boundary(from + READ_LIMIT);
+        if to < all {
+            // Whole lines, unless the first is longer than that.
+            to = body[from..to].rfind('\n').map_or(to, |end| from + end + 1);
         }
         let title = &artifact.title;
         let mut head = format!("{title}, version {version}");
-        if from > 1 || to < lines.len() {
-            head = format!("{head}, lines {from} to {to} of {}", lines.len());
+        if from > 0 || to < all {
+            head = format!("{head}, {from} to {to} of {all}");
         }
-        Ok(format!("{head}\n\n{text}"))
+        if to < all {
+            head = format!("{head}. Not all of it: read on with from {to}.");
+        }
+        Ok(format!("{head}\n\n{}", &body[from..to]))
     }
 }
 
@@ -160,7 +152,7 @@ impl AppTool for Tool {
                 vec![
                     ("id", string()),
                     ("version", kind("integer")),
-                    ("from_line", kind("integer")),
+                    ("from", kind("integer")),
                 ],
                 vec!["id"],
             ),
@@ -174,6 +166,10 @@ impl AppTool for Tool {
             concurrency: Concurrency::Serial,
             scope: None,
         }
+    }
+
+    fn runs_again(&self) -> bool {
+        true
     }
 
     fn run(&self, session: &SessionId, call: &ToolUse) -> LocalBoxFuture<'static, ClientOutcome> {
@@ -229,8 +225,9 @@ async fn answer(
     let id = text("id").unwrap_or_default().trim().to_owned();
     if name == READ_ARTIFACT {
         let version = number(call, "version")?;
-        let version = version.and_then(|version| u32::try_from(version).ok());
-        let from = number(call, "from_line")?.unwrap_or(1);
+        let version = version.map(u32::try_from).transpose();
+        let version = version.map_err(|_| no_version())?;
+        let from = number(call, "from")?.unwrap_or(0);
         let from = usize::try_from(from).unwrap_or(usize::MAX);
         return artifacts.page(&by.session, &id, version, from).await;
     }

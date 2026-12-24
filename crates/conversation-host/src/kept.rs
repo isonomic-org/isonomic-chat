@@ -29,6 +29,7 @@ use crate::{ConversationHost, HostError, HostFuture, SessionQuery};
 use conversation_model::schema::SessionId;
 use futures::FutureExt as _;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures::lock::Mutex;
 use std::cell::RefCell;
 use std::hash::{BuildHasher as _, RandomState};
 use std::rc::Rc;
@@ -232,6 +233,9 @@ pub enum Change {
 struct Inner {
     store: Rc<dyn ArtifactStore>,
     reach: Reach,
+    /// One write at a time: the calls of one step run together, and each
+    /// must read what the one before it wrote.
+    writing: Mutex<()>,
     listeners: RefCell<Vec<UnboundedSender<String>>>,
 }
 
@@ -246,6 +250,7 @@ impl Artifacts {
         Self(Rc::new(Inner {
             store,
             reach,
+            writing: Mutex::new(()),
             listeners: RefCell::default(),
         }))
     }
@@ -285,14 +290,26 @@ impl Artifacts {
         Err(missing())
     }
 
+    /// What a call wrote, if it did: it runs again after a restart, in
+    /// another window, or when its answer was lost.
+    async fn written(&self, by: &Caller) -> Result<Option<Made>, HostError> {
+        let written = self.0.store.written(&by.call).await?;
+        Ok(written.map(|(artifact, version)| {
+            // Perhaps not written here, so nothing here was told.
+            self.tell(&artifact.id);
+            Made::of(&artifact, version)
+        }))
+    }
+
     async fn make(&self, by: &Caller, draft: Draft) -> Result<Made, HostError> {
         let title: String = draft.title.trim().chars().take(TITLE_LIMIT).collect();
         if title.is_empty() || draft.body.trim().is_empty() {
             return Err(HostError::new(BAD_INPUT, "It needs a title and content."));
         }
         fits(&draft.body)?;
-        if let Some((artifact, version)) = self.0.store.written(&by.call).await? {
-            return Ok(Made::of(&artifact, version));
+        let _writing = self.0.writing.lock().await;
+        if let Some(made) = self.written(by).await? {
+            return Ok(made);
         }
         let artifact = KeptArtifact {
             id: new_id(),
@@ -306,20 +323,18 @@ impl Artifacts {
         let write = by.write(&artifact, 1, 1, false, draft.body);
         if let Err(error) = self.0.store.make(artifact.clone(), write).await {
             // An answer that never came, or another window with this call.
-            return match self.0.store.written(&by.call).await? {
-                Some((artifact, version)) => Ok(Made::of(&artifact, version)),
-                None => Err(error),
-            };
+            return self.written(by).await?.ok_or(error);
         }
         self.tell(&artifact.id);
         Ok(Made::of(&artifact, 1))
     }
 
     async fn change(&self, by: &Caller, id: &str, change: &Change) -> Result<Made, HostError> {
+        let _writing = self.0.writing.lock().await;
         let mut refused = None;
         for _ in 0..3 {
-            if let Some((artifact, version)) = self.0.store.written(&by.call).await? {
-                return Ok(Made::of(&artifact, version));
+            if let Some(made) = self.written(by).await? {
+                return Ok(made);
             }
             let artifact = self.reached(&by.session, id).await?;
             // Only a write made meanwhile is a reason to try again.
@@ -333,6 +348,9 @@ impl Artifacts {
             let (newest, body) = read.ok_or_else(missing)?;
             let changed = edit::apply(&body, change)?;
             fits(&changed)?;
+            if changed.trim().is_empty() {
+                return Err(HostError::new(BAD_INPUT, "Nothing would be left of it."));
+            }
             if changed == body {
                 return Ok(Made::of(&artifact, artifact.latest));
             }
@@ -357,6 +375,7 @@ impl Artifacts {
     /// Make an older version the newest again, as a new version with
     /// `note`. Answers with its number.
     pub async fn restore(&self, id: &str, version: u32, note: &str) -> Result<u32, HostError> {
+        let _writing = self.0.writing.lock().await;
         let artifact = self.0.store.get(id).await?.ok_or_else(missing)?;
         let body = self.body(id, version).await?;
         let version = KeptVersion {

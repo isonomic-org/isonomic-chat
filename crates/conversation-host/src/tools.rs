@@ -68,6 +68,12 @@ pub trait AppTool {
         let _ = turn;
         self.run(session, call)
     }
+    /// Whether a call run again does nothing twice, as its writes are keyed
+    /// on it. The desk then runs it again when it ends without knowing what
+    /// became of a request, instead of telling the model it failed.
+    fn runs_again(&self) -> bool {
+        false
+    }
 }
 
 /// The host's side of client tools: the SDK's `tools.register_client` and
@@ -188,12 +194,17 @@ pub struct SessionTools(Rc<Inner>);
 
 /// A dropped connection, a call that went unanswered, an engine whose
 /// database is not up yet, or updates read too slowly: tried again.
-fn transient(error: &HostError) -> bool {
+fn transient(code: &str) -> bool {
     matches!(
-        error.code.as_str(),
+        code,
         "disconnected" | "timed_out" | "internal" | "overflowed"
     )
 }
+
+/// How often a call that [runs again](AppTool::runs_again) does so while the
+/// host is there but does not answer: about half a minute. While it is away
+/// the model could not be told anyway.
+const RUNS: u32 = 8;
 
 /// A quarter second, doubling with each try, at most eight seconds.
 fn backoff(tries: u32) -> Duration {
@@ -418,7 +429,7 @@ impl SessionTools {
         let mut tries = 0;
         loop {
             match ask().await {
-                Err(error) if transient(&error) => {
+                Err(error) if transient(&error.code) => {
                     (self.0.wait)(backoff(tries)).await;
                     tries += 1;
                 }

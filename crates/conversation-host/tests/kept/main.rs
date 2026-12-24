@@ -5,6 +5,7 @@
 //! tools, with every version, and nothing changed by a call that does not
 //! fit or is not the session's.
 
+mod lost;
 mod steps;
 
 use conversation_host::kept::{
@@ -77,6 +78,9 @@ fn an_edit_that_does_not_fit_once_changes_nothing_and_says_why() {
                 .await
                 .starts_with("Room booked.\nCall the band.")
         );
+        let whole = calls.text(&id).await;
+        let none = calls.edit("c10", &id, &[(&whole, "")]).await;
+        assert!(none.failed(), "{}", none.output);
         // One that leaves the text as it was makes no version.
         let same = calls.edit("c9", &id, &[("band", "band")]).await;
         assert_eq!(made(&same).version, 2);
@@ -153,33 +157,39 @@ fn a_long_text_is_read_a_part_at_a_time() {
         let first = read(&[]).await.output;
         let (head, body) = first.split_once("\n\n").expect("a head and the text");
         assert!(body.len() <= READ_LIMIT && body.len() > READ_LIMIT - 30);
-        let to: usize = (head.split(" to ").nth(1))
-            .and_then(|rest| rest.split(' ').next()?.parse().ok())
-            .expect("the last line");
-        assert_eq!(head, format!("Lines, version 1, lines 1 to {to} of 1000"));
-        let next = read(&[("from_line", Value::from(to as u64 + 1))])
-            .await
-            .output;
-        assert!(
-            next.contains(&format!("\n\nLine number {}\n", to + 1)),
-            "{next}"
-        );
+        assert!(body.ends_with('\n'), "whole lines");
+        let (to, all) = (body.len(), text.len());
+        let want =
+            format!("Lines, version 1, 0 to {to} of {all}. Not all of it: read on with from {to}.");
+        assert_eq!(head, want);
+        // Read on to its end, nothing is missing or there twice.
+        let mut whole = body.to_owned();
+        while whole.len() < all {
+            let next = read(&[("from", Value::from(whole.len() as u64))]).await;
+            let (_, more) = next.output.split_once("\n\n").expect("the next part");
+            whole.push_str(more);
+        }
+        assert_eq!(whole, text);
         // A number in quotes is one too.
-        let last = read(&[("from_line", "1000".into()), ("version", 1_u64.into())]).await;
-        assert!(
-            last.output
-                .ends_with("lines 1000 to 1000 of 1000\n\nLine number 1000\n")
-        );
-        assert!(read(&[("from_line", 1_001_u64.into())]).await.failed());
+        let last = read(&[("from", "10880".into()), ("version", 1_u64.into())]).await;
+        assert!(!last.failed(), "{}", last.output);
+        let end = read(&[("from", Value::from(all as u64))]).await;
+        assert!(end.failed(), "{}", end.output);
+        let huge = read(&[("version", (1_u64 << 40).into())]).await;
+        assert!(huge.failed(), "{}", huge.output);
         assert!(read(&[("version", 2_u64.into())]).await.failed());
         assert!(read(&[("version", "two".into())]).await.failed());
 
-        // One line over the limit is cut between letters.
+        // One line over the limit is cut between letters, and says so.
         let wide = "\u{5e9}".repeat(READ_LIMIT);
         let changed = calls.change("c2", &id, ("content", &wide)).await;
         assert_eq!(made(&changed).version, 2);
-        let read = read(&[]).await.output;
-        assert_eq!(read.matches('\u{5e9}').count(), READ_LIMIT / 2);
+        let first = read(&[]).await.output;
+        assert_eq!(first.matches('\u{5e9}').count(), READ_LIMIT / 2);
+        assert!(first.contains("read on with from 8000."), "{first}");
+        let rest = read(&[("from", 8_000_u64.into())]).await.output;
+        assert_eq!(rest.matches('\u{5e9}').count(), READ_LIMIT / 2);
+        assert!(!rest.contains("Not all"), "{}", &rest[..80]);
     });
 }
 

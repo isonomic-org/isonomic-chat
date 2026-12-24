@@ -140,4 +140,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `kept.read` | A long text is read a part at a time | view | host `kept` |
 | `kept.two-windows` | A write made meanwhile is read before ours | view | host `kept` |
 | `kept.reach` | A chat reaches its own and those of the chats it was forked from | view | host `kept` |
+| `kept.lost-answer` | A write whose answer was lost is made once and told as made | view | host `kept/lost.rs` |
+| `kept.one-step` | Many changes in one step are all made, in order | view | host `kept/lost.rs` |
+| `chat.artifacts-table` | A click on a column sorts the table | view | chat `artifacts.rs` |
 | `chat.artifacts` | The card, the panel, its versions, Restore, and all of it after Chat starts again; a call left open is answered then | view | chat `artifacts.rs` |
