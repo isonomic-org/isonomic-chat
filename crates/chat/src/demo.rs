@@ -48,11 +48,10 @@ impl SessionSummary {
 }
 
 /// The sidebar's chats: one pinned, then recent ones.
-pub fn sessions() -> Vec<SessionSummary> {
+pub fn sessions(now: u64) -> Vec<SessionSummary> {
     const MINUTE: u64 = 60_000;
     const HOUR: u64 = 60 * MINUTE;
     const DAY: u64 = 24 * HOUR;
-    let now = crate::clock::now_ms();
     [
         ("s1", "Getting started with Isonomic Chat", true, 3 * DAY),
         (

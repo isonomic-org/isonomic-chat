@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Time on the app's clock
+
+- **What:** every time Chat shows (the greeting, how long ago a chat was active, a project's days, a worker's last report) is read from Isonomic UI's clock, which a UI test of the running app can stop and move. What is kept is still stamped with the computer's own.
+- **Fixed on the way:** the greeting was chosen once, when Chat opened, so a window left open overnight still said good evening in the morning. It follows the day now, and a screen reader hears it as a heading.
+- **Left to the window:** its test port answers with `ChatShell::facts` once Desktop is on this version of Chat.
+- **Tests:** `chat/tests/clock.rs`.
+
 ## 2026-12-24 · Links open chats
 
 - **What:** `isonomic://chat/s/<session>` opens that chat, `/p/<project>` a project's page, and `/new?text=` goes home with the text in the composer. A link never sends, and text typed there already stays above the link's.
@@ -57,7 +64,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **What:** `ChatShell::facts` says which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and nothing a person wrote. `chat/tests/flow.rs` goes the whole way with ids and keys only: ask, answer, deny, stop, quit, start, find the chat; quit mid-reply; a connection dropped mid-reply. The screen stories now ask an id of every control and a role of what can be clicked.
 - **Kept now:** a chat in the sidebar knows the model it was started on (`SessionSummary::model`).
 - **Found:** a chat opened while its reply is being written shows it from its middle until it ends (O39).
-- **Not yet:** the window's port to these facts, and its clock, need a newer Isonomic UI Kit than the one every repository is held at; then Desktop runs the same steps.
+- **Not yet:** the window's port to these facts, then the same steps in Desktop.
 
 ## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
 
@@ -125,11 +132,3 @@ Newest first. Every deviation from the plan is recorded here.
 - **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
 - **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
 - **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
-
-## 2026-12-23 · Chats back after a restart
-
-- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
-- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
-- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
-
-Older entries are in `status-history.md`.

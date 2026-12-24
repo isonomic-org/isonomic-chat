@@ -54,7 +54,7 @@ impl WorkersView {
             Tag::secondary().small().child(words)
         });
         let key = workspace.id.clone();
-        let tiles = workspace.workers.iter().map(|w| self.tile(w)).collect();
+        let tiles = workspace.workers.iter().map(|w| self.tile(w, cx)).collect();
         let filter_key = key.clone();
         let view = cx.entity().downgrade();
         let actions = view.clone();
