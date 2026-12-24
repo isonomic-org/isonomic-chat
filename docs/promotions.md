@@ -10,6 +10,12 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `every_session`, `origins`, `new_id` | `crates/conversation-host` `kept.rs` | Kit | Where a session was forked from, and an id for a row of the app's own, are the same for every app |
 | Projects: the tables, the pages, the dialogs, their presets | `crates/chat` `store/projects.rs`, `shell/projects/`, `preset.rs` | Chat | Its grouping of its chats, its words and its layout. If another app groups its sessions the same way, the store moves first |
 
+## 2026-12-24 · What Chat says to a UI test
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Facts`, `Link`, `Waiting`, `ChatShell::facts` | `crates/chat` `shell/facts.rs` | Chat | They are about its own route, list and model; the kit already says what a conversation is doing |
+
 ## 2026-12-24 · Artifacts
 
 | Piece | Where | Verdict | Why |

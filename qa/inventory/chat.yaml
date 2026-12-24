@@ -77,7 +77,7 @@
 - {"id": "projects.new", "design": "agent-work-and-side-panel"}
 - {"id": "projects.instructions", "design": "agent-work-and-side-panel"}
 - {"id": "projects.delete", "design": "agent-work-and-side-panel"}
-- {"id": "projects.move", "design": "agent-work-and-side-panel"}
+- {"id": "projects.move", "design": "agent-work-and-side-panel", "not_here": "The kit's submenu item takes no id, not on file yet. All else held at every size."}
 - {"id": "projects.new_worker", "design": "agent-work-and-side-panel"}
 - {"id": "projects.question", "design": "agent-work-and-side-panel"}
 - {"id": "projects.thread", "design": "agent-work-and-side-panel"}

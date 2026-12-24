@@ -94,7 +94,19 @@ pub fn frame(window: &Window, painted: &[Run], within: Option<&str>, wrong: &mut
     let controls = all
         .iter()
         .filter(|e| is_control(e) && inside(e.path(), within));
+    let mut paths = BTreeSet::new();
     for control in controls {
+        // A test finds it again by its id, one that nothing else on the
+        // screen has: a name, or its number among a fixed few, as tabs.
+        let id = control.path().last();
+        let own = matches!(
+            id,
+            Some(ElementId::Name(_) | ElementId::NamedInteger(..) | ElementId::NamedChild(..))
+        ) || is_one_of_many(control) && matches!(id, Some(ElementId::Integer(_)));
+        let path: Vec<String> = control.path().iter().map(ToString::to_string).collect();
+        if !own || !paths.insert(path) {
+            wrong.insert(("identified", words(control)));
+        }
         if control.label().unwrap_or_default().trim().is_empty() {
             wrong.insert(("named", words(control)));
         }
@@ -105,6 +117,15 @@ pub fn frame(window: &Window, painted: &[Run], within: Option<&str>, wrong: &mut
     for text in test_support::texts(window) {
         if text.visible() && inside(text.path(), within) && out(sides(text.bounds())) {
             wrong.insert(("inside_the_window", format!("{:?}", text.text())));
+        }
+    }
+    // What answers a click has to say what it is.
+    for element in all
+        .iter()
+        .filter(|e| e.visible() && inside(e.path(), within))
+    {
+        if element.shows_pointer() && element.role().is_none() {
+            wrong.insert(("has_a_role", words(element)));
         }
     }
     let pale = let_off(&all);

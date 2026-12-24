@@ -12,9 +12,16 @@ Newest first. Every deviation from the plan is recorded here.
 - **Deleting one** keeps its chats, unless the person picks to remove them too; then the chats are put away first, and the project stays if that fails.
 - **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more. Every version of a preset is kept and none is taken away; they are read a page at a time. The projects are read in one answer of at most 1 MiB: several hundred with full instructions.
 - **The workers' dashboard** shows only when an app gives Chat a worker source; until now the Projects entry said projects were not offered.
-- **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O39).
+- **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O40).
 - **Fixed on the way:** leaving a screen whose field had the keyboard, or deleting a chat from its menu with the keys, left Tab reaching nothing; Chat now takes the focus back (`chat/tests/focus.rs`).
-- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 668 pass, 14 ignored. Its eight screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
+- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 673 pass, 14 ignored. Its screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
+
+## 2026-12-24 · Ready to be tested inside the real app
+
+- **What:** `ChatShell::facts` says which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and nothing a person wrote. `chat/tests/flow.rs` goes the whole way with ids and keys only: ask, answer, deny, stop, quit, start, find the chat; quit mid-reply; a connection dropped mid-reply. The screen stories now ask an id of every control and a role of what can be clicked.
+- **Kept now:** a chat in the sidebar knows the model it was started on (`SessionSummary::model`).
+- **Found:** a chat opened while its reply is being written shows it from its middle until it ends (O39).
+- **Not yet:** the window's port to these facts, and its clock, need a newer Isonomic UI Kit than the one every repository is held at; then Desktop runs the same steps.
 
 ## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
 

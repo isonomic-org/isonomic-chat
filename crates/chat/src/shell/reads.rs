@@ -150,7 +150,9 @@ impl ChatShell {
                     .iter()
                     .find(|(root, _)| *root == entry.id)
                     .map_or(entry.updated_at, |(_, at)| *at);
-                SessionSummary::new(id, title, pinned).active_at(active)
+                SessionSummary::new(id, title, pinned)
+                    .active_at(active)
+                    .on_model(entry.model)
             })
             .collect();
         // Deleted here after the list was asked for.

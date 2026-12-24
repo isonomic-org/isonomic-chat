@@ -277,14 +277,6 @@ fn projects() -> Vec<State> {
             scene.shell(|shell, window, cx| shell.confirm_delete_project(&id, window, cx));
         })
         .within("dialog"),
-        state("projects.move", Live(nothing), |scene| {
-            some_projects(scene);
-            scene.shell(|shell, window, cx| {
-                let chat = shell.sessions()[0].id.clone();
-                shell.open_session(chat, window, cx)
-            });
-            click(scene, "chat-title-menu");
-        }),
         state("projects.new_worker", Demo, scenes::new_worker),
         state("projects.question", Demo, scenes::worker_question),
         state("projects.thread", Demo, scenes::coordinator_thread),

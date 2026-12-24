@@ -80,6 +80,9 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `persist.engine-late` | Chat opened before the engine is back shows chats, history, pins, settings and models once it is | view | chat `restart.rs` |
 | `persist.engine-restart` | On a real engine: Chat opened while it restarts shows the chat, its history, its pin, the settings and the models once it is back | e2e-real | chat `restart_engine.rs` |
 | `persist.database-late` | Pins and settings show once the engine's database is up; the chats do not wait | view | chat `restart.rs` |
+| `flow.ask-stop-quit-find` | Ask, answer what is asked back, stop, quit, start, and find the chat again, using only what the window shows | view | chat `flow.rs` |
+| `flow.quit-mid-reply` | A quit or a dropped connection mid-reply loses and repeats nothing once the reply ends | view | chat `flow.rs` (until then it reads from its middle, O39) |
+| `facts.state` | Chat says to a UI test which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and no words of the person's | view | chat `flow.rs` |
 | `recovery.follow-from-last` | A dropped stream is followed again from the last event: nothing missed or doubled | e2e | `recovery::following_again`; ui `view.rs`; stress `reconnects` |
 | `recovery.offline` | Calls fail at once while the engine is away, and work after | e2e-mem | `recovery::calls_fail_at_once` |
 | `recovery.gap` | A gap ends the stream so the view follows again | e2e-mem | sdk `turn.rs` `a_gap_ends_the_stream…` |
