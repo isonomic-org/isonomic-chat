@@ -189,3 +189,17 @@ fn with(mut value: Value, more: Value) -> Value {
     }
     value
 }
+
+/// A recorded session, an event a line, as the engine wrote it.
+pub fn recording(name: &str) -> Result<Vec<SessionEvent>, String> {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/stories/recordings");
+    let text = std::fs::read_to_string(format!("{folder}/{name}.jsonl"))
+        .map_err(|e| format!("{name}: {e}"))?;
+    text.lines()
+        .map(|line| {
+            let mut event: Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
+            event["session"] = SESSION.into();
+            serde_json::from_value(event).map_err(|e| format!("{name}: {e}"))
+        })
+        .collect()
+}
