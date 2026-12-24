@@ -263,7 +263,9 @@ impl Chat {
         })
         .map_err(|why| format!("{why}: {rows:?}"))?;
         self.click(json!(rows[0]))?;
-        self.shows(json!("conversation"), SOON)
+        // The bar names the chat that is open; the turns have no element of
+        // their own, only the words in them.
+        self.shows(json!("chat-title-menu"), SOON)
     }
 
     pub fn quit(self) -> Outcome {
