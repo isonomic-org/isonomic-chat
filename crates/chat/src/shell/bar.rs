@@ -14,7 +14,7 @@ use ui::component::{Disableable as _, Icon, Sizable as _, StyledExt as _, h_flex
 use ui::prelude::*;
 use ui::{AnyElement, TestSupportExt as _, div};
 
-use super::{ChatShell, Route};
+use super::{ChatShell, Route, written};
 use crate::{ToggleSecondPane, ToggleSidebar, copy, icons, metrics};
 
 pub(super) fn render(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
@@ -212,8 +212,7 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
 }
 
 /// The open chat's menu, at the right of its title's column: pin or
-/// unpin, rename, move to a project, archive,
-/// delete. None while renaming and off a chat.
+/// unpin, rename, move to a project, copy, save, archive, delete. None while renaming and off a chat.
 fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
     if shell.rename.is_some() {
         return None;
@@ -221,6 +220,7 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
     let session = shell.current()?.clone();
     let places = shell.places().of(&session.id, shell);
     let may_archive = shell.may_archive(&session.id);
+    let may_write = shell.may_write_out(&session.id);
     let view = cx.entity();
     Some(
         Button::new("chat-title-menu")
@@ -258,8 +258,8 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                                 rename.update(cx, |shell, cx| shell.begin_rename(window, cx))
                             }),
                     );
-                places
-                    .add(menu, &session.id, &view, window, cx)
+                let menu = places.add(menu, &session.id, &view, window, cx);
+                written::add_items(menu, "chat-title-menu", &session.id, &view, may_write)
                     .item(super::sidebar::archive_item(
                         "chat-title-menu-archive",
                         &session.id,

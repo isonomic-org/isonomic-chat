@@ -70,6 +70,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | --- | --- | --- | --- |
 | E1 | 220 wide | Same | Fixed |
 | E2 | Open, Pin or Unpin, Rename, Delete, each with a 16 icon | Same | Fixed |
+| E6 | No way to take a chat out | Copy as Markdown and Save as Markdown before Archive | Accepted (the version 1 plan asks for them) |
 | E5 | No Archive | Archive between Rename and Delete; "Archived" and "Show more" end the sidebar's list | Accepted (the version 1 plan asks for them) |
 | E3 | Delete in the destructive tone | Same | Fixed |
 | E4 | Open in new tab, Add to project | "Move to project" with the projects beside it; no new tab | Accepted (version 1) |

@@ -114,6 +114,11 @@ pub fn artifact(kind: ArtifactKind) -> IconName {
     }
 }
 
+/// Save one to a file.
+pub fn save() -> IconName {
+    IconName::Download
+}
+
 /// Make a copy of one.
 pub fn duplicate() -> IconName {
     IconName::Copy

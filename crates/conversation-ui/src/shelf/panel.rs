@@ -245,7 +245,7 @@ fn code(id: ElementId, body: &SharedString, language: Option<&str>) -> AnyElemen
 }
 
 /// A name for its file: the title, without what a file name cannot have.
-pub(super) fn file_name(title: &str, kind: ArtifactKind, language: Option<&str>) -> String {
+pub fn file_name(title: &str, kind: ArtifactKind, language: Option<&str>) -> String {
     let safe = |c: char| match c {
         '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
         c if c.is_control() => ' ',

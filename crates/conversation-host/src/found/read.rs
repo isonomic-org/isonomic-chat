@@ -4,14 +4,10 @@
 //! The words of a session's turns, read from its log.
 
 use super::{TURN_LIMIT, TurnText};
+use crate::read::fold;
 use crate::{ConversationHost, HostError};
 use conversation_model::schema::{Seq, SessionId};
 use conversation_model::{Thread, Turn};
-use futures::StreamExt as _;
-use std::task::Poll;
-
-/// How many updates are folded before others get a turn.
-const AT_ONCE: usize = 64;
 
 /// What was read of a session.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -31,21 +27,8 @@ pub async fn read_turns(
     from: Seq,
 ) -> Result<Read, HostError> {
     let head = host.head(session).await?;
-    let mut thread = Thread::with_turns(session.clone(), Vec::new()).starting_after(from);
-    if head.seq > from {
-        let mut updates = host.subscribe(session, from).await?;
-        let mut folded = 0;
-        while thread.last_seq() < head.seq {
-            let Some(update) = updates.next().await else {
-                return Err(HostError::new("disconnected", "The log ended early."));
-            };
-            thread.apply(&update);
-            folded += 1;
-            if folded % AT_ONCE == 0 {
-                give_way().await;
-            }
-        }
-    }
+    let thread = Thread::with_turns(session.clone(), Vec::new()).starting_after(from);
+    let thread = fold(host, session, thread, head.seq).await?;
     let turns = thread.turns().iter().filter(|turn| turn.start_seq > 0);
     let last = turns.clone().next_back();
     Ok(Read {
@@ -80,17 +63,4 @@ fn text_of(turn: &Turn) -> Option<TurnText> {
         at: turn.started_at.unwrap_or_default(),
         body,
     })
-}
-
-/// Let whatever else waits run first.
-async fn give_way() {
-    let mut waited = false;
-    futures::future::poll_fn(|cx| {
-        if std::mem::replace(&mut waited, true) {
-            return Poll::Ready(());
-        }
-        cx.waker().wake_by_ref();
-        Poll::Pending
-    })
-    .await
 }

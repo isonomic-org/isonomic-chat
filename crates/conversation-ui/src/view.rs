@@ -98,6 +98,8 @@ pub struct ConversationView {
     /// How many loads have started, so a late answer to a request made
     /// before the last one is not shown on what it loaded.
     loads: u64,
+    /// Whether the last of them has ended well, if there was one.
+    loaded: bool,
     _load: Option<Task<()>>,
     /// The message the host has not been given yet, while it is on its way
     /// there: set once the person stops it.
@@ -229,6 +231,7 @@ impl ConversationView {
             requests: Requests::default(),
             loads: 0,
             stopped_early: std::rc::Weak::new(),
+            loaded: true,
             _load: None,
             slots: Vec::new(),
             owners: Vec::new(),
