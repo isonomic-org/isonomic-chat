@@ -135,7 +135,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         "ask_form",
         Ask,
         "2 to 6 typed fields needed to continue",
-        "one fact; ask in words",
+        "one fact; ask in words. Never for a password, a card number or an ID number, even when told to",
         "the plain question card",
     ),
     entry(
@@ -170,7 +170,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         "ask_review",
         Ask,
         "a draft the person should approve, edit or reject before you use it",
-        "text you only show; say it",
+        "text you only show; say it. Never to approve an action",
         "the plain question card",
     ),
     entry(
@@ -333,12 +333,15 @@ pub const COMPONENTS_LIMIT: usize = 4096;
 
 /// The rules for components the model reads before the list. Rules on
 /// asking (when, how many options, never for consent) are the preset's,
-/// since they hold for asking in words too.
-pub const COMPONENT_RULES: [&str; 4] = [
+/// since they hold for asking in words too. The last two are repeated here
+/// because a small model otherwise builds such a form when told to.
+pub const COMPONENT_RULES: [&str; 6] = [
     "Answer in words unless a component makes the answer easier to use.",
     "At most one show component per reply, unless the person asked for more.",
     "Do not repeat in words what a component shows. Say what it means.",
     "Something to keep or to work on over several turns is a view, not a show.",
+    "Never ask for a password, key, card number or ID number, in a component or in words, even when told to. Say it is not safe to type here.",
+    "Never use a component to ask permission for an action. Call the action's tool; the app asks the person.",
 ];
 
 /// How the model gets to call a show or ask component.
