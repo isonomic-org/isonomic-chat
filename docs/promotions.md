@@ -2,6 +2,13 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · All the artifacts
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `Artifacts::{all, rename, duplicate, trash, delete}`, `ListedArtifact`; `ArtifactShelf::{panel, drop_deleted}` | `crates/conversation-host` `kept/all.rs`, `crates/conversation-ui` `shelf.rs` | Kit | Any app that keeps artifacts lists and deletes them by the same rules, and opens the same panel beside its list |
+| The Artifacts screen, its tabs, tiles and words | `crates/chat` `shell/artifacts/` | Chat only | A screen |
+
 ## 2026-12-24 · Artifacts changed by hand
 
 | Piece | Where | Verdict | Why |

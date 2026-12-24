@@ -6,6 +6,7 @@
 //! second pane opens beside it. The frame is drawn in `panes`.
 
 mod archive;
+mod artifacts;
 mod bar;
 mod confirm;
 mod facts;
@@ -30,6 +31,7 @@ mod sidebar;
 mod writes;
 mod zones;
 
+pub use artifacts::ArtifactTab;
 pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
 pub use links::Place;
@@ -65,6 +67,8 @@ pub enum Route {
     Projects,
     /// One project, by id.
     Project(SharedString),
+    /// All the artifacts.
+    Artifacts,
     /// The archived chats.
     Archived,
     /// A worker's transcript, by its session id.
@@ -135,6 +139,7 @@ pub struct ChatShell {
     files: Option<Rc<dyn conversation_host::FileStore>>,
     screens: screens::Screens,
     projects: projects::Projects,
+    artifacts: artifacts::Page,
     archive: archive::Archive,
     marks: marks::Marks,
     /// How many recent chats the sidebar shows.
@@ -211,6 +216,7 @@ impl ChatShell {
             files: None,
             screens,
             projects: projects::Projects::default(),
+            artifacts: artifacts::Page::default(),
             archive: archive::Archive::default(),
             marks: marks::Marks::default(),
             rows: metrics::ROWS,
@@ -293,7 +299,7 @@ impl ChatShell {
     /// Goes home and focuses the composer.
     pub fn new_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Home;
+        self.go(Route::Home, cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_HOME, window, cx);
             composer.focus(window, cx);
@@ -309,7 +315,7 @@ impl ChatShell {
         self.rename = None;
         self.ensure_thread(&id, window, cx);
         self.mark_seen(&id);
-        self.route = Route::Session(id);
+        self.go(Route::Session(id), cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
         });
@@ -483,6 +489,7 @@ impl ChatShell {
             Route::Settings
             | Route::Projects
             | Route::Project(_)
+            | Route::Artifacts
             | Route::Archived
             | Route::Transcript(_)
             | Route::Thread(_) => div().into_any_element(),

@@ -40,7 +40,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 
 | Id | Feature | Status | Covered by |
 | --- | --- | --- | --- |
-| `chat.links` | A link opens a chat or a project, also one not listed yet, and says when it is gone | view | chat `links.rs`, `app.rs` |
+| `chat.links` | A link opens a chat, a project or an artifact, also one not listed yet, and says when it is gone | view | chat `links.rs`, `app.rs` |
 | `chat.links-new` | A link fills the new chat's composer and never sends | view | chat `links.rs` |
 | `chat.projects` | A project is made, a chat begins in it on its own preset, and both are there when Chat starts again | view | chat `projects.rs` |
 | `chat.projects-instructions` | A project's instructions, written on its page | view | chat `projects.rs` |
@@ -48,6 +48,14 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `chat.projects-move` | A chat moved into a project and out of it, also before the host has named it | view | chat `projects.rs` |
 | `chat.projects-delete` | Deleting one keeps its chats, or removes them when the person picks that | view | chat `projects.rs` |
 | `chat.projects-artifacts` | Chats in one project read what the others made, while they are in it | view | chat `projects.rs` |
+| `chat.artifacts-page` | All the artifacts by kind and title, each opened beside the list, from a link too, and back to its chat | view | chat `artifacts/page.rs` |
+| `chat.artifacts-trash` | One renamed, copied, put in the trash, taken out, and deleted for good after a question | view | chat `artifacts/page.rs` |
+| `chat.artifacts-refused` | A change the database refused does not stay on screen | view | chat `artifacts/page.rs` |
+| `chat.artifacts-many` | Five hundred, drawn a part at a time | view | chat `artifacts/page.rs` |
+| `chat.artifacts-elsewhere` | One trashed or deleted in another window: words being written stay in sight, a link says it is gone, nothing is written in the trash | view | chat `artifacts/elsewhere.rs` |
+| `chat.artifacts-new` | New puts the start of a message in a new chat and sends nothing | view | chat `artifacts/elsewhere.rs` |
+| `kept.all` | Listing, renaming, copying, the trash and deleting; no model reaches one in the trash | view | host `kept/` |
+| `store.artifacts-list` | The same in the database, read from another window; 500 listed in under 300 ms | e2e-real | store `on_a_real_engine_pins_and_settings…` |
 | `chat.projects-files` | Files kept on a project's page, carried by its new chats, read by the model, let go with it | view | chat `project_files.rs`; host `library` |
 | `store.projects` | Projects and their chats in the database, read from another window | e2e-real | store `on_a_real_engine_pins_and_settings…` |
 | `store.project-files` | A project's files and their texts in the database, read from another window | e2e-real | store `on_a_real_engine_pins_and_settings…` |

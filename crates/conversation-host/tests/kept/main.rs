@@ -10,7 +10,7 @@ mod steps;
 
 use conversation_host::kept::{
     ARTIFACT_LIMIT, ArtifactKind, ArtifactStore, ArtifactWrite, Artifacts, CHANGED, KeptArtifact,
-    KeptVersion, READ_LIMIT,
+    KeptVersion, ListedArtifact, READ_LIMIT,
 };
 use conversation_host::{
     ConversationHost, ForkAt, HostError, HostFuture, MemoryArtifacts, NewSession, ScriptedHost,
@@ -21,7 +21,10 @@ use futures::FutureExt as _;
 use futures::executor::block_on;
 use std::cell::Cell;
 use std::rc::Rc;
-use steps::{Calls, input, keeps_every_version, made, refuses_a_second_write};
+use steps::{
+    Calls, input, keeps_every_version, lists_and_deletes, lists_five_hundred, made,
+    refuses_a_second_write,
+};
 
 fn calls() -> (Rc<MemoryArtifacts>, Calls) {
     let store = Rc::new(MemoryArtifacts::default());
@@ -35,6 +38,15 @@ fn every_version_is_kept_and_a_call_made_again_changes_nothing() {
     block_on(keeps_every_version(store.clone(), store.clone()));
     assert_eq!(store.ids().len(), 1);
     block_on(refuses_a_second_write(store));
+}
+
+/// kept.all, kept.rename, kept.duplicate, kept.trash, kept.delete
+#[test]
+fn all_are_listed_and_one_deleted_from_the_trash_is_gone() {
+    let store = Rc::new(MemoryArtifacts::default());
+    block_on(lists_and_deletes(store.clone(), store.clone()));
+    assert_eq!(store.ids().len(), 2);
+    block_on(lists_five_hundred(store));
 }
 
 /// kept.edits
@@ -200,6 +212,18 @@ struct Raced {
 }
 
 impl ArtifactStore for Raced {
+    fn all(&self) -> HostFuture<Vec<ListedArtifact>> {
+        self.kept.all()
+    }
+    fn rename(&self, id: &str, title: &str) -> HostFuture<()> {
+        self.kept.rename(id, title)
+    }
+    fn trash(&self, id: &str, trashed: bool) -> HostFuture<()> {
+        self.kept.trash(id, trashed)
+    }
+    fn delete(&self, id: &str) -> HostFuture<()> {
+        self.kept.delete(id)
+    }
     fn get(&self, id: &str) -> HostFuture<Option<KeptArtifact>> {
         self.kept.get(id)
     }

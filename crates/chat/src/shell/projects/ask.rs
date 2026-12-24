@@ -25,15 +25,15 @@ use crate::store::projects::{Project, ProjectChange};
 use crate::{ChatShell, metrics};
 
 /// A field's text as it is kept: the database takes no zero characters.
-fn kept(text: &str) -> String {
+pub(in crate::shell) fn kept(text: &str) -> String {
     text.replace('\0', "").trim().to_owned()
 }
 
-fn over(text: &str, limit: usize) -> bool {
+pub(in crate::shell) fn over(text: &str, limit: usize) -> bool {
     text.chars().count() > limit
 }
 
-fn footer(ok: &'static str) -> DialogFooter {
+pub(in crate::shell) fn footer(ok: &'static str) -> DialogFooter {
     DialogFooter::new()
         .child(
             DialogClose::new().child(

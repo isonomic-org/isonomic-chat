@@ -215,6 +215,11 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
         again.artifacts(),
     ));
     runtime.block_on(kept::refuses_a_second_write(store.artifacts()));
+    runtime.block_on(kept::lists_and_deletes(
+        store.artifacts(),
+        again.artifacts(),
+    ));
+    runtime.block_on(kept::lists_five_hundred(store.artifacts()));
 }
 
 /// store.presets: on a real database, a version is kept once and never

@@ -56,7 +56,9 @@ impl RenderOnce for Panel {
             };
         };
         let newest = || opened.bodies.get(&artifact.latest).cloned();
-        if let Some(editing) = &opened.editing {
+        // In the trash nothing is written: what was not kept waits there.
+        let writes = !artifact.trashed || opened.gone;
+        if let Some(editing) = opened.editing.as_ref().filter(|_| writes) {
             let other = editing.has_other(artifact).then(newest);
             let other = other.flatten().map(|body| {
                 let id = SharedString::from(format!("{}-other", artifact.id));
@@ -98,11 +100,14 @@ impl RenderOnce for Panel {
             }
         };
         let (close, save) = (shelf.clone(), shelf.clone());
+        let trashed = artifact.trashed;
         let panel = panel
             .on_version_change(act(|shelf, id, version, cx| {
                 shelf.pick(id, Some(version), cx)
             }))
-            .on_restore(act(|shelf, id, version, cx| shelf.restore(id, version, cx)))
+            .when(!trashed, |panel| {
+                panel.on_restore(act(|shelf, id, version, cx| shelf.restore(id, version, cx)))
+            })
             .on_download(move |file, _, cx| {
                 // Nothing to save before the text is there.
                 if file.source.is_empty() {
@@ -117,20 +122,43 @@ impl RenderOnce for Panel {
             .on_close(move |_, cx| close.update(cx, |_, cx| cx.emit(ShelfEvent::Close)));
         // The panel has no place for it: over the panel's own actions.
         let newest = shown.is_none_or(|at| versions[at].version == artifact.latest);
-        let edit = (newest && opened.bodies.contains_key(&artifact.latest)).then(|| {
-            let (shelf, id) = (shelf.clone(), made.id.clone());
-            let button = Button::new("artifact-edit")
-                .label(copy.edit.clone())
-                .track_focus(&state.button);
-            let button = button.on_click(move |_, window, cx| {
-                shelf.update(cx, |shelf, cx| shelf.edit(&id, window, cx));
+        let edit =
+            (!trashed && newest && opened.bodies.contains_key(&artifact.latest)).then(|| {
+                let (shelf, id) = (shelf.clone(), made.id.clone());
+                let button = Button::new("artifact-edit")
+                    .label(copy.edit.clone())
+                    .track_focus(&state.button);
+                let button = button.on_click(move |_, window, cx| {
+                    shelf.update(cx, |shelf, cx| shelf.edit(&id, window, cx));
+                });
+                div().flex().justify_end().pb_2().child(button)
             });
-            div().flex().justify_end().pb_2().child(button)
-        });
         let failed = again.map(|again| says(copy.failed.clone(), Some(again.into_any_element())));
+        // In the trash it can be read, and taken out to go on with.
+        let unsaved = opened.editing.as_ref().is_some_and(|e| e.unkept(cx));
+        let (name, said) = match unsaved {
+            true => ("artifact-unsaved", copy.trashed_unsaved.clone()),
+            false => ("artifact-trashed", copy.trashed.clone()),
+        };
+        let trashed = trashed.then(|| {
+            let (shelf, id) = (shelf.clone(), made.id.clone());
+            let button = Button::new("artifact-untrash").label(copy.untrash.clone());
+            let button = button.on_click(move |_, _, cx| {
+                shelf.update(cx, |shelf, cx| shelf.untrash(&id, cx));
+            });
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .pb_2()
+                .gap_2()
+                .child(div().id(name).min_w_0().child(said).test_support())
+                .child(button)
+        });
         div()
             .w_full()
             .children(failed)
+            .children(trashed)
             .children(edit)
             .child(panel)
             .into_any_element()

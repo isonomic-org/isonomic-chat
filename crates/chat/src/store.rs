@@ -139,6 +139,11 @@ impl MemoryStore {
         self.unsent.clone()
     }
 
+    /// The artifacts, for a test to fail.
+    pub fn memory_artifacts(&self) -> Rc<MemoryArtifacts> {
+        self.artifacts.clone()
+    }
+
     /// The projects, for a test to fail.
     pub fn memory_projects(&self) -> Rc<MemoryProjects> {
         self.projects.clone()

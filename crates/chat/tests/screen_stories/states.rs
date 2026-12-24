@@ -136,6 +136,12 @@ fn rail() -> Vec<State> {
         state("archived.empty", Live(nothing), |scene| {
             scene.shell(|shell, _, cx| shell.open_archived(cx))
         }),
+        state("artifacts.list", Live(nothing), scenes::artifacts),
+        state("artifacts.open", Live(nothing), scenes::artifacts_open).or_sheet(),
+        state("artifacts.trash", Live(nothing), scenes::artifacts_trash),
+        state("artifacts.empty", Live(nothing), |scene| {
+            scene.shell(|shell, _, cx| shell.open_artifacts(cx))
+        }),
         state("rail.row_menu", Demo, |scene| {
             open_rail(scene);
             click(scene, SharedString::from("chat-row-menu-s2"));

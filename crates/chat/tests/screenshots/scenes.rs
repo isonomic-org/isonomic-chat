@@ -460,6 +460,52 @@ pub(crate) fn edit_artifact(scene: &mut Scene, words: &str) {
     scene.settle();
 }
 
+/// What several chats made, all in one place.
+pub(crate) fn artifacts(scene: &mut Scene) {
+    let checklist = "# Launch checklist\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n- Print the programme\n";
+    let page = "<!doctype html>\n<html>\n  <head>\n    <title>Acme</title>\n  </head>\n  <body>\n    <h1>Acme launch</h1>\n";
+    let script = "import csv\nimport sys\n\nrows = []\nfor name in sys.argv[1:]:\n    with open(name) as file:\n        rows += csv.reader(file)\n";
+    let budget =
+        "Item,Cost,Paid by\nHall hire,300,Acme\nCatering,1200,Acme\nPrinting,85,Alex Morgan\n";
+    for (kind, title, text) in [
+        ("document", "Launch checklist", checklist),
+        ("page", "Landing page draft", page),
+        ("code", "CSV merge script", script),
+        ("table", "Budget table", budget),
+    ] {
+        scene.shell(|shell, window, cx| shell.new_chat(window, cx));
+        made(scene, kind, title, text);
+    }
+    scene.shell(|shell, _, cx| {
+        shell.set_second_pane_open(false, cx);
+        shell.open_artifacts(cx);
+    });
+    scene.settle();
+}
+
+/// One of them open beside the others.
+pub(crate) fn artifacts_open(scene: &mut Scene) {
+    artifacts(scene);
+    scene.shell(|shell, _, cx| {
+        let all = shell.all_artifacts().iter();
+        let of = |title: &str| all.clone().find(|l| l.artifact.title == title);
+        let id = of("Launch checklist").expect("made").artifact.id.clone();
+        shell.open_artifact(&id, cx);
+    });
+    scene.settle();
+}
+
+/// The trash, with one in it.
+pub(crate) fn artifacts_trash(scene: &mut Scene) {
+    artifacts(scene);
+    scene.shell(|shell, _, cx| {
+        let id = shell.all_artifacts()[0].artifact.id.clone();
+        shell.trash_artifact(&id, true, cx);
+        shell.show_artifacts(isonomic_chat::ArtifactTab::Trash, cx);
+    });
+    scene.settle();
+}
+
 /// What a reply made, of one kind, open beside the conversation.
 pub(crate) fn made(scene: &mut Scene, kind: &str, title: &str, text: &str) {
     let make = ScriptedTool::ask_tool(

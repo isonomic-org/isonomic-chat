@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The sidebar, in the first panel beside the conversation: New chat and
-//! the search button, the nav (Projects), then the Pinned and Recents
+//! the search button, the nav (Projects, Artifacts), then the Pinned and Recents
 //! groups of chats, the newest of them first, and the archived ones behind
 //! the last row. Closed, it leaves the panel to the conversation; the
 //! rail and the bar's toggle stay.
@@ -42,13 +42,22 @@ pub(super) fn render(
         .tooltip(copy::SEARCH)
         .accessibility_label(copy::SEARCH)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx));
-    let nav = SidebarMenu::new().gap(metrics::row_gap()).child(
-        row_padding(SidebarMenuItem::new(copy::PROJECTS))
-            .id("chat-projects")
-            .icon(icons::projects())
-            .active(shell.in_projects())
-            .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
-    );
+    let nav = SidebarMenu::new()
+        .gap(metrics::row_gap())
+        .child(
+            row_padding(SidebarMenuItem::new(copy::PROJECTS))
+                .id("chat-projects")
+                .icon(icons::projects())
+                .active(shell.in_projects())
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+        )
+        .child(
+            row_padding(SidebarMenuItem::new(copy::artifacts::ARTIFACTS))
+                .id("chat-artifacts")
+                .icon(icons::artifacts())
+                .active(shell.route() == &Route::Artifacts)
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_artifacts(cx))),
+        );
     let header = v_flex()
         .w_full()
         .gap(metrics::row_gap())

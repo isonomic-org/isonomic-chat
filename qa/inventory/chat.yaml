@@ -28,6 +28,10 @@
 - {"id": "rail.row_menu", "design": "sidebar"}
 - {"id": "archived.list", "design": "sidebar"}
 - {"id": "archived.empty", "design": "sidebar"}
+- {"id": "artifacts.list", "design": "agent-work-and-side-panel"}
+- {"id": "artifacts.open", "design": "agent-work-and-side-panel"}
+- {"id": "artifacts.trash", "design": "agent-work-and-side-panel"}
+- {"id": "artifacts.empty", "design": "agent-work-and-side-panel"}
 - {"id": "rail.folders", "design": "sidebar", "not_here": "Not built. A folder is linked in the window's settings, not in Chat."}
 - {"id": "rail.account", "design": "sidebar", "not_here": "The window's, not Chat's."}
 

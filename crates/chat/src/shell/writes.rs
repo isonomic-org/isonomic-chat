@@ -9,8 +9,8 @@ use conversation_model::schema::SessionId;
 use ui::SharedString;
 use ui::prelude::*;
 
-use super::ChatShell;
 use super::archive::forget;
+use super::{ChatShell, Route};
 
 impl ChatShell {
     /// Drop a deleted chat's conversation. `false` for a chat still under
@@ -128,6 +128,9 @@ impl ChatShell {
                             this.is_back(id);
                         }
                         this.reload(cx);
+                        if this.route == Route::Artifacts {
+                            this.load_artifacts(cx);
+                        }
                     }
                 }
                 cx.notify();

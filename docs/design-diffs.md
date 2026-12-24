@@ -16,7 +16,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | A2 | Bar | The sidebar's toggle, the title, More, the tab and the second pane's toggle. No history buttons, one tab | Accepted (version 1) |
 | A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
 | A4 | Tab | Isonomic UI's segmented tab: icon, "New tab", close; no bordered tile and no shortcut chip | Needs UI (O28) |
-| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search and Projects under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
+| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search, Projects and Artifacts under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
 | A6 | Second pane | A placeholder that says nothing opens there yet, until the person opens a call's detail | Accepted (version 1) |
 | A8 | Detail on a narrow window | Isonomic UI's drawer from the right, titled "Detail", in place of the second pane | Accepted (component) |
 | A9 | Open under a row | A small ghost "Open" (then "Close") under a call that has a detail, not inside the folded card | Accepted (the card's own slot shows only when it is open) |
@@ -29,7 +29,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | # | Part | Built | Verdict |
 | --- | --- | --- | --- |
 | B1 | First row | New chat and the search button; no notifications | Accepted (version 1) |
-| B2 | Navigation | Projects only, which opens the person's projects | Accepted (version 1) |
+| B2 | Navigation | Projects and Artifacts | Accepted (version 1) |
 | B3 | Group labels | Isonomic UI's group label: 12 / 16, medium, the theme's muted colour | Accepted (component and token; O28) |
 | B4 | Chat rows | No icon; the selected row is medium; rows are Tab stops with a focus ring | Fixed |
 | B5 | A row's More | Always shown, so its menu is found without hovering | Accepted |

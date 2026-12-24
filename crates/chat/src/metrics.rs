@@ -272,6 +272,17 @@ pub(crate) fn project_card_width() -> Pixels {
     px(309.)
 }
 
+/// How many artifacts are drawn at first, and how many Show more adds.
+pub(crate) const TILES: usize = 48;
+
+/// How many lines of its text an artifact's tile shows.
+pub(crate) const TILE_LINES: usize = 6;
+
+/// Height of those lines.
+pub(crate) fn tile_preview_height() -> Pixels {
+    px(120.)
+}
+
 /// Width a project's composer and chats start from; they take what is
 /// left, and the column beside them goes under when it does not fit.
 pub(crate) fn project_middle_width() -> Pixels {
