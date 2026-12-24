@@ -183,6 +183,7 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
     let screen = match shell.route() {
         Route::Settings => Some(copy::SETTINGS),
         Route::Projects | Route::Project(_) => Some(copy::PROJECTS),
+        Route::Archived => Some(copy::archive::ARCHIVED),
         Route::Transcript(_) => Some(copy::TRANSCRIPT),
         Route::Thread(_) => Some(copy::THREAD),
         Route::Home | Route::Session(_) => None,
@@ -210,13 +211,15 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
 }
 
 /// The open chat's menu, at the right of its title's column: pin or
-/// unpin, rename, move to a project, delete. None while renaming and off a chat.
+/// unpin, rename, move to a project, archive,
+/// delete. None while renaming and off a chat.
 fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
     if shell.rename.is_some() {
         return None;
     }
     let session = shell.current()?.clone();
     let places = shell.places().of(&session.id, shell);
+    let may_archive = shell.may_archive(&session.id);
     let view = cx.entity();
     Some(
         Button::new("chat-title-menu")
@@ -256,6 +259,12 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                     );
                 places
                     .add(menu, &session.id, &view, window, cx)
+                    .item(super::sidebar::archive_item(
+                        "chat-title-menu-archive",
+                        &session.id,
+                        &view,
+                        may_archive,
+                    ))
                     .separator()
                     .item(
                         PopupMenuItem::new(copy::DELETE)

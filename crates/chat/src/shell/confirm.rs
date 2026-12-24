@@ -17,6 +17,7 @@ use ui::{SharedString, Window};
 use conversation_host::SessionQuery;
 use conversation_model::schema::SessionId;
 
+use super::archive::forget;
 use super::{ChatShell, Route};
 use crate::{copy, metrics};
 
@@ -81,7 +82,11 @@ impl ChatShell {
         if self.sessions.is_empty() {
             return;
         }
-        let body: SharedString = copy::delete_all_body(self.sessions.len()).into();
+        let mut body = copy::delete_all_body(self.sessions.len());
+        if !self.archived().is_empty() {
+            body = format!("{body} {}", copy::archive::STAY);
+        }
+        let body = SharedString::from(body);
         let shell = cx.entity().downgrade();
         self.confirming_all = true;
         let cleared = shell.clone();
@@ -145,8 +150,14 @@ impl ChatShell {
                 .collect();
             // Each store call is made only when its turn comes: a refused
             // archive must not have cleared a pin already.
+            let (before, done) = self.next_write();
             self.save(
                 async move {
+                    let _done = done;
+                    let _ = before.await;
+                    if let Err(error) = forget(&store, &named).await {
+                        return Err((error.message, named));
+                    }
                     let Err(refused) = host.archive_many(&sessions).await else {
                         return store
                             .clear_pins()
@@ -169,6 +180,7 @@ impl ChatShell {
         if matches!(self.route, Route::Session(_)) {
             self.new_chat(window, cx);
         }
+        self.marks_changed(cx);
         cx.notify();
     }
 

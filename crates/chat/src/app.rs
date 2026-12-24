@@ -12,7 +12,8 @@ use conversation_model::schema::CallId;
 use conversation_sdk::{KeptPresets, SdkFiles, SdkHost};
 use futures::FutureExt as _;
 use isonomic_app::{
-    AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
+    AppContext, Attention, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess,
+    UserActionError,
 };
 use isonomic_proto::agents::CallTarget;
 use isonomic_proto::manifest::{AgentsAccess, BlobAccess};
@@ -140,6 +141,7 @@ impl isonomic_app::App for Chat {
             shell.share_settings(settings);
             shell.set_presets(presets, shell_cx);
             shell.set_files(Rc::new(SdkFiles::new(cx.client().blobs())), shell_cx);
+            shell.on_waiting(attention(cx.clone()), shell_cx);
             shell
         });
         // The window's header sits on Chat's rail; its own rail goes.
@@ -179,6 +181,17 @@ impl Render for Chat {
         }
         self.shell.clone()
     }
+}
+
+/// The mark on the window's rail: on while any chat waits for the person.
+fn attention(cx: AppContext) -> crate::OnWaiting {
+    Rc::new(move |waiting| {
+        cx.set_attention(match u32::try_from(waiting) {
+            Ok(0) => Attention::None,
+            Ok(waiting) => Attention::Count(waiting),
+            Err(_) => Attention::Dot,
+        })
+    })
 }
 
 /// The window's user-action tokens, for the person's decisions, answers and

@@ -8,6 +8,16 @@ Newest first. Every deviation from the plan is recorded here.
 - **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
 - **Tests:** `chat/tests/shell.rs`.
 
+## 2026-12-24 · Archived chats, and what each chat waits for
+
+- **Archive** is in a chat's menus, beside Delete: the chat leaves the sidebar with everything in it, and a notice offers Undo. "Archived" at the end of the sidebar opens the archived ones, each with Restore. What the chat was doing goes on.
+- **Kept by the app:** which chats the person archived, in Chat's schema (migration 4). Delete archives in the engine too (`docs/requests.md` O36), so a deleted chat is told from an archived one there.
+- **One mark a row:** a spinner while a reply is written, a dot while the chat waits for an answer or an approval, another for a reply not seen yet. The window's rail counts the chats that wait. At the start, the twenty newest chats are asked whether one was left waiting, and so is a chat that comes back.
+- **Deleting** a chat takes its note off first, one chat after another, so a deleted chat is never listed there. "Delete all" and deleting a project with its chats leave the archived ones, and the first says so. A link to an archived chat opens the Archived screen.
+- **Fifty rows** at a time, then Show more; the open chat is always among them.
+- **Not yet:** an archived chat can't be read before it is restored; a new reply's dot is not kept over a restart; no Artifacts row, since there is no list of them yet.
+- **Tests:** chat `archive.rs`, `store_engine.rs`, and four new screens at every size.
+
 ## 2026-12-24 · Files in a message
 
 - **What:** files picked with the plus, dropped or pasted go with a message, from home, a project's page or a chat, with words or alone. Text, Markdown, code, CSV, JSON, HTML and `.docx` files are read; a PDF, a picture, a folder or an empty file says why it can't go.
@@ -119,26 +129,5 @@ Newest first. Every deviation from the plan is recorded here.
 - **Cost:** a session the desk follows is folded a second time beside its view. It follows only when the app runs tools of its own, and until the session is gone: an app that opens very many keeps them all.
 - **Not yet:** Chat has no tool of its own, so its views still use a desk each; the shell keeps one for all with the first.
 - **Tests:** the `session_tools` scenarios, `conversation-ui/tests/client_tools.rs`, and the panel's own, unchanged.
-
-## 2026-12-23 · Every screen at every size
-
-- **What:** `chat/tests/screen_stories.rs` opens each of Chat's screens and states at seven window sizes and checks names, cut text, contrast, the window's sides and the keyboard. `qa/inventory/chat.yaml` lists them, and a screen without a story fails. `docs/screen-stories.md` says what it can and cannot see.
-- **Fixed:** the fields of the inference form had no names for a screen reader, and its buttons ran past the side of a narrow window with large text. A question taller than the window pushed the composer over the line under it; it now scrolls.
-- **The artifact panel:** where the window has no room for it beside the chat it is a sheet, now 640 wide and not 350, which cut a table's titles and ran its pager past the side; a table of one page has no pager. Code and pages in it are not played yet: the kit's line numbers are too pale, and that is not on file.
-- **Filed:** isonomic-ui-kit #616 to #623; the known gaps of the component stories have issues too (#624 to #628 there, #131 to #133 here, isonomic-harness #172), and a gap without one fails the run.
-- **Schedules:** `nightly.yml` (a small window, the stress suite, Windows) and `weekly.yml` (four more sizes, speed on macOS against the numbers kept in `qa/perf`).
-
-## 2026-12-23 · Does the model pick the right component, asked every night
-
-- **The eval:** `crates/selection-eval` puts 269 prompts through the engine's own loop, with the catalog text a session gets, and scores what the model called from the log. `docs/selection-eval.md` has the groups, the marks and what was decided in scoring.
-- **Every night:** `.github/workflows/selection-eval.yml` plays them on free machines with the small model a new user is offered. No hosted model, no key, not a required check. The first scores come with its first run.
-
-## 2026-12-23 · The delete dialogs say what a delete does
-
-- **What:** the two delete dialogs and the Settings line said a chat is permanently deleted. Chat archives it: it leaves Chat and cannot be brought back there, but its messages stay stored on the computer. The words now say so. How a delete works is unchanged; a real one needs a call an app may make (`docs/requests.md` O36).
-
-## 2026-12-23 · A small run on a real engine
-
-- **Passed:** a local model and a stand-in hosted one both answered, and Chat's own window, opened while the engine was away, showed its chat, history, pin, settings and models once it was back (`chat/tests/restart_engine.rs`), after an orderly stop and after a kill. A real hosted provider has not been run. Detail in `docs/real-engine-run.md`.
 
 Older entries are in `status-history.md`.

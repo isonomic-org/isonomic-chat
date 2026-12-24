@@ -254,7 +254,12 @@ impl ChatShell {
     fn go_to(&mut self, place: &Place, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match place {
             Place::Chat(id) => {
-                if !self.sessions.iter().any(|session| session.id == *id) {
+                if self.archived().iter().any(|chat| chat.id == *id) {
+                    // It is read once it is restored.
+                    self.open_archived(cx);
+                    return true;
+                }
+                if !self.is_listed(id) {
                     return false;
                 }
                 self.open_session(id.clone(), window, cx);
@@ -283,10 +288,16 @@ impl ChatShell {
         true
     }
 
+    fn is_listed(&self, id: &SharedString) -> bool {
+        self.sessions.iter().any(|session| session.id == *id)
+    }
+
     /// Whether nothing of the list a place is in is still to come.
     fn answered(&self, place: &Place) -> bool {
         match place {
             Place::Project(_) => true,
+            // One that is not listed may be archived.
+            Place::Chat(id) if !self.archive_read() && !self.is_listed(id) => false,
             _ => self.loaded && !self.reloading && self.load_error.is_none(),
         }
     }

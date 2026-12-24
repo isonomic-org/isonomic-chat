@@ -18,6 +18,7 @@ use crate::settings::GeneralSettings;
 use conversation_sdk::KeptPreset;
 use conversation_ui::ReasoningDisplay;
 
+pub mod archive;
 pub mod migrations;
 pub mod presets;
 pub mod projects;
@@ -98,6 +99,11 @@ pub trait Store {
     fn set_pinned(&self, session: &str, pinned: bool) -> StoreFuture<()>;
     /// Unpin every session.
     fn clear_pins(&self) -> StoreFuture<()>;
+    /// The sessions the person archived, the last one first. A deleted
+    /// chat is archived in the host too, and is not among them.
+    fn archived(&self) -> StoreFuture<Vec<String>>;
+    /// Note a session as archived by the person, or no longer.
+    fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()>;
     /// The general settings; the defaults for any not stored.
     fn settings(&self) -> StoreFuture<GeneralSettings>;
     /// Keep the general settings.
@@ -112,6 +118,7 @@ pub trait Store {
 #[derive(Default)]
 pub struct MemoryStore {
     pins: RefCell<Vec<String>>,
+    archived: RefCell<Vec<String>>,
     settings: RefCell<Vec<(String, String)>>,
     presets: RefCell<Vec<KeptPreset>>,
     artifacts: Rc<MemoryArtifacts>,
@@ -187,6 +194,25 @@ impl Store for MemoryStore {
             return futures::future::ready(Err(reason)).boxed_local();
         }
         self.pins.borrow_mut().clear();
+        futures::future::ready(Ok(())).boxed_local()
+    }
+
+    fn archived(&self) -> StoreFuture<Vec<String>> {
+        if let Some(reason) = self.unreadable.borrow().clone() {
+            return futures::future::ready(Err(reason)).boxed_local();
+        }
+        futures::future::ready(Ok(self.archived.borrow().clone())).boxed_local()
+    }
+
+    fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()> {
+        if let Some(reason) = self.refusing.borrow().clone() {
+            return futures::future::ready(Err(reason)).boxed_local();
+        }
+        let mut kept = self.archived.borrow_mut();
+        kept.retain(|id| id != session);
+        if archived {
+            kept.insert(0, session.to_owned());
+        }
         futures::future::ready(Ok(())).boxed_local()
     }
 
@@ -282,6 +308,14 @@ impl Store for SqlStore {
                 .map_err(host_error)
         }
         .boxed_local()
+    }
+
+    fn archived(&self) -> StoreFuture<Vec<String>> {
+        archive::all(self.sql.clone()).boxed_local()
+    }
+
+    fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()> {
+        archive::set(self.sql.clone(), session.to_owned(), archived).boxed_local()
     }
 
     fn settings(&self) -> StoreFuture<GeneralSettings> {

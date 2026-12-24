@@ -25,6 +25,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `PresetDraft::asked_as`, `KeptPresets::refused_as` | `crates/conversation-sdk` `presets.rs` | Kit | Any app can want more than one set of instructions; the names are its own |
 | `every_session`, `origins`, `new_id` | `crates/conversation-host` `kept.rs` | Kit | Where a session was forked from, and an id for a row of the app's own, are the same for every app |
 | Projects: the tables, the pages, the dialogs, their presets | `crates/chat` `store/projects.rs`, `shell/projects/`, `preset.rs` | Chat | Its grouping of its chats, its words and its layout. If another app groups its sessions the same way, the store moves first |
+| Archived chats, their screen, and the marks on a chat's row | `crates/chat` `store/archive.rs`, `shell/archive.rs`, `shell/marks.rs` | Chat | Which chats the person put away, and how its sidebar says what waits. The parts under them are the kit's already: `list`, `archive`, `open_ask`, `pending_approval`. A session list for every app would take the marks with it |
 
 ## 2026-12-24 · Breaking Chat on purpose
 
@@ -165,9 +166,6 @@ Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, d
 | Static demo data (session titles, connections, user name, model label) | `crates/chat` `demo` module | Development data for the shell and home; replaced by the host's data, never shipped as defaults |
 | Copy: greeting by part of day, starter prompts, titles from the first message | `crates/chat` `copy` module | Chat's words and defaults. The title heuristic is a stand-in: titles come from the preset's post-turn step run by the host (story 4) |
 | Layout sizes (sidebar, context panel, content width, header height) | `crates/chat` `metrics` module | Chat's layout; colours and type stay in the theme |
-| Icons Chat draws | `crates/chat` `icons` module, with `ALL` for the host | One place to map roles to Isonomic UI icons |
-| Rename and delete of the open chat | `crates/chat` `shell` (header and its menu) | Chat owns rename in the header; persistence moves to the host's session registry through the kit |
-| Key bindings: new chat, toggle sidebar, toggle context panel | `crates/chat` `init` | App navigation: Chat only |
 | Offscreen screenshots | `crates/chat/tests/screenshots.rs` | Chat's states only; `xtask screenshots` will cover the gallery and every binding |
 | Session list and archive (`SessionEntry`, `SessionQuery`, `list`, `archive`) | `crates/conversation-host` | Any app with sessions lists them the same way; mirrors `sessions.list` and `sessions.archive` |
 | Pins and the `chat` schema (`store.rs`) | `crates/chat` | Only Chat pins chats; storage is Chat's own schema through the SDK |

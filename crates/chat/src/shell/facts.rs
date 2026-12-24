@@ -77,15 +77,7 @@ impl ChatShell {
             _ => None,
         };
         let view = self.shown_thread().map(|view| view.read(cx));
-        let waiting = view.and_then(|view| {
-            if view.open_ask().is_some() {
-                return Some(Waiting::Answer);
-            }
-            let thread = view.thread();
-            let last = thread.turns().last();
-            last.and_then(|turn| turn.pending_approval())
-                .map(|_| Waiting::Approval)
-        });
+        let waiting = view.and_then(super::marks::waits_for);
         let away = self.load_error.is_some() || view.is_some_and(|view| view.is_reconnecting());
         Facts {
             streaming: chat.as_ref().is_some_and(|id| self.is_running(id, cx)),

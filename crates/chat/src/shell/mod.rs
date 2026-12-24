@@ -5,6 +5,7 @@
 //! the sidebar and the conversation (home, a thread or a screen); the
 //! second pane opens beside it. The frame is drawn in `panes`.
 
+mod archive;
 mod bar;
 mod confirm;
 mod facts;
@@ -15,6 +16,7 @@ mod kept;
 mod keyboard;
 mod layout;
 mod links;
+mod marks;
 mod models;
 mod panes;
 mod projects;
@@ -31,6 +33,7 @@ mod zones;
 pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
 pub use links::Place;
+pub use marks::{Mark, OnWaiting};
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::{ActiveTheme as _, v_flex};
@@ -62,6 +65,8 @@ pub enum Route {
     Projects,
     /// One project, by id.
     Project(SharedString),
+    /// The archived chats.
+    Archived,
     /// A worker's transcript, by its session id.
     Transcript(SharedString),
     /// A project's coordinator thread, by its session id.
@@ -130,6 +135,10 @@ pub struct ChatShell {
     files: Option<Rc<dyn conversation_host::FileStore>>,
     screens: screens::Screens,
     projects: projects::Projects,
+    archive: archive::Archive,
+    marks: marks::Marks,
+    /// How many recent chats the sidebar shows.
+    rows: usize,
     /// The greeting's part of the day, where a picture needs one.
     day_part: Option<DayPart>,
     _subscriptions: Vec<Subscription>,
@@ -202,6 +211,9 @@ impl ChatShell {
             files: None,
             screens,
             projects: projects::Projects::default(),
+            archive: archive::Archive::default(),
+            marks: marks::Marks::default(),
+            rows: metrics::ROWS,
             day_part: None,
             _subscriptions: vec![subscription, lost, out, taken],
         };
@@ -210,6 +222,7 @@ impl ChatShell {
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
             shell.load_projects(cx);
+            shell.load_archived(cx);
         }
         shell
     }
@@ -291,6 +304,7 @@ impl ChatShell {
         }
         self.rename = None;
         self.ensure_thread(&id, window, cx);
+        self.mark_seen(&id);
         self.route = Route::Session(id);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
@@ -373,6 +387,7 @@ impl ChatShell {
         if self.route == Route::Session(id.clone()) {
             self.new_chat(window, cx);
         }
+        self.marks_changed(cx);
         cx.notify();
     }
 
@@ -460,6 +475,7 @@ impl ChatShell {
             Route::Settings
             | Route::Projects
             | Route::Project(_)
+            | Route::Archived
             | Route::Transcript(_)
             | Route::Thread(_) => div().into_any_element(),
         }

@@ -255,6 +255,13 @@ pub(crate) fn greeting_line() -> Pixels {
     px(42.)
 }
 
+/// How many chats a list shows at first, and how many Show more adds.
+pub(crate) const ROWS: usize = 50;
+
+/// How many chats changed lately are asked whether a reply was under way
+/// when Chat last stopped.
+pub(crate) const WOKEN: usize = 20;
+
 /// Width of Projects and of a project's page.
 pub(crate) fn projects_width() -> Pixels {
     px(960.)
@@ -280,3 +287,7 @@ pub(crate) fn project_side_width() -> Pixels {
 pub(crate) fn project_dialog_width() -> Pixels {
     px(560.)
 }
+
+/// How often a chat is asked whether its turn is open, while no answer
+/// comes.
+pub(crate) const LOOKS: u32 = 8;

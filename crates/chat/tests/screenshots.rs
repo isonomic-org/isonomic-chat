@@ -120,6 +120,18 @@ mod screenshots {
             },
         },
         State {
+            name: "archived",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: |scene| {
+                scene.shell(|shell, window, cx| {
+                    shell.archive_session(&"s2".into(), window, cx);
+                    shell.open_archived(cx);
+                })
+            },
+        },
+        State {
             name: "two-panes",
             width: FULL,
             live: false,

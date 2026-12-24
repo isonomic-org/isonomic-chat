@@ -200,6 +200,7 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
     });
     runtime.block_on(presets_kept_once(&store, &again));
     runtime.block_on(projects_and_their_chats(&store, &again));
+    runtime.block_on(archived_chats(&store, &again));
     runtime.block_on(kept::keeps_every_version(
         store.artifacts(),
         again.artifacts(),
@@ -246,6 +247,26 @@ async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
     again.release("other").await.expect("given back");
     // The settings beside the lease are untouched by it.
     assert_eq!(store.settings().await, Ok(GeneralSettings::default()));
+}
+
+/// store.archived: noted in one window and read in another, the last
+/// archived first.
+async fn archived_chats(store: &SqlStore, again: &SqlStore) {
+    let [one, two] = [new_id(), new_id()];
+    let read = async || {
+        let mut all = again.archived().await.expect("read");
+        all.retain(|chat| [&one, &two].contains(&chat));
+        all
+    };
+    for chat in [&one, &two, &one] {
+        store.set_archived(chat, true).await.expect("noted");
+    }
+    assert_eq!(read().await, [one.clone(), two.clone()]);
+    store.set_archived(&one, false).await.expect("taken off");
+    store.set_archived(&one, false).await.expect("and again");
+    assert_eq!(read().await, std::slice::from_ref(&two));
+    store.set_archived(&two, false).await.expect("taken off");
+    assert!(read().await.is_empty());
 }
 
 /// store.projects: made, changed, pinned, put away and deleted in one
