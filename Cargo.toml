@@ -50,6 +50,11 @@ isonomic-app = { path = "../isonomic-sdk/crates/app", features = ["extra"] }
 isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
+# Named directly only to turn on `bidi-direction`: a paragraph the host gives
+# a direction is then shaped and wrapped in it. `crates/ui` carries it; code
+# takes Isonomic UI from the SDK as before. The feature needs the `gpui-pre`
+# patch below.
+isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false, features = ["bidi-direction"] }
 # The editor engine. It takes Isonomic UI by git: see the patch below.
 # Release 1.0.0 (untagged at the time of the pin: the release commit).
 isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "df84658bd725d5c35c03cb18d0a1a3c474192194" }
@@ -62,9 +67,12 @@ toml_edit = "0.25"
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through the
-# facade. The UI workspace applies the same patch.
+# facade, and its copy of GPUI, which wraps right-to-left paragraphs in
+# reading order. The UI workspace applies the same patches. An app that builds
+# Chat needs both lines too: a dependency's patches do not reach it.
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
+gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
 
 # The editor takes Isonomic UI by git and Chat takes it by path; both
 # must be one package, or Cargo refuses the two `links` of its assets. The
