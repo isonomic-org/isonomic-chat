@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings › General: the model new chats run on, how reasoning shows
-//! and the location opt-in, in Isonomic UI's setting fields. Chat keeps
+//! Settings › General: the model new chats run on, how reasoning shows,
+//! the location opt-in and the person's instructions, in Isonomic UI's setting fields. Chat keeps
 //! them in its store; the kit's view draws reasoning as set, and the host
 //! reads the opt-in for each new chat. Every setting shown does something:
 //! a response style joins them once the SDK carries one (requests O25).
@@ -14,8 +14,9 @@ use ui::prelude::*;
 use ui::{App, Entity, SharedString};
 
 use super::ChatShell;
+use super::instructions::Instructions;
 use super::reads::may_pass;
-use crate::settings::{GeneralSettings, Shared};
+use crate::settings::{Changed, GeneralSettings, Shared};
 use crate::{Backend, copy, metrics};
 
 /// A page of Settings.
@@ -49,10 +50,11 @@ pub(super) struct General {
     pub(super) error: Option<SharedString>,
     /// Changed here, so a late read never undoes the change.
     edited: bool,
-    /// Whether what the store holds was read; until then a save writes
-    /// only what changed over it.
-    loaded: bool,
-    _save: Option<ui::Task<()>>,
+    /// What was changed here and is not kept yet: a save writes only that.
+    changed: Changed,
+    /// Whether a save is on its way.
+    saving: bool,
+    pub(super) instructions: Instructions,
 }
 
 impl ChatShell {
@@ -74,43 +76,71 @@ impl ChatShell {
     }
 
     /// Change the general settings, apply them and keep them. A new default
-    /// model is the one the next chat runs on. Until the stored settings
-    /// were read, only what changed here is written over them, so a failed
-    /// or late read never resets the rest.
+    /// model is the one the next chat runs on. Only what
+    /// changed here is written over what the store holds, so a failed or
+    /// late read, or another window's change, never resets the rest.
     pub fn set_general_settings(&mut self, settings: GeneralSettings, cx: &mut Context<Self>) {
         let before = self.general_settings();
         if before == settings {
             return;
         }
         self.screens.general.edited = true;
+        let changed = Changed::between(&before, &settings);
+        self.screens.general.changed = self.screens.general.changed.and(changed);
         self.apply_settings(&before, settings.clone(), cx);
         let Some(backend) = self.backend.clone() else {
             return;
         };
-        let (store, loaded) = (backend.store, self.screens.general.loaded);
-        let write = async move {
-            if loaded {
-                return store.save_settings(&settings).await.map(|()| settings);
+        // One save at a time: the one on its way goes on with this change.
+        if self.screens.general.saving {
+            return;
+        }
+        self.screens.general.saving = true;
+        cx.spawn(async move |this, cx| {
+            while let Ok(Some((settings, changed))) = this.update(cx, |this, _| this.unsaved()) {
+                let save = async {
+                    let merged = settings.over(changed, backend.store.settings().await?);
+                    backend.store.save_settings(&merged).await.map(|()| merged)
+                };
+                let saved = save.await;
+                let _ = this.update(cx, |this, cx| this.saved(saved, changed, cx));
             }
-            let merged = settings.over(store.settings().await?);
-            store.save_settings(&merged).await.map(|()| merged)
-        };
-        // A newer save replaces one still on its way: it writes every row.
-        self.screens.general._save = Some(cx.spawn(async move |this, cx| {
-            let result = write.await;
-            let _ = this.update(cx, |this, cx| {
-                match result {
-                    Ok(kept) => {
-                        this.screens.general.loaded = true;
-                        this.screens.general.error = None;
-                        let before = this.general_settings();
-                        this.apply_settings(&before, kept, cx);
-                    }
-                    Err(_) => this.screens.general.error = Some(copy::SETTINGS_SAVE_FAILED.into()),
-                }
-                cx.notify();
-            });
-        }));
+        })
+        .detach();
+    }
+
+    /// What to save next; with nothing left, the saving is over.
+    fn unsaved(&mut self) -> Option<(GeneralSettings, Changed)> {
+        let settings = self.general_settings();
+        let general = &mut self.screens.general;
+        general.saving &= general.changed.any();
+        (general.saving).then(|| (settings, std::mem::take(&mut general.changed)))
+    }
+
+    /// A save of what was `changed` ended.
+    fn saved(
+        &mut self,
+        saved: Result<GeneralSettings, HostError>,
+        changed: Changed,
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.general_settings();
+        let general = &mut self.screens.general;
+        match saved {
+            Ok(kept) => {
+                general.error = None;
+                let shown = before.clone().over(general.changed, kept.clone());
+                self.instructions_kept(kept.instructions, false, cx);
+                self.apply_settings(&before, shown, cx);
+            }
+            Err(_) => {
+                // Tried again with the next change, or now if there is one.
+                general.error = Some(copy::SETTINGS_SAVE_FAILED.into());
+                general.saving = general.changed.any();
+                general.changed = general.changed.and(changed);
+            }
+        }
+        cx.notify();
     }
 
     /// Read the general settings from the store at the start, again and
@@ -147,9 +177,9 @@ impl ChatShell {
         }
         match read {
             Ok(settings) => {
-                self.screens.general.loaded = true;
                 self.screens.general.error = None;
                 let before = self.general_settings();
+                self.instructions_kept(settings.instructions.clone(), true, cx);
                 // A model picked while they were on their way stays picked.
                 let picked = self.model.clone();
                 self.apply_settings(&before, settings, cx);
@@ -249,7 +279,12 @@ impl ChatShell {
             )
             .item(SettingItem::new(copy::REASONING, reasoning).description(copy::REASONING_HINT))
             .item(SettingItem::new(copy::LOCATION, location).description(copy::LOCATION_HINT));
-        if let Some(error) = self.screens.general.error.clone() {
+        if let Some(item) = self.instructions_item(cx) {
+            group = group.item(item);
+        }
+        let refused = self.instructions_refused();
+        let refused = refused.then(|| copy::INSTRUCTIONS_REFUSED.into());
+        if let Some(error) = self.screens.general.error.clone().or(refused) {
             group = group.description(error);
         }
         SettingPage::new(copy::GENERAL)

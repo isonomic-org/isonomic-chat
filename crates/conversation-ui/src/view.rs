@@ -3,7 +3,7 @@
 
 //! One conversation: the turns, the composer and continue.
 
-use conversation_host::{ConversationHost, HostError, NewSession};
+use conversation_host::{ConversationHost, HostChannel, HostError, NewSession};
 use conversation_model::schema::{Block, SessionId};
 use conversation_model::{InputState, ModelCatalog, Thread};
 use std::cell::RefCell;
@@ -35,7 +35,7 @@ mod widgets;
 mod zones;
 
 pub(crate) use agentic::TypedDialogs;
-pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs};
+pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs, session_tools};
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
 pub use pointer::gate_frame_id;
@@ -115,8 +115,10 @@ pub struct ConversationView {
     zones: conversation_model::Zones,
     /// The call whose detail the person opened.
     opened: Option<conversation_model::schema::CallId>,
-    /// The app's ask tools, offered to every session this view follows.
-    ask_tools: Vec<conversation_model::schema::ToolSpec>,
+    /// The desk that offers the app's tools in every session followed.
+    desk: conversation_host::SessionTools,
+    /// The work of the view's own desk; `None` on one the app shares.
+    _desk: Option<Task<()>>,
     /// The built-in tools' rows.
     tool_rows: Rc<crate::ToolRegistry>,
     /// The display widgets this view draws.
@@ -170,6 +172,8 @@ impl ConversationView {
                 PromptComposerEvent::SelectModel(id) => this.select_model(id.to_string(), cx),
                 _ => {}
             });
+        let channel = Rc::new(HostChannel(host.clone()));
+        let (desk, serving) = crate::session_tools(host.clone(), channel, cx);
         let mut view = Self {
             host,
             preset: preset.into(),
@@ -205,7 +209,8 @@ impl ConversationView {
             gates: Rc::new(crate::GateRegistry::standard()),
             zones: conversation_model::Zones::CONVERSATION,
             opened: None,
-            ask_tools: Vec::new(),
+            desk,
+            _desk: Some(serving),
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             previews: Default::default(),
@@ -332,7 +337,7 @@ impl ConversationView {
         }
         self.thread.borrow_mut().begin_send(text.clone());
         self.rows_changed(cx);
-        let host = self.host.clone();
+        let (host, desk) = (self.host.clone(), self.desk.clone());
         let session = self.session();
         let preset = self.preset.clone();
         let model = self.model().map(str::to_owned);
@@ -381,7 +386,8 @@ impl ConversationView {
                     }
                 }
             };
-            if let Err(error) = host.send(&session, vec![Block::text(text)]).await {
+            let send = host.send(&session, vec![Block::text(text)]);
+            if let Err(error) = desk.first(&session, send).await {
                 let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
         });
@@ -410,7 +416,7 @@ impl ConversationView {
         let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
-        let request = self.host.cancel(&session);
+        let request = self.desk.behind(&session, self.host.cancel(&session));
         self.request(request, cx);
     }
 
@@ -422,7 +428,7 @@ impl ConversationView {
         let Some(session) = self.session() else {
             return;
         };
-        let request = self.host.resume(&session);
+        let request = self.desk.first(&session, self.host.resume(&session));
         let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             if let Err(error) = request.await {

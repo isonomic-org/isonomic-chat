@@ -267,6 +267,27 @@ impl ConversationHost for ScriptedHost {
         self.answer_with_token(session, call, answer)
     }
 
+    fn tool_result(
+        &self,
+        session: &SessionId,
+        call: &conversation_model::schema::CallId,
+        outcome: crate::ClientOutcome,
+    ) -> HostFuture<()> {
+        let (session, call) = (session.clone(), call.clone());
+        self.call(move |inner| inner.tool_result(&session, &call, outcome))
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<crate::SessionHead> {
+        let session = session.clone();
+        self.call(move |inner| {
+            let state = inner.session(&session)?;
+            Ok(crate::SessionHead {
+                seq: state.log.last().map_or(0, |event| event.seq),
+                turn_open: state.open.is_some(),
+            })
+        })
+    }
+
     fn takes_actions(&self) -> bool {
         self.inner.borrow().takes_actions
     }

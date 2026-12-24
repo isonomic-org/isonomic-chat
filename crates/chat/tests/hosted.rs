@@ -8,6 +8,8 @@
 
 extern crate ui as gpui;
 
+mod support;
+
 use conversation_model::TurnState;
 use isonomic_app::testing::{OpenApp, TestHost, wait_until};
 use isonomic_chat::{Chat, ChatShell, Route};
@@ -108,6 +110,7 @@ fn ask(
 #[ui::test]
 fn a_connected_providers_model_answers_beside_a_local_one(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let (open, shell) = mount(cx, &host);
     draw(cx, &open);
     shell.read_with(cx, |shell, _| assert!(!lists(shell, HOSTED)));
@@ -147,6 +150,7 @@ fn with_no_local_model_a_connected_provider_is_enough(cx: &mut TestAppContext) {
     come_back(cx, &open);
     wait_until(cx, &shell, |shell| shell.missing_model().is_none());
     // Sent with nothing picked, on the one model home shows.
+    support::name_engine_models(&host);
     host.engine().agents().reply("From the provider.");
     cx.update_window(open.window.into(), |_, window, cx| {
         shell.update(cx, |shell, cx| shell.set_draft("Hello", window, cx));
@@ -167,6 +171,7 @@ fn with_no_local_model_a_connected_provider_is_enough(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_removed_providers_model_leaves_and_new_chats_go_local(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let provider = connect(&host);
     let (open, shell) = mount(cx, &host);
     shell.update(cx, |shell, cx| shell.choose_model(HOSTED.into(), cx));
@@ -188,6 +193,7 @@ fn a_removed_providers_model_leaves_and_new_chats_go_local(cx: &mut TestAppConte
 #[ui::test]
 fn drawing_home_again_at_once_does_not_ask_for_the_models_again(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let (open, _shell) = mount(cx, &host);
     let listings = |host: &TestHost| {
         let calls = host.engine().calls();

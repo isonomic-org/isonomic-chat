@@ -8,6 +8,7 @@
 mod bar;
 mod confirm;
 mod general;
+mod instructions;
 mod layout;
 mod models;
 mod panes;
@@ -430,6 +431,7 @@ impl ChatShell {
         if matches!(self.route, Route::Home | Route::Settings) {
             self.refresh_models(cx);
         }
+        self.prepare_instructions(window, cx);
         if let Some(screen) = self.render_screen(cx) {
             return screen;
         }

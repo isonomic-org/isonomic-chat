@@ -5,7 +5,7 @@
 //! the root view it mounts.
 
 use conversation_host::HostError;
-use conversation_sdk::{SdkHost, UserActions};
+use conversation_sdk::{KeptPresets, SdkHost, UserActions};
 use futures::FutureExt as _;
 use isonomic_app::{
     AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
@@ -100,14 +100,24 @@ impl isonomic_app::App for Chat {
         // The general settings the shell keeps, read by the host for each
         // turn: the location opt-in, the date and language.
         let settings = crate::settings::Shared::default();
+        let store = Rc::new(crate::store::SqlStore::new(cx.client().sql()));
+        let timer = app.background_executor().clone();
+        let presets = KeptPresets::new(
+            cx.client(),
+            crate::preset::BASE,
+            crate::preset::drafts(store.clone()),
+            store.clone(),
+            Rc::new(move |time| timer.timer(time).boxed_local()),
+        );
         let backend = crate::Backend {
             host: Rc::new(
                 SdkHost::new(cx.client().agents())
+                    .with_presets(presets.clone())
                     .with_models(cx.client().models())
                     .with_user_actions(user_actions(cx.clone()))
                     .with_turn_context(crate::settings::turn_context(settings.clone())),
             ),
-            store: Rc::new(crate::store::SqlStore::new(cx.client().sql())),
+            store,
             install_model: Some({
                 let app = cx.clone();
                 Rc::new(move |model: &str| {
@@ -117,9 +127,10 @@ impl isonomic_app::App for Chat {
                 })
             }),
         };
-        let shell = app.new(|shell| {
-            let mut shell = ChatShell::new(Some(backend), window, shell);
+        let shell = app.new(|shell_cx| {
+            let mut shell = ChatShell::new(Some(backend), window, shell_cx);
             shell.share_settings(settings);
+            shell.set_presets(presets, shell_cx);
             shell
         });
         // The window's header sits on Chat's rail; its own rail goes.

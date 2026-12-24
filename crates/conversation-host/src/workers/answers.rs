@@ -7,10 +7,12 @@
 
 use super::MemoryWorkers;
 use crate::{
-    ConversationHost, ForkAt, HostFuture, NewSession, SessionEntry, SessionQuery, UpdateStream,
+    ClientOutcome, ConversationHost, ForkAt, HostFuture, NewSession, SessionEntry, SessionHead,
+    SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
+    ApprovalId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
+    ToolSpec, Value,
 };
 use conversation_model::{Availability, ModelCatalog, Reply};
 use std::rc::Rc;
@@ -103,6 +105,27 @@ impl ConversationHost for Answers {
             workers.answered_in(&session);
             Ok(())
         })
+    }
+
+    fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
+        self.host.answer_call(session, call, answer)
+    }
+
+    fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
+        self.host.register_tools(session, specs)
+    }
+
+    fn tool_result(
+        &self,
+        session: &SessionId,
+        call: &CallId,
+        outcome: ClientOutcome,
+    ) -> HostFuture<()> {
+        self.host.tool_result(session, call, outcome)
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        self.host.head(session)
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {

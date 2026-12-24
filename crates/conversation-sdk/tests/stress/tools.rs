@@ -38,35 +38,30 @@ async fn ask(rig: &Rig, session: &SessionId, calls: usize, answer: &str) {
 }
 
 #[test]
-fn every_call_of_a_long_run_asks_and_only_the_allowed_ones_run() {
-    let Some(rig) = Rig::opted_in("every_call_of_a_long_run_asks_and_only_the_allowed_ones_run")
-    else {
+fn only_the_allowed_calls_of_a_long_run_run() {
+    let Some(rig) = Rig::opted_in("only_the_allowed_calls_of_a_long_run_run") else {
         return;
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
         rig.offer(&session, "act").await;
         let calls = scaled(60);
-        // One step holds twenty calls at most here; ask in several turns.
+        // The preset runs the first eight calls of a step and refuses the
+        // rest, so ask in several turns.
+        const STEP: usize = 8;
         let mut seen = Vec::new();
-        for start in (0..calls).step_by(20) {
-            let batch = (calls - start).min(20);
+        for (turn, start) in (0..calls).step_by(STEP).enumerate() {
+            let batch = (calls - start).min(STEP);
+            // A denial stands for the calls of its step to the same tool that
+            // still wait: they end denied without being asked about. So each
+            // turn is denied somewhere else: nowhere, midway, at once.
+            let denied = [batch, batch / 2, 0][turn % 3];
             let index = thread.turns().len();
             ask(&rig, &session, batch, "All done.").await;
-            // One decision covers the calls alike that already wait together.
-            let mut covered = 0;
-            while covered < batch {
+            for n in 0..batch.min(denied + 1) {
                 let asked = next_ask(&mut thread, &mut updates, &seen).await;
-                let approval = thread.turns()[index].pending_approval().expect("asked");
-                let calls = match approval.is_batch() {
-                    true => approval.calls.clone(),
-                    false => approval.call.iter().cloned().collect(),
-                };
-                assert!(!calls.is_empty(), "an approval of nothing");
-                covered += calls.len();
-                let allow = seen.len() % 2 == 0;
                 seen.push(asked.clone());
-                let decision = if allow {
+                let decision = if n < denied {
                     Decision::Allow
                 } else {
                     Decision::Deny
@@ -74,33 +69,25 @@ fn every_call_of_a_long_run_asks_and_only_the_allowed_ones_run() {
                 within(30, rig.sdk.decide(&session, &asked, decision))
                     .await
                     .expect("decide");
-                // Allowed calls run one after the other.
-                for call in calls.iter().filter(|_| allow) {
-                    rig.result(&session, &call.to_string(), "Created.").await;
-                    until(30, &mut thread, &mut updates, |t| {
-                        let mut tools = t.turns()[index].tools.iter();
-                        tools.any(|tool| tool.call == *call && tool.outcome.is_some())
-                    })
-                    .await;
+                if n < denied {
+                    let call = thread.turns()[index].tools[n].call.to_string();
+                    rig.result(&session, &call, "Created.").await;
                 }
             }
-            assert_eq!(covered, batch, "a call was asked about twice");
             until(30, &mut thread, &mut updates, |t| over(t, index)).await;
             let turn = &thread.turns()[index];
             assert_eq!(turn.state, TurnState::Done);
             assert_eq!(turn.reply(), "All done.");
             assert_eq!(turn.tools.len(), batch);
             for (n, tool) in turn.tools.iter().enumerate() {
-                let approval = turn
-                    .approval_for(&tool.call)
-                    .expect("each call is asked about");
-                let expected = if approval.allowed() {
+                let expected = if n < denied {
                     ToolOutcome::Ok
                 } else {
                     ToolOutcome::Denied
                 };
                 assert_eq!(tool.outcome, Some(expected), "call {n}");
             }
+            assert_eq!(turn.approvals.len(), batch.min(denied + 1));
         }
         let waiting = within(30, rig.calls().approvals(None)).await.expect("list");
         assert!(waiting.is_empty());

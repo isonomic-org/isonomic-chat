@@ -272,6 +272,20 @@ pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the 
 pub const LOCATION: &str = "Share my location";
 pub const LOCATION_HINT: &str =
     "Let new chats use your approximate location. A chat keeps the choice it started with.";
+/// General › what every new chat is told.
+pub const INSTRUCTIONS: &str = "Instructions for every chat";
+
+/// Under the instructions' title: when they count, and how long they are.
+pub fn instructions_hint(used: usize, limit: usize, cut: bool) -> String {
+    let hint = format!("Used in new chats. {used} of {limit} characters.");
+    match cut {
+        _ if used > limit => format!("{hint} Shorten them to save."),
+        true => format!("{hint} A model on this computer reads only the first part."),
+        false => hint,
+    }
+}
+/// General, when the engine did not take Chat's own preset.
+pub const INSTRUCTIONS_REFUSED: &str = "Instructions could not be loaded. Restart Isonomic.";
 /// General, when the settings could not be read or kept.
 pub const SETTINGS_LOAD_FAILED: &str =
     "Your settings couldn\u{2019}t load. Chat is using the defaults.";

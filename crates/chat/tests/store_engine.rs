@@ -10,11 +10,12 @@
 //! instead: pins and settings written, read back, changed and cleared.
 //! Use a test engine, never a person's: it clears Chat's pins there.
 
+use conversation_sdk::{CONFLICT, KeptPreset, PresetStore as _};
 use conversation_ui::ReasoningDisplay;
 use isonomic_app::App as _;
 use isonomic_app::testing::TestHost;
 use isonomic_chat::settings::GeneralSettings;
-use isonomic_chat::store::{SCHEMA, SqlStore, Store, sql};
+use isonomic_chat::store::{SCHEMA, SqlStore, Store, migrations, sql};
 use isonomic_proto::SqlValue;
 use isonomic_proto::sql::{Column, Rows};
 
@@ -39,6 +40,7 @@ fn changed() -> GeneralSettings {
         default_model: Some("chat-small".into()),
         reasoning: ReasoningDisplay::Expanded,
         share_location: true,
+        instructions: "Use metric units.".into(),
     }
 }
 
@@ -92,6 +94,7 @@ fn settings_are_kept_one_row_each_and_unknown_rows_are_skipped() {
                 &["default_model", "chat-small"],
                 &["reasoning", "expanded"],
                 &["share_location", "true"],
+                &["instructions", "Use metric units."],
                 &["from_a_later_version", "x"],
             ],
         ),
@@ -186,4 +189,64 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
             .expect("defaults");
         assert_eq!(again.settings().await, Ok(GeneralSettings::default()));
     });
+    runtime.block_on(presets_kept_once(&store, &again));
+}
+
+/// store.presets: on a real database, a version is kept once and never
+/// replaced, and one window at a time has the lease, until it gives it back.
+async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
+    let before = store.kept().await.expect("the migrations are made");
+    let id = format!("test-{:?}", std::time::UNIX_EPOCH.elapsed().expect("now"));
+    let preset = |version, text: &str| KeptPreset {
+        id: id.clone(),
+        version,
+        text: text.into(),
+    };
+    store.keep(preset(1, "it's \"one\"")).await.expect("kept");
+    (again.keep(preset(1, "it's \"one\"")).await).expect("the same again");
+    let other = again.keep(preset(1, "another")).await;
+    assert!(other.is_err_and(|why| why.code == CONFLICT));
+    again.keep(preset(2, "two")).await.expect("the next");
+    let mut kept = store.kept().await.expect("read");
+    kept.retain(|preset| !before.contains(preset));
+    assert_eq!(kept, [preset(1, "it's \"one\""), preset(2, "two")]);
+
+    assert_eq!(store.lease("one").await, Ok(true));
+    assert_eq!(store.lease("one").await, Ok(true), "its own, again");
+    assert_eq!(again.lease("other").await, Ok(false));
+    again.release("other").await.expect("not its own");
+    assert_eq!(again.lease("other").await, Ok(false));
+    store.release("one").await.expect("given back");
+    assert_eq!(again.lease("other").await, Ok(true));
+    again.release("other").await.expect("given back");
+    // The settings beside the lease are untouched by it.
+    assert_eq!(store.settings().await, Ok(GeneralSettings::default()));
+}
+
+/// store.migrations
+#[test]
+fn migrations_are_made_once_each_as_a_whole() {
+    let host = TestHost::new();
+    let (app, _) = host.context::<isonomic_chat::Chat>();
+    let store = SqlStore::new(app.client().sql());
+    let db = host.engine().sql();
+    let made = |version| Rows {
+        rows: vec![vec![SqlValue::Int(version)]],
+        ..text_rows(&["version"], &[])
+    };
+    let newest = i64::try_from(migrations::ALL.len()).expect("few");
+    let tables = || {
+        let sent = db.statements();
+        let made = sent.iter().filter(|s| s.sql == migrations::MADE);
+        made.count()
+    };
+    assert_eq!(host.runtime().block_on(store.kept()), Ok(Vec::new()));
+    assert_eq!(tables(), migrations::ALL.len());
+    db.respond(SCHEMA, migrations::NEWEST, made(newest));
+    assert_eq!(host.runtime().block_on(store.kept()), Ok(Vec::new()));
+    assert_eq!(tables(), migrations::ALL.len(), "nothing is made twice");
+    db.respond(SCHEMA, migrations::NEWEST, made(0));
+    db.fail(migrations::ALL[0][0], "the disk is full");
+    let refused = host.runtime().block_on(store.kept());
+    assert!(refused.is_err_and(|why| why.message.contains("the disk is full")));
 }

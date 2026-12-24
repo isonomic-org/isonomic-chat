@@ -7,6 +7,8 @@
 
 extern crate ui as gpui;
 
+mod support;
+
 use conversation_host::{ConversationHost, NewSession};
 use conversation_model::TurnState;
 use conversation_sdk::SdkHost;
@@ -67,6 +69,7 @@ fn the_manifest_asks_for_agents_with_files_any_model_and_its_own_schema() {
 #[ui::test]
 fn the_window_mounts_chat_on_home_with_the_hosts_chats(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     // A chat from an earlier visit, and a pin for it in Chat's schema.
     let (app, _) = host.context::<Chat>();
     let earlier = host
@@ -107,21 +110,17 @@ fn the_window_mounts_chat_on_home_with_the_hosts_chats(cx: &mut TestAppContext) 
         .filter(|s| s.app.as_deref() == Some(APP_ID))
         .map(|s| s.sql)
         .collect();
-    // The settings are read first, then the pins.
-    assert_eq!(
-        statements,
-        [
-            sql::CREATE_SETTINGS,
-            sql::LOAD_SETTINGS,
-            sql::CREATE,
-            sql::LOAD
-        ]
-    );
+    // The settings are read first, then the pins, once each; Chat's
+    // presets are read beside them.
+    assert_eq!(statements[..2], [sql::CREATE_SETTINGS, sql::LOAD_SETTINGS]);
+    let pins = statements.iter().filter(|s| s.contains(" pins"));
+    assert!(pins.eq([sql::CREATE, sql::LOAD]), "{statements:?}");
 }
 
 #[ui::test]
 fn pinning_writes_to_chats_schema(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let (app, _) = host.context::<Chat>();
     let session = host
         .runtime()
@@ -155,6 +154,7 @@ fn pinning_writes_to_chats_schema(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_chat_sent_from_home_runs_a_real_turn_and_takes_the_hosts_id(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     host.engine().agents().reply("Hello! How can I help?");
     let (open, shell) = mount(cx, &host);
     cx.update_window(open.window.into(), |_, window, cx| {
@@ -197,6 +197,7 @@ fn a_chat_sent_from_home_runs_a_real_turn_and_takes_the_hosts_id(cx: &mut TestAp
 #[ui::test]
 fn the_window_routes_chat_links_to_chat(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let (open, _) = mount(cx, &host);
     let chat = open.root::<Chat>(cx);
     let tab = open.tab(cx);
@@ -252,6 +253,7 @@ fn a_reply_tried_again_is_a_version_inside_its_chat(cx: &mut TestAppContext) {
     use futures::StreamExt as _;
 
     let host = TestHost::new();
+    support::name_engine_models(&host);
     host.engine().agents().with(|memory| {
         memory.model.text("Apple.");
         memory.model.text("Fruit");
@@ -335,6 +337,7 @@ fn a_chat_is_listed_by_its_newest_version(cx: &mut TestAppContext) {
     use futures::StreamExt as _;
 
     let host = TestHost::new();
+    support::name_engine_models(&host);
     host.engine().agents().with(|memory| {
         memory.model.text("Apple.");
         memory.model.text("Fruit");
@@ -398,6 +401,7 @@ fn every_icon_chat_draws_is_in_the_icon_catalog() {
 #[ui::test]
 fn chat_hosts_the_windows_header_on_its_rail(cx: &mut TestAppContext) {
     let host = TestHost::new();
+    support::name_engine_models(&host);
     let (open, shell) = mount(cx, &host);
     assert!(open.hosts_shell_header, "the window leaves out its rail");
     open.window
