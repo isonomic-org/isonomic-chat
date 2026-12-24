@@ -5,8 +5,8 @@
 
 use crate::backend::{APP, Rig};
 use crate::steps::*;
+use conversation_host::FileStore as _;
 use conversation_host::files::{FileText, LOCAL_BUDGET, fit, read_file};
-use conversation_host::{ConversationHost as _, FileStore as _};
 use conversation_model::schema::Attachment;
 use conversation_model::{Prompt, TurnState};
 use conversation_sdk::SdkFiles;
@@ -56,9 +56,8 @@ fn a_table_of_200_lines_is_answered_from_and_is_still_there_afterwards() {
                 .into(),
             files: vec![file.clone()],
         };
-        let sent = rig.sdk.send(&session, prompt.blocks());
-        within(30, sent).await.expect("the engine takes the file");
-        rig.until(&mut thread, &mut updates, |t| over(t, 0)).await;
+        rig.turn_of(&session, &mut thread, &mut updates, prompt.blocks())
+            .await;
         let stood = where_it_stands(&thread);
         assert_eq!(thread.turns()[0].state, TurnState::Done, "{stood}");
         assert!(thread.turns()[0].reply().contains("1120"), "{stood}");

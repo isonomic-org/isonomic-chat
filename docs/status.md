@@ -9,7 +9,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Room:** the files of a message share 6,000 characters on a local model and 240,000 on a hosted one. A longer one is cut at the end of a line, and both the chip and the text the model reads say so.
 - **In the chat:** chips over the message; one opens the text beside it, from the session's log, so also after a restart. Editing or trying again keeps them.
 - **Not yet:** files of a project; PDFs and pictures (the engine). Files on a draft are not kept when Chat closes.
-- **On a real engine:** RESULTS
+- **On a real engine:** both the pinned one and its newer `main` take the files; a 2B local model finds one row of a 200-line table on each, and the file reads back from the log.
 - **Tests:** `conversation-ui/tests/files.rs`, `chat/tests/files.rs`, `features/files.rs`, host `files`, and three new screens.
 
 ## 2026-12-24 · Links open chats
