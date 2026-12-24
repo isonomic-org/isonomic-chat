@@ -13,11 +13,13 @@
 #[path = "../../conversation-host/tests/kept/steps.rs"]
 mod kept;
 
+use conversation_host::kept::new_id;
 use conversation_sdk::{CONFLICT, KeptPreset, PresetStore as _};
 use conversation_ui::ReasoningDisplay;
 use isonomic_app::App as _;
 use isonomic_app::testing::TestHost;
 use isonomic_chat::settings::GeneralSettings;
+use isonomic_chat::store::projects::ProjectChange;
 use isonomic_chat::store::{SCHEMA, SqlStore, Store, migrations, sql};
 #[cfg(windows)]
 use isonomic_client::pipe_connector as engine_connector;
@@ -197,6 +199,7 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
         assert_eq!(again.settings().await, Ok(GeneralSettings::default()));
     });
     runtime.block_on(presets_kept_once(&store, &again));
+    runtime.block_on(projects_and_their_chats(&store, &again));
     runtime.block_on(kept::keeps_every_version(
         store.artifacts(),
         again.artifacts(),
@@ -223,6 +226,16 @@ async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
     kept.retain(|preset| !before.contains(preset));
     assert_eq!(kept, [preset(1, "it's \"one\""), preset(2, "two")]);
 
+    // More than one answer of the database may hold.
+    let long = "x".repeat(40_000);
+    for version in 3..=62 {
+        store.keep(preset(version, &long)).await.expect("kept");
+    }
+    let mut kept = again.kept().await.expect("read in pages");
+    kept.retain(|kept| kept.id == id);
+    let versions: Vec<_> = kept.iter().map(|kept| kept.version).collect();
+    assert_eq!(versions, (1..=62).collect::<Vec<_>>());
+
     assert_eq!(store.lease("one").await, Ok(true));
     assert_eq!(store.lease("one").await, Ok(true), "its own, again");
     assert_eq!(again.lease("other").await, Ok(false));
@@ -233,6 +246,72 @@ async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
     again.release("other").await.expect("given back");
     // The settings beside the lease are untouched by it.
     assert_eq!(store.settings().await, Ok(GeneralSettings::default()));
+}
+
+/// store.projects: made, changed, pinned, put away and deleted in one
+/// window and read in another, with the chats that are in them.
+async fn projects_and_their_chats(store: &SqlStore, again: &SqlStore) {
+    let (here, there) = (store.projects(), again.projects());
+    let [one, two] = [new_id(), new_id()];
+    let (chat, other) = (format!("{one}-chat"), format!("{one}-other"));
+    here.make(&one, "It's \"one\"", "").await.expect("made");
+    here.make(&two, "Two", "About it").await.expect("made");
+    let read = async |id: &str| {
+        let all = there.all().await.expect("read");
+        all.into_iter().find(|project| project.id == *id)
+    };
+    let made = read(&one).await.expect("there");
+    assert_eq!(
+        (made.name.as_str(), made.about.as_str()),
+        ("It's \"one\"", "")
+    );
+    assert_eq!((made.pinned_at, made.archived), (None, false));
+    assert!(made.updated_at > 1_700_000_000_000, "{}", made.updated_at);
+
+    let told = ProjectChange::Instruct("Be brief; 'yes'.\nשלום".into());
+    let described = ProjectChange::Describe {
+        name: "One".into(),
+        about: "First".into(),
+    };
+    for change in [
+        told,
+        described,
+        ProjectChange::Pin(true),
+        ProjectChange::Archive(true),
+    ] {
+        here.change(&one, change).await.expect("changed");
+    }
+    let changed = read(&one).await.expect("there");
+    assert_eq!(changed.instructions, "Be brief; 'yes'.\nשלום");
+    assert_eq!(
+        (changed.name.as_str(), changed.about.as_str()),
+        ("One", "First")
+    );
+    assert!(changed.pinned_at.is_some() && changed.archived);
+    here.change(&one, ProjectChange::Pin(false))
+        .await
+        .expect("changed");
+    (here.change(&one, ProjectChange::Archive(false)).await).expect("changed");
+    let back = read(&one).await.expect("there");
+    assert_eq!((back.pinned_at, back.archived), (None, false));
+
+    let placed = async |chat: &str| there.chats().await.expect("read").get(chat).cloned();
+    here.place(&chat, Some(&one)).await.expect("placed");
+    here.place(&other, Some(&two)).await.expect("placed");
+    assert_eq!(placed(&chat).await, Some(one.clone()));
+    here.place(&chat, Some(&two)).await.expect("moved");
+    assert_eq!(placed(&chat).await, Some(two.clone()));
+    here.place(&chat, None).await.expect("moved out");
+    assert_eq!(placed(&chat).await, None);
+    assert!(here.place(&chat, Some("none")).await.is_err());
+    here.change(&two, ProjectChange::Delete)
+        .await
+        .expect("deleted");
+    assert_eq!(read(&two).await, None);
+    assert_eq!(placed(&other).await, None, "its chats are in none");
+    here.change(&one, ProjectChange::Delete)
+        .await
+        .expect("deleted");
 }
 
 /// store.migrations

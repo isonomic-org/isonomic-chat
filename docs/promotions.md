@@ -2,6 +2,14 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Projects
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `PresetDraft::asked_as`, `KeptPresets::refused_as` | `crates/conversation-sdk` `presets.rs` | Kit | Any app can want more than one set of instructions; the names are its own |
+| `every_session`, `origins`, `new_id` | `crates/conversation-host` `kept.rs` | Kit | Where a session was forked from, and an id for a row of the app's own, are the same for every app |
+| Projects: the tables, the pages, the dialogs, their presets | `crates/chat` `store/projects.rs`, `shell/projects/`, `preset.rs` | Chat | Its grouping of its chats, its words and its layout. If another app groups its sessions the same way, the store moves first |
+
 ## 2026-12-24 · Breaking Chat on purpose
 
 | Piece | Where | Verdict | Why |

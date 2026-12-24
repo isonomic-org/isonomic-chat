@@ -163,7 +163,9 @@ impl ConversationHost for SdkHost {
             let agents = agents.await?;
             let mut preset = request.preset;
             if let Some(presets) = presets {
-                preset = presets.pick(preset, request.model.as_deref(), models).await;
+                preset = presets
+                    .pick(preset, request.model.as_deref(), models)
+                    .await?;
             }
             // `model` overrides the preset's for this session; `None` keeps it.
             let request = CreateSession {

@@ -88,6 +88,26 @@ pub fn projects() -> IconName {
     IconName::Folders
 }
 
+/// A new project.
+pub fn add() -> IconName {
+    IconName::Plus
+}
+
+/// A project.
+pub fn project() -> IconName {
+    IconName::Folder
+}
+
+/// Put a project away.
+pub fn archive() -> IconName {
+    IconName::Archive
+}
+
+/// Bring one back.
+pub fn restore() -> IconName {
+    IconName::Undo2
+}
+
 /// Settings.
 pub fn settings() -> IconName {
     IconName::Settings
@@ -137,6 +157,8 @@ pub const ALL: &[IconName] = &[
     // The projects and settings entries, then what the settings page, the
     // workers' dashboard and a masked key field draw.
     IconName::Folders,
+    IconName::Folder,
+    IconName::Archive,
     IconName::Settings,
     IconName::Chip,
     IconName::Bot,

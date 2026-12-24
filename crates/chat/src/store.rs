@@ -20,6 +20,9 @@ use conversation_ui::ReasoningDisplay;
 
 pub mod migrations;
 pub mod presets;
+pub mod projects;
+
+use projects::{MemoryProjects, ProjectStore, SqlProjects};
 
 /// Chat's schema, declared in its manifest.
 pub const SCHEMA: &str = "chat";
@@ -101,6 +104,8 @@ pub trait Store {
     fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()>;
     /// Where the artifacts are kept.
     fn artifacts(&self) -> Rc<dyn ArtifactStore>;
+    /// Where the projects are kept.
+    fn projects(&self) -> Rc<dyn ProjectStore>;
 }
 
 /// A store in memory, for tests and the dev window.
@@ -110,6 +115,7 @@ pub struct MemoryStore {
     settings: RefCell<Vec<(String, String)>>,
     presets: RefCell<Vec<KeptPreset>>,
     artifacts: Rc<MemoryArtifacts>,
+    projects: Rc<MemoryProjects>,
     /// Why writes fail, while they do.
     refusing: RefCell<Option<HostError>>,
     /// Why reads fail, while they do.
@@ -117,6 +123,11 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// The projects, for a test to fail.
+    pub fn memory_projects(&self) -> Rc<MemoryProjects> {
+        self.projects.clone()
+    }
+
     /// Make every write fail with `reason` until [`Self::accept_writes`].
     pub fn refuse_writes(&self, reason: &str) {
         *self.refusing.borrow_mut() = Some(HostError::new("sql_error", reason));
@@ -146,6 +157,10 @@ impl MemoryStore {
 impl Store for MemoryStore {
     fn artifacts(&self) -> Rc<dyn ArtifactStore> {
         self.artifacts.clone()
+    }
+
+    fn projects(&self) -> Rc<dyn ProjectStore> {
+        self.projects.clone()
     }
 
     fn pins(&self) -> StoreFuture<Vec<String>> {
@@ -198,12 +213,14 @@ impl Store for MemoryStore {
 /// The store on the SDK's `sql` interface, in Chat's own schema.
 pub struct SqlStore {
     sql: isonomic_client::Sql,
+    projects: SqlProjects,
 }
 
 impl SqlStore {
     /// A store over the app's scoped `sql` client.
     pub fn new(sql: isonomic_client::Sql) -> Self {
-        Self { sql }
+        let projects = SqlProjects::new(sql.clone());
+        Self { sql, projects }
     }
 }
 
@@ -215,6 +232,10 @@ impl Store for SqlStore {
             async move { migrations::run(&sql).await }.boxed_local()
         };
         Rc::new(SqlArtifacts::new(self.sql.clone(), Rc::new(prepare)))
+    }
+
+    fn projects(&self) -> Rc<dyn ProjectStore> {
+        Rc::new(self.projects.clone())
     }
 
     fn pins(&self) -> StoreFuture<Vec<String>> {

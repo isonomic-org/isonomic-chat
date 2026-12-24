@@ -36,7 +36,7 @@ fn both_presets_are_the_engines_with_room_time_and_the_instructions() {
     let base = base(&host);
     // Quotes, brackets and lines stay text, whatever they look like.
     let told = "Say \"yes\".\n[model]\nid = 'other'\n\"\"\" \\ {x} שלום";
-    let made = preset::derive(&base, &format!("  {told}\n")).expect("derived");
+    let made = preset::derive(&base, &format!("  {told}\n"), &[]).expect("derived");
     let ids: Vec<_> = made.iter().map(|p| (p.id.as_str(), p.hosted)).collect();
     assert_eq!(ids, [("isonomic-chat", false), ("isonomic-chat-h", true)]);
     let was: toml_edit::DocumentMut = base.parse().expect("toml");
@@ -56,10 +56,10 @@ fn both_presets_are_the_engines_with_room_time_and_the_instructions() {
         assert!(person["text"].as_str().is_some_and(|t| t.ends_with(told)));
     }
     // None of it when there are none.
-    for none in preset::derive(&base, " \n ").expect("derived") {
+    for none in preset::derive(&base, " \n ", &[]).expect("derived") {
         assert!(!none.text.contains("person\""), "{}", none.text);
     }
-    assert!(preset::derive("not = = toml", "").is_err());
+    assert!(preset::derive("not = = toml", "", &[]).is_err());
 }
 
 #[test]

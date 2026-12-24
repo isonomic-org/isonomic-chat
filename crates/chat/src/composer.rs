@@ -71,12 +71,13 @@ impl Composer {
     /// Changes the placeholder (home and thread differ).
     pub fn set_placeholder(
         &mut self,
-        text: &'static str,
+        text: impl Into<SharedString>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.field
-            .update(cx, |field, cx| field.set_placeholder(text, window, cx));
+        self.field.update(cx, |field, cx| {
+            field.set_placeholder(text.into(), window, cx)
+        });
     }
 
     /// Moves focus to the field.

@@ -17,11 +17,13 @@
 //! version, and then no session of any version of it can go on. So a text
 //! is offered once, and never with a version the engine already has.
 
+mod ready;
+
+pub(crate) use ready::Ready;
+
 use crate::host_error;
 use conversation_host::{HostError, HostFuture, Wait};
-use conversation_model::schema::SessionId;
 use futures::FutureExt as _;
-use futures::channel::oneshot;
 use futures::future::{LocalBoxFuture, Shared};
 use isonomic_client::{Agents, AppClient, ClientError, Models};
 use isonomic_proto::ErrorCode;
@@ -52,6 +54,9 @@ pub struct PresetDraft {
     pub text: String,
     /// Whether it is for sessions on a hosted model, or on a local one.
     pub hosted: bool,
+    /// The preset a session asks for to run this one. `None` for the
+    /// engine's own that the app's are derived from.
+    pub asked_as: Option<String>,
 }
 
 /// How long a lease lasts when it is not given back.
@@ -82,6 +87,8 @@ type Run = Shared<LocalBoxFuture<'static, Result<(), HostError>>>;
 /// What became of a wanted preset.
 struct Wanted {
     id: String,
+    /// The preset a session asks for to run it.
+    asked_as: String,
     hosted: bool,
     accepted: bool,
 }
@@ -153,35 +160,66 @@ impl KeptPresets {
     }
 
     /// The preset a new session asked for on `preset` runs: the app's own
-    /// for the kind of model it is on, once the engine has taken it.
+    /// for the kind of model it is on, once the engine has taken it. When it
+    /// has not, or the drafts have it no more, one asked for by a name of
+    /// the app's own runs what the app's others run: the engine still has
+    /// every version of one the app dropped. So all the app's presets must
+    /// be among its drafts.
     pub(crate) async fn pick(
         &self,
         preset: String,
         model: Option<&str>,
         models: Option<Models>,
-    ) -> String {
+    ) -> Result<String, HostError> {
         if preset != self.0.base {
-            return preset;
+            // Another window may have made, changed or dropped what it is
+            // derived from.
+            self.refresh();
+            self.ready().await?;
+            if !self.knows(&preset) && self.engines(&preset).await? {
+                return Ok(preset);
+            }
         }
         let hosted = match (model, models) {
             (Some(model), Some(models)) => models.info(model).await.is_ok_and(|m| m.info.remote),
             _ => false,
         };
         let state = self.0.state.borrow();
-        let mut wanted = state.wanted.iter().filter(|w| w.accepted);
-        match wanted.find(|w| w.hosted == hosted) {
-            Some(own) => own.id.clone(),
-            None => {
-                log::warn!(target: "conversation_sdk::presets", preset = preset.as_str(); "the app's own preset is not there: the session runs the engine's");
-                preset
-            }
+        let runs = |asked: &str| {
+            let mut wanted = state.wanted.iter().filter(|w| w.accepted);
+            wanted.find(|w| w.asked_as == asked && w.hosted == hosted)
+        };
+        if let Some(own) = runs(&preset) {
+            return Ok(own.id.clone());
         }
+        log::warn!(target: "conversation_sdk::presets", preset = preset.as_str(); "the app's own preset is not there: the session runs without it");
+        let base = &self.0.base;
+        Ok(runs(base).map_or_else(|| base.clone(), |own| own.id.clone()))
+    }
+
+    /// Whether a preset is one of the engine's own.
+    async fn engines(&self, id: &str) -> Result<bool, HostError> {
+        let listed = self.0.agents.presets().await.map_err(host_error)?;
+        let mut own = listed.iter().filter(|preset| preset.owner.is_none());
+        Ok(own.any(|preset| preset.reference.id.as_str() == id))
+    }
+
+    fn knows(&self, asked: &str) -> bool {
+        let state = self.0.state.borrow();
+        state.wanted.iter().any(|w| w.asked_as == asked)
     }
 
     /// Whether the engine refused a preset the app wants, so new sessions
     /// run without what is in it.
     pub fn refused(&self) -> bool {
-        self.0.state.borrow().wanted.iter().any(|w| !w.accepted)
+        self.refused_as(&self.0.base)
+    }
+
+    /// The same of the presets a session asks for as `asked`.
+    pub fn refused_as(&self, asked: &str) -> bool {
+        let state = self.0.state.borrow();
+        let mut wanted = state.wanted.iter().filter(|w| w.asked_as == asked);
+        wanted.any(|w| !w.accepted)
     }
 
     /// What the drafts are made from changed: derive them again before the
@@ -395,6 +433,7 @@ impl KeptPresets {
         let engine = self.newest().await?;
         let wanted = drafts.iter().map(|draft| Wanted {
             id: draft.id.clone(),
+            asked_as: (draft.asked_as.as_ref()).map_or_else(|| self.0.base.clone(), Clone::clone),
             hosted: draft.hosted,
             accepted: runs(&engine, &draft.id),
         });
@@ -449,77 +488,4 @@ fn stamped(text: &str, version: u32) -> Result<String, HostError> {
     })?;
     preset["version"] = value(i64::from(version));
     Ok(preset.to_string())
-}
-
-/// The agents interface, once the engine has the app's presets.
-#[derive(Clone)]
-pub(crate) struct Ready {
-    agents: Agents,
-    pub(crate) presets: Option<KeptPresets>,
-    /// The messages that wait for the presets, by session.
-    waiting: Rc<RefCell<Vec<(SessionId, Waited)>>>,
-}
-
-/// Ends when a message no longer waits: its sender is dropped.
-type Waited = Shared<oneshot::Receiver<()>>;
-
-impl Ready {
-    pub(crate) fn new(agents: Agents) -> Self {
-        Self {
-            agents,
-            presets: None,
-            waiting: Rc::default(),
-        }
-    }
-
-    /// At once, for what needs no preset.
-    pub(crate) fn now(&self) -> Agents {
-        self.agents.clone()
-    }
-
-    pub(crate) fn get(&self) -> LocalBoxFuture<'static, Result<Agents, HostError>> {
-        let (agents, presets) = (self.agents.clone(), self.presets.clone());
-        async move {
-            if let Some(presets) = presets {
-                presets.ready().await?;
-            }
-            Ok(agents)
-        }
-        .boxed_local()
-    }
-
-    /// For what starts a reply in `session`: a stop asked for from now on
-    /// goes out after it.
-    pub(crate) fn before_stop(
-        &self,
-        session: &SessionId,
-    ) -> LocalBoxFuture<'static, Result<Agents, HostError>> {
-        let (waits, waited) = oneshot::channel();
-        let mut waiting = self.waiting.borrow_mut();
-        waiting.retain(|(_, waited)| waited.clone().now_or_never().is_none());
-        waiting.push((session.clone(), waited.shared()));
-        let ready = self.get();
-        async move {
-            let agents = ready.await;
-            // The caller asks the engine in this same poll, before a stop
-            // that this wakes can run.
-            drop(waits);
-            agents
-        }
-        .boxed_local()
-    }
-
-    /// For a stop in `session`: behind the messages there that still wait,
-    /// and otherwise at once.
-    pub(crate) fn stop(&self, session: &SessionId) -> LocalBoxFuture<'static, Agents> {
-        let waiting = self.waiting.borrow();
-        let ahead = waiting.iter().filter(|(of, _)| of == session);
-        let ahead: Vec<_> = ahead.map(|(_, waited)| waited.clone()).collect();
-        let agents = self.agents.clone();
-        async move {
-            futures::future::join_all(ahead).await;
-            agents
-        }
-        .boxed_local()
-    }
 }

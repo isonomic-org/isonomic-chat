@@ -1,0 +1,327 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The person's projects and which chats are in them, in Chat's own
+//! schema. A chat is placed by the session it began as: the versions an
+//! edited message makes are in the project their chat is in.
+
+use conversation_host::{HostError, HostFuture};
+use conversation_sdk::host_error;
+use futures::FutureExt as _;
+use futures::lock::Mutex;
+use isonomic_client::Sql;
+use isonomic_proto::{Rows, SqlValue};
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use super::migrations;
+
+/// The statements that make the tables, for one migration.
+pub const TABLES: &[&str] = &[
+    "create table projects (id text primary key, name text not null, about text not null default '', icon text, instructions text not null default '', folder text, model text, pinned_at timestamptz, archived_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now())",
+    "create table project_chats (session text primary key, project text not null references projects(id) on delete cascade, added_at timestamptz not null default now())",
+];
+
+/// The statements the store sends.
+pub mod sql {
+    /// Every project, the archived ones too.
+    pub const ALL: &str = "select id, name, about, instructions, (extract(epoch from pinned_at) * 1000)::bigint as pinned_at, archived_at is not null as archived, (extract(epoch from updated_at) * 1000)::bigint as updated_at from projects order by created_at, id";
+    /// Every chat that is in one.
+    pub const CHATS: &str = "select session, project from project_chats";
+    /// A new project.
+    pub const MAKE: &str = "insert into projects (id, name, about) values ($1, $2, $3)";
+    /// A new name and line about it.
+    pub const DESCRIBE: &str =
+        "update projects set name = $2, about = $3, updated_at = now() where id = $1";
+    /// New instructions.
+    pub const INSTRUCT: &str =
+        "update projects set instructions = $2, updated_at = now() where id = $1";
+    /// Pins it.
+    pub const PIN: &str =
+        "update projects set pinned_at = coalesce(pinned_at, now()) where id = $1";
+    /// Unpins it.
+    pub const UNPIN: &str = "update projects set pinned_at = null where id = $1";
+    /// Archives it.
+    pub const ARCHIVE: &str =
+        "update projects set archived_at = coalesce(archived_at, now()) where id = $1";
+    /// Brings it back.
+    pub const RESTORE: &str = "update projects set archived_at = null where id = $1";
+    /// Deletes it, and forgets which chats were in it.
+    pub const DELETE: &str = "delete from projects where id = $1";
+    /// Puts a chat in a project, out of the one it was in.
+    pub const PLACE: &str = "insert into project_chats (session, project) values ($1, $2) on conflict (session) do update set project = excluded.project, added_at = now()";
+    /// Takes a chat out of its project.
+    pub const REMOVE: &str = "delete from project_chats where session = $1";
+}
+
+/// A project.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Project {
+    /// Its id: 16 random bytes, as hex.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// One line about it, or nothing.
+    pub about: String,
+    /// What its new chats are told.
+    pub instructions: String,
+    /// When it was pinned, in milliseconds since the epoch.
+    pub pinned_at: Option<u64>,
+    /// Whether it is put away.
+    pub archived: bool,
+    /// When its words last changed, in milliseconds since the epoch.
+    pub updated_at: u64,
+}
+
+/// A change to a project.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProjectChange {
+    /// A new name and line about it.
+    Describe {
+        /// The name.
+        name: String,
+        /// The line.
+        about: String,
+    },
+    /// New instructions.
+    Instruct(String),
+    /// Pin or unpin it.
+    Pin(bool),
+    /// Put it away or bring it back.
+    Archive(bool),
+    /// Delete it. Its chats stay, in no project.
+    Delete,
+}
+
+/// Where the projects are kept.
+pub trait ProjectStore {
+    /// Every project, oldest first, the archived ones too.
+    fn all(&self) -> HostFuture<Vec<Project>>;
+    /// The project each chat is in, by the chat's first session.
+    fn chats(&self) -> HostFuture<BTreeMap<String, String>>;
+    /// Keep a new one.
+    fn make(&self, id: &str, name: &str, about: &str) -> HostFuture<()>;
+    /// Change one.
+    fn change(&self, id: &str, change: ProjectChange) -> HostFuture<()>;
+    /// Put a chat in a project, or in none.
+    fn place(&self, session: &str, project: Option<&str>) -> HostFuture<()>;
+}
+
+/// The projects in Chat's own schema.
+#[derive(Clone)]
+pub struct SqlProjects {
+    sql: Sql,
+    /// One request at a time: a read asked for during a write waits for it.
+    turn: Rc<Mutex<()>>,
+    ready: Rc<Cell<bool>>,
+}
+
+impl SqlProjects {
+    pub(super) fn new(sql: Sql) -> Self {
+        Self {
+            sql,
+            turn: Rc::default(),
+            ready: Rc::default(),
+        }
+    }
+
+    async fn ready(&self) -> Result<(), HostError> {
+        if !self.ready.get() {
+            migrations::run(&self.sql).await?;
+            self.ready.set(true);
+        }
+        Ok(())
+    }
+
+    fn query<T: 'static>(
+        &self,
+        statement: &'static str,
+        read: impl Fn(&Rows, usize) -> Option<T> + 'static,
+    ) -> HostFuture<Vec<T>> {
+        let store = self.clone();
+        async move {
+            let _turn = store.turn.lock().await;
+            store.ready().await?;
+            let rows = store.sql.query(statement, Vec::new()).await;
+            let rows = rows.map_err(host_error)?;
+            let found = (0..rows.rows.len()).filter_map(|row| read(&rows, row));
+            Ok(found.collect())
+        }
+        .boxed_local()
+    }
+
+    fn execute(&self, statement: &'static str, params: &[&str]) -> HostFuture<()> {
+        let store = self.clone();
+        let params = params.iter().map(|text| SqlValue::Text((*text).to_owned()));
+        let params = params.collect();
+        async move {
+            let _turn = store.turn.lock().await;
+            store.ready().await?;
+            let done = store.sql.execute(statement, params).await;
+            done.map(|_| ()).map_err(host_error)
+        }
+        .boxed_local()
+    }
+}
+
+fn text(rows: &Rows, row: usize, column: &str) -> Option<String> {
+    match rows.get(row, column) {
+        Some(SqlValue::Text(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+fn time(rows: &Rows, row: usize, column: &str) -> Option<u64> {
+    match rows.get(row, column) {
+        Some(SqlValue::Int(at)) => u64::try_from(*at).ok(),
+        _ => None,
+    }
+}
+
+impl ProjectStore for SqlProjects {
+    fn all(&self) -> HostFuture<Vec<Project>> {
+        self.query(sql::ALL, |rows, row| {
+            Some(Project {
+                id: text(rows, row, "id")?,
+                name: text(rows, row, "name")?,
+                about: text(rows, row, "about").unwrap_or_default(),
+                instructions: text(rows, row, "instructions").unwrap_or_default(),
+                pinned_at: time(rows, row, "pinned_at"),
+                archived: matches!(rows.get(row, "archived"), Some(SqlValue::Bool(true))),
+                updated_at: time(rows, row, "updated_at").unwrap_or_default(),
+            })
+        })
+    }
+
+    fn chats(&self) -> HostFuture<BTreeMap<String, String>> {
+        let chats = self.query(sql::CHATS, |rows, row| {
+            Some((text(rows, row, "session")?, text(rows, row, "project")?))
+        });
+        async move { Ok(chats.await?.into_iter().collect()) }.boxed_local()
+    }
+
+    fn make(&self, id: &str, name: &str, about: &str) -> HostFuture<()> {
+        self.execute(sql::MAKE, &[id, name, about])
+    }
+
+    fn change(&self, id: &str, change: ProjectChange) -> HostFuture<()> {
+        use ProjectChange as C;
+        match change {
+            C::Describe { name, about } => self.execute(sql::DESCRIBE, &[id, &name, &about]),
+            C::Instruct(text) => self.execute(sql::INSTRUCT, &[id, &text]),
+            C::Pin(true) => self.execute(sql::PIN, &[id]),
+            C::Pin(false) => self.execute(sql::UNPIN, &[id]),
+            C::Archive(true) => self.execute(sql::ARCHIVE, &[id]),
+            C::Archive(false) => self.execute(sql::RESTORE, &[id]),
+            C::Delete => self.execute(sql::DELETE, &[id]),
+        }
+    }
+
+    fn place(&self, session: &str, project: Option<&str>) -> HostFuture<()> {
+        match project {
+            Some(project) => self.execute(sql::PLACE, &[session, project]),
+            None => self.execute(sql::REMOVE, &[session]),
+        }
+    }
+}
+
+/// Projects in memory, for tests and the dev window.
+#[derive(Default)]
+pub struct MemoryProjects {
+    all: RefCell<Vec<Project>>,
+    chats: RefCell<BTreeMap<String, String>>,
+    refusing: RefCell<Option<HostError>>,
+}
+
+impl MemoryProjects {
+    /// Make every read and write fail with `reason`, or none.
+    pub fn refuse(&self, reason: Option<&str>) {
+        *self.refusing.borrow_mut() = reason.map(|why| HostError::new("sql_error", why));
+    }
+
+    /// Make every read and write fail with `error`.
+    pub fn fail(&self, error: HostError) {
+        *self.refusing.borrow_mut() = Some(error);
+    }
+
+    fn answer<T: 'static>(&self, answer: impl FnOnce() -> Result<T, HostError>) -> HostFuture<T> {
+        let answer = match self.refusing.borrow().clone() {
+            Some(reason) => Err(reason),
+            None => answer(),
+        };
+        futures::future::ready(answer).boxed_local()
+    }
+}
+
+impl ProjectStore for MemoryProjects {
+    fn all(&self) -> HostFuture<Vec<Project>> {
+        self.answer(|| Ok(self.all.borrow().clone()))
+    }
+
+    fn chats(&self) -> HostFuture<BTreeMap<String, String>> {
+        self.answer(|| Ok(self.chats.borrow().clone()))
+    }
+
+    fn make(&self, id: &str, name: &str, about: &str) -> HostFuture<()> {
+        self.answer(|| {
+            self.all.borrow_mut().push(Project {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                about: about.to_owned(),
+                updated_at: crate::clock::now_ms(),
+                ..Project::default()
+            });
+            Ok(())
+        })
+    }
+
+    fn change(&self, id: &str, change: ProjectChange) -> HostFuture<()> {
+        self.answer(|| {
+            let mut all = self.all.borrow_mut();
+            if change == ProjectChange::Delete {
+                all.retain(|project| project.id != id);
+                self.chats.borrow_mut().retain(|_, of| of != id);
+            } else if let Some(project) = all.iter_mut().find(|project| project.id == id) {
+                project.apply(&change);
+            }
+            Ok(())
+        })
+    }
+
+    fn place(&self, session: &str, project: Option<&str>) -> HostFuture<()> {
+        self.answer(|| {
+            let mut chats = self.chats.borrow_mut();
+            let Some(project) = project else {
+                chats.remove(session);
+                return Ok(());
+            };
+            if !self.all.borrow().iter().any(|p| p.id == project) {
+                return Err(HostError::new("sql_error", "there is no such project"));
+            }
+            chats.insert(session.to_owned(), project.to_owned());
+            Ok(())
+        })
+    }
+}
+
+impl Project {
+    /// The project after `change`. A delete changes nothing in it.
+    pub(crate) fn apply(&mut self, change: &ProjectChange) {
+        let now = crate::clock::now_ms();
+        match change {
+            ProjectChange::Describe { name, about } => {
+                (self.name, self.about) = (name.clone(), about.clone());
+                self.updated_at = now;
+            }
+            ProjectChange::Instruct(text) => {
+                self.instructions = text.clone();
+                self.updated_at = now;
+            }
+            ProjectChange::Pin(true) => self.pinned_at = self.pinned_at.or(Some(now)),
+            ProjectChange::Pin(false) => self.pinned_at = None,
+            ProjectChange::Archive(archived) => self.archived = *archived,
+            ProjectChange::Delete => {}
+        }
+    }
+}

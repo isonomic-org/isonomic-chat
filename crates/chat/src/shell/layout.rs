@@ -61,7 +61,7 @@ impl ChatShell {
     pub(super) fn in_projects(&self) -> bool {
         matches!(
             self.route(),
-            Route::Projects | Route::Transcript(_) | Route::Thread(_)
+            Route::Projects | Route::Project(_) | Route::Transcript(_) | Route::Thread(_)
         )
     }
 
