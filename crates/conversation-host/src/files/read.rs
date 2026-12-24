@@ -101,7 +101,10 @@ fn plain(bytes: &[u8]) -> Result<String, Refusal> {
             Err(_) => bytes.iter().map(|&b| char::from(b)).collect(),
         }
     };
-    Ok(text.replace("\r\n", "\n").replace(['\r'], "\n").replace('\0', ""))
+    Ok(text
+        .replace("\r\n", "\n")
+        .replace(['\r'], "\n")
+        .replace('\0', ""))
 }
 
 #[cfg(test)]
@@ -115,7 +118,10 @@ mod tests {
     #[test]
     fn text_is_read_whatever_the_name_says() {
         assert_eq!(text_of("a.csv", b"a,b\r\n1,2\r\n"), "a,b\n1,2\n");
-        assert_eq!(read_file("a.csv", b"a").map(|f| f.media_type), Ok("text/csv".into()));
+        assert_eq!(
+            read_file("a.csv", b"a").map(|f| f.media_type),
+            Ok("text/csv".into())
+        );
         assert_eq!(text_of("Makefile", "\u{feff}שלום".as_bytes()), "שלום");
         assert_eq!(text_of("old.txt", b"caf\xe9"), "café");
         assert_eq!(text_of("wide.txt", b"\xff\xfeh\0i\0"), "hi");
@@ -127,7 +133,10 @@ mod tests {
         assert_eq!(read_file("a.PDF", b"x"), Err(Refusal::Pdf));
         assert_eq!(read_file("a.txt", b"%PDF-1.7"), Err(Refusal::Pdf));
         assert_eq!(read_file("a.JPG", b"x"), Err(Refusal::Picture));
-        assert_eq!(read_file("shot", b"\x89PNG\r\n\x1a\n\0\0"), Err(Refusal::Picture));
+        assert_eq!(
+            read_file("shot", b"\x89PNG\r\n\x1a\n\0\0"),
+            Err(Refusal::Picture)
+        );
         assert_eq!(read_file("a.bin", b"a\0b"), Err(Refusal::Unreadable));
         assert_eq!(read_file("a.bin", b"\x01\xff"), Err(Refusal::Unreadable));
         assert_eq!(read_file("a.txt", b" \n"), Err(Refusal::Empty));

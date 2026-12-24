@@ -3,13 +3,13 @@
 
 //! One conversation: the turns, the composer and continue.
 
-use conversation_host::{ConversationHost, HostChannel, HostError, NewSession};
-use conversation_model::schema::{Block, SessionId};
-use conversation_model::{InputState, ModelCatalog, Thread};
+use conversation_host::{ConversationHost, HostChannel};
+use conversation_model::schema::SessionId;
+use conversation_model::{InputState, ModelCatalog, Prompt, Thread};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::component::message_scroller::MessageScrollerState;
-use ui::extra::prompt_composer::{ComposerChoice, PromptComposer, PromptComposerEvent};
+use ui::extra::prompt_composer::{PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
 use ui::{App, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Task, Window};
 
@@ -22,6 +22,7 @@ mod asks;
 mod edit;
 mod follow;
 mod keyboard;
+mod models;
 mod notice;
 mod plain;
 pub(crate) mod pointer;
@@ -31,6 +32,7 @@ mod reasoning;
 mod render;
 mod replies;
 mod requests;
+mod sending;
 mod versions;
 mod widgets;
 mod zones;
@@ -107,15 +109,15 @@ pub struct ConversationView {
     ask_card: Option<asks::AskCard>,
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
-    queued: Option<String>,
+    queued: Option<Prompt>,
     /// The ask tools' cards.
     asks: Rc<crate::AskRegistry>,
     /// The gates' cards.
     gates: Rc<crate::GateRegistry>,
     /// The zones the app's layout has for this view.
     zones: conversation_model::Zones,
-    /// The call whose detail the person opened.
-    opened: Option<conversation_model::schema::CallId>,
+    /// What the person opened beside the conversation.
+    opened: Option<zones::Opened>,
     /// The desk that offers the app's tools in every session followed.
     desk: conversation_host::SessionTools,
     /// The work of the view's own desk; `None` on one the app shares.
@@ -129,7 +131,9 @@ pub struct ConversationView {
     /// How the person sorted each display call's widget.
     sorts: Rc<std::collections::HashMap<conversation_model::schema::CallId, (usize, bool)>>,
     /// Words given back unsent, for the composer, and why.
-    returned: Option<String>,
+    returned: Option<Prompt>,
+    /// The files of the message being written, where the app keeps files.
+    files: Option<Entity<crate::Attachments>>,
     notice: Option<SharedString>,
     read_only: bool,
     /// Read-only, whether the model's questions are still the person's.
@@ -158,7 +162,7 @@ impl ConversationView {
         let composer = cx.new(|cx| {
             let mut composer = PromptComposer::new(copy.placeholder.clone(), window, cx);
             composer.set_dictation(false, cx);
-            // The kit sends text only: no files, dropped or pasted.
+            // Until the app says where files are kept.
             composer.set_attach(false, cx);
             composer.set_comfortable(true, cx);
             // Design 0.2: the composer never turns blue; it holds the
@@ -168,7 +172,7 @@ impl ConversationView {
         });
         let composer_events =
             cx.subscribe_in(&composer, window, |this, _, event, _, cx| match event {
-                PromptComposerEvent::Submit { text, .. } => this.send(text.to_string(), cx),
+                PromptComposerEvent::Submit { text, .. } => this.submit(text.to_string(), cx),
                 PromptComposerEvent::Stop => this.stop(cx),
                 PromptComposerEvent::SelectModel(id) => this.select_model(id.to_string(), cx),
                 _ => {}
@@ -219,6 +223,7 @@ impl ConversationView {
             previews: Default::default(),
             sorts: Rc::default(),
             returned: None,
+            files: None,
             notice: None,
             read_only: false,
             answers_questions: false,
@@ -227,69 +232,6 @@ impl ConversationView {
         };
         view.load_models(cx);
         view
-    }
-
-    /// The models on offer, in order.
-    pub fn catalog(&self) -> &ModelCatalog {
-        &self.catalog
-    }
-
-    /// The model a new session runs on: the picked one if the host listed
-    /// it, else the one the catalog would choose, else the preset's.
-    pub fn model(&self) -> Option<&str> {
-        match self.wanted.as_deref() {
-            // Until the catalog arrives, a pick the app made stands; once it
-            // has, only a listed model does.
-            Some(id) if !self.catalog_loaded || self.catalog.get(id).is_some() => Some(id),
-            _ => self.catalog.choose(None).map(|o| o.id.as_str()),
-        }
-    }
-
-    /// Prefer this model for the session this view creates.
-    pub fn select_model(&mut self, id: String, cx: &mut Context<Self>) {
-        self.wanted = Some(id.clone());
-        self.show_models(cx);
-        cx.emit(ConversationEvent::ModelSelected(id.into()));
-    }
-
-    fn load_models(&mut self, cx: &mut Context<Self>) {
-        let request = self.host.models();
-        self._models = Some(cx.spawn(async move |this, cx| {
-            // No catalog is not an error: the preset's model is used.
-            let catalog = request.await.unwrap_or_default();
-            let _ = this.update(cx, |this, cx| {
-                this.catalog = catalog;
-                this.catalog_loaded = true;
-                this.show_models(cx);
-            });
-        }));
-    }
-
-    /// Show or leave out the model menu in the composer. With it out, the
-    /// app picks the model elsewhere and hands it over with `select_model`.
-    pub fn set_model_menu(&mut self, shown: bool, cx: &mut Context<Self>) {
-        self.model_menu = shown;
-        self.show_models(cx);
-    }
-
-    fn show_models(&mut self, cx: &mut Context<Self>) {
-        if !self.model_menu {
-            self.composer
-                .update(cx, |composer, cx| composer.set_models(Vec::new(), None, cx));
-            cx.notify();
-            return;
-        }
-        let choices = self
-            .catalog
-            .options()
-            .iter()
-            .map(|option| ComposerChoice::new(option.id.clone(), option.name.clone()))
-            .collect();
-        let selected = self.model().map(|id| SharedString::from(id.to_owned()));
-        self.composer.update(cx, |composer, cx| {
-            composer.set_models(choices, selected, cx)
-        });
-        cx.notify();
     }
 
     /// An existing session: replays its log, then follows it.
@@ -324,165 +266,6 @@ impl ConversationView {
     pub fn focus_composer(&self, window: &mut Window, cx: &mut App) {
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
-    }
-
-    /// Send a prompt: shown at once, then confirmed by the host.
-    pub fn send(&mut self, text: String, cx: &mut Context<Self>) {
-        if text.trim().is_empty() || self.read_only {
-            return;
-        }
-        self.notice = None;
-        if !self.input_state().can_send() {
-            if self.open_ask().is_some() {
-                self.move_on(text, cx);
-            }
-            return;
-        }
-        self.thread.borrow_mut().begin_send(text.clone());
-        self.rows_changed(cx);
-        let (host, desk) = (self.host.clone(), self.desk.clone());
-        let session = self.session();
-        let preset = self.preset.clone();
-        let model = self.model().map(str::to_owned);
-        let components = self.components_text();
-        let loads = self.loads;
-        self.spawn_request(cx, async move |this, cx| {
-            let session = match session {
-                Some(session) => session,
-                None => {
-                    let request = NewSession {
-                        preset,
-                        title: None,
-                        model,
-                        components,
-                    };
-                    match host.create(request).await {
-                        Ok(session) => {
-                            let started = session.clone();
-                            let current = this
-                                .update(cx, |this, cx| {
-                                    // A view loaded on another session
-                                    // since keeps showing that one.
-                                    if this.loads != loads {
-                                        return false;
-                                    }
-                                    this.follow(started.clone(), cx);
-                                    cx.emit(ConversationEvent::SessionStarted(started));
-                                    true
-                                })
-                                .unwrap_or(false);
-                            // The view shows another session now: the
-                            // message goes back to the person, unsent, and
-                            // the empty session is archived, out of sight.
-                            if !current {
-                                let _ = host.archive(&session, true).await;
-                                let _ = this.update(cx, |this, cx| this.return_unsent(text, cx));
-                                return;
-                            }
-                            session
-                        }
-                        Err(error) => {
-                            let _ =
-                                this.update(cx, |this, cx| this.refused_during(loads, error, cx));
-                            return;
-                        }
-                    }
-                }
-            };
-            let send = host.send(&session, vec![Block::text(text)]);
-            if let Err(error) = desk.first(&session, send).await {
-                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
-            }
-        });
-    }
-
-    /// Send the last prompt again after a failure.
-    pub fn retry(&mut self, cx: &mut Context<Self>) {
-        // A read-only view sends nothing, so the failed turn stays as it is.
-        if self.read_only {
-            return;
-        }
-        let prompt = self.thread.borrow_mut().take_retry();
-        if let Some(prompt) = prompt {
-            self.rows_changed(cx);
-            self.send(prompt, cx);
-        }
-    }
-
-    /// Whether the connection to the host is being restored.
-    pub fn is_reconnecting(&self) -> bool {
-        self.reconnecting
-    }
-
-    /// Stop the reply being written. The partial reply is kept.
-    pub fn stop(&mut self, cx: &mut Context<Self>) {
-        let Some(session) = self.session().filter(|_| !self.read_only) else {
-            return;
-        };
-        let request = self.desk.behind(&session, self.host.cancel(&session));
-        self.request(request, cx);
-    }
-
-    /// Continue the last reply from where it stopped.
-    pub fn resume(&mut self, cx: &mut Context<Self>) {
-        if !self.input_state().can_continue() || self.read_only {
-            return;
-        }
-        let Some(session) = self.session() else {
-            return;
-        };
-        let request = self.desk.first(&session, self.host.resume(&session));
-        let loads = self.loads;
-        self.spawn_request(cx, async move |this, cx| {
-            if let Err(error) = request.await {
-                let _ = this.update(cx, |this, cx| {
-                    // Another load's turns are not this continue's.
-                    if this.loads != loads {
-                        return;
-                    }
-                    // A refused continue is shown on the turn, never dropped.
-                    this.thread
-                        .borrow_mut()
-                        .fail_continue(error.message.clone());
-                    this.rows_changed(cx);
-                    cx.emit(ConversationEvent::HostError(error.message.into()));
-                });
-            }
-        });
-    }
-
-    fn request(&mut self, request: conversation_host::HostFuture<()>, cx: &mut Context<Self>) {
-        let loads = self.loads;
-        self.spawn_request(cx, async move |this, cx| {
-            if let Err(error) = request.await {
-                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
-            }
-        });
-    }
-
-    fn refused(&mut self, error: HostError, cx: &mut Context<Self>) {
-        let pending = self
-            .thread
-            .borrow()
-            .turns()
-            .last()
-            .is_some_and(|turn| turn.state == conversation_model::TurnState::Sending);
-        let message = match error.code.as_str() {
-            "capability_denied" if self.session().is_none() => self.copy.model_denied.to_string(),
-            "unknown_model" => self.copy.model_unknown.to_string(),
-            "model_unavailable" => {
-                if let Some(model) = self.model() {
-                    cx.emit(ConversationEvent::ModelUnavailable(model.to_owned().into()));
-                }
-                self.copy.model_unavailable.to_string()
-            }
-            _ => error.message.clone(),
-        };
-        if pending {
-            self.thread.borrow_mut().fail_send(message.clone());
-            self.rows_changed(cx);
-        }
-        cx.emit(ConversationEvent::HostError(message.into()));
     }
 
     /// The rows changed: the last one is measured again.

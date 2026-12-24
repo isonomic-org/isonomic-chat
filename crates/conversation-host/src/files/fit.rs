@@ -18,23 +18,64 @@ pub struct Cut {
     pub of: usize,
 }
 
-/// Cut `texts` so that together they take at most `budget` characters. A
-/// short one is kept whole and what it leaves goes to the others. A text is
-/// cut at the end of a line, and says so in its last line, for the model.
-/// One long first line is cut inside.
-pub fn fit(texts: &[&str], budget: usize) -> Vec<(String, Option<Cut>)> {
-    let sizes: Vec<usize> = texts.iter().map(|text| text.chars().count()).collect();
+impl Cut {
+    /// How much of a file's text went, from the text that went: what
+    /// [`fit`] wrote in its last line.
+    pub fn of_text(text: &str) -> Option<Self> {
+        let last = text.lines().next_back()?;
+        let (lines, of) = last
+            .strip_prefix(NOTE_START)?
+            .strip_suffix(NOTE_END)?
+            .split_once(NOTE_MIDDLE)?;
+        Some(Self {
+            lines: lines.parse().ok()?,
+            of: of.parse().ok()?,
+        })
+    }
+}
+
+const NOTE_START: &str = "[Only the first ";
+const NOTE_MIDDLE: &str = " of ";
+const NOTE_END: &str = " lines.]";
+
+/// A file's text, as much of it as any message can carry, with its whole
+/// size. Counting a large text takes a while: make one off the main thread.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileText {
+    head: String,
+    chars: usize,
+    lines: usize,
+}
+
+impl FileText {
+    /// What a message needs of `text`.
+    pub fn new(text: &str) -> Self {
+        let end = text.char_indices().nth(HOSTED_BUDGET);
+        let end = end.map_or(text.len(), |(at, _)| at);
+        Self {
+            head: text[..end].to_owned(),
+            chars: text.chars().count(),
+            lines: text.lines().count(),
+        }
+    }
+}
+
+/// Cut `texts` so that together they take at most `budget` characters, and
+/// never more than [`HOSTED_BUDGET`]. A short one is kept whole and what it
+/// leaves goes to the others. A text is cut at the end of a line, and says
+/// so in its last line, for the model. One long first line is cut inside.
+pub fn fit(texts: &[&FileText], budget: usize) -> Vec<(String, Option<Cut>)> {
     let mut order: Vec<usize> = (0..texts.len()).collect();
-    order.sort_by_key(|&at| sizes[at]);
+    order.sort_by_key(|&at| texts[at].chars);
     let mut rooms = vec![0; texts.len()];
-    let mut left = budget;
+    let mut left = budget.min(HOSTED_BUDGET);
     for (done, &at) in order.iter().enumerate() {
-        rooms[at] = sizes[at].min(left / (texts.len() - done));
+        rooms[at] = texts[at].chars.min(left / (texts.len() - done));
         left -= rooms[at];
     }
-    let each = texts.iter().zip(sizes).zip(rooms);
-    each.map(|((text, size), room)| match size <= room {
-        true => ((*text).to_owned(), None),
+    let each = texts.iter().zip(rooms);
+    each.map(|(text, room)| match text.chars <= room {
+        true => (text.head.clone(), None),
         false => {
             let (kept, cut) = first_lines(text, room);
             (kept, Some(cut))
@@ -44,14 +85,16 @@ pub fn fit(texts: &[&str], budget: usize) -> Vec<(String, Option<Cut>)> {
 }
 
 fn note(cut: Cut) -> String {
-    format!("[Only the first {} of {} lines.]", cut.lines, cut.of)
+    let Cut { lines, of } = cut;
+    format!("{NOTE_START}{lines}{NOTE_MIDDLE}{of}{NOTE_END}")
 }
 
-fn first_lines(text: &str, room: usize) -> (String, Cut) {
-    let of = text.lines().count();
+fn first_lines(text: &FileText, room: usize) -> (String, Cut) {
+    let (text, of) = (text.head.as_str(), text.lines);
     // The note is the longest when every line is counted in it.
     let room = room.saturating_sub(note(Cut { lines: of, of }).chars().count() + 1);
-    let end = text.char_indices().nth(room).map_or(text.len(), |(at, _)| at);
+    let end = text.char_indices().nth(room);
+    let end = end.map_or(text.len(), |(at, _)| at);
     let kept = match text[..end].rfind('\n') {
         Some(at) => &text[..at],
         None => &text[..end],
@@ -67,9 +110,17 @@ fn first_lines(text: &str, room: usize) -> (String, Cut) {
 mod tests {
     use super::*;
 
+    fn fit(texts: &[&str], budget: usize) -> Vec<(String, Option<Cut>)> {
+        let texts: Vec<FileText> = texts.iter().map(|text| FileText::new(text)).collect();
+        super::fit(&texts.iter().collect::<Vec<_>>(), budget)
+    }
+
     #[test]
     fn what_fits_is_kept_whole() {
-        assert_eq!(fit(&["a\nb", ""], 10), [("a\nb".into(), None), (String::new(), None)]);
+        assert_eq!(
+            fit(&["a\nb", ""], 10),
+            [("a\nb".into(), None), (String::new(), None)]
+        );
         assert!(fit(&[], 10).is_empty());
     }
 
@@ -81,7 +132,12 @@ mod tests {
         let (text, cut) = &fitted[1];
         let cut = cut.expect("it was cut");
         assert_eq!(cut.of, 5_000);
-        let last = format!("line {}\n[Only the first {} of 5000 lines.]", cut.lines, cut.lines);
+        assert_eq!(Cut::of_text(text), Some(cut));
+        assert_eq!(Cut::of_text(&long), None);
+        let last = format!(
+            "line {}\n[Only the first {} of 5000 lines.]",
+            cut.lines, cut.lines
+        );
         assert!(text.ends_with(&last), "{}", &text[text.len() - 80..]);
         let all: usize = fitted.iter().map(|(text, _)| text.chars().count()).sum();
         assert!((LOCAL_BUDGET - 60..=LOCAL_BUDGET).contains(&all), "{all}");
@@ -94,6 +150,10 @@ mod tests {
         let fitted = fit(&texts, LOCAL_BUDGET);
         let all: usize = fitted.iter().map(|(text, _)| text.chars().count()).sum();
         assert!(all <= LOCAL_BUDGET, "{all}");
-        assert!(fitted.iter().all(|(text, cut)| cut.is_some() && text.starts_with('\u{5e9}')));
+        assert!(
+            fitted
+                .iter()
+                .all(|(text, cut)| cut.is_some() && text.starts_with('\u{5e9}'))
+        );
     }
 }

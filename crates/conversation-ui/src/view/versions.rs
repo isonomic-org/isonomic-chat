@@ -144,7 +144,7 @@ impl ConversationView {
         let thread = self.thread.borrow();
         let busy = thread.input_state().is_busy() || self.read_only;
         thread.turns().get(index).is_some_and(|turn| {
-            !busy && !turn.state.is_open() && !turn.prompt.is_empty() && !turn.ids.is_empty()
+            !busy && !turn.state.is_open() && turn.has_prompt() && !turn.ids.is_empty()
         })
     }
 
@@ -155,18 +155,18 @@ impl ConversationView {
     }
 
     /// Send an edited prompt in place of the one at `index`, as a new
-    /// version of that turn. An empty or unchanged prompt does nothing.
+    /// version of that turn. Its files stay. An empty or unchanged prompt does nothing.
     pub fn edit(&mut self, index: usize, prompt: String, cx: &mut Context<Self>) {
-        let same = self
-            .thread
-            .borrow()
-            .turns()
-            .get(index)
-            .is_none_or(|turn| turn.prompt == prompt);
-        if prompt.trim().is_empty() || same {
+        let sent = self.thread.borrow().turns().get(index).map(|t| t.sent());
+        let Some(mut edited) = sent.filter(|sent| sent.text != prompt) else {
+            return;
+        };
+        // Its files go with the new words, and may go alone.
+        edited.text = prompt;
+        if edited.is_empty() {
             return;
         }
-        self.rewrite(index, Some(prompt), ForkReason::Edit, cx);
+        self.rewrite(index, Some(edited), ForkReason::Edit, cx);
     }
 
     /// Fork before the turn at `index` and send `prompt` (or the turn's own)
@@ -174,7 +174,7 @@ impl ConversationView {
     fn rewrite(
         &mut self,
         index: usize,
-        prompt: Option<String>,
+        prompt: Option<conversation_model::Prompt>,
         reason: ForkReason,
         cx: &mut Context<Self>,
     ) {
@@ -185,7 +185,7 @@ impl ConversationView {
             let thread = self.thread.borrow();
             let turn = &thread.turns()[index];
             (
-                prompt.unwrap_or_else(|| turn.prompt.clone()),
+                prompt.unwrap_or_else(|| turn.sent()),
                 thread.turns()[..index].to_vec(),
                 turn.start_seq,
                 turn.ids.first().cloned(),
@@ -222,7 +222,7 @@ impl ConversationView {
                     *this.thread.borrow_mut() = Thread::with_turns(child.clone(), before);
                     this.rows_changed(cx);
                     this.follow(child, cx);
-                    this.send(prompt, cx);
+                    this.send_prompt(prompt, cx);
                 });
             }
             Err(error) => {

@@ -126,6 +126,8 @@ pub struct ConversationCopy {
     /// The same, in a read-only view, where there is nowhere to type:
     /// `{text}` is the message, shown here instead.
     pub send_returned_read_only: SharedString,
+    /// About the files that go with a message.
+    pub files: crate::FilesCopy,
     /// The row of a folder listing.
     pub files_list: SharedString,
     /// The row of a file read.
@@ -280,6 +282,7 @@ impl Default for ConversationCopy {
             model_denied: "This app isn't allowed to use that model.".into(),
             model_unknown: "That model isn't available any more. Pick another.".into(),
             empty_table: "Nothing to show.".into(),
+            files: Default::default(),
             files_list: "List folder".into(),
             files_read: "Read file".into(),
             files_search: "Search files".into(),

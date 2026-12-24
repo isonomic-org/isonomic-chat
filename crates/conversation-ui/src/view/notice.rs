@@ -7,15 +7,20 @@
 //! read-only view has no composer to hold them, so its notice shows them.
 
 use super::ConversationView;
+use conversation_model::Prompt;
 use ui::prelude::*;
 use ui::{App, Focusable as _, SharedString, Window};
 
 impl ConversationView {
-    /// Give `text` back to the person, unsent, and say why.
-    pub(super) fn return_unsent(&mut self, text: String, cx: &mut Context<Self>) {
+    /// Give a message back to the person, unsent, and say why.
+    pub(super) fn return_unsent(&mut self, prompt: Prompt, cx: &mut Context<Self>) {
         self.returned = Some(match self.returned.take() {
-            Some(earlier) => format!("{earlier}\n{text}"),
-            None => text,
+            Some(mut earlier) => {
+                earlier.text = joined(earlier.text, &prompt.text);
+                earlier.files.extend(prompt.files);
+                earlier
+            }
+            None => prompt,
         });
         self.notice = Some(self.returned_notice());
         cx.notify();
@@ -25,8 +30,12 @@ impl ConversationView {
     /// read-only view, with no composer to hold them, the words themselves.
     pub(super) fn returned_notice(&self) -> SharedString {
         match &self.returned {
-            Some(text) if self.read_only => {
-                crate::inference::fill(&self.copy.send_returned_read_only, "text", text)
+            Some(prompt) if self.read_only => {
+                let names = prompt.files.iter().map(|file| file.name.as_str());
+                let said = [prompt.text.as_str()].into_iter().chain(names);
+                let said: Vec<&str> = said.filter(|part| !part.is_empty()).collect();
+                let words = &self.copy.send_returned_read_only;
+                crate::inference::fill(words, "text", &said.join(", "))
             }
             _ => self.copy.send_returned.clone(),
         }
@@ -40,17 +49,15 @@ impl ConversationView {
         if self.read_only {
             return;
         }
-        let Some(text) = self.returned.take() else {
+        let Some(Prompt { text, files }) = self.returned.take() else {
             return;
         };
+        if let Some(on) = &self.files {
+            on.update(cx, |on, cx| on.put_back(files, cx));
+        }
         self.composer.update(cx, |composer, cx| {
             let typed = composer.text(cx);
-            let joined = if typed.trim().is_empty() {
-                text
-            } else {
-                format!("{text}\n{typed}")
-            };
-            composer.set_text(joined, window, cx);
+            composer.set_text(joined(text, &typed), window, cx);
         });
     }
 
@@ -68,5 +75,14 @@ impl ConversationView {
     pub fn composer_is_focused(&self, window: &Window, cx: &App) -> bool {
         let handle = self.composer.read(cx).focus_handle(cx);
         handle.contains_focused(window, cx)
+    }
+}
+
+/// Two messages in one, the earlier first, without a line for an empty one.
+fn joined(earlier: String, later: &str) -> String {
+    match (earlier.trim().is_empty(), later.trim().is_empty()) {
+        (true, _) => later.to_owned(),
+        (_, true) => earlier,
+        _ => format!("{earlier}\n{later}"),
     }
 }

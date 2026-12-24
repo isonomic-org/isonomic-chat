@@ -105,7 +105,10 @@ mod tests {
         let mut bomb = b"<w:t>".to_vec();
         bomb.resize(UNPACKED_LIMIT as usize + 10, b' ');
         assert_eq!(text(&packed(BODY, &bomb)), Err(Refusal::TooLarge));
-        assert_eq!(text(&packed("other.xml", b"<a/>")), Err(Refusal::Unreadable));
+        assert_eq!(
+            text(&packed("other.xml", b"<a/>")),
+            Err(Refusal::Unreadable)
+        );
         assert_eq!(text(&packed(BODY, b"<a></b>")), Err(Refusal::Unreadable));
     }
 }

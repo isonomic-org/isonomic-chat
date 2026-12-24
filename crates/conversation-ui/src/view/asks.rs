@@ -95,17 +95,17 @@ impl ConversationView {
 
     /// A message sent while a question is open: the question goes back as
     /// moved on, and the message is sent once the turn has ended.
-    pub(super) fn move_on(&mut self, text: String, cx: &mut Context<Self>) {
-        self.queued = Some(text);
+    pub(super) fn move_on(&mut self, prompt: conversation_model::Prompt, cx: &mut Context<Self>) {
+        self.queued = Some(prompt);
         self.answer(Reply::MovedOn, cx);
     }
 
     /// Send a message held for the end of the turn, once it can go.
     pub(super) fn flush_queued(&mut self, cx: &mut Context<Self>) {
         if self.input_state().can_send()
-            && let Some(text) = self.queued.take()
+            && let Some(prompt) = self.queued.take()
         {
-            self.send(text, cx);
+            self.send_prompt(prompt, cx);
         }
     }
 

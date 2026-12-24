@@ -34,10 +34,11 @@ impl ChatShell {
         let made = self.project_composer(&project.id).cloned();
         let composer = made.unwrap_or_else(|| {
             let composer = cx.new(|cx| Composer::new(window, cx));
+            self.give_files(&composer, cx);
             let id = project.id.clone();
             let sent = cx.subscribe_in(&composer, window, move |this, _, event, window, cx| {
-                let ComposerEvent::Submit(text) = event;
-                this.start_session(text, Some(id.clone()), window, cx);
+                let ComposerEvent::Submit(prompt) = event;
+                this.start_session(prompt.clone(), Some(id.clone()), window, cx);
             });
             let page = PageComposer {
                 composer: composer.clone(),

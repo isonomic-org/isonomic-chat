@@ -5,12 +5,13 @@
 //! the root view it mounts.
 
 use conversation_host::HostError;
-use conversation_sdk::{KeptPresets, SdkHost, UserActions};
+use conversation_host::files::FILE_LIMIT;
+use conversation_sdk::{KeptPresets, SdkFiles, SdkHost, UserActions};
 use futures::FutureExt as _;
 use isonomic_app::{
     AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
 };
-use isonomic_proto::manifest::AgentsAccess;
+use isonomic_proto::manifest::{AgentsAccess, BlobAccess};
 use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
 use ui::{AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, Render, Window};
@@ -77,6 +78,10 @@ impl isonomic_app::App for Chat {
                     ..Default::default()
                 }),
                 sql: Some(SqlAccess::default()),
+                // The files the person attaches to a message.
+                blobs: Some(BlobAccess {
+                    max_bytes: Some(FILE_LIMIT),
+                }),
                 ..Default::default()
             },
             schemas: vec![Schema {
@@ -128,6 +133,7 @@ impl isonomic_app::App for Chat {
             let mut shell = ChatShell::new(Some(backend), window, shell_cx);
             shell.share_settings(settings);
             shell.set_presets(presets, shell_cx);
+            shell.set_files(Rc::new(SdkFiles::new(cx.client().blobs())), shell_cx);
             shell
         });
         // The window's header sits on Chat's rail; its own rail goes.
