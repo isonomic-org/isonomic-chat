@@ -14,6 +14,7 @@ use ui::extra::code_block::CodeBlock;
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Entity, SharedString, TestSupportExt as _, Window, div};
 
+use super::editing;
 use super::{ArtifactShelf, ShelfCopy, ShelfEvent, Text};
 use crate::contained::Contained as _;
 use crate::metrics;
@@ -28,15 +29,19 @@ pub(super) struct Panel {
 }
 
 impl RenderOnce for Panel {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { id, made, shelf } = self;
-        shelf.update(cx, |shelf, cx| shelf.want(&made, cx));
+        shelf.update(cx, |shelf, cx| {
+            shelf.want(&made, cx);
+            shelf.catch_up(&made.id, window, cx);
+        });
         let state = shelf.read(cx);
         let copy = state.copy.clone();
         let Some(opened) = state.opened.get(&made.id) else {
             return div().into_any_element();
         };
-        if opened.gone {
+        // What the person is writing stays in sight.
+        if opened.gone && opened.editing.is_none() {
             return says(copy.gone.clone(), None);
         }
         let again = opened.failed.then(|| {
@@ -50,6 +55,16 @@ impl RenderOnce for Panel {
                 None => says(copy.loading.clone(), None),
             };
         };
+        let newest = || opened.bodies.get(&artifact.latest).cloned();
+        if let Some(editing) = &opened.editing {
+            let other = editing.has_other(artifact).then(newest);
+            let other = other.flatten().map(|body| {
+                let id = SharedString::from(format!("{}-other", artifact.id));
+                let sort = (None, Rc::new(|_, _: &mut App| {}) as OnSort);
+                draw(artifact, id.into(), &body, &sort)
+            });
+            return editing::draw(&shelf, artifact, editing, &copy, other, window, cx);
+        }
         let at = |shown: u32| versions.iter().position(|v| v.version == shown);
         let shown = opened.shown().and_then(at);
         let body = |version: &KeptVersion| opened.bodies.get(&version.version).cloned();
@@ -100,10 +115,23 @@ impl RenderOnce for Panel {
                 save.update(cx, |_, cx| cx.emit(event));
             })
             .on_close(move |_, cx| close.update(cx, |_, cx| cx.emit(ShelfEvent::Close)));
+        // The panel has no place for it: over the panel's own actions.
+        let newest = shown.is_none_or(|at| versions[at].version == artifact.latest);
+        let edit = (newest && opened.bodies.contains_key(&artifact.latest)).then(|| {
+            let (shelf, id) = (shelf.clone(), made.id.clone());
+            let button = Button::new("artifact-edit")
+                .label(copy.edit.clone())
+                .track_focus(&state.button);
+            let button = button.on_click(move |_, window, cx| {
+                shelf.update(cx, |shelf, cx| shelf.edit(&id, window, cx));
+            });
+            div().flex().justify_end().pb_2().child(button)
+        });
         let failed = again.map(|again| says(copy.failed.clone(), Some(again.into_any_element())));
         div()
             .w_full()
             .children(failed)
+            .children(edit)
             .child(panel)
             .into_any_element()
     }
@@ -132,33 +160,19 @@ fn face(
     copy: &ShelfCopy,
 ) -> ArtifactVersion {
     let label = format!("v{}", version.version);
-    let Some(Text { text: body, sheet }) = body else {
+    let Some(body) = body else {
         let loading = copy.loading.clone();
         return ArtifactVersion::new(label, "").preview(move |_, _| says(loading.clone(), None));
     };
     let id: ElementId = SharedString::from(format!("{}-{label}", artifact.id)).into();
-    let (kind, language) = (artifact.kind, artifact.language.clone());
-    let mut face = ArtifactVersion::new(label, body.clone());
+    let artifact = artifact.clone();
+    let mut face = ArtifactVersion::new(label, body.text.clone());
     if let Some(note) = &version.note {
         face = face.note(note.clone());
     }
+    let sort = (sort, on_sort);
     face.preview(move |_, _| {
-        let drawn = match kind {
-            ArtifactKind::Document => TextView::markdown(id.clone(), body.clone())
-                .selectable(true)
-                .contained()
-                .into_any_element(),
-            ArtifactKind::Table => match &sheet {
-                Some(sheet) => {
-                    let on_sort = on_sort.clone();
-                    sheet.draw(id.clone(), sort, move |column, _, cx| on_sort(column, cx))
-                }
-                None => code(id.clone(), &body, None),
-            },
-            ArtifactKind::Code => code(id.clone(), &body, language.as_deref()),
-            // Shown as text: nothing the model writes is run.
-            ArtifactKind::Page => code(id.clone(), &body, Some("html")),
-        };
+        let drawn = draw(&artifact, id.clone(), &body, &sort);
         // From the top, however tall: the panel centres what it is given.
         div()
             .w_full()
@@ -167,6 +181,31 @@ fn face(
             .child(drawn)
             .into_any_element()
     })
+}
+
+/// The text of a version as what it is.
+fn draw(
+    artifact: &KeptArtifact,
+    id: ElementId,
+    Text { text, sheet }: &Text,
+    (sort, on_sort): &(Option<(usize, bool)>, OnSort),
+) -> AnyElement {
+    match artifact.kind {
+        ArtifactKind::Document => TextView::markdown(id, text.clone())
+            .selectable(true)
+            .contained()
+            .into_any_element(),
+        ArtifactKind::Table => match sheet {
+            Some(sheet) => {
+                let on_sort = on_sort.clone();
+                sheet.draw(id, *sort, move |column, _, cx| on_sort(column, cx))
+            }
+            None => code(id, text, None),
+        },
+        ArtifactKind::Code => code(id, text, artifact.language.as_deref()),
+        // Shown as text: nothing the model writes is run.
+        ArtifactKind::Page => code(id, text, Some("html")),
+    }
 }
 
 fn code(id: ElementId, body: &SharedString, language: Option<&str>) -> AnyElement {

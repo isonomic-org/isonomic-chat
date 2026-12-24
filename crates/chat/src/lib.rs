@@ -104,6 +104,7 @@ pub(crate) const NEW_CHAT_KEY: &str = KEYS[0];
 
 /// Registers Chat's key bindings. Call once at startup, after `ui::init`.
 pub fn init(cx: &mut App) {
+    conversation_ui::ArtifactShelf::init(cx);
     let [
         new_chat,
         sidebar,

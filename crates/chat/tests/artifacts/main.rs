@@ -7,10 +7,13 @@
 
 extern crate ui as gpui;
 
+mod edits;
+mod faults;
+
 use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::ToolUse;
 use conversation_model::schema::{CallId, Value};
-use isonomic_chat::store::{MemoryStore, Store as _};
+use isonomic_chat::store::{MemoryStore, Store};
 use isonomic_chat::{ChatShell, ConversationHost};
 use std::rc::Rc;
 use ui::test::TestWindowExt as _;
@@ -28,7 +31,7 @@ struct Opened {
 }
 
 impl Opened {
-    fn new(cx: &mut TestAppContext, host: &ScriptedHost, store: &Rc<MemoryStore>) -> Self {
+    fn new(cx: &mut TestAppContext, host: &ScriptedHost, store: &Rc<impl Store + 'static>) -> Self {
         let shared: Rc<dyn ConversationHost> = Rc::new(host.clone());
         let backend = isonomic_chat::Backend {
             host: shared,

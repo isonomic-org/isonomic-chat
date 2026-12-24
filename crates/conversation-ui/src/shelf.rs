@@ -9,9 +9,14 @@
 //! go to each view's tool registry; what the panel asks of the app, to
 //! close or to save a file, comes as a [`ShelfEvent`].
 
+mod copy;
+mod editing;
+mod held;
 mod panel;
 mod table;
 
+pub use copy::ShelfCopy;
+pub use editing::EditState;
 pub use table::read_csv;
 
 use conversation_host::HostError;
@@ -27,76 +32,9 @@ use ui::component::attachment::{
     Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle,
 };
 use ui::prelude::*;
-use ui::{AnyElement, App, Entity, EventEmitter, SharedString, Task};
+use ui::{AnyElement, App, Entity, EventEmitter, FocusHandle, SharedString, Task};
 
 use crate::{ConversationCopy, SurfaceContext, ToolBinding, ToolRegistry, ToolRow, ToolSurface};
-
-/// The shelf's words.
-#[derive(Clone, Debug)]
-pub struct ShelfCopy {
-    /// The row of a call that makes one.
-    pub make: SharedString,
-    /// The row of a call that changes one.
-    pub change: SharedString,
-    /// The row of a call that reads one.
-    pub read: SharedString,
-    /// What a document is called.
-    pub document: SharedString,
-    /// What code is called.
-    pub code: SharedString,
-    /// What a table is called.
-    pub table: SharedString,
-    /// What a page is called.
-    pub page: SharedString,
-    /// A version; `{n}` is its number.
-    pub version: SharedString,
-    /// The note of a version that brings back an older one, likewise.
-    pub restored: SharedString,
-    /// While a text is read.
-    pub loading: SharedString,
-    /// When one could not be read or restored.
-    pub failed: SharedString,
-    /// Tries again.
-    pub try_again: SharedString,
-    /// When it is not there any more.
-    pub gone: SharedString,
-}
-
-impl Default for ShelfCopy {
-    fn default() -> Self {
-        Self {
-            make: "Make".into(),
-            change: "Change".into(),
-            read: "Read".into(),
-            document: "Document".into(),
-            code: "Code".into(),
-            table: "Table".into(),
-            page: "Page".into(),
-            version: "Version {n}".into(),
-            restored: "Restored from version {n}".into(),
-            loading: "Loading\u{2026}".into(),
-            failed: "That didn't work.".into(),
-            try_again: "Try again".into(),
-            gone: "This isn't here any more.".into(),
-        }
-    }
-}
-
-impl ShelfCopy {
-    /// What a kind is called.
-    pub fn kind(&self, kind: ArtifactKind) -> SharedString {
-        match kind {
-            ArtifactKind::Document => self.document.clone(),
-            ArtifactKind::Code => self.code.clone(),
-            ArtifactKind::Table => self.table.clone(),
-            ArtifactKind::Page => self.page.clone(),
-        }
-    }
-
-    fn numbered(text: &SharedString, n: u32) -> SharedString {
-        text.replace("{n}", &n.to_string()).into()
-    }
-}
 
 /// What the panel asks of the app.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,6 +68,8 @@ struct Opened {
     failed: bool,
     gone: bool,
     reading: Option<Task<()>>,
+    /// The person writes in it.
+    editing: Option<editing::Editing>,
 }
 
 /// The text of a version, and the table it is, if it is one.
@@ -161,6 +101,8 @@ pub struct ArtifactShelf {
     artifacts: Artifacts,
     copy: Rc<ShelfCopy>,
     opened: HashMap<String, Opened>,
+    /// Of the button that opens the editor, and the one that leaves it.
+    button: FocusHandle,
     _changes: Task<()>,
 }
 
@@ -186,6 +128,7 @@ impl ArtifactShelf {
             artifacts,
             copy: Rc::new(copy),
             opened: HashMap::new(),
+            button: cx.focus_handle(),
             _changes,
         }
     }
@@ -236,7 +179,7 @@ impl ArtifactShelf {
     /// Read each again when it is next shown: another window may have
     /// changed it. For when the person opens or closes a panel.
     pub fn forget(&mut self, cx: &mut Context<Self>) {
-        self.opened.clear();
+        self.keep_all(cx);
         cx.notify();
     }
 
@@ -303,6 +246,9 @@ impl ArtifactShelf {
                         opened.bodies.retain(|version, _| *version < latest);
                         let shown = picked.unwrap_or(latest);
                         opened.bodies.insert(shown, Text::new(artifact.kind, body));
+                        if let Some(editing) = &mut opened.editing {
+                            editing.heard_of(&artifact, cx);
+                        }
                         opened.read = Some((artifact, versions));
                         opened.gone = false;
                     }
@@ -351,6 +297,10 @@ async fn read(artifacts: &Artifacts, id: &str, picked: Option<u32>) -> Result<Re
     Ok(Some((artifact, versions, body)))
 }
 
+fn file_words(one: &str, other: &str) -> SharedString {
+    format!("{one} \u{b7} {other}").into()
+}
+
 /// One of the tools' rows, with the card and the panel.
 struct Row {
     name: &'static str,
@@ -394,7 +344,7 @@ impl ToolBinding for Row {
             ToolSurface::Result => {
                 let kind = self.copy.kind(made.kind);
                 let version = ShelfCopy::numbered(&self.copy.version, made.version);
-                let words = SharedString::from(format!("{kind} \u{b7} {version}"));
+                let words = file_words(&kind, &version);
                 let file = panel::file_name(&made.title, made.kind, None);
                 let card = Attachment::new()
                     .id(cx.id.clone())

@@ -7,6 +7,7 @@ use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use isonomic_chat::{Route, SettingsPage};
+use ui::test::TestWindowExt as _;
 
 use crate::scene::Scene;
 
@@ -398,6 +399,65 @@ pub(crate) fn general_settings(scene: &mut Scene) {
 pub(crate) fn artifact(scene: &mut Scene) {
     let text = "# Launch plan\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n";
     made(scene, "document", "Launch plan", text);
+}
+
+/// The same, in the editor, with a line of the person's. The editor has
+/// Tab for itself, so the keyboard is on Done.
+pub(crate) fn artifact_editing(scene: &mut Scene) {
+    artifact(scene);
+    edit_artifact(scene, "Ours: ");
+    leave_editor(scene);
+}
+
+fn leave_editor(scene: &mut Scene) {
+    let mac = cfg!(target_os = "macos");
+    scene.press(if mac { "cmd-s" } else { "ctrl-s" });
+}
+
+/// The same, and the model wrote before that line was kept.
+pub(crate) fn artifact_changed(scene: &mut Scene) {
+    artifact(scene);
+    edit_artifact(scene, "Ours: ");
+    let id = scene.cx.update(|cx| {
+        let shell = scene.shell.read(cx);
+        let session = shell.sessions()[0].id.clone();
+        let view = shell.thread(&session).expect("a chat").read(cx);
+        let thread = view.thread();
+        let turn = thread.turns().last().expect("a turn");
+        let made = conversation_host::kept::Made::read(&turn.tools[0]);
+        made.expect("made").id
+    });
+    let fields = [("id", id), ("append", "- Invite the press\n".to_owned())];
+    let input = Value::object(fields.map(|(name, value)| (name, Value::from(value))));
+    let change = ScriptedTool::ask_tool("change_artifact", input);
+    scene
+        .host()
+        .script(ScriptedReply::text("Added.").with_tool(change));
+    let Route::Session(id) = scene.cx.update(|cx| scene.shell.read(cx).route().clone()) else {
+        return;
+    };
+    scene.shell(|shell, _, cx| {
+        let view = shell.thread(&id).expect("a chat").clone();
+        view.update(cx, |view, cx| view.send("Add the press".into(), cx));
+    });
+    for _ in 0..3 {
+        scene.settle();
+        scene.host().finish();
+    }
+    scene.settle();
+    leave_editor(scene);
+}
+
+/// Change by hand what is open beside the conversation.
+pub(crate) fn edit_artifact(scene: &mut Scene, words: &str) {
+    scene.settle();
+    scene.frame();
+    scene.frame();
+    let click = |_, window: &mut ui::Window, cx: &mut ui::App| window.click("artifact-edit", cx);
+    scene.cx.update_window(scene.handle, click).unwrap();
+    scene.settle();
+    scene.type_in(words);
+    scene.settle();
 }
 
 /// What a reply made, of one kind, open beside the conversation.

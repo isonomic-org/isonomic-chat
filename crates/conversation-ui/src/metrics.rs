@@ -151,9 +151,20 @@ pub(crate) fn preview_max_height() -> Pixels {
     px(640.)
 }
 
+/// How long after a change by hand an artifact is kept.
+pub(crate) fn edit_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(1)
+}
+
 /// The least height of an artifact's text in its panel.
 pub(crate) fn artifact_height() -> Pixels {
     px(480.)
+}
+
+/// The height of an artifact's editor in a window this tall: what is left
+/// under the bars and its own head.
+pub(crate) fn editor_height(window: Pixels) -> Pixels {
+    (window - px(200.)).max(px(320.))
 }
 
 /// How many previews in one conversation draw their view live at once;

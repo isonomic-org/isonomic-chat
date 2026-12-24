@@ -186,3 +186,29 @@ fn many_changes_in_one_step_are_all_made_in_order() {
         assert_eq!(calls.text(&id).await, "0\n1\n2\n3\n4\n5\n6\n");
     });
 }
+
+/// kept.by-hand-lost
+#[test]
+fn a_change_by_hand_whose_answer_was_lost_is_gone_on_from() {
+    let store = Rc::new(Lossy::default());
+    let none = |_, _| futures::future::ready(Ok(false)).boxed_local();
+    let artifacts = Artifacts::new(store.clone(), Rc::new(none));
+    let calls = crate::steps::Calls {
+        artifacts: artifacts.clone(),
+        session: conversation_model::schema::SessionId::new("s1"),
+        turn: None,
+    };
+    block_on(async {
+        let made = calls.make("c0", "Plan", "0\n").await;
+        let id = crate::steps::made(&made).id;
+        store.lose.set(1);
+        let lost = artifacts.save(&id, 1, None, "0\n1\n".into()).await;
+        assert!(lost.is_err(), "{lost:?}");
+        store.away.set(0);
+        // More was written since: not a change by someone else.
+        let kept = artifacts.save(&id, 1, None, "0\n1\n2\n".into()).await;
+        let kept = kept.expect("kept");
+        assert_eq!((kept.latest, kept.writes), (2, 3), "one version");
+        assert_eq!(calls.text(&id).await, "0\n1\n2\n");
+    });
+}

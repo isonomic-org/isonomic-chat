@@ -28,6 +28,8 @@ pub struct DraftKeeper {
     saved: Prompt,
     /// Whether it surely does.
     sure: bool,
+    /// How often a draft was kept ahead of what is on the composer.
+    ahead: u32,
     /// Loads or saves, while there is something to.
     work: Option<Task<()>>,
     /// Failures in a row.
@@ -69,6 +71,7 @@ impl DraftKeeper {
                 loaded: false,
                 saved: Prompt::default(),
                 sure: true,
+                ahead: 0,
                 work: None,
                 faults: 0,
                 _events: events,
@@ -118,6 +121,7 @@ impl DraftKeeper {
         let place = self.place.as_ref().filter(|_| self.loaded)?;
         let now = self.now(cx).and(more.clone());
         self.sure = false;
+        self.ahead += 1;
         Some(self.store.keep_draft(place, &now))
     }
 
@@ -156,12 +160,12 @@ impl DraftKeeper {
                     let wait = metrics::draft_wait().max(metrics::reconnect_wait(faults));
                     cx.background_executor().timer(wait).await;
                 }
-                let Ok((store, step)) = this.update(cx, |this, cx| {
+                let Ok((store, step, ahead)) = this.update(cx, |this, cx| {
                     let step = this.step(cx);
                     if step.is_none() {
                         this.work = None;
                     }
-                    (this.store.clone(), step)
+                    (this.store.clone(), step, this.ahead)
                 }) else {
                     return;
                 };
@@ -187,7 +191,8 @@ impl DraftKeeper {
                     Some(Step::Save(place, now)) => match store.keep_draft(&place, &now).await {
                         Ok(()) => {
                             let _ = this.update(cx, |this, _| {
-                                (this.saved, this.sure) = (now, true);
+                                // One kept ahead meanwhile may stand now.
+                                (this.saved, this.sure) = (now, this.ahead == ahead);
                             });
                             None
                         }
@@ -232,6 +237,11 @@ impl DraftKeeper {
     /// The composer goes: keep the last of it, which is not kept yet.
     fn save_last(&mut self, cx: &mut App) {
         if let (true, Some(Step::Save(place, now))) = (self.loaded, self.step(cx)) {
+            // One kept ahead has more than the composer: better twice than
+            // not at all.
+            if now == self.saved {
+                return;
+            }
             let kept = self.store.keep_draft(&place, &now);
             cx.spawn(async move |_| drop(kept.await)).detach();
         }

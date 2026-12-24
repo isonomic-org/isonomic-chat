@@ -2,6 +2,13 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Artifacts changed by hand
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Artifacts::save`, `CHANGED`; a whole new text from a model that has not read the person's is refused | `crates/conversation-host` `kept/person.rs` | Kit | Whoever keeps artifacts must not lose what the person wrote, whichever app's editor they wrote it in |
+| `ArtifactShelf::{init, edit, stop_editing, choose, editing}`, `EditState` | `crates/conversation-ui` `shelf/editing.rs` | Kit | The panel is the kit's, and so is writing in it. The app only calls `init` once |
+
 ## 2026-12-24 · Drafts and waiting messages
 
 | Piece | Where | Verdict | Why |
@@ -113,21 +120,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `ToolSurface`, `ToolBinding::offers`, `placement`, `surface` | `crates/conversation-ui` `bindings.rs` | Kit | A tool's live output, result and detail are the tool's, whoever mounts it; `read_file` opens its text as a detail |
 | `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
 | The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
-
-## 2026-12-06 · The two-pane shell
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| The frame (bar, rail, panels), the second pane's open state and fit | `crates/chat` `shell/panes.rs`, `bar.rs`, `rail.rs`, `layout.rs` | Only Chat | It arranges Chat's own routes and sidebar; a frame other apps could share is asked of Isonomic UI (O28), not built in the kit |
-
-## 2026-12-06 · The version 1 batch
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| Folding waiting updates together (`metrics::UPDATE_BATCH`, `view/follow.rs`) | `crates/conversation-ui` | Kit | Every app that opens a long session needs it; nothing in it names a product |
-| The performance measures (`tests/perf.rs`) | `crates/conversation-ui` | Kit | They time the kit's view on recorded and scripted sessions; an app's own shell adds its own on top |
-| `ReasoningDisplay::row_id` | `crates/conversation-ui` `reasoning.rs` | Kit | The view's own row ids |
-| `GeneralSettings::over`, `ChatShell::settings_page`, the one `SettingsPage` (General, Inference, Chats) | `crates/chat` `settings.rs`, `shell/general.rs`, `shell/screens.rs` | Chat | Chat's settings and screens |
 
 ## 2026-12-05 · The coordinator's thread
 

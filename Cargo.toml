@@ -29,6 +29,7 @@ conversation-sdk = { path = "crates/conversation-sdk" }
 futures = "0.3"
 # Structured logs of the kit's paths: key-value records, never a token.
 log = { version = "0.4", features = ["kv"] }
+markdown = "1.0.0"
 # The session event schema and its recorded fixtures, at the commit
 # isonomic-sdk pins: one copy of the harness, the kit's and the test
 # engine's. CI fetches it with the shared workflow's `harness` input.
