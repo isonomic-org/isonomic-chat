@@ -14,6 +14,7 @@ use ui::prelude::*;
 use ui::{Axis, Entity, SharedString, Subscription, Window};
 
 use super::ChatShell;
+use crate::settings::{INSTRUCTIONS, Told};
 use crate::{copy, preset};
 
 /// The text box, and what became of its text.
@@ -23,14 +24,24 @@ pub(super) struct Instructions {
     /// The kept text the box was last given.
     shown: SharedString,
     presets: Option<KeptPresets>,
-    /// The text the presets were last derived from, once known.
-    given: Option<String>,
+    /// The text the presets are derived from.
+    told: Told,
+}
+
+impl Instructions {
+    /// Derive the presets from `text` from now on.
+    pub(super) fn tell(&self, text: String) {
+        *self.told.borrow_mut() = Some(text);
+    }
 }
 
 impl ChatShell {
     /// Run new chats on `presets`, which carry the instructions: they are
-    /// derived again when those change.
-    pub fn set_presets(&mut self, presets: KeptPresets, cx: &mut Context<Self>) {
+    /// derived again, from `told`, when those change.
+    pub fn set_presets(&mut self, presets: KeptPresets, told: Told, cx: &mut Context<Self>) {
+        let kept = INSTRUCTIONS.get(cx);
+        *told.borrow_mut() = (!kept.is_empty()).then_some(kept);
+        self.screens.general.instructions.told = told;
         self.screens.general.instructions.presets = Some(presets);
         self.give_presets(cx);
     }
@@ -47,15 +58,11 @@ impl ChatShell {
         field.map(|(field, _)| field)
     }
 
-    /// The stored settings were read or kept: these are the instructions.
-    pub(super) fn instructions_kept(&mut self, text: String, read: bool, cx: &mut Context<Self>) {
-        let state = &mut self.screens.general.instructions;
-        let changed = state.given.as_ref() != Some(&text);
-        state.given = Some(text);
-        // What was only read is what the presets are derived from anyway.
-        if changed && !read {
-            self.refresh_presets(cx);
-        }
+    /// The instructions are `text` now.
+    pub(super) fn instructions_changed(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.screens.general.instructions.tell(text.to_owned());
+        self.refresh_presets(cx);
+        cx.notify();
     }
 
     /// What the presets are derived from changed: derive them again.
@@ -94,7 +101,7 @@ impl ChatShell {
         if self.route != super::Route::Settings {
             return self.keep_instructions(cx);
         }
-        let kept = SharedString::from(self.general_settings().instructions);
+        let kept = SharedString::from(INSTRUCTIONS.get(cx));
         let state = &mut self.screens.general.instructions;
         if let Some((field, _)) = &state.field {
             if state.shown != kept {
@@ -131,9 +138,7 @@ impl ChatShell {
             return;
         }
         state.shown = text.clone().into();
-        let mut settings = self.general_settings();
-        settings.instructions = text;
-        self.set_general_settings(settings, cx);
+        let _ = INSTRUCTIONS.set(text, cx);
     }
 
     pub(super) fn instructions_item(&self, cx: &mut Context<Self>) -> Option<SettingItem> {

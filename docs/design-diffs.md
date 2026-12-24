@@ -165,13 +165,13 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | C11 | The assistant panel | No frame; a header with the title and two ghost icon buttons (new conversation, close) over the conversation view, at whatever width the app gives it | Recorded (not designed yet) |
 | S1 | Settings sidebar 236 wide, pages with their icons, each group of settings on a filled card | Same: `Settings::sidebar_width`, `SettingPage::icon` (General, Inference, Chats), `GroupBoxVariant::Fill` | Fixed |
 | S2 | "Settings" (16 / 24 semibold) above the sidebar's search; the search reads "Search" | No title; the search reads "Search..." | Needs UI (O26) |
-| S9 | Instructions for every chat | No frame; a text box under the location, its line saying when it counts and how long it is | Recorded (not designed yet) |
+| S9 | Instructions for every chat | No frame; a text box under Reasoning, its line saying when it counts and how long it is | Recorded (not designed yet) |
 | S3 | Pages in labelled sections (Personal, Engine, Integrations, Coding) | Three pages, no sections | Needs UI (O26); Chat has three pages |
 | S4 | The page is a centred column 720 wide, 40 from the top | The page fills the panel | Needs UI (O26) |
 | S5 | Page title 24 / 32 semibold, no rule; group title 16 / 24 medium above its card | Page title at the body size over a rule; the one group has no title | Needs UI (O26) |
 | S6 | A group has a fill and a border, radius 8; rows padded 12 / 16 with a line between them | Fill only; rows 16 apart without lines | Needs UI (O26) |
 | S7 | The selected page is a white row with a border; others `gray/700` | The theme's selected fill | Needs UI (O26) / Accepted (token) |
-| S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and Share my location: what version 1 has and the SDK carries. No Style until the SDK carries it (O25) | Accepted (version 1) |
+| S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and the instructions: what version 1 has and the SDK carries. The same rows are Chat's page in the window's Settings; this page goes once the window draws that one. No Style until the SDK carries it (O25) | Accepted (version 1) |
 
 ## A reply's text
 

@@ -2,6 +2,15 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Chat's page in the window's Settings
+
+- **What:** Chat hands the window its page as data: Default model, Instructions for every chat, Reasoning, and Delete all chats with its question. The window keeps the values. A change there shows in Chat at once: reasoning in open chats, the model and the instructions in the next new one.
+- **Moved:** what an earlier Chat kept in its own table goes to the window at the first start, only where nothing was chosen there, and is noted as moved unless the window refused it within a second. The table stays for one release.
+- **Gone:** Share my location. The engine has no source for a location, so the setting changed nothing.
+- **Still here:** Chat's own Settings pages, over the same values, until every window draws Chat's page (`docs/requests.md` O44). A window that does not start the settings has them kept in the store it gives Chat.
+- **Pins:** `SDK_REF` to `7f50671`: settings pages and window requests. No engine call changed.
+- **Tests:** chat `settings.rs`, `instructions.rs`, `restart.rs`, `store_engine.rs`.
+
 ## 2026-12-24 · Real sessions replayed
 
 - **What:** 47 sessions a real model made are opened on every pull request and checked against their logs, before and after the conversation is reopened (`docs/component-stories.md`).

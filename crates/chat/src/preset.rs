@@ -14,6 +14,7 @@ use futures::FutureExt as _;
 use std::rc::Rc;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
+use crate::settings::Told;
 use crate::store::Store;
 use crate::store::projects::Project;
 
@@ -187,14 +188,24 @@ fn table<'a>(preset: &'a mut DocumentMut, name: &str) -> &'a mut Table {
     item.as_table_mut().expect("set to a table above")
 }
 
-/// Chat's presets with the instructions and the projects `store` holds when
-/// they are asked for.
-pub fn drafts(store: Rc<dyn Store>) -> Drafts {
+/// Chat's presets with the instructions in `told` and the projects `store`
+/// holds when they are asked for. Until it is known what an earlier Chat kept in
+/// its own table, the instructions there count.
+pub fn drafts(store: Rc<dyn Store>, told: Told) -> Drafts {
     Rc::new(move |base| {
-        let (settings, projects) = (store.settings(), store.projects().all());
+        let (store, projects) = (store.clone(), store.projects().all());
+        let told = told.clone();
         async move {
-            let settings = settings.await?;
-            derive(&base, &settings.instructions, &projects.await?)
+            let kept = told.borrow().clone();
+            let told = match kept {
+                Some(told) => told,
+                None => {
+                    let old = store.old_settings().await?;
+                    old.map(|old| old.instructions).unwrap_or_default()
+                }
+            };
+            // The database takes no zero characters.
+            derive(&base, &told.replace('\0', ""), &projects.await?)
         }
         .boxed_local()
     })

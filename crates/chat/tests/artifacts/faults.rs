@@ -113,11 +113,12 @@ impl Store for Faulty {
     fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()> {
         self.kept.set_archived(session, archived)
     }
-    fn settings(&self) -> StoreFuture<GeneralSettings> {
-        self.kept.settings()
+    fn old_settings(&self) -> StoreFuture<Option<GeneralSettings>> {
+        self.kept.old_settings()
     }
-    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
-        self.kept.save_settings(settings)
+
+    fn settings_moved(&self) -> StoreFuture<()> {
+        self.kept.settings_moved()
     }
     fn artifacts(&self) -> Rc<dyn ArtifactStore> {
         Rc::new(Artifacts(self.kept.artifacts(), self.faults.clone()))

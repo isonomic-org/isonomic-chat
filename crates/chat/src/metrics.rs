@@ -193,6 +193,12 @@ pub(crate) fn read_again(tries: u32) -> std::time::Duration {
     std::time::Duration::from_millis(250 << tries.min(5))
 }
 
+/// How long the window has to say that it could not keep a setting, before
+/// the settings of an earlier Chat are noted as moved.
+pub(crate) fn settings_kept() -> std::time::Duration {
+    std::time::Duration::from_secs(1)
+}
+
 /// How often a model on its way is asked for its state.
 pub(crate) fn model_poll() -> std::time::Duration {
     std::time::Duration::from_secs(1)

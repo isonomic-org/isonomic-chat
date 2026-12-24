@@ -1,28 +1,30 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings › General: the model new chats run on, how reasoning shows,
-//! the location opt-in and the person's instructions, in Isonomic UI's setting fields. Chat keeps
-//! them in its store; the kit's view draws reasoning as set, and the host
-//! reads the opt-in for each new chat. Every setting shown does something:
-//! a response style joins them once the SDK carries one (requests O25).
+//! Chat's settings as the shell follows them, and Settings › General, the
+//! page that changes them inside Chat. The window keeps the values
+//! ([`settings`](crate::settings)) and gets the same rows as Chat's page in
+//! its own Settings; this page goes once every window draws that one. The
+//! kit's view draws reasoning as set. Every setting shown does something: a
+//! response style joins them once the SDK carries one (requests O25).
 
 use conversation_host::HostError;
 use conversation_ui::{ConversationView, ReasoningDisplay};
+use futures::channel::oneshot;
 use ui::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
 use ui::prelude::*;
-use ui::{App, Entity, SharedString};
+use ui::{App, Entity, SharedString, Subscription, Window};
 
 use super::ChatShell;
 use super::instructions::Instructions;
 use super::reads::may_pass;
-use crate::settings::{Changed, GeneralSettings, Shared};
+use crate::settings::{self, DEFAULT_MODEL, GeneralSettings, INSTRUCTIONS, REASONING};
 use crate::{Backend, copy, metrics};
 
 /// A page of Settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SettingsPage {
-    /// Default model, reasoning and location.
+    /// Default model, reasoning and instructions.
     #[default]
     General,
     /// Where models are served from.
@@ -42,203 +44,196 @@ impl SettingsPage {
     }
 }
 
-/// The general settings as the shell holds them.
+/// What the shell knows of the settings beside their values.
 #[derive(Default)]
 pub(super) struct General {
-    pub(super) settings: Shared,
-    /// Why the settings could not be read or kept, until the next save.
-    pub(super) error: Option<SharedString>,
-    /// Changed here, so a late read never undoes the change.
-    edited: bool,
-    /// What was changed here and is not kept yet: a save writes only that.
-    changed: Changed,
-    /// Whether a save is on its way.
-    saving: bool,
+    /// Why what an earlier Chat kept could not be read, while it cannot.
+    error: Option<SharedString>,
+    /// The default model an earlier Chat kept, while it is moved: a model
+    /// picked meanwhile stays picked, also if the window refuses the move.
+    moving_model: Option<String>,
+    /// Told once the chats are listed, for a delete of all asked before.
+    pub(super) delete_all_due: Option<oneshot::Sender<()>>,
     pub(super) instructions: Instructions,
+    _changes: Vec<Subscription>,
 }
 
 impl ChatShell {
-    /// The general settings as they are now.
-    pub fn general_settings(&self) -> GeneralSettings {
-        self.screens.general.settings.borrow().clone()
+    /// Why the settings could not be read or kept, if they could not.
+    pub fn settings_error(&self, cx: &App) -> Option<SharedString> {
+        let failed = settings::any_failed(cx).then(|| copy::SETTINGS_SAVE_FAILED.into());
+        self.screens.general.error.clone().or(failed)
     }
 
-    /// Why the general settings could not be read or kept, if they could not.
-    pub fn settings_error(&self) -> Option<&SharedString> {
-        self.screens.general.error.as_ref()
+    /// Whether what an earlier Chat kept could not be read yet.
+    pub fn settings_unread(&self) -> bool {
+        self.screens.general.error.is_some()
     }
 
-    /// Keep the general settings in `shared` from now on, so the host reads
-    /// them for each turn. What is set now moves into it.
-    pub fn share_settings(&mut self, shared: Shared) {
-        *shared.borrow_mut() = self.general_settings();
-        self.screens.general.settings = shared;
+    /// Follow the settings, whoever changes them. A new default model is
+    /// the one the next chat runs on.
+    pub(super) fn follow_settings(&mut self, cx: &mut Context<Self>) {
+        isonomic_app::settings::add(settings::ALL, cx);
+        self.model = DEFAULT_MODEL.get(cx);
+        let [first, second, third] = std::array::from_fn(|_| cx.entity().downgrade());
+        let changes = vec![
+            DEFAULT_MODEL.observe(cx, move |model, cx| {
+                let _ = first.update(cx, |shell, cx| {
+                    let moving = &shell.screens.general.moving_model;
+                    let moved = model == moving || DEFAULT_MODEL.failed(cx).is_some();
+                    let stays = moving.is_some() && moved && shell.model != *moving;
+                    let picked = shell.model.take().filter(|_| stays);
+                    shell.model = picked.or_else(|| model.clone());
+                    cx.notify();
+                });
+            }),
+            REASONING.observe(cx, move |reasoning, cx| {
+                let reasoning = ReasoningDisplay::from(*reasoning);
+                let _ = second.update(cx, |shell, cx| shell.show_reasoning(reasoning, cx));
+            }),
+            INSTRUCTIONS.observe(cx, move |text, cx| {
+                let _ = third.update(cx, |shell, cx| shell.instructions_changed(text, cx));
+            }),
+        ];
+        self.screens.general._changes = changes;
     }
 
-    /// Change the general settings, apply them and keep them. A new default
-    /// model is the one the next chat runs on. Only what
-    /// changed here is written over what the store holds, so a failed or
-    /// late read, or another window's change, never resets the rest.
-    pub fn set_general_settings(&mut self, settings: GeneralSettings, cx: &mut Context<Self>) {
-        let before = self.general_settings();
-        if before == settings {
-            return;
-        }
-        self.screens.general.edited = true;
-        let changed = Changed::between(&before, &settings);
-        self.screens.general.changed = self.screens.general.changed.and(changed);
-        self.apply_settings(&before, settings.clone(), cx);
-        let Some(backend) = self.backend.clone() else {
-            return;
-        };
-        // One save at a time: the one on its way goes on with this change.
-        if self.screens.general.saving {
-            return;
-        }
-        self.screens.general.saving = true;
-        cx.spawn(async move |this, cx| {
-            while let Ok(Some((settings, changed))) = this.update(cx, |this, _| this.unsaved()) {
-                let save = async {
-                    let merged = settings.over(changed, backend.store.settings().await?);
-                    backend.store.save_settings(&merged).await.map(|()| merged)
-                };
-                let saved = save.await;
-                let _ = this.update(cx, |this, cx| this.saved(saved, changed, cx));
-            }
-        })
-        .detach();
-    }
-
-    /// What to save next; with nothing left, the saving is over.
-    fn unsaved(&mut self) -> Option<(GeneralSettings, Changed)> {
-        let settings = self.general_settings();
-        let general = &mut self.screens.general;
-        general.saving &= general.changed.any();
-        (general.saving).then(|| (settings, std::mem::take(&mut general.changed)))
-    }
-
-    /// A save of what was `changed` ended.
-    fn saved(
-        &mut self,
-        saved: Result<GeneralSettings, HostError>,
-        changed: Changed,
-        cx: &mut Context<Self>,
-    ) {
-        let before = self.general_settings();
-        let general = &mut self.screens.general;
-        match saved {
-            Ok(kept) => {
-                general.error = None;
-                let shown = before.clone().over(general.changed, kept.clone());
-                self.instructions_kept(kept.instructions, false, cx);
-                self.apply_settings(&before, shown, cx);
-            }
-            Err(_) => {
-                // Tried again with the next change, or now if there is one.
-                general.error = Some(copy::SETTINGS_SAVE_FAILED.into());
-                general.saving = general.changed.any();
-                general.changed = general.changed.and(changed);
-            }
-        }
-        cx.notify();
-    }
-
-    /// Read the general settings from the store at the start, again and
-    /// again while the engine cannot answer yet.
-    pub(super) fn load_settings(&mut self, backend: &Backend, cx: &mut Context<Self>) {
+    /// Give the window what an earlier Chat kept in its own table, once:
+    /// asked for again and again while the engine cannot answer yet, and
+    /// noted as moved unless the window refused it within a second. (It has
+    /// no way to say that a write was kept: requests O44.)
+    pub(super) fn move_settings(&mut self, backend: &Backend, cx: &mut Context<Self>) {
         let store = backend.store.clone();
-        let mut read = store.settings();
+        let mut read = store.old_settings();
         cx.spawn(async move |this, cx| {
             for tries in 0.. {
                 let answer = read.await;
                 let again = answer.as_ref().is_err_and(may_pass);
-                let shown = this.update(cx, |this, cx| this.settings_read(answer, cx));
-                if !again || !shown.unwrap_or(false) {
+                let Ok(moving) = this.update(cx, |this, cx| this.old_settings_read(answer, cx))
+                else {
+                    return;
+                };
+                if moving {
+                    cx.background_executor()
+                        .timer(metrics::settings_kept())
+                        .await;
+                    let _ = this.update(cx, |this, _| {
+                        this.screens.general.moving_model = None;
+                    });
+                    if cx.update(|cx| settings::any_failed(cx)) {
+                        return; // Moved again at the next start.
+                    }
+                    for tries in 0.. {
+                        let noted = store.settings_moved().await;
+                        if !noted.as_ref().is_err_and(may_pass) {
+                            return;
+                        }
+                        cx.background_executor()
+                            .timer(metrics::read_again(tries))
+                            .await;
+                    }
+                }
+                if !again {
                     return;
                 }
                 cx.background_executor()
                     .timer(metrics::read_again(tries))
                     .await;
-                read = store.settings();
+                read = store.old_settings();
             }
         })
         .detach();
     }
 
-    /// Take the settings as the store answered. `false` once they were
-    /// changed here: that change's save reads the store itself.
-    fn settings_read(
+    /// Take the old settings as the store answered. Whether there were any
+    /// to move.
+    fn old_settings_read(
         &mut self,
-        read: Result<GeneralSettings, HostError>,
+        read: Result<Option<GeneralSettings>, HostError>,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.screens.general.edited {
-            return false;
-        }
-        match read {
-            Ok(settings) => {
-                self.screens.general.error = None;
-                let before = self.general_settings();
-                self.instructions_kept(settings.instructions.clone(), true, cx);
-                // A model picked while they were on their way stays picked.
-                let picked = self.model.clone();
-                self.apply_settings(&before, settings, cx);
-                self.model = picked.or(self.model.take());
-            }
-            Err(_) => self.screens.general.error = Some(copy::SETTINGS_LOAD_FAILED.into()),
-        }
+        self.screens.general.error = match &read {
+            Ok(_) => None,
+            Err(_) => Some(copy::SETTINGS_LOAD_FAILED.into()),
+        };
         cx.notify();
-        true
+        let Ok(old) = read else {
+            return false;
+        };
+        let moving = old.is_some();
+        if let Some(old) = old {
+            let before = DEFAULT_MODEL.get(cx);
+            old.keep_unset(cx);
+            let model = DEFAULT_MODEL.get(cx);
+            self.screens.general.moving_model = model.filter(|_| before.is_none());
+        }
+        // From now on only what the window keeps counts, empty or not.
+        self.screens.general.instructions.tell(INSTRUCTIONS.get(cx));
+        moving
     }
 
-    fn apply_settings(
-        &mut self,
-        before: &GeneralSettings,
-        settings: GeneralSettings,
-        cx: &mut Context<Self>,
-    ) {
-        if settings.default_model != before.default_model {
-            self.model = settings.default_model.clone();
-        }
-        let reasoning = settings.reasoning;
-        *self.screens.general.settings.borrow_mut() = settings;
-        if reasoning != before.reasoning {
-            let transcript = self.screens.transcript.as_ref().map(|(_, view)| view);
-            let thread = self.screens.thread.as_ref().map(|(_, view)| view);
-            for view in self.threads.values().chain(transcript).chain(thread) {
-                view.update(cx, |view, cx| view.set_reasoning(reasoning, cx));
-            }
+    fn show_reasoning(&mut self, reasoning: ReasoningDisplay, cx: &mut Context<Self>) {
+        let transcript = self.screens.transcript.as_ref().map(|(_, view)| view);
+        let thread = self.screens.thread.as_ref().map(|(_, view)| view);
+        for view in self.threads.values().chain(transcript).chain(thread) {
+            view.update(cx, |view, cx| view.set_reasoning(reasoning, cx));
         }
         cx.notify();
+    }
+
+    /// Delete every chat, once they are listed: the person was asked by the
+    /// window, whose Settings can open Chat only to do this.
+    pub fn delete_all_asked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chats_known() {
+            if !self.sessions.is_empty() {
+                self.delete_all_sessions(window, cx);
+            }
+            return;
+        }
+        let (due, listed) = oneshot::channel();
+        self.screens.general.delete_all_due = Some(due);
+        if !self.reloading {
+            self.reload(cx);
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            if listed.await.is_ok() {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.delete_all_sessions(window, cx);
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Whether the chats shown are the ones the host has.
+    fn chats_known(&self) -> bool {
+        self.loaded && !self.reloading && self.load_error.is_none()
+    }
+
+    /// How many chats a delete of all takes, in words; none while Chat
+    /// cannot say.
+    pub fn delete_all_words(&self) -> Option<String> {
+        if !self.chats_known() {
+            return None;
+        }
+        if self.sessions.is_empty() {
+            return Some(copy::DELETE_ALL_NONE.into());
+        }
+        let body = copy::delete_all_body(self.sessions.len());
+        Some(match self.archived().is_empty() {
+            true => body,
+            false => format!("{body} {}", copy::archive::STAY),
+        })
     }
 
     /// Show `view`'s reasoning as the settings say.
     pub(super) fn dress(&self, view: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        let reasoning = self.general_settings().reasoning;
+        let reasoning = REASONING.get(cx).into();
         view.update(cx, |view, cx| view.set_reasoning(reasoning, cx));
     }
 
     /// The General page.
     pub(super) fn general_page(&self, cx: &mut Context<Self>) -> SettingPage {
-        let shell = cx.entity().downgrade();
-        let shared = self.screens.general.settings.clone();
-        // Change one setting through the shell, which applies and keeps it.
-        let change = move |edit: fn(&mut GeneralSettings, SharedString)| {
-            let (shell, shared) = (shell.clone(), shared.clone());
-            let read = move |pick: fn(&GeneralSettings) -> SharedString| {
-                let shared = shared.clone();
-                move |_: &App| pick(&shared.borrow())
-            };
-            let write = move |value: SharedString, cx: &mut App| {
-                let _ = shell.update(cx, |shell, cx| {
-                    let mut settings = shell.general_settings();
-                    edit(&mut settings, value);
-                    shell.set_general_settings(settings, cx);
-                });
-            };
-            (read, write)
-        };
-
         let mut models = vec![(SharedString::default(), copy::MODEL_RECOMMENDED.into())];
         if let Some(catalog) = &self.catalog {
             models.extend(
@@ -246,45 +241,32 @@ impl ChatShell {
                     .map(|o| (o.id.clone().into(), copy::model_name(o).into())),
             );
         }
-        let (read, write) = change(|s, id| s.default_model = (!id.is_empty()).then(|| id.into()));
         let model = SettingField::scrollable_dropdown(
             models,
-            read(|s| s.default_model.clone().unwrap_or_default().into()),
-            write,
-        );
-
-        let displays = ReasoningDisplay::ALL.map(|d| (d.id().into(), copy::reasoning(d).into()));
-        let (read, write) = change(|s, id| s.reasoning = ReasoningDisplay::from_id(&id));
-        let reasoning =
-            SettingField::dropdown(displays.into(), read(|s| s.reasoning.id().into()), write);
-
-        let (shell, shared) = (
-            cx.entity().downgrade(),
-            self.screens.general.settings.clone(),
-        );
-        let location = SettingField::switch(
-            move |_| shared.borrow().share_location,
-            move |on, cx| {
-                let _ = shell.update(cx, |shell, cx| {
-                    let mut settings = shell.general_settings();
-                    settings.share_location = on;
-                    shell.set_general_settings(settings, cx);
-                });
+            |cx: &App| DEFAULT_MODEL.get(cx).unwrap_or_default().into(),
+            |id: SharedString, cx: &mut App| {
+                let _ = DEFAULT_MODEL.set((!id.is_empty()).then(|| id.into()), cx);
             },
         );
-
+        let displays = ReasoningDisplay::ALL.map(|d| (d.id().into(), copy::reasoning(d).into()));
+        let reasoning = SettingField::dropdown(
+            displays.into(),
+            |cx: &App| ReasoningDisplay::from(REASONING.get(cx)).id().into(),
+            |id: SharedString, cx: &mut App| {
+                let _ = REASONING.set(ReasoningDisplay::from_id(&id).into(), cx);
+            },
+        );
         let mut group = SettingGroup::new()
             .item(
                 SettingItem::new(copy::DEFAULT_MODEL, model).description(copy::DEFAULT_MODEL_HINT),
             )
-            .item(SettingItem::new(copy::REASONING, reasoning).description(copy::REASONING_HINT))
-            .item(SettingItem::new(copy::LOCATION, location).description(copy::LOCATION_HINT));
+            .item(SettingItem::new(copy::REASONING, reasoning).description(copy::REASONING_HINT));
         if let Some(item) = self.instructions_item(cx) {
             group = group.item(item);
         }
         let refused = self.instructions_refused();
         let refused = refused.then(|| copy::INSTRUCTIONS_REFUSED.into());
-        if let Some(error) = self.screens.general.error.clone().or(refused) {
+        if let Some(error) = self.settings_error(cx).or(refused) {
             group = group.description(error);
         }
         SettingPage::new(copy::GENERAL)
