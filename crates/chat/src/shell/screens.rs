@@ -63,7 +63,7 @@ impl Screens {
             };
         }
         let inference: Rc<dyn InferenceSource> = Rc::new(demo::inference());
-        let workers = Rc::new(demo::workers(crate::clock::now_ms()));
+        let workers = Rc::new(demo::workers(crate::clock::shown_ms(cx)));
         let inference = cx.new(|cx| InferenceSettings::new(inference, copy::inference(), cx));
         Self {
             settings: Default::default(),
@@ -123,7 +123,7 @@ impl ChatShell {
         self.screens.transcript = None;
         self.screens.thread = None;
         if matches!(self.route, Route::Transcript(_) | Route::Thread(_)) {
-            self.route = Route::Projects;
+            self.go(Route::Projects, cx);
         }
         cx.notify();
     }
@@ -161,17 +161,19 @@ impl ChatShell {
     /// Open Settings on `page`.
     pub fn open_settings_page(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Settings;
+        self.go(Route::Settings, cx);
         self.screens.settings = (page, self.screens.settings.1 + 1);
         cx.notify();
     }
 
-    /// Open Projects, reading its workers again.
+    /// Open Projects, reading them again. The demo's lists workers.
     pub fn open_projects(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Projects;
-        if let Some((view, _)) = &self.screens.workers {
-            view.update(cx, |view, cx| view.reload(cx));
+        self.go(Route::Projects, cx);
+        match &self.screens.workers {
+            Some((view, _)) => view.update(cx, |view, cx| view.reload(cx)),
+            // Another window may have changed them.
+            None => self.load_projects(cx),
         }
         cx.notify();
     }
@@ -218,7 +220,7 @@ impl ChatShell {
         });
         self.rename = None;
         self.screens.transcript = Some((id.clone(), view));
-        self.route = Route::Transcript(id);
+        self.go(Route::Transcript(id), cx);
         cx.notify();
     }
 
@@ -240,17 +242,27 @@ impl ChatShell {
         });
         self.rename = None;
         self.screens.thread = Some((id.clone(), view));
-        self.route = Route::Thread(id);
+        self.go(Route::Thread(id), cx);
         cx.notify();
     }
 
-    pub(super) fn render_screen(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_screen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         match &self.route {
             Route::Settings => Some(self.render_settings(cx)),
             Route::Projects => Some(page(match &self.screens.workers {
                 Some((view, _)) => view.clone().into_any_element(),
-                None => not_offered(copy::PROJECTS_NOT_OFFERED),
+                None => self.render_projects(window, cx),
             })),
+            Route::Project(id) => {
+                let id = id.clone();
+                Some(page(self.render_project(&id, window, cx)))
+            }
+            Route::Artifacts => Some(page(self.render_artifacts(window, cx))),
+            Route::Archived => Some(page(self.render_archived(cx))),
             Route::Transcript(id) => {
                 Some(self.render_opened("transcript", &self.screens.transcript, id, cx))
             }
@@ -360,6 +372,7 @@ fn page(content: AnyElement) -> AnyElement {
         .overflow_y_scroll()
         .flex()
         .justify_center()
+        .items_start()
         .px_6()
         .py_4()
         .child(content)

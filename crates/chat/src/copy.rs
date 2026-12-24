@@ -3,6 +3,22 @@
 
 //! Everything Chat says on screen, in one place.
 
+/// Words around what the person calls the machine Chat runs on.
+macro_rules! on_this {
+    ($before:literal, $after:literal) => {
+        if cfg!(target_os = "macos") {
+            concat!($before, "Mac", $after)
+        } else {
+            concat!($before, "computer", $after)
+        }
+    };
+}
+
+pub mod archive;
+pub mod artifacts;
+pub mod projects;
+pub mod written;
+
 /// The title of a chat before it has one, and the sidebar's new-chat entry.
 pub const NEW_CHAT: &str = "New chat";
 /// The product's name in the wordmark, after "Isonomic".
@@ -15,10 +31,16 @@ pub const PINNED: &str = "Pinned";
 pub const RECENTS: &str = "Recents";
 /// The search palette's placeholder.
 pub const SEARCH_PLACEHOLDER: &str = "Search or ask…";
+/// The search palette's note while what was said in the chats is still read
+/// for the first time.
+pub const STILL_READING: &str = "Still reading older chats\u{2026}";
 /// The search palette's footer hints.
 pub const PALETTE_HINTS: [&str; 2] = ["↑↓ Navigate", "↵ Open"];
-/// The search palette when nothing matches.
-pub const NO_MATCHES: &str = "No chats match.";
+
+/// The search palette's action that starts a chat with what was typed.
+pub fn new_chat_about(typed: &str) -> String {
+    format!("New chat about \u{201c}{}\u{201d}", typed.trim())
+}
 /// The palette group of actions.
 pub const ACTIONS: &str = "Actions";
 /// A row's menu button.
@@ -50,7 +72,7 @@ pub const CANCEL: &str = "Cancel";
 pub fn delete_body(title: &str) -> String {
     format!(
         "\u{201c}{title}\u{201d} will be removed from Chat, and you can\u{2019}t bring it back. \
-         Its messages stay stored on this computer."
+         Its messages and files stay stored on this computer."
     )
 }
 /// The Settings page for the chats themselves.
@@ -59,7 +81,7 @@ pub const CHATS_PAGE: &str = "Chats";
 pub const DELETE_ALL_ITEM: &str = "Delete all chats";
 /// Under the Settings item.
 pub const DELETE_ALL_HINT: &str = "Remove every chat from the sidebar, pinned ones too. Their messages \
-     stay stored on this computer.";
+     and files stay stored on this computer.";
 /// The Settings button that asks before every chat is deleted.
 pub const DELETE_ALL: &str = "Delete all";
 /// The title of the dialog that asks before every chat is deleted.
@@ -73,7 +95,7 @@ pub fn delete_all_body(count: usize) -> String {
     };
     format!(
         "{which} will be removed from Chat, and you can\u{2019}t bring {them} back. \
-         {their} messages stay stored on this computer."
+         {their} messages and files stay stored on this computer."
     )
 }
 /// Shown where the conversation view will be.
@@ -82,12 +104,29 @@ pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SAVE_FAILED: &str = "A change couldn't be saved.";
 
-pub const NO_MODEL: &str = "Chat needs a model before it can reply: one on this \
-     computer, or a hosted one from a provider you connect in Settings.";
+/// When a file could not be written where the person asked.
+pub const FILE_NOT_SAVED: &str = "The file couldn't be saved there.";
+
 /// The title of home's empty state when no chat model is installed.
-pub const NO_MODEL_TITLE: &str = "Install a model to start";
+pub const NO_MODEL_TITLE: &str = "Chat needs a model to answer";
+/// What to do about it.
+pub const NO_MODEL: &str = on_this!(
+    "Download one to this ",
+    ", or connect your own provider in Settings."
+);
+/// Under the button that downloads one.
+pub const LOCAL_MODEL: &str = on_this!(
+    "A model on this ",
+    " works without the internet, and no provider gets your messages."
+);
 /// The model picker's header.
 pub const MODEL: &str = "Model";
+/// The picker's group of the models here.
+pub const LOCAL: &str = on_this!("On this ", "");
+/// A model's note in the picker: where one here runs.
+pub const MODEL_LOCAL: &str = on_this!("Runs on this ", "");
+/// The picker's group of the models that run at a provider.
+pub const HOSTED: &str = "Hosted";
 /// A model's note in the picker: the engine recommends it.
 pub const MODEL_RECOMMENDED: &str = "Recommended";
 /// A model's note in the picker: its file is not on this computer.
@@ -105,6 +144,17 @@ pub fn hosted(provider: Option<&str>) -> String {
         None => "Hosted".to_owned(),
     }
 }
+/// Where what the person writes goes, with a model that runs at a provider.
+pub fn sent_to(provider: Option<&str>) -> String {
+    let provider = provider.unwrap_or("its provider");
+    format!("Your message is sent to {provider}")
+}
+
+/// The same, under home's composer and an open chat's.
+pub fn hosted_note(provider: Option<&str>) -> String {
+    format!("Hosted model. {}.", sent_to(provider))
+}
+
 /// The model picker's search field, once the list is long.
 pub const MODEL_SEARCH: &str = "Search models";
 
@@ -123,6 +173,9 @@ pub const MODELS_FAILED: &str = "Models couldn't load.";
 pub fn install_model(name: &str) -> String {
     format!("Install {name}")
 }
+
+/// Said when a link names a chat that was deleted.
+pub const CHAT_GONE: &str = "This chat isn't here any more.";
 
 pub const THREAD_PENDING: &str = "This example chat has no conversation behind it.";
 
@@ -272,6 +325,20 @@ pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the 
 pub const LOCATION: &str = "Share my location";
 pub const LOCATION_HINT: &str =
     "Let new chats use your approximate location. A chat keeps the choice it started with.";
+/// General › what every new chat is told.
+pub const INSTRUCTIONS: &str = "Instructions for every chat";
+
+/// Under the instructions' title: when they count, and how long they are.
+pub fn instructions_hint(used: usize, limit: usize, cut: bool) -> String {
+    let hint = format!("Used in new chats. {used} of {limit} characters.");
+    match cut {
+        _ if used > limit => format!("{hint} Shorten them to save."),
+        true => format!("{hint} A model on this computer reads only the first part."),
+        false => hint,
+    }
+}
+/// General, when the engine did not take Chat's own preset.
+pub const INSTRUCTIONS_REFUSED: &str = "Instructions could not be loaded. Restart Isonomic.";
 /// General, when the settings could not be read or kept.
 pub const SETTINGS_LOAD_FAILED: &str =
     "Your settings couldn\u{2019}t load. Chat is using the defaults.";
@@ -298,8 +365,6 @@ pub const BACK_TO_PROJECTS: &str = "Back to projects";
 /// Settings › Inference on a backend whose host offers no inference
 /// settings yet.
 pub const INFERENCE_NOT_OFFERED: &str = "This connection does not offer inference settings yet.";
-/// Projects on a backend whose host offers no projects yet.
-pub const PROJECTS_NOT_OFFERED: &str = "This connection does not offer projects yet.";
 
 /// Chat's words for the kit's inference settings.
 pub fn inference() -> conversation_ui::InferenceCopy {

@@ -70,6 +70,7 @@ impl ConversationView {
             (Some(_), _, _) => return,
             (None, _, _) => self.host.answer(&session, &ask.id, reply),
         };
+        let request = self.desk.first(&session, request);
         self.answering.push(ask.id.clone());
         self.rows_changed(cx);
         let id = ask.id.clone();
@@ -84,6 +85,13 @@ impl ConversationView {
                     && this.loads == loads
                 {
                     this.ask_card = None;
+                    // A message held to follow, whichever reply was refused,
+                    // is not sent later, unasked: back to the composer.
+                    if !this.input_state().can_send()
+                        && let Some(text) = this.queued.take()
+                    {
+                        this.return_unsent(text, cx);
+                    }
                     this.refused(error, cx);
                 }
                 this.flush_queued(cx);
@@ -93,18 +101,29 @@ impl ConversationView {
     }
 
     /// A message sent while a question is open: the question goes back as
-    /// moved on, and the message is sent once the turn has ended.
-    pub(super) fn move_on(&mut self, text: String, cx: &mut Context<Self>) {
-        self.queued = Some(text);
+    /// moved on, and the message is sent once the turn has ended. Another
+    /// one sent before that goes with it.
+    pub(super) fn move_on(&mut self, prompt: conversation_model::Prompt, cx: &mut Context<Self>) {
+        self.queued = Some(match self.queued.take() {
+            Some(earlier) => {
+                let mut both = earlier.and(prompt);
+                if let Some(files) = &self.files {
+                    // Each was cut to fill the room there is by itself.
+                    files.read(cx).fit_again(&mut both.files);
+                }
+                both
+            }
+            None => prompt,
+        });
         self.answer(Reply::MovedOn, cx);
     }
 
     /// Send a message held for the end of the turn, once it can go.
     pub(super) fn flush_queued(&mut self, cx: &mut Context<Self>) {
         if self.input_state().can_send()
-            && let Some(text) = self.queued.take()
+            && let Some(prompt) = self.queued.take()
         {
-            self.send(text, cx);
+            self.send_again(prompt, cx);
         }
     }
 
@@ -156,6 +175,16 @@ impl ConversationView {
         let binding = self.asks.binding(ask)?;
         let at = conversation_model::resolve(&binding.placement(), self.zones)?;
         (at.zone == conversation_model::Zone::Dock).then_some(binding)
+    }
+
+    /// After the zones change: the open card stays, with what the person
+    /// has put in it, unless the ask is now drawn by the other kind.
+    pub(super) fn keep_ask_card(&mut self) {
+        let bound = self.open_ask().map(|ask| self.bound(&ask).is_some());
+        self.ask_card = self
+            .ask_card
+            .take()
+            .filter(|card| bound == Some(matches!(card.card, Card::Bound(_))));
     }
 
     fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {

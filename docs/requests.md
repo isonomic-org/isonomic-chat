@@ -4,23 +4,41 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O43 · SDK and Desktop: connect a provider, and a model's size
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Home without a model offers to install one, and can only say that a provider is connected in Settings. Asked: a `WindowRequest` that opens the window's page for providers, the size of a model's file in `ModelInfo`, and a provider's name as a person writes it.
+
+### O42 · Isonomic UI Kit: a Markdown text that stops the app
+
+**To:** isonomic-ui-kit. **Status:** to file, first of all. `TextView::markdown` panics on "- ```sh" with "1. next" on the line after it, in the parser; a reply can hold that. Asked: a newer parser or a guard, and `ArtifactPanel` with a place for an action.
+
+### O41 · Isonomic UI Kit: line numbers and refused files
+
+**To:** isonomic-ui-kit. **Status:** to file. `CodeBlock`'s line numbers are 2.3 to 1 on white, so an attached file's text is shown without them. `PromptComposer`'s chips have no failed state with a reason and Try again, so those files sit above the field on `Attachment` cards.
+
+### O40 · SDK and Desktop: link a folder to something of the app's
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. A project in Chat should have a folder its chats may read. No window request lets an app ask the person for one and keep the answer. Asked: a `WindowRequest` that shows the folder picker and gives the app a grant it can name when it creates a session, still valid after a restart and one the person can take back.
+
+### O39 · Harness and SDK: a reply joined in its middle
+
+**To:** isonomic-harness and isonomic-sdk. **Status:** to file. An app that follows a session while a reply is being written gets only the live pieces from then on: Chat opened again mid-reply shows it without its beginning until it ends. Asked: following starts with what the open step has written so far. `chat/tests/flow.rs` holds what happens now, and fails once this lands.
+
+### O38 · Harness: fewer tokens for a local model's tools
+
+**To:** isonomic-harness. **Status:** to file. The `chat` preset's own tools take about 1,900 of a local model's 8,192 tokens before an app adds any; Chat's three add 280. Asked: a shorter set, or shorter descriptions, for `local:default`, so the tools together stay near 1,000.
+
+### O37 · SDK: the in-memory engine and an app's own preset
+
+**To:** isonomic-sdk. **Status:** to file. A real engine takes `local:default` and `local:smallest` in an app's own preset as its own choice. `isonomic-testkit` looks them up among its models and refuses the session, so an app whose preset is derived from `chat` must add both to every test (`crates/chat/tests/support`). It should skip them too.
+
 ### O36 · SDK, harness and engine: delete one chat for good
 
 **To:** isonomic-sdk, isonomic-harness and isonomic-capsule. **Status:** to file. Chat's Delete only archives (`sessions.archive`): the messages stay stored on the computer, and the delete dialogs say so. `sessions.purge` removes them, but only the window may call it, for a whole app. Asked: a `sessions.delete` an app may call for its own sessions, which stops a running turn, removes each session's events, row and host-made files, covers its forks (or refuses and names them), and keeps the app's usage meter and audit record.
 
 ### O35 · Isonomic UI Kit: a long model picker
 
-**To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move. Until then Chat turns on `searchable` past 10 models.
-
-### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
-
-**To:** isonomic-sdk. **Status:** to file. The kit folds the harness schema at `beefcda` (typed and batch approvals, streamed calls, the widget tier); the SDK pins `25a19d8`, so Chat builds both and crosses every value between them by its wire form (`conversation_sdk::cross`). Asked:
-
-- Move the harness pin to `beefcda` or later. The test engine does not build against it yet: `answer_question` and `client_tool_result` take a fifth argument (the token), `CreateOptions` has `components`, `Input` has `user_action`, and `HostError` has `PresetMissing` and `Memory`. Chat then drops `cross` and spells the harness as the SDK does again.
-- Carry `confirm` and `calls` on `approval.request`, and `call`, `tool` and the `tool_output` kind on live deltas (they come with the pin).
-- A user-action token on `tools.result` (an ask's answer with values) and on `sessions.send` (`user_action`, for a component action), minted by the window for `Result` and `Action` targets as it mints one for an approval. `SdkHost` then mints them through its `UserActions` and sends them; until then answers and actions go without one.
-- A way for an app to mint `Question`, `Result` and `Action` tokens: `AppContext` mints approval tokens only, while the SDK's main already refuses `questions.answer` without one. `SDK_REF` stays at `7615cf3` until then, or `ask_user` would stop working.
-- `batch` in `components` on `sessions.create`, with isonomic-sdk #162, so the engine asks one decision over several calls of an app that draws them.
+**To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move; and a group's name that is read as it stands (a row says "from On this computer"). Until then Chat turns on `searchable` past 10 models.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
 
@@ -117,14 +135,4 @@ Older requests, O0 to O12 and O14 to O20, done or with their repositories (O4 is
 
 ## In
 
-### I3 · Window: know when a chat list reload has finished
-
-**From:** isonomic-desktop, a scripted pass of the window on the Mac. **Status:** done. `ChatShell::is_reloading()` is true while a load of the list is on its way (the first or a reload), and `ChatShell::loads_finished()` counts the loads that finished, failed ones included: a reload has finished once it passes the count read when it began. `is_loaded()` still says only that the first load finished.
-
-### I2 · Window: a reload must not bring back a deleted chat
-
-**From:** isonomic-desktop, a scripted pass of the window on the Mac. **Status:** done. A list answer that arrived after a delete put the deleted chat back until the next reload. The shell now remembers the chats deleted in it and leaves them out of every list answer; a newer load still replaces an older one (its task is dropped). Chat has no archive of its own, so a delete covers it. Tested with a held list answer on the scripted host (`ScriptedHost::hold_lists`, `release_lists`) in `crates/chat/tests/reload.rs`.
-
-### I1 · Desktop: a Chat app crate the window can mount
-
-**From:** isonomic-desktop (issue #6). **Status:** done. Package `isonomic-chat` at `crates/chat`, type `isonomic_chat::Chat` implementing `isonomic_app::App` with id `com.isonomic.chat`. It pins isonomic-sdk (`SDK_REF`) and isonomic-ui (`UI_REF`) as sibling checkouts by path, the same pins as the window, and is tested with `isonomic_app::testing::TestHost`. Mount it with `isonomic_app::register::<isonomic_chat::Chat>()`. The window must call `ui::init` (Isonomic UI's init) before mounting it, as it does for every app. `open_link` takes `isonomic://chat/...`; `search` returns nothing yet. The manifest asks for no capabilities while Chat runs on static data; it gains `agents` once the SDK's agents interface ships.
+I1 to I3 are done, in `requests-archive.md`.

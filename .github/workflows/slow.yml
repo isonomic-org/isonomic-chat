@@ -1,0 +1,108 @@
+name: slow
+
+# What is too slow for every pull request, on free Macs, after each merge to
+# main: the screens in a small window with large text, and the stress suite in
+# full. Not required checks. `docs/screen-stories.md` lists the sizes. It runs
+# on merges and not on a schedule: those start hours late.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Only when what it runs is changed.
+  pull_request:
+    paths:
+      - .github/workflows/slow.yml
+      - .github/actions/workspace/**
+      - crates/conversation-sdk/tests/stress/**
+
+# A run on main is finished, and the newest merge waits for it.
+concurrency:
+  group: slow-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  screens:
+    name: screens, small window and large text
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Play every screen
+        run: |
+          SCREEN_ROWS="W3" cargo test --locked -p isonomic-chat --all-features \
+            --test screen_stories -- --nocapture
+      - name: Table
+        if: ${{ !cancelled() }}
+        run: bash qa/table.sh target/qa/screens.tsv "Screens" >> "$GITHUB_STEP_SUMMARY"
+
+  stress:
+    name: stress, ${{ matrix.name }}
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            os: macos-latest
+          - name: Intel
+            os: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Stress
+        env:
+          ISONOMIC_STRESS: 1
+        run: |
+          mkdir -p target/qa
+          cargo test --locked -p conversation-sdk --release --test stress \
+            -- --test-threads=1 --nocapture 2>&1 | tee target/qa/stress.txt
+      - name: Table
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Stress"
+            echo '```'
+            grep -E "^(test |stress|    )" target/qa/stress.txt || echo "Nothing ran."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

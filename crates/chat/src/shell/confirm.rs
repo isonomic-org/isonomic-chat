@@ -17,6 +17,7 @@ use ui::{SharedString, Window};
 use conversation_host::SessionQuery;
 use conversation_model::schema::SessionId;
 
+use super::archive::forget;
 use super::{ChatShell, Route};
 use crate::{copy, metrics};
 
@@ -53,7 +54,13 @@ impl ChatShell {
                 .on_ok(move |_, window, cx| {
                     let id = id.clone();
                     shell
-                        .update(cx, |shell, cx| shell.delete_session(&id, window, cx))
+                        .update(cx, |shell, cx| {
+                            // The open one gives way to home's composer.
+                            if shell.route != Route::Session(id.clone()) {
+                                shell.focus_back(window, cx);
+                            }
+                            shell.delete_session(&id, window, cx)
+                        })
                         .ok();
                     true
                 })
@@ -75,7 +82,11 @@ impl ChatShell {
         if self.sessions.is_empty() {
             return;
         }
-        let body: SharedString = copy::delete_all_body(self.sessions.len()).into();
+        let mut body = copy::delete_all_body(self.sessions.len());
+        if !self.archived().is_empty() {
+            body = format!("{body} {}", copy::archive::STAY);
+        }
+        let body = SharedString::from(body);
         let shell = cx.entity().downgrade();
         self.confirming_all = true;
         let cleared = shell.clone();
@@ -110,6 +121,13 @@ impl ChatShell {
         cx.notify();
     }
 
+    /// Take the focus once a dialog is gone, when the menu's button it
+    /// would go back to went with what was deleted.
+    pub(super) fn focus_back(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let back = self.focus_handle.clone();
+        window.defer(cx, move |window, cx| window.focus(&back, cx));
+    }
+
     /// Whether the dialog is asking about deleting every chat.
     pub fn confirming_delete_all(&self) -> bool {
         self.confirming_all
@@ -123,7 +141,8 @@ impl ChatShell {
     pub fn delete_all_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<SharedString> = self.sessions.drain(..).map(|s| s.id).collect();
         self.deleted.extend(ids.iter().cloned());
-        let named: Vec<SharedString> = ids.into_iter().filter(|id| self.drop_thread(id)).collect();
+        let named = ids.into_iter().filter(|id| self.drop_thread(id, cx));
+        let named: Vec<SharedString> = named.collect();
         if let Some(backend) = &self.backend {
             let (host, store) = (backend.host.clone(), backend.store.clone());
             let sessions: Vec<SessionId> = named
@@ -132,8 +151,15 @@ impl ChatShell {
                 .collect();
             // Each store call is made only when its turn comes: a refused
             // archive must not have cleared a pin already.
+            let files = self.files.clone();
+            let (before, done) = self.next_write();
             self.save(
                 async move {
+                    let _done = done;
+                    let _ = before.await;
+                    if let Err(error) = forget(&store, files.as_ref(), &named).await {
+                        return Err((error.message, named));
+                    }
                     let Err(refused) = host.archive_many(&sessions).await else {
                         return store
                             .clear_pins()
@@ -156,6 +182,7 @@ impl ChatShell {
         if matches!(self.route, Route::Session(_)) {
             self.new_chat(window, cx);
         }
+        self.marks_changed(cx);
         cx.notify();
     }
 

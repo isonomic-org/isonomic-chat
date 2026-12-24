@@ -13,18 +13,43 @@
 //! Each path writes a structured log record (`conversation_ui::actions`,
 //! `conversation_ui::gates`), never with a token or the person's words.
 
-use super::ConversationView;
+use super::{ConversationView, HoldHandler, answers_with};
 use crate::gates::TypedText;
+use conversation_host::ActionTarget;
 use conversation_model::schema::{ApprovalId, CallId, Decision};
 use conversation_model::{Approval, ComponentAction};
 use std::collections::HashMap;
 use std::rc::Rc;
 use ui::extra::typed_confirm_dialog::{ConfirmEvent, TypedConfirmDialog};
 use ui::prelude::*;
-use ui::{App, Entity, Subscription, Window};
+use ui::{AnyElement, App, Entity, Subscription, Window, div};
 
 /// The typed confirm dialogs of the gates waiting, by the gate.
-pub(crate) type TypedDialogs = HashMap<ApprovalId, Entity<TypedConfirmDialog>>;
+#[derive(Default)]
+pub(crate) struct TypedDialogs {
+    dialogs: HashMap<ApprovalId, Entity<TypedConfirmDialog>>,
+    hold: Option<HoldHandler>,
+}
+
+impl TypedDialogs {
+    pub(crate) fn get(&self, id: &ApprovalId) -> Option<&Entity<TypedConfirmDialog>> {
+        self.dialogs.get(id)
+    }
+
+    /// `card`, which holds the gate's dialog if it has one, asking for the
+    /// person's token as their input reaches it.
+    pub(crate) fn wrap(&self, id: &ApprovalId, card: AnyElement) -> AnyElement {
+        match &self.hold {
+            Some(hold) if self.dialogs.contains_key(id) => {
+                let (hold, id) = (hold.clone(), id.clone());
+                answers_with(div(), move |cx| hold(&id, cx))
+                    .child(card)
+                    .into_any_element()
+            }
+            _ => card,
+        }
+    }
+}
 
 /// What the view keeps for actions and typed gates.
 #[derive(Default)]
@@ -62,9 +87,10 @@ impl ConversationView {
         let call = action.call.clone();
         Rc::make_mut(&mut self.agentic.acting).push(call.clone());
         self.thread.borrow_mut().begin_send(action.text.clone());
+        self.reply_runs(true);
         self.rows_changed(cx);
         let loads = self.loads;
-        let request = self.host.act(&session, action);
+        let request = self.desk.first(&session, self.host.act(&session, action));
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
@@ -140,12 +166,14 @@ impl ConversationView {
             return self.drop_typed(cx);
         }
         let ids: Vec<&ApprovalId> = waiting.iter().map(|(a, _)| &a.id).collect();
-        let same = ids.len() == self.agentic.typed.len()
-            && ids.iter().all(|id| self.agentic.typed.contains_key(*id));
+        let same = ids.len() == self.agentic.typed.dialogs.len()
+            && ids
+                .iter()
+                .all(|id| self.agentic.typed.dialogs.contains_key(*id));
         if same {
             return;
         }
-        let mut typed = TypedDialogs::new();
+        let mut typed = HashMap::new();
         let mut events = Vec::new();
         for (approval, text) in waiting {
             let dialog = match self.agentic.typed.get(&approval.id) {
@@ -177,7 +205,14 @@ impl ConversationView {
             }));
             typed.insert(approval.id, dialog);
         }
-        self.agentic.typed = Rc::new(typed);
+        let view = cx.weak_entity();
+        self.agentic.typed = Rc::new(TypedDialogs {
+            dialogs: typed,
+            hold: Some(Rc::new(move |id: &ApprovalId, cx: &mut App| {
+                let target = ActionTarget::Approval(id.clone());
+                let _ = view.update(cx, |view, cx| view.hold(target, cx));
+            })),
+        });
         self.agentic._typed_events = events;
         self.rows_changed(cx);
     }
@@ -198,7 +233,7 @@ impl ConversationView {
     }
 
     fn drop_typed(&mut self, cx: &mut Context<Self>) {
-        if !self.agentic.typed.is_empty() {
+        if !self.agentic.typed.dialogs.is_empty() {
             self.agentic.typed = Rc::default();
             self.agentic._typed_events.clear();
             self.rows_changed(cx);

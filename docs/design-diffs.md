@@ -16,7 +16,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | A2 | Bar | The sidebar's toggle, the title, More, the tab and the second pane's toggle. No history buttons, one tab | Accepted (version 1) |
 | A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
 | A4 | Tab | Isonomic UI's segmented tab: icon, "New tab", close; no bordered tile and no shortcut chip | Needs UI (O28) |
-| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search and Projects under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
+| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search, Projects and Artifacts under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
 | A6 | Second pane | A placeholder that says nothing opens there yet, until the person opens a call's detail | Accepted (version 1) |
 | A8 | Detail on a narrow window | Isonomic UI's drawer from the right, titled "Detail", in place of the second pane | Accepted (component) |
 | A9 | Open under a row | A small ghost "Open" (then "Close") under a call that has a detail, not inside the folded card | Accepted (the card's own slot shows only when it is open) |
@@ -29,7 +29,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | # | Part | Built | Verdict |
 | --- | --- | --- | --- |
 | B1 | First row | New chat and the search button; no notifications | Accepted (version 1) |
-| B2 | Navigation | Projects only, which opens the workers' dashboard | Accepted (version 1) |
+| B2 | Navigation | Projects and Artifacts | Accepted (version 1) |
 | B3 | Group labels | Isonomic UI's group label: 12 / 16, medium, the theme's muted colour | Accepted (component and token; O28) |
 | B4 | Chat rows | No icon; the selected row is medium; rows are Tab stops with a focus ring | Fixed |
 | B5 | A row's More | Always shown, so its menu is found without hovering | Accepted |
@@ -52,15 +52,16 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | --- | --- | --- | --- |
 | D1 | 640 wide, centred | Same, on the window; at 1,100 wide it overlaps the 288 sidebar by 58 | Fixed (the reference centres on the window) |
 | D2 | Placeholder "Search or ask…" | Same | Fixed |
-| D3 | Esc key chip in the input; input 53 high, 16 / 24 | Same (large input); the chip reads "Esc" on every platform (isonomic-ui `2b8a583`) | Fixed |
+| D3 | Esc key chip in the input; input 53 high, 16 / 24 | No chip: a button that clears the words. The list's own field | Needs UI: a palette that says what is typed, so that Chat can look for it (`name-map.md`) |
 | D4 | Rows 36 high, 16 px icon, meta such as "2h" on the right | Same: chat icon, and how long ago each chat was active, from its newest version | Fixed |
 | D5 | Chats under "Recents", then "Actions" | Same | Fixed |
 | D6 | New chat shows its shortcut | Same | Fixed |
-| D7 | Typed query: results grouped "Chats" | Groups kept while filtering ("Recents", "Actions") | Fixed |
+| D7 | Typed query: results grouped "Chats" | Chats, Projects, Artifacts, Actions; a group with nothing is left out. A line under a chat's title where the words were said, and then every row is 52 high | Recorded (the design has no lines) |
 | D8 | Footer hints as key chips plus label | "↑↓ Navigate", "↵ Open" as plain text | Fixed (words) / Needs UI: hints as key chips |
 | D9 | Nothing selected until the person types or presses an arrow | Same | Fixed |
-| D10 | No-results state not drawn | "No chats match." | Fixed |
-| D11 | Tabs, filters, compose mode, groups by status | Left out | Accepted (version 1 searches titles) |
+| D10 | No-results state not drawn | Only "New chat about" the words is left | Recorded |
+| D11 | Tabs, filters, compose mode, groups by status | Left out | Accepted (version 1) |
+| D13 | No find in a chat | A bar over the turns: a field, "2 of 5", previous, next, close; a line around the turn | Recorded (no design yet) |
 | D12 | Radius 14, `shadow/2xl` | Theme radius and shadow | Accepted (tokens) |
 
 ## Menus (`sidebar.md` pinned item menu, `search-and-menus.md` menu)
@@ -69,8 +70,10 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | --- | --- | --- | --- |
 | E1 | 220 wide | Same | Fixed |
 | E2 | Open, Pin or Unpin, Rename, Delete, each with a 16 icon | Same | Fixed |
+| E6 | No way to take a chat out | Copy as Markdown and Save as Markdown before Archive | Accepted (the version 1 plan asks for them) |
+| E5 | No Archive | Archive between Rename and Delete; "Archived" and "Show more" end the sidebar's list | Accepted (the version 1 plan asks for them) |
 | E3 | Delete in the destructive tone | Same | Fixed |
-| E4 | Open in new tab, Add to project | Left out | Accepted (version 1) |
+| E4 | Open in new tab, Add to project | "Move to project" with the projects beside it; no new tab | Accepted (version 1) |
 
 ## Home (`home.md`)
 
@@ -90,7 +93,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | --- | --- | --- | --- |
 | K1 | 720 × 96; padding 14 / 12 / 10 / 16; 14 above a 32 toolbar | Same: 96 high empty, home and thread (isonomic-ui `2b8a583`) | Fixed |
 | K2 | Send and stop: round 32, filled `gray/900` | Same | Fixed |
-| K3 | Empty shows voice; plus; context ring | No voice, no plus (attaching off), no ring | Accepted (version 1) |
+| K3 | Empty shows voice; plus; context ring | No voice, no ring | Accepted (version 1) |
 | K4 | The composer never turns blue: light 1 px border, focused or not | Same: quiet focus on both composers (`set_quiet_focus`) | Fixed |
 | K5 | Placeholders and disclaimer | Match exactly | — |
 
@@ -105,7 +108,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | M5 | Rows 8 / 10 padding, 12 gap | Same | Fixed |
 | M6 | No footer | Same | Fixed |
 | M7 | Rows are named for assistive technology | List box options, named by model and note | Fixed |
-| M8 | Taglines, ratings, settings | Notes only: Recommended, Hosted, Not installed, Downloading, Unavailable | Accepted (version 1: honest data only) |
+| M8 | Taglines, ratings, settings | Two groups, On this computer and Hosted, with one line each: a state, that it runs here, or the provider it is sent to | Accepted (version 1: honest data only) |
 | M9 | Choosing a model that is not installed installs it | Only Not installed asks the window; Downloading and Unavailable do nothing | Fixed |
 | M10 | No search field | One past 10 models: a provider can list hundreds and the menu does not scroll (O35) | Needs UI |
 
@@ -114,7 +117,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | # | Design 0.2 | Built | Verdict |
 | --- | --- | --- | --- |
 | N1 | `EmptyState` 360 wide, padding 28 / 24, gap 8; tile 44, icon 22; text wraps at 300; primary button with an icon | Same, with the download icon | Fixed |
-| N2 | Wording "Nothing here yet" | "Install a model to start" / "Install Medium" | Accepted (content) |
+| N2 | Wording "Nothing here yet" | "Chat needs a model to answer" / "Install Medium" | Accepted (content) |
 | N3 | After the button: not drawn | The button says "Downloading" and stands still; home leaves it the moment the model is ready | Fixed |
 | N4 | Errors as a toast with Retry | In place: the sidebar foot, home's footer and the status bar, each with Try again; a failed save is a quiet line | Accepted (version 1 keeps errors where they happen) |
 | N5 | Page not found | Not built; a deleted chat returns home | Accepted (no route reaches it) |
@@ -140,33 +143,15 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | T15 | Edit box: input 16 / 24 at the padding edge; 34 high buttons; small shadow | Same (buttons 32: token) | Fixed |
 | T16 | Composer dock 720, disclaimer 8 below, 12 bottom padding | Same | — |
 | T17 | No way back to a waiting card scrolled away | The status bar has Show while one waits in the turn | Accepted (no design yet) |
+| T18 | Queued messages: drag to order, one menu a row | Isonomic UI's tray: Send now, Edit and Remove on each row, no drag. One that may have gone already starts with "Not sent ·"; files show as their names after the words | Accepted (the kit's tray) |
 
-## Display widgets (Session Lifecycle 0.2, "Display Widgets")
-
-| # | Design 0.2 | Built | Verdict |
-| --- | --- | --- | --- |
-| W1 | Widgets at full column width under the reply text of their step | Under the whole reply's words, in call order | Accepted (the turn keeps one text; per-step placement later) |
-| W2 | Charts in black | Isonomic UI's first chart colour (green) | Recorded (tokens win until decided) |
-| W3 | Table without a selection column | The sortable table's checkboxes show, doing nothing | Recorded (isonomic-ui #413) |
-| W4 | Current step with its detail as a status line | The detail as the step's first sub-step | Recorded (isonomic-ui #428) |
-| W5 | `show_cards`: title, subtitle, description and meta on each card | The result carousel: the subtitle (else the description) as its quieter line, the meta as its price; a picked card carries the "Chosen" badge | Recorded (isonomic-ui-kit #601; no design yet) |
-| W6 | `show_recommendation`: its points and its own action label | The card's reason and "Accept …"; the points as a list under it; where it cannot be accepted, its text with an "Accepted" line | Recorded (isonomic-ui-kit #599; no design yet) |
-| W7 | A batch of calls under one decision | The approval card with one line a call, not the confirmation card, which totals money | Recorded (no design yet) |
-
-## Ask widgets and icons
-
-| # | Design 0.2 | Built | Verdict |
-| --- | --- | --- | --- |
-| Q1 | Answered question: a two-line row, the question then the answer (`Ask/AnsweredRow`) | Isonomic UI's tool call row: question and answer on one line, in the row's mono face | Recorded (isonomic-ui #440) |
-| P1 | Permission prompt for a tool kit's approval | Isonomic UI's permission prompt; an edit's change as an inline diff in its preview; the decided call's row says how long it was allowed | Fixed |
-| P2 | A write row opens to its diff; a command row to its output | The row opens to the tool's result text | Recorded (isonomic-ui #474) |
-| Q2 | Question card: Skip; multiple picks; no own-words field when the question wants none | Not now only; one pick; the field always shows | Recorded (isonomic-ui #425, #426) |
-| I1 | The newly chosen icon set throughout (chosen 28 Nov) | Isonomic UI's current set, in Chat and inside every component | Recorded (isonomic-ui #436); Chat switches its own picks through `IconName` once it lands |
-
-## Settings and Projects (Settings › General is designed; Projects has no design yet)
+## Settings and Projects (Settings › General is designed; the workers' dashboard has no design yet)
 
 | # | Design | Built | Verdict |
 | --- | --- | --- | --- |
+| P1 | A project card with an icon of its own | Every card has the folder icon | Recorded (later) |
+| P2 | A project's page has files, a folder, memory and scheduled rows beside its chats | Its instructions, and its files listed under their row | Recorded (the folder needs O40) |
+| P3 | A project's page may set its model | Chats start on the model home shows | Recorded (later) |
 | C1 | Worker states Queued, Running, Paused, Done, Failed | Isonomic UI's `MultiAgentDashboard`, in its own words: Working, Waiting, Paused, Failed, Done. A queued worker shows as Waiting with "Queued" first on its line; a worker that asks the person shows as Waiting | Needs UI (O23: caller words, a queued state) |
 | C2 | Only the actions a source supports | The dashboard's buttons per state (pause, stop, open; resume), icon only. One the source does not take is refused in the source's words when pressed; Open on a worker with no transcript says so | Needs UI (O23: a caller-chosen action list) |
 | C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |
@@ -180,6 +165,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | C11 | The assistant panel | No frame; a header with the title and two ghost icon buttons (new conversation, close) over the conversation view, at whatever width the app gives it | Recorded (not designed yet) |
 | S1 | Settings sidebar 236 wide, pages with their icons, each group of settings on a filled card | Same: `Settings::sidebar_width`, `SettingPage::icon` (General, Inference, Chats), `GroupBoxVariant::Fill` | Fixed |
 | S2 | "Settings" (16 / 24 semibold) above the sidebar's search; the search reads "Search" | No title; the search reads "Search..." | Needs UI (O26) |
+| S9 | Instructions for every chat | No frame; a text box under the location, its line saying when it counts and how long it is | Recorded (not designed yet) |
 | S3 | Pages in labelled sections (Personal, Engine, Integrations, Coding) | Three pages, no sections | Needs UI (O26); Chat has three pages |
 | S4 | The page is a centred column 720 wide, 40 from the top | The page fills the panel | Needs UI (O26) |
 | S5 | Page title 24 / 32 semibold, no rule; group title 16 / 24 medium above its card | Page title at the body size over a rule; the one group has no title | Needs UI (O26) |
@@ -187,11 +173,10 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | S7 | The selected page is a white row with a border; others `gray/700` | The theme's selected fill | Needs UI (O26) / Accepted (token) |
 | S8 | General holds permissions, folder, language, menu bar and more | Default model, Reasoning and Share my location: what version 1 has and the SDK carries. No Style until the SDK carries it (O25) | Accepted (version 1) |
 
-## View previews (no design yet)
+## A reply's text
 
-| # | Part | Built | Verdict |
+| # | Design | Built | Status |
 | --- | --- | --- | --- |
-| V1 | Frame | A bordered panel at the column's width: a header with the word Preview and the document's title, the live view up to 640 tall (it scrolls beyond), and a line under it for what the view was refused or got wrong | Accepted (no design yet) |
-| V2 | Where | Under the turn's reply, where the turn that last wrote the document shows; no frame while its body is read | Accepted (no design yet) |
-| V3 | Put away | Past four live previews in a conversation, the older ones show their title and a Show preview button | Accepted (no design yet) |
-| V4 | Clock | The view's clock is in UTC | Accepted (the kit has no local time offset yet) |
+| R1 | An image or a link of any kind in a reply | An image is left out, and a link that is not to the web or to mail is plain words: loading or opening them would reach outside at the model's word | Accepted (safety) |
+
+Display widgets, ask widgets, artifacts and view previews: `design-diffs-widgets.md`.

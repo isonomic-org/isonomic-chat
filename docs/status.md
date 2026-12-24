@@ -2,100 +2,126 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
-## 2026-12-23 · Does the model pick the right component, asked every night
+## 2026-12-24 · First run, and what a model means
 
-- **The eval:** `crates/selection-eval` puts 269 prompts through the engine's own loop, with the catalog text a session gets, and scores what the model called from the log. `docs/selection-eval.md` has the groups, the marks and what was decided in scoring.
-- **Every night:** `.github/workflows/selection-eval.yml` plays them on free machines with the small model a new user is offered. No hosted model, no key, not a required check. The first scores come with its first run.
+- **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.
+- **Hosted:** once a hosted model is picked, home says so beside its name, and an open chat under its composer, also when it is opened again. It goes by the model the chat was made with, not the one picked.
+- **No model yet:** home says what is needed, offers the recommended model on this computer, and says what a model here means. A hosted model is never offered to install.
+- **By keyboard:** from the button that installs, the first answer takes writing and Enter. The composer has the keyboard as soon as the model is here.
+- **Scrolled up** in a chat, a round button at the foot goes back to the end, by keyboard too. It is the kit's, and has a test now.
+- **Not yet:** a button that opens the page to connect a provider, and the size of a download (`docs/requests.md` O43). A provider is named as its id has it.
+- **Tests:** chat `first_run.rs`.
 
-## 2026-12-23 · The delete dialogs say what a delete does
+## 2026-12-24 · A chat copied or saved as Markdown
 
-- **What:** the two delete dialogs and the Settings line said a chat is permanently deleted. Chat archives it: it leaves Chat and cannot be brought back there, but its messages stay stored on the computer. The words now say so. How a delete works is unchanged; a real one needs a call an app may make (`docs/requests.md` O36).
+- **What:** a chat's menu, in the sidebar and by its title, has Copy as Markdown and Save as Markdown, which asks where. The text has the chat's title, what the person sent with the names of its files, what they were asked and answered, and the replies.
+- **How:** it is read anew from the log, so the chat need not be open. An open chat is written in the version on show. One that cannot be read says so, and leaves the clipboard as it was.
+- **Not in it:** what was thought, the tools that ran, and artifacts, which are saved from their own panel. A reply still being written is there as it stands when the chat is open, else as far as its finished steps go.
+- **Tests:** chat `written.rs`; ui `written.rs`.
 
-## 2026-12-23 · A small run on a real engine
+## 2026-12-24 · Search finds what was said
 
-- **Passed:** a local model and a stand-in hosted one both answered, and Chat's own window, opened while the engine was away, showed its chat, history, pin, settings and models once it was back (`chat/tests/restart_engine.rs`), after an orderly stop and after a kill. A real hosted provider has not been run. Detail in `docs/real-engine-run.md`.
+- **Search** (Mod-K) has, once something is typed: chats by title and by what was said in them, with the line that has the words; projects; artifacts; and "New chat about" the words, which fills the composer and never sends. An archived chat is marked, and opens the archive. Enter opens a chat at the turn, marked for three seconds.
+- **Words** meet whatever their case, accents and vowel points, from the beginning of each. Every word typed must be in one turn.
+- **Find** (Mod-F) in the open chat counts the turns that have the words and goes from one to the next, round again at the end.
+- **How:** each turn's text is kept in Chat's own database once the turn has ended. Older chats are read one at a time, a second after Chat opens; until all were read once, search says so. Only the version of a chat that shows is found, and a deleted chat's words are deleted.
+- **Speed:** on two real engines, one word among 10,000 turns is found in 5 ms and a thousand turns in 14 ms (the target is 100).
+- **The window's search** gets the titles of the chats.
+- **Fixed on the way:** the Artifacts page could not list more than about 1,400 artifacts, since one answer of the engine has a limit. They are read 200 at a time now.
+- **Not yet:** find goes to the turn, not the line, and does not colour the words. Han and kana are matched letter by letter. Past 128 KB, a turn's text is not found. The window's search does not look into what was said.
+- **Tests:** host `found/`, ui `find.rs`, chat `search.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.
 
-## 2026-12-23 · Hosted models beside local ones
+## 2026-12-24 · All the artifacts in one place
 
-- **What:** Chat's manifest asks for hosted models too (`ModelAccess::remote`). A provider the person connects in the window lists its models in home's picker, noted Hosted with the provider's id, and in General › Default model. New chats stay on a local model until a hosted one is picked; with none installed, a connected provider is enough to start. A hosted model never stands in for a local one that crashed or could not be read (`ModelCatalog::choose`).
-- **Current without a restart:** home and the settings ask for the list again when they are drawn and it is over five seconds old, since the SDK has no models watch. The list on screen stays if that fails.
-- **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
-- **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
-- **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
+- **The screen:** Artifacts, under Projects in the sidebar: All, Documents, Pages, Tables, Code and Trash, a search by title, and a tile for each with its first lines. One opens beside the list in the same panel as in its chat, to read, edit, copy or save.
+- **A tile's menu:** open its chat (greyed when the chat is gone; an archived one is shown in the archive), rename, duplicate, move to trash. In the trash: restore, or delete for good, which asks first and takes every version from the database. The model can neither read nor change one in the trash, and is told so.
+- **New** begins a chat with "Make a document about " in the composer, for the person to end. It never sends.
+- **Links:** `isonomic://chat/a/<artifact>` opens one, also in the trash, and says when it is gone.
+- **Two windows:** words being written stay in sight when the artifact is deleted in another, and a model's write from before it was trashed is refused.
+- **Five hundred:** the database lists them in 25 ms on two real engines (the target is 300); 48 tiles are drawn at a time, with Show more.
+- **Fixed on the way:** Projects, a project's page and Archived did not scroll once they were taller than the window.
+- **Not yet:** nothing empties the trash by itself or all at once. Deleting a chat leaves its artifacts.
+- **Tests:** host `kept/`, chat `artifacts/page.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.
 
-## 2026-12-23 · Chats back after a restart
+## 2026-12-24 · Tests on both kinds of Mac
 
-- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
-- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
-- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
+- **What:** `mac.yml` runs every test on an Apple silicon and an Intel Mac after each merge, in place of the nightly tests on Windows. Until now none but the speed test ran on a Mac. `build.yml` also builds for Apple silicon.
+- **Also after each merge:** `slow.yml` plays the small window and the stress suite on Macs. It was nightly, but scheduled runs start hours late.
+- **Fixed on the way:** a stress test still waited for one question for each call. Since the SDK moved, the engine asks once for all calls of a step to one tool. Nobody saw it fail, because no scheduled run had started yet.
+- **Not covered:** the built app is not started here; the window's own runs do that. The performance targets still wait for the reference Mac.
 
-## 2026-12-23 · Every component's stories, played on each pull request
+## 2026-12-24 · An artifact changed by hand
 
-- **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
-- **Bugs they found, fixed:** input still arriving stopped reading at the first decimal number, showed a number cut short as if whole, and lost a string at an escape cut short; `ask_user` with no answer in time read as withdrawn, not expired; a settled ask could be settled again by a later event; a call that took too long did not say so.
-- **Names:** a note under a reply, content this version cannot show, the divider and "Accepted" now have a role and a name for a screen reader (`spoken.rs`).
+- **Edit** over the panel opens the newest version: a document in the block editor, code, a table or a page as text in the code editor. A document over 64 KB, or with something the block editor would drop (a footnote, a link by name or without words, HTML, a formula, a small heading, a list under a numbered line), is changed as text too. What is written is kept a second after each change and at Done, as one version of the person's. Closing the panel keeps the rest too. Mod-S keeps it at once and goes to Done, since the editors use Tab themselves.
+- **The model** may change another part, and the editor goes on from that. A whole new text is refused until it has read all of the person's last version, also after small changes of its own: "The person changed it by hand". The plan had the next message tell it so; this costs no words in a chat that never touches the artifact again.
+- **Both at once:** when someone else wrote while some of the person's was not kept yet, or while the caret is in the editor, it says "Changed meanwhile", shows both, and asks: Keep mine (a new version) or Use the newest. Every version stays.
+- **Not yet:** when Chat quits or is killed, the last second of writing is lost, and so is a text left at "Changed meanwhile" or "Not saved yet". A document changed in the block editor is written back in its way: other bullets and spacing, the same words. A window learns of another window's change when it next keeps or opens.
+- **Drafts, two rare faults:** taking a waiting message back to edit could lose it when the chat was closed in the same moment, or when a draft was being kept just then.
+- **Tests:** host `kept/`, chat `artifacts/edits.rs`, two new screens at every size.
 
-## 2026-12-23 · The components reach the model in the real app
+## 2026-12-24 · Stop, right after a new chat's first message
 
-- **Pin:** `SDK_REF` to `7615cf3` (`components` on `sessions.create`), not the SDK's main: a later change there needs a token on `questions.answer` that an app cannot mint yet (`docs/requests.md` O33).
-- **The catalog:** `SdkHost` takes the components text, so a new session's model is told which shows and asks it can call. A host says how the model reaches each one (`ConversationHost::offer`: always, found on request, never), and the text leaves out what it cannot call: over the SDK, the widget tier (no `find_widget` yet) and `ask_amount` (not in the chat preset), O30.
-- **Actions:** `SdkHost` sends a component action as the person's message, without a token until the SDK carries one (O33); an engine that needs one refuses it and the component can be used again.
-- **The pointer:** when the card that holds the run is drawn in the turn, the status bar has Show, which scrolls to the first waiting card and puts the keyboard on it. It decides nothing, so it stays in read-only.
-- **The plain card:** `ask_review` with no binding shows its draft with Approve and Reject; the person's own words send the draft back rejected with what they said, and with no draft there is no Approve. Whatever the plain card sends is checked against the ask's answer schema first.
-- **Tests:** `conversation-sdk/tests/components.rs` (the text and an action through the SDK's test engine), `conversation-ui/tests/pointer.rs`, and unit tests beside the text and the plain card. 542 pass, 14 ignored.
+- **The fault:** while the engine was still making the chat there was no session to stop, so the press was dropped and the reply was written to its end. The window's tests found it.
+- **Now:** the press is kept, and the reply is stopped as soon as the engine has the message. The turn ends as stopped, like any other. The same holds while a first message waits for what it carries.
+- **Tests:** `conversation-ui/tests/late/early_stop.rs`.
 
-## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and user-action tokens
+## 2026-12-24 · Install a model, again after Not now
 
-- **Pins:** `UI_REF` to `7c2f54f` (Isonomic UI Kit main: frozen states for every ask and gate card, and streaming cards that keep their final size). The harness schema the kit folds moves to `beefcda` (typed confirmation and batch approvals, calls streamed as they are written, the widget tier, tokens on answers and actions). The SDK still pins the harness at `25a19d8`, and its test engine does not build against `beefcda`, so both revisions are built until it moves (`docs/requests.md` O33): `harness-core` and the fixtures at `beefcda` for the kit, `harness-host` and `harness-log` at `25a19d8` for the tests that drive the SDK's test engine. `conversation_sdk::cross` carries every value between the two by its wire form; every newer field is optional, so nothing is lost on the way in, and what the SDK cannot carry yet stays behind on the way out.
-- **Typed confirm:** an approval the host asks to be typed (`confirm: typed`, a call that cannot be undone) is drawn with Isonomic UI Kit's typed confirm dialog: Allow stays off until the call's name is typed; Cancel or Escape denies. A way of confirming from a newer revision is taken as typed. An app's gate registry without a binding for it still gets the dialog, never a one-click card.
-- **Batch:** one decision over several calls (`calls`) is one approval card, after the first call, with a line for each call; the others' rows say they wait. Allow or deny decides once for all of them.
-- **Streamed calls:** `tool_input` deltas that name their call and tool are read as far as they go (`conversation_model::partial_input`: a string being written ends where the text does; a key, number or word cut short waits). `show_cards` and `show_recommendation` are drawn while written, at their final size, taking no input; the recorded call replaces them. A delta that names neither is passed over, as before.
-- **The widget tier:** `show_cards` on the result carousel, `show_recommendation` on the recommendation card, `ask_review` (approve, edit, reject or skip a draft). A card the person picks, or a suggestion they accept, goes to the session as their message with the component action; the component takes one and is frozen from then on, the pick marked. Actions are offered only where the host can send them (`ConversationHost::takes_actions`) and a message could go now.
-- **User-action tokens:** an ask's answer with values and a component action go with a token minted for their call, asked for at once, inside the person's input (`conversation_host::{UserActionToken, ActionTarget, UserActions}`); a skip needs none. A token never shows in `Debug` or a log record. `SdkHost` sends answers without one and offers no actions until the SDK carries the tokens (O33). The scripted host mints, checks and records them as the engine does.
-- **Logs:** structured records (`log` with key-values) for an action sent or refused (`conversation_ui::actions`), a typed gate opened and answered (`conversation_ui::gates`), a call's input reading further (`conversation_model::writing`), an answer sent without a token and a value that could not cross revisions (`conversation_sdk::*`). None holds a token or the person's words.
-- **Not yet:** the recommendation card has no read-only state, so wherever it cannot take an answer the suggestion is its text with an "Accepted" line once accepted (isonomic-ui-kit #599); `ask_review` is a plain placeholder until a review card for a draft that goes to no one exists (#600); the carousel has no description line or chosen mark, so the subtitle or description takes its quieter line and the pick its badge (#601). The starter shows and the ask cards are not drawn while written yet. Running output (`tool_output` deltas) is not shown. The components text on `sessions.create` waits on isonomic-sdk #162.
-- **Tests:** `conversation-model/tests/agentic.rs` (typed and batch approvals, streamed input, actions), `conversation-host/tests/actions.rs` and `gates.rs` (tokens minted, checked and recorded; batches decided once), and the view tests `confirm.rs`, `batch.rs`, `components.rs` and `review.rs` in `conversation-ui` (each card and widget, a show drawn while written, actions and answers with their tokens). 526 pass, 14 ignored.
+- **The fault:** the button on "Install a model to start" said Downloading and stood still for a minute after it was pressed, whether or not anything was downloading. Whoever chose Not now had to wait. A story in the window's own suite found it.
+- **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
+- **Tests:** `chat/tests/shell.rs`.
 
-## 2026-12-13 · Registries and zones
+## 2026-12-24 · Queued messages and drafts
 
-- **Where a component goes:** each binding declares a `Placement` (a zone it goes in, the zones it takes instead, whether it holds the run); the app says which `Zones` its layout has; `conversation_model::resolve` picks the zone, in a fixed order: the panel becomes a sheet, then the turn; the shelf goes in the turn; the dock stays; nothing ever falls into a modal. Nothing the model writes names a zone.
-- **Ask cards through a registry:** `AskRegistry` replaces the match in the view. Its five bindings are the form card, quick decisions, the time slot, the period and, new, `ask_amount` with Isonomic UI Kit's amount stepper, Skip and Send. A binding whose card would go where the view draws none, or that cannot read the input, leaves the ask to the question card, so an ask is never left undrawn. Chat offers the five; the engine keeps only the four its preset lists until it lists `ask_amount` (`docs/requests.md` O30).
-- **Gate cards through a registry:** `GateRegistry` picks the permission prompt or the approval card by the gate's shape; a shape with no binding still gets the approval card, so an app cannot leave a gate undrawn. The status bar's "waiting for approval" is the gate's pointer in the dock.
-- **Tool surfaces:** a tool binding may add live output, a result and a detail beside its row. `read_file` offers its text as a detail. With a panel or a sheet in the layout, the row shows Open, and only that click opens it; Chat's second pane is the panel while two panes fit, and Isonomic UI's drawer is the sheet when they do not. With neither, the detail shows in the turn.
-- **Instance states:** every ask, show and gate has an `InstanceState` read from the log (pending, open, shown, answered, skipped, moved on, expired, withdrawn, fallback; writing waits for input fragments). Only an open one takes input; a settled ask's row says why it ended ("Skipped", "Not answered: you wrote instead", "No answer in time"). The card itself frozen waits on Isonomic UI Kit (O31).
-- **What the model is told:** `conversation_model::components` builds the rules and one line per show and ask the view draws, at most 4,096 bytes; tool rows, events and approvals are left out. The full catalog, with `ask_amount`, no longer fits that limit, which is why. The view puts the text on a new session's `components` when its host takes it; the SDK's does not until `sessions.create` has the field (O30). The catalog's "use when" lines are countable now (3 or more items, 2 to 6 numbers).
-- **Docs:** older entries of `promotions.md` and done requests O15 to O20 moved to their archives, to keep the files small.
-- **Tests:** placement and its fallbacks (model), instance states over the recorded asks session (model), the amount card, a frozen ask, the components text and its host check, a gate with no bindings, a detail in the panel, the sheet and the turn (`conversation-ui/tests/placement.rs`, `chat/tests/zones.rs`).
+- **Waiting:** a message sent while a reply is written waits in a tray on the composer, and goes when the reply ends, in order. Each can be sent now (the reply stops first), edited or taken out. After a stop, a failure or the output limit, and in a chat opened again after its reply ended, nothing goes by itself: the person sends the next, and the rest follow.
+- **Kept by the app:** `queue` and `drafts` (migration 6), files in Chat's blobs. One that waits goes once, whichever window sends it, and none overtakes one still being sent. One that is refused waits again, with the reason in the notice. One whose sending was cut off (Chat quit in between, or no answer came) reads "Not sent" and goes only by hand, since it may have arrived. One that can't be kept goes back to the composer and says so.
+- **Drafts:** what is written on home, a project's page or in a chat, with its files, is back after a restart. It is written half a second after the last change, so that much can be lost at a kill, and never over a draft that could not be read yet.
+- **Deleting** a chat or a project deletes what it held of these, with the files.
+- **Not yet:** two windows that write in one place at once keep the last one's words; no dragging into another order.
+- **Tests:** chat `unsent/`, `store_engine.rs` (passed on the pinned engine and on its newer `main`), and one new screen at every size.
 
-## 2026-12-13 · Platform at its latest; ask tools and skill rows
+## 2026-12-24 · Files kept on a project
 
-- **Pins:** `SDK_REF` to `66c95cf` (SDK main; only its shared checks changed, which now take a time limit, left at 45 minutes), `UI_REF` to `5fabddf` (Isonomic UI Kit main), the editor to its 1.0.0 release commit (`df84658`: rc.10's code, not yet tagged), and the shared checks to the SDK's newest workflow. The harness stays at `25a19d8`, the SDK's pin: Chat must spell it as the SDK does, or two copies are built. Views stays at `v1.0.0-rc.6`, its newest release. `Cargo.lock` holds one `isonomic-ui`; only the editor's crates moved. Isonomic UI Kit's newer commits remove its former component names (`Kbd`, `Sheet`, `Clipboard`), which Chat never used, and add text roles, a call to action and the mark.
-- **Real engine:** the five known-failure marks are removed: isonomic-capsule #117 and #118 are fixed on the engine's main. Not run on a real engine since (`docs/real-engine-run.md`).
-- **The app's ask tools** (#71, finished here): a call to `ask_form`, `ask_decisions`, `ask_time_slot` or `ask_period` shows Isonomic UI Kit's form card, quick decision list, time slot picker or period picker above the composer; the person's answer goes back as the call's result in the envelope every ask answer shares. Each card offers Skip, sent as no answer; skipping one decision skips the list, since its answer is keyed by every decision. A new message moves on; an input the kit cannot read shows the plain question card. Chat offers the four tools (`conversation_ui::ask_tool_specs`, from the engine's own specs) to every chat it starts or opens; a host that does not take them leaves the model asking in words, and nothing is shown. The time slot's booked starts are read as the spec names them, `booked_minutes`.
-- **Skill rows** (#70, finished here): `skill_view` names the skill and its root, `skill_search` its query, `skill_save` the skill's name; a refused save opens with its reason. The harness's skills tools and its recorded `skills-basic` session are at the pinned harness, though harness #51 is still open.
-- **Not yet:** a period's earliest and latest dates (the picker has no bounds); `ask_amount` (shown as the plain card, and not offered); the moved-on state on the cards themselves (the card goes once the ask is answered).
-- **Tests:** the asks fixture folded through the model (`conversation-model/tests/asks.rs`); the view tests' inputs and answers checked against the engine's ask specs; the ask tools end to end through `SdkHost` (`features/ask_tools.rs`); every skill call of `skills-basic` gets its row; the catalog lists the new tools. 433 pass, 14 ignored.
+- **On its page:** files picked with Add or dropped there are read as a message's are, and kept with the project: up to 200, each under a name of its own, with a button that takes it out. One longer than 240,000 characters is kept up to there, and its row says so.
+- **On a model on this computer** a new chat's first message carries their names and sizes, about 300 tokens at most. The model reads one with `read_project_file`, 8,000 bytes at a time, or lists them.
+- **On a hosted model** it also carries the texts, in their order, each that still fits in 400,000 bytes (about 100,000 tokens). The page marks the others "Read when needed", and says that files are sent.
+- **Never silent:** when the files can't be had, the message is not sent and says why; the next try carries them.
+- **Kept by the app:** `project_files` (migration 5) and Chat's blobs. Taking a file out, or deleting the project, deletes the bytes; a chat that began with it keeps its own copy.
+- **Not yet:** a chat moved into a project after it began is not told of its files, though its model can list them; nor is one whose first message was refused before Chat quit; no preview; PDFs and pictures can't be read; no search over many files.
+- **Tests:** chat `project_files.rs`, `store_engine.rs` (passed on the pinned engine and on its newer `main`), host `library`, and one new screen at every size.
 
-## 2026-12-10 · Editor v1.0.0-rc.9
+## 2026-12-24 · Archived chats, and what each chat waits for
 
-- **What:** the editor moved to `v1.0.0-rc.9`. It still needs Isonomic UI at `ef4cf32`, which `UI_REF` is, so that pin and both of the library's patches stay as they were; `Cargo.lock` holds one `isonomic-ui`, and only the editor's crates change version.
-- **Breaking in the editor:** pipe tables in Markdown now load as tables; in an editor that submits on Enter, Enter in a table cell submits; `@` opens the mention menu at once, so `@` then Enter puts in a date; a command's edit that only moves the selection now applies, and running it returns false. Chat links the editor but draws neither its composer nor its replies with it: the composer is Isonomic UI's prompt composer, and replies are its Markdown text view. No command, mention or table of the editor's is used here, so nothing changed and no behaviour of Chat's moved.
-- **Tests:** 418 pass, 14 ignored.
+- **Archive** is in a chat's menus, beside Delete: the chat leaves the sidebar with everything in it, and a notice offers Undo. "Archived" at the end of the sidebar opens the archived ones, each with Restore. What the chat was doing goes on.
+- **Kept by the app:** which chats the person archived, in Chat's schema (migration 4). Delete archives in the engine too (`docs/requests.md` O36), so a deleted chat is told from an archived one there.
+- **One mark a row:** a spinner while a reply is written, a dot while the chat waits for an answer or an approval, another for a reply not seen yet. The window's rail counts the chats that wait. At the start, the twenty newest chats are asked whether one was left waiting, and so is a chat that comes back.
+- **Deleting** a chat takes its note off first, one chat after another, so a deleted chat is never listed there. "Delete all" and deleting a project with its chats leave the archived ones, and the first says so. A link to an archived chat opens the Archived screen.
+- **Fifty rows** at a time, then Show more; the open chat is always among them.
+- **Not yet:** an archived chat can't be read before it is restored; a new reply's dot is not kept over a restart; no Artifacts row, since there is no list of them yet.
+- **Tests:** chat `archive.rs`, `store_engine.rs`, and four new screens at every size.
 
-## 2026-12-10 · Views v1.0.0-rc.6
+## 2026-12-24 · Files in a message
 
-- **What:** Views moved to `v1.0.0-rc.6`. It still builds on Isonomic UI `8d32204`, which `UI_REF` (`ef4cf32`) contains, so that pin stays; `Cargo.lock` holds one `isonomic-ui`. The release makes its open types safe to grow: the one change here is that the preview's clock is made with `Time::new`. The preview matches no Views enum and builds no other of its types, so nothing else changed. Also new for previews: links in a view's text take the keyboard focus, capped containers scroll, and a streamed change costs only what it changed.
-- **Tests:** 418 pass, 14 ignored.
+- **What:** files picked with the plus, dropped or pasted go with a message, from home, a project's page or a chat, with words or alone. Text, Markdown, code, CSV, JSON, HTML and `.docx` files are read; a PDF, a picture, a folder or an empty file says why it can't go.
+- **How:** read off the main thread, three at a time, then kept in Chat's own blobs (the manifest now asks for `blobs`, up to 32 MB each: Desktop shows this when it pins). One still being read after a minute fails, with those behind it, and can be tried again, so Send is never stuck. One taken off, or never sent when the chat's view goes, is let go; one on a draft when Chat quits is not. 50 files a message.
+- **Room:** the files of a message share 6,000 characters on a local model and 240,000 on a hosted one. A longer one is cut at the end of a line, or inside a first line longer than its room, and both the chip and the text the model reads say so.
+- **In the chat:** chips over the message; one opens the text beside it (200 lines, then the rest when asked), from the session's log, so also after a restart. Editing or trying again keeps them.
+- **Not yet:** files of a project; PDFs and pictures (the engine). Files on a draft are not kept when Chat closes.
+- **On a real engine:** both the pinned one and its newer `main` take the files; a 2B local model finds one row of a 200-line table on each, and the file reads back from the log.
+- **Tests:** `conversation-ui/tests/files.rs`, `chat/tests/files.rs`, `features/files.rs`, host `files`, and three new screens.
 
-## 2026-12-10 · A turn's prompt in its own module
+## 2026-12-24 · Time on the app's clock
 
-- **What:** the prompt's bubble and its edit field moved from `conversation-ui/src/turn.rs` to `turn/prompt.rs`, unchanged, so the turn's file has room again (14.6 KB). Nothing visible changes.
-- **Tests:** 418 pass, 14 ignored.
+- **What:** every time Chat shows (the greeting, how long ago a chat was active, a project's days, a worker's last report) is read from Isonomic UI's clock, which a UI test of the running app can stop and move. What is kept is still stamped with the computer's own.
+- **Fixed on the way:** the greeting was chosen once, when Chat opened, so a window left open overnight still said good evening in the morning. It follows the day now, and a screen reader hears it as a heading.
+- **Left to the window:** its test port answers with `ChatShell::facts` once Desktop is on this version of Chat.
+- **Tests:** `chat/tests/clock.rs`.
 
-## 2026-12-10 · View documents drawn live in the thread
+## 2026-12-24 · Links open chats
 
-- **What:** a turn's `artifact` events are kept on the turn (`Turn::artifacts`, each at its latest version). A view document (`application/vnd.isonomic.view`) is drawn live under the reply of the turn that last wrote it, in a frame with the word Preview and its title. Its body is read from the host (`ConversationHost::artifact`, `artifacts.get` through the SDK). A new version replaces the source of the same pane, so the state of nodes still there is kept. The view's host refuses everything but the clock (data, queries, calls, links, images, slots, notices, questions, dialogs), and its popups stay inside the frame; the frame says what kind of request was refused (never the names the view wrote) and how many problems the document has. A read that fails says so, and Show preview tries it again. At most four previews draw live in a conversation; the older ones offer Show preview. Views is linked at `v1.0.0-rc.5` through `ui::views`; it needs nothing newer of Isonomic UI than `UI_REF`, and `Cargo.lock` holds one `isonomic-ui`.
-- **Not yet:** no engine writes view documents yet, so this runs against the scripted host only. Choosing between variants of a view waits on an ask the engine does not offer yet. Views are drawn once their call ends, not while they are written. The clock is in UTC.
-- **Tests:** `crates/conversation-ui/tests/previews.rs`: a view drawn in its frame, a new version keeping the view's state, nothing reached outside the frame (the view's own button is refused and nothing opens), a broken document's problems, the live cap and Show preview, and the conversation opened again reading only the newest version, a failed read tried again when asked. 418 pass, 14 ignored (with the gap tests above).
-
-Older entries are in `status-history.md`.
+- **What:** `isonomic://chat/s/<session>` opens that chat, `/p/<project>` a project's page, and `/new?text=` goes home with the text in the composer. A link never sends, and text typed there already stays above the link's.
+- **Where:** `ChatShell::open_place` opens one, with a window and a context (`shell/links.rs`). `App::open_link` has neither, so it keeps the link until Chat is next drawn: the window should ask for a redraw after it. It now answers `false` to a link that names no place Chat has.
+- **Not known yet:** a chat or a project made elsewhere, or a link that comes before the first list, waits for an answer asked for after the link was opened. One that is gone says "This chat isn't here any more." A person who went somewhere else or typed meanwhile is left there, and a list refused for good ends the wait.
+- **Over the screen:** a link closes an open dialog (which answers it with no) and the search first, and gives the keyboard to no field when the person was in the middle of something, so an Enter on its way never sends the link's words. A late answer leaves alone whoever opened one since.
+- **Not yet:** the caret starts before the link's words, since the kit's composer has no way to put it after them. `/a/<artifact>`: nothing makes such a link until there is a list of artifacts. A link to an earlier version of a chat finds no chat.
+- **Tests:** chat `links.rs`, and `app.rs` through the window's own call.

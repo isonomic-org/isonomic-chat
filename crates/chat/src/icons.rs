@@ -4,6 +4,7 @@
 //! The icons Chat draws, all from Isonomic UI's catalog. The window must
 //! register an asset source that contains them (see `ALL`).
 
+use conversation_host::kept::ArtifactKind;
 use ui::assets::IconName;
 
 /// Open or close the sidebar.
@@ -88,6 +89,51 @@ pub fn projects() -> IconName {
     IconName::Folders
 }
 
+/// A new project.
+pub fn add() -> IconName {
+    IconName::Plus
+}
+
+/// A project.
+pub fn project() -> IconName {
+    IconName::Folder
+}
+
+/// All the artifacts.
+pub fn artifacts() -> IconName {
+    IconName::DocumentMultiple01
+}
+
+/// An artifact of one kind.
+pub fn artifact(kind: ArtifactKind) -> IconName {
+    match kind {
+        ArtifactKind::Document => IconName::Document,
+        ArtifactKind::Code => IconName::Code,
+        ArtifactKind::Table => IconName::DataTable,
+        ArtifactKind::Page => IconName::Html,
+    }
+}
+
+/// Save one to a file.
+pub fn save() -> IconName {
+    IconName::Download
+}
+
+/// Make a copy of one.
+pub fn duplicate() -> IconName {
+    IconName::Copy
+}
+
+/// Put a project away.
+pub fn archive() -> IconName {
+    IconName::Archive
+}
+
+/// Bring one back.
+pub fn restore() -> IconName {
+    IconName::Undo2
+}
+
 /// Settings.
 pub fn settings() -> IconName {
     IconName::Settings
@@ -137,6 +183,8 @@ pub const ALL: &[IconName] = &[
     // The projects and settings entries, then what the settings page, the
     // workers' dashboard and a masked key field draw.
     IconName::Folders,
+    IconName::Folder,
+    IconName::Archive,
     IconName::Settings,
     IconName::Chip,
     IconName::Bot,
@@ -147,4 +195,10 @@ pub const ALL: &[IconName] = &[
     IconName::Pause,
     IconName::Play,
     IconName::Undo2,
+    // The artifacts, and one of each kind.
+    IconName::DocumentMultiple01,
+    IconName::Document,
+    IconName::Code,
+    IconName::DataTable,
+    IconName::Html,
 ];

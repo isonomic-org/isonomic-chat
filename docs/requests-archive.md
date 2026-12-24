@@ -1,6 +1,13 @@
 # Requests, archived
 
-Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026, O14 on 23 Dec 2026.
+Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026, O14 on 23 Dec 2026, I1 to I3 on 24 Dec 2026.
+
+### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
+
+**To:** isonomic-sdk. **Status:** done at isonomic-sdk `743bdb1` (#179, #182, #185), in use. Chat builds one harness, and a decision, an answer, a skip and a component action each go with the person's token, asked of the window as they click. Left:
+
+- **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
+- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), and `user_input` stays open while the events an input set off are delivered, where the real window's gate is shut by then. `chat/tests/answers.rs` brings a gate of its own that behaves as the window's does.
 
 ### O20 · SDK: an app asks the window for a user-action token
 
@@ -89,3 +96,15 @@ isonomic-ui #206. For the kit's `PromptComposer` (home and thread).
 ### O0 · `ci.yml`
 
 **Status:** done in #2. The branch `ci/shared-workflow` (issue #1) went into the Step 0 branch, and its call of the shared workflow gained two inputs: `ui: true` (Isonomic UI as a sibling checkout at `UI_REF`, which needs the `UI_DEPLOY_KEY` secret) and `features: --all-features --locked`. When `xtask` gains the product-term lint and the boundary check, `xtask: lint boundary` follows the same way.
+
+### I3 · Window: know when a chat list reload has finished
+
+**From:** isonomic-desktop, a scripted pass of the window on the Mac. **Status:** done. `ChatShell::is_reloading()` is true while a load of the list is on its way (the first or a reload), and `ChatShell::loads_finished()` counts the loads that finished, failed ones included: a reload has finished once it passes the count read when it began. `is_loaded()` still says only that the first load finished.
+
+### I2 · Window: a reload must not bring back a deleted chat
+
+**From:** isonomic-desktop, a scripted pass of the window on the Mac. **Status:** done. A list answer that arrived after a delete put the deleted chat back until the next reload. The shell now remembers the chats deleted in it and leaves them out of every list answer; a newer load still replaces an older one (its task is dropped). Chat has no archive of its own, so a delete covers it. Tested with a held list answer on the scripted host (`ScriptedHost::hold_lists`, `release_lists`) in `crates/chat/tests/reload.rs`.
+
+### I1 · Desktop: a Chat app crate the window can mount
+
+**From:** isonomic-desktop (issue #6). **Status:** done. Package `isonomic-chat` at `crates/chat`, type `isonomic_chat::Chat` implementing `isonomic_app::App` with id `com.isonomic.chat`. It pins isonomic-sdk (`SDK_REF`) and isonomic-ui (`UI_REF`) as sibling checkouts by path, the same pins as the window, and is tested with `isonomic_app::testing::TestHost`. Mount it with `isonomic_app::register::<isonomic_chat::Chat>()`. The window must call `ui::init` (Isonomic UI's init) before mounting it, as it does for every app. `open_link` takes `isonomic://chat/...`; `search` returns nothing yet. The manifest asks for no capabilities while Chat runs on static data; it gains `agents` once the SDK's agents interface ships.

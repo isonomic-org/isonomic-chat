@@ -77,6 +77,8 @@ fn panel(fixed: Pixels, cx: &Context<ChatShell>) -> Div {
 
 impl Render for ChatShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.open_awaited(window, cx);
+        self.wake(window, cx);
         self.fit_to(window);
         self.place_zones(cx);
         let body = self.render_body(window, cx);
@@ -114,6 +116,7 @@ impl Render for ChatShell {
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::toggle_second_pane))
             .on_action(cx.listener(Self::on_search))
+            .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_previous_chat))
             .on_action(cx.listener(Self::on_next_chat))
             .size_full()

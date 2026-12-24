@@ -6,10 +6,10 @@
 //! fail instead of hanging.
 
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
-use conversation_model::schema::{ApprovalId, Block, SessionEvent, SessionId};
+use conversation_model::schema::{Block, SessionEvent, SessionId};
 use conversation_model::{Thread, TurnState};
 use conversation_sdk::SdkHost;
-use futures::{FutureExt as _, StreamExt as _};
+use futures::StreamExt as _;
 use isonomic_app::testing::TestHost;
 use isonomic_client::Agents;
 use isonomic_proto::agents::schema::{Concurrency, Effect, ToolKind, Value};
@@ -17,7 +17,6 @@ use isonomic_proto::agents::{ClientToolResult, ToolSpec};
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
 use std::future::Future;
-use std::rc::Rc;
 use std::time::Duration;
 
 /// A value in the other schema revision.
@@ -92,11 +91,7 @@ pub fn opted_in(scenario: &str) -> bool {
 /// The kit's host over `agents`, with the engine standing in for the
 /// window's user-action token.
 pub fn sdk_over(agents: Agents, engine: FakeAgents) -> SdkHost {
-    let mint = Rc::new(move |session: SessionId, approval: ApprovalId| {
-        let token = engine.user_action(Some(APP), &cross(&session), &cross(&approval));
-        futures::future::ready(Ok(token)).boxed_local()
-    });
-    SdkHost::new(agents).with_user_actions(mint)
+    SdkHost::new(agents).with_user_actions(crate::mint::mint(engine, APP))
 }
 
 impl Rig {
@@ -186,11 +181,11 @@ impl Rig {
         until(30, thread, updates, |t| over(t, index)).await;
     }
 
-    /// Offer `session` one client tool that acts outward, so each call to
-    /// it asks the person first.
-    pub async fn offer(&self, session: &SessionId, tool: &str) {
-        let spec = ToolSpec {
-            name: tool.into(),
+    /// Offer `session` these client tools and no others. They act outward,
+    /// so a call to one asks the person first.
+    pub async fn offer(&self, session: &SessionId, tools: &[&str]) {
+        let spec = |tool: &&str| ToolSpec {
+            name: (*tool).into(),
             description: "Runs an operation through a connection.".into(),
             input_schema: Value::object([("type", Value::from("object"))]),
             kind: ToolKind::Client,
@@ -198,10 +193,10 @@ impl Rig {
             concurrency: Concurrency::Serial,
             scope: None,
         };
+        let specs = tools.iter().map(spec).collect();
         within(
             30,
-            self.calls()
-                .register_client_tools(&cross(session), vec![spec]),
+            self.calls().register_client_tools(&cross(session), specs),
         )
         .await
         .expect("register");
@@ -214,6 +209,7 @@ impl Rig {
             call: call.into(),
             content: vec![isonomic_proto::agents::Block::text(content)],
             error: None,
+            user_action: None,
         };
         within(30, self.calls().tool_result(result))
             .await

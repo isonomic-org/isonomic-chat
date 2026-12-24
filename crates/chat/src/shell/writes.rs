@@ -9,15 +9,20 @@ use conversation_model::schema::SessionId;
 use ui::SharedString;
 use ui::prelude::*;
 
-use super::ChatShell;
+use super::archive::forget;
+use super::{ChatShell, Route};
 
 impl ChatShell {
     /// Drop a deleted chat's conversation. `false` for a chat still under
     /// its local id, which the host does not know: there is nothing to
     /// tell the host yet. Its conversation is kept, out of sight, until
     /// the host names its session ([`Self::archive_left`]) or refuses it.
-    pub(super) fn drop_thread(&mut self, id: &SharedString) -> bool {
+    pub(super) fn drop_thread(&mut self, id: &SharedString, cx: &mut Context<Self>) -> bool {
+        self.read_words(cx);
         let thread = self.threads.remove(id);
+        if let Some(thread) = &thread {
+            thread.update(cx, |thread, cx| thread.stop_keeping(cx));
+        }
         if !self.unnamed.remove(id) {
             return true;
         }
@@ -42,26 +47,37 @@ impl ChatShell {
             return;
         };
         let session = SessionId::new(id.to_string());
-        // A delete the host refused is undone; one archived but not unpinned
-        // stays done (an archived chat is not listed, pinned or not).
-        let restore: Vec<_> = matches!(change, Change::Delete)
-            .then(|| id.clone())
-            .into_iter()
-            .collect();
-        let (request, unpin) = match change {
-            Change::Rename(title) => (backend.host.rename(&session, title), None),
-            Change::Delete => (
-                backend.host.archive(&session, true),
-                Some(backend.store.set_pinned(id, false)),
-            ),
+        let Change::Rename(title) = change else {
+            return self.delete_stored(id.clone(), cx);
         };
+        let request = backend.host.rename(&session, title);
+        self.save(
+            async move { request.await.map_err(|e| (e.message, Vec::new())) },
+            cx,
+        );
+    }
+
+    /// Delete one chat in the host. A delete the host refused is undone;
+    /// one archived but not unpinned stays done (an archived chat is not
+    /// listed, pinned or not).
+    fn delete_stored(&mut self, id: SharedString, cx: &mut Context<Self>) {
+        let Some(backend) = self.backend.clone() else {
+            return;
+        };
+        let files = self.files.clone();
+        let (before, done) = self.next_write();
         self.save(
             async move {
-                request.await.map_err(|e| (e.message, restore))?;
-                if let Some(unpin) = unpin {
-                    unpin.await.map_err(|e| (e.message, Vec::new()))?;
-                }
-                Ok(())
+                let _done = done;
+                let _ = before.await;
+                let session = SessionId::new(id.to_string());
+                let gone = async {
+                    forget(&backend.store, files.as_ref(), std::slice::from_ref(&id)).await?;
+                    backend.host.archive(&session, true).await
+                };
+                gone.await.map_err(|e| (e.message, vec![id.clone()]))?;
+                let unpin = backend.store.set_pinned(&id, false).await;
+                unpin.map_err(|e| (e.message, Vec::new()))
             },
             cx,
         );
@@ -83,22 +99,41 @@ impl ChatShell {
     /// chat whose delete failed comes back.
     pub(super) fn save(
         &mut self,
-        write: impl std::future::Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        write: impl Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.save_then(write, |_, _| {}, cx);
+    }
+
+    /// The same, and `then` once it is kept.
+    pub(super) fn save_then(
+        &mut self,
+        write: impl Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
         self.saving += 1;
+        self.write_begins();
         cx.spawn(async move |this, cx| {
             let result = write.await;
             let _ = this.update(cx, |this, cx| {
                 this.saving -= 1;
                 match result {
-                    Ok(()) => this.save_error = None,
+                    Ok(()) => {
+                        this.save_error = None;
+                        then(this, cx);
+                        // A chat may be gone, or back.
+                        this.read_words(cx);
+                    }
                     Err((message, restore)) => {
                         this.save_error = Some(message.into());
                         for id in restore {
-                            this.deleted.remove(&id);
+                            this.is_back(id);
                         }
                         this.reload(cx);
+                        if this.route == Route::Artifacts {
+                            this.load_artifacts(cx);
+                        }
                     }
                 }
                 cx.notify();

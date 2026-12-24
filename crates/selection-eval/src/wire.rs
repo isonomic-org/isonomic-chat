@@ -11,6 +11,9 @@ use serde_json::{Map, Value as Json, json};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+/// How many times one request is sent before it is given up.
+pub const TRIES: u32 = 3;
+
 /// A server and how to ask it.
 pub struct Server {
     /// The whole address requests go to.
@@ -150,7 +153,7 @@ impl Server {
                 "-",
             ])
             .args(["--max-time", &self.seconds.to_string()])
-            .args(["--retry", "2", "--retry-delay", "5"])
+            .args(["--retry", &(TRIES - 1).to_string(), "--retry-delay", "5"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

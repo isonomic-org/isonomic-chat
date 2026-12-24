@@ -59,6 +59,12 @@ pub(crate) fn pane_title_inset() -> Pixels {
     px(22.)
 }
 
+/// Width of the sheet that takes the second pane's place, in a window as
+/// wide or wider.
+pub(crate) fn sheet_width() -> Pixels {
+    px(640.)
+}
+
 /// Narrower than this, the second pane closes: two panes beside the rail
 /// and the sidebar would each fall under 480.
 pub(crate) fn second_pane_breakpoint() -> Pixels {
@@ -165,6 +171,22 @@ pub(crate) fn rename_width() -> Pixels {
     px(300.)
 }
 
+/// How long after something was said its words are read for search: a
+/// screen that opens comes first.
+pub(crate) fn words_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(1)
+}
+
+/// The rest between two chats whose words are read.
+pub(crate) fn words_rest() -> std::time::Duration {
+    std::time::Duration::from_millis(5)
+}
+
+/// How long one chat's words may take to read, before the next is.
+pub(crate) fn words_limit() -> std::time::Duration {
+    std::time::Duration::from_secs(10)
+}
+
 /// How long to wait before reading again what the engine could not answer
 /// yet: a quarter second, doubling with each try, at most eight seconds.
 pub(crate) fn read_again(tries: u32) -> std::time::Duration {
@@ -186,7 +208,7 @@ pub(crate) fn models_stale() -> std::time::Duration {
 pub(crate) const PICKER_SEARCH_FROM: usize = 10;
 
 /// Polls to wait for the window to start a download Chat asked for, before
-/// offering Install again (one minute at `model_poll`).
+/// Chat stops asking after it (one minute at `model_poll`).
 pub(crate) const ASK_POLLS: u32 = 60;
 
 /// A sidebar row's height (design 0.2 `SidebarNavItem`, `SidebarSessionRow`).
@@ -224,6 +246,16 @@ pub(crate) fn group_padding() -> Edges<Pixels> {
     edges(8., 0., 0., 0.)
 }
 
+/// The most height the search palette's rows take.
+pub(crate) fn palette_height() -> Pixels {
+    px(420.)
+}
+
+/// The height of a search palette row with a line under its name.
+pub(crate) fn palette_tall_row() -> Pixels {
+    px(52.)
+}
+
 /// A search palette row's height.
 pub(crate) fn palette_row() -> Pixels {
     px(36.)
@@ -248,3 +280,56 @@ pub(crate) fn greeting_size() -> Pixels {
 pub(crate) fn greeting_line() -> Pixels {
     px(42.)
 }
+
+/// How many chats a list shows at first, and how many Show more adds.
+pub(crate) const ROWS: usize = 50;
+
+/// How many chats changed lately are asked whether a reply was under way
+/// when Chat last stopped.
+pub(crate) const WOKEN: usize = 20;
+
+/// Width of Projects and of a project's page.
+pub(crate) fn projects_width() -> Pixels {
+    px(960.)
+}
+
+/// Width of a project's card: three to a row at full width.
+pub(crate) fn project_card_width() -> Pixels {
+    px(309.)
+}
+
+/// How many artifacts are drawn at first, and how many Show more adds.
+pub(crate) const TILES: usize = 48;
+
+/// How many lines of its text an artifact's tile shows.
+pub(crate) const TILE_LINES: usize = 6;
+
+/// Height of those lines.
+pub(crate) fn tile_preview_height() -> Pixels {
+    px(120.)
+}
+
+/// Width a project's composer and chats start from; they take what is
+/// left, and the column beside them goes under when it does not fit.
+pub(crate) fn project_middle_width() -> Pixels {
+    px(400.)
+}
+
+/// Width of the column beside a project's chats.
+pub(crate) fn project_side_width() -> Pixels {
+    px(260.)
+}
+
+/// The most height a project's list of files takes before it scrolls.
+pub(crate) fn project_files_height() -> Pixels {
+    px(320.)
+}
+
+/// Width of the dialog a project's instructions are written in.
+pub(crate) fn project_dialog_width() -> Pixels {
+    px(560.)
+}
+
+/// How often a chat is asked whether its turn is open, while no answer
+/// comes.
+pub(crate) const LOOKS: u32 = 8;

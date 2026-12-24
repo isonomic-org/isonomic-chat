@@ -5,22 +5,28 @@
 //! the same one the thread uses. The model is picked in the footer under
 //! it, not in the composer.
 
+use conversation_host::{FileStore, UnsentStore};
+use conversation_model::Prompt;
+use conversation_ui::{Attachments, DraftKeeper};
+use std::rc::Rc;
 use ui::extra::prompt_composer::{PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
-use ui::{App, Entity, EventEmitter, SharedString, Subscription, Window, div};
+use ui::{App, Entity, EventEmitter, Focusable as _, SharedString, Subscription, Window, div};
 
 use crate::{copy, metrics};
 
 /// What the composer reports.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ComposerEvent {
-    /// The person sent this text (trimmed, never empty).
-    Submit(String),
+    /// The person sent this: its words trimmed, never empty without a file.
+    Submit(Prompt),
 }
 
 /// Home's composer.
 pub struct Composer {
     field: Entity<PromptComposer>,
+    files: Option<Entity<Attachments>>,
+    draft: Option<Entity<DraftKeeper>>,
     _subscription: Subscription,
 }
 
@@ -32,7 +38,7 @@ impl Composer {
         let field = cx.new(|cx| {
             let mut field = PromptComposer::new(copy::COMPOSER_HOME, window, cx);
             field.set_dictation(false, cx);
-            // Version 1 has no attachments.
+            // Until files have somewhere to be kept.
             field.set_attach(false, cx);
             // Design 0.2's size: 96 high, round 32 send and stop.
             field.set_comfortable(true, cx);
@@ -41,17 +47,62 @@ impl Composer {
             field.set_quiet_focus(true, cx);
             field
         });
-        let subscription = cx.subscribe(&field, |_, _, event, cx| match event {
-            PromptComposerEvent::Submit { text, .. } if !text.trim().is_empty() => {
-                cx.emit(ComposerEvent::Submit(text.trim().to_owned()));
+        let subscription = cx.subscribe(&field, |this, _, event, cx| match event {
+            PromptComposerEvent::Submit { text, .. } => {
+                let text = text.trim().to_owned();
+                let prompt = match &this.files {
+                    Some(files) => files.update(cx, |files, cx| files.take(text, cx)),
+                    None => text.into(),
+                };
+                if !prompt.is_empty() {
+                    cx.emit(ComposerEvent::Submit(prompt));
+                }
             }
             PromptComposerEvent::Changed(_) => cx.notify(),
             _ => {}
         });
         Self {
             field,
+            files: None,
+            draft: None,
             _subscription: subscription,
         }
+    }
+
+    /// Lets messages carry files, kept in `store`.
+    pub fn set_files(&mut self, store: Rc<dyn FileStore>, cx: &mut Context<Self>) {
+        let words = copy::conversation().files;
+        self.files = Some(Attachments::new(store, words, &self.field, cx));
+        if let Some(draft) = &self.draft {
+            draft.update(cx, |draft, cx| draft.set_files(self.files.clone(), cx));
+        }
+    }
+
+    /// Keeps what is written here at `place` in `store`, and puts back what
+    /// was kept there.
+    pub fn keep_draft(
+        &mut self,
+        store: Rc<dyn UnsentStore>,
+        place: &str,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (field, files) = (self.field.clone(), self.files.clone());
+        let draft = DraftKeeper::new(store, field, files, window, cx);
+        draft.update(cx, |draft, cx| draft.set_place(place, cx));
+        self.draft = Some(draft);
+    }
+
+    /// Keeps nothing more: what this belongs to is going away.
+    pub fn stop_keeping(&mut self, cx: &mut Context<Self>) {
+        if let Some(draft) = self.draft.take() {
+            draft.update(cx, |draft, cx| draft.stop(cx));
+        }
+    }
+
+    /// The files of the message being written, once Chat keeps files.
+    pub fn files(&self) -> Option<&Entity<Attachments>> {
+        self.files.as_ref()
     }
 
     /// The current text.
@@ -59,11 +110,22 @@ impl Composer {
         self.field.read(cx).text(cx)
     }
 
+    /// Whether it has the keyboard.
+    pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
+        self.field
+            .read(cx)
+            .focus_handle(cx)
+            .contains_focused(window, cx)
+    }
+
     /// Replaces the text and moves focus to the field.
     pub fn set_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let text = text.to_owned();
         self.field
             .update(cx, |field, cx| field.set_text(text, window, cx));
+        if let Some(draft) = &self.draft {
+            draft.update(cx, |draft, cx| draft.touch(cx));
+        }
         self.focus(window, cx);
         cx.notify();
     }
@@ -71,12 +133,13 @@ impl Composer {
     /// Changes the placeholder (home and thread differ).
     pub fn set_placeholder(
         &mut self,
-        text: &'static str,
+        text: impl Into<SharedString>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.field
-            .update(cx, |field, cx| field.set_placeholder(text, window, cx));
+        self.field.update(cx, |field, cx| {
+            field.set_placeholder(text.into(), window, cx)
+        });
     }
 
     /// Moves focus to the field.

@@ -1,0 +1,80 @@
+name: selection eval, hosted model
+
+# The 79 sample prompts of `crates/selection-eval`, put once to a hosted
+# model. PAID: start it only when its price was agreed. It never runs by
+# itself, and stops before it could pass the budget below. How it is scored:
+# `docs/selection-eval.md`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: The whole address of the model server's chat completions.
+        required: true
+      model:
+        description: The model's id there.
+        required: true
+      prices:
+        description: Dollars for a million tokens, read/written, such as 2/10.
+        required: true
+
+concurrency:
+  group: selection-eval-hosted
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  play:
+    name: play the sample
+    if: github.repository_owner == 'isonomic-org' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - name: Check the key is there
+        working-directory: .
+        env:
+          KEY: ${{ secrets.SELECTION_EVAL_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Secret SELECTION_EVAL_KEY is not set."; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Build the eval
+        run: cargo build --release --locked --package selection-eval
+      - name: Play
+        env:
+          SELECTION_EVAL_KEY: ${{ secrets.SELECTION_EVAL_KEY }}
+          URL: ${{ inputs.url }}
+          MODEL: ${{ inputs.model }}
+          PRICES: ${{ inputs.prices }}
+        run: |
+          target/release/selection-eval play --url "$URL" --model "$MODEL" --sample --times 1 \
+            --budget 2.50 --prices "$PRICES" --longest 3000 --out scores
+      - name: Hold the scores to the marks
+        if: ${{ !cancelled() }}
+        run: |
+          target/release/selection-eval report --marks hosted --title "Selection, hosted model" scores \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: scores-hosted
+          path: ${{ github.event.repository.name }}/scores
+          retention-days: 90

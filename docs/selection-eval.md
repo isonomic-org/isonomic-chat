@@ -51,6 +51,12 @@ The bare setup leaves the catalog text and the found components out. Its column 
 
 The model is the one Isonomic Inference offers a new user, run with the server, sampling and template Isonomic Capsule gives it. All are read from those repositories at the commits in the workflow; move them by hand to follow the app.
 
+## A hosted model
+
+`.github/workflows/selection-eval-hosted.yml` puts the 79 sample prompts once to a hosted model and holds them to its marks. It costs money, so it only runs by hand, after its price was agreed, and never on a schedule. Whoever starts it gives the server's address, the model and its prices; the key is the repository secret `SELECTION_EVAL_KEY`.
+
+It stops by itself: before each request the dearest it could be, sent three times over, has to fit what is left of the budget in the workflow, $2.50. A request that failed counts as if it had been paid for. Prompts left over are named in the report.
+
 ## By hand
 
 Against any server that speaks the common chat completions protocol:

@@ -22,7 +22,7 @@ The tables below compare the older version 0.1 reference ("Start a Basic Chat / 
 | S1 | `chat_sidebar` is 272 px including a 40 px `app_rail` | Chat's sidebar is 232 px with no rail | The rail belongs to the desktop shell |
 | S2 | Rail top holds "collapse sidebar" and "new chat" | Both sit at the top of Chat's sidebar; when the sidebar is hidden, the toggle moves into the header | Chat owns those actions; the rail does not |
 | S3 | Sidebar shows saved prompts and a pinned-models group | Not shown | Not in Milestone 0 |
-| S4 | Sidebar shows a Projects group | Not shown | Projects are out of scope for Milestone 0 |
+| S4 | Sidebar shows a Projects group | Not shown | Projects have a page of their own; the sidebar's groups come later |
 | S5 | User avatar at the foot of the rail | Not shown | The desktop shell owns the account |
 | S6 | Chat list rows end in an ellipsis; the first row has a logo and a pin | Long titles are clipped without an ellipsis; pinned rows show a pin and no logo | Isonomic UI's sidebar item does not ellipsize yet (isonomic-ui #210); sessions have no logo |
 | S7 | Header Untitled: muted "New chat". Titled: title, caret, Share | Same; the caret opens Rename and Delete; Share is disabled with a tooltip | Sharing lands later, as an outward action through host policy |

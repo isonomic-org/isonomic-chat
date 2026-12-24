@@ -3,12 +3,15 @@
 
 //! The live screenshot states: what each one sends, streams and stops.
 
+pub(crate) mod search;
+
 use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use isonomic_chat::{Route, SettingsPage};
+use ui::test::TestWindowExt as _;
 
-use crate::screenshots::Scene;
+use crate::scene::Scene;
 
 const ANSWER: &str = "Public-key cryptography uses **two keys**: one you share and one you keep.\n\n1. Anyone can lock a message with your public key.\n2. Only your private key unlocks it.\n\nThat is how a browser and a server agree on a secret without ever sending it.";
 
@@ -182,7 +185,7 @@ pub(crate) fn models(host: &ScriptedHost) {
     let option = |id: &str, name: &str, availability| ModelOption {
         id: id.into(),
         name: name.into(),
-        remote: false,
+        remote: id.contains('/'),
         availability,
     };
     host.set_models(ModelCatalog::new(
@@ -190,6 +193,7 @@ pub(crate) fn models(host: &ScriptedHost) {
             option("small", "Small", Availability::Installed),
             option("medium", "Medium", Availability::Installed),
             option("large", "Large", Availability::NotInstalled),
+            option("acme/huge", "Huge", Availability::Installed),
         ],
         Some("medium".into()),
     ));
@@ -385,10 +389,157 @@ pub(crate) fn general_settings(scene: &mut Scene) {
                 default_model: Some("medium".into()),
                 reasoning: conversation_ui::ReasoningDisplay::Expanded,
                 share_location: true,
+                instructions: "Keep answers short. Use metric units.".into(),
             },
             cx,
         );
         shell.open_settings_page(isonomic_chat::SettingsPage::General, cx);
     });
+    scene.settle();
+}
+
+/// A document the reply made, open beside the conversation.
+pub(crate) fn artifact(scene: &mut Scene) {
+    let text = "# Launch plan\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n";
+    made(scene, "document", "Launch plan", text);
+}
+
+/// The same, in the editor, with a line of the person's. The editor has
+/// Tab for itself, so the keyboard is on Done.
+pub(crate) fn artifact_editing(scene: &mut Scene) {
+    artifact(scene);
+    edit_artifact(scene, "Ours: ");
+    leave_editor(scene);
+}
+
+fn leave_editor(scene: &mut Scene) {
+    let mac = cfg!(target_os = "macos");
+    scene.press(if mac { "cmd-s" } else { "ctrl-s" });
+}
+
+/// The same, and the model wrote before that line was kept.
+pub(crate) fn artifact_changed(scene: &mut Scene) {
+    artifact(scene);
+    edit_artifact(scene, "Ours: ");
+    let id = scene.cx.update(|cx| {
+        let shell = scene.shell.read(cx);
+        let session = shell.sessions()[0].id.clone();
+        let view = shell.thread(&session).expect("a chat").read(cx);
+        let thread = view.thread();
+        let turn = thread.turns().last().expect("a turn");
+        let made = conversation_host::kept::Made::read(&turn.tools[0]);
+        made.expect("made").id
+    });
+    let fields = [("id", id), ("append", "- Invite the press\n".to_owned())];
+    let input = Value::object(fields.map(|(name, value)| (name, Value::from(value))));
+    let change = ScriptedTool::ask_tool("change_artifact", input);
+    scene
+        .host()
+        .script(ScriptedReply::text("Added.").with_tool(change));
+    let Route::Session(id) = scene.cx.update(|cx| scene.shell.read(cx).route().clone()) else {
+        return;
+    };
+    scene.shell(|shell, _, cx| {
+        let view = shell.thread(&id).expect("a chat").clone();
+        view.update(cx, |view, cx| view.send("Add the press".into(), cx));
+    });
+    for _ in 0..3 {
+        scene.settle();
+        scene.host().finish();
+    }
+    scene.settle();
+    leave_editor(scene);
+}
+
+/// Change by hand what is open beside the conversation.
+pub(crate) fn edit_artifact(scene: &mut Scene, words: &str) {
+    scene.settle();
+    scene.frame();
+    scene.frame();
+    let click = |_, window: &mut ui::Window, cx: &mut ui::App| window.click("artifact-edit", cx);
+    scene.cx.update_window(scene.handle, click).unwrap();
+    scene.settle();
+    scene.type_in(words);
+    scene.settle();
+}
+
+/// What several chats made, all in one place.
+pub(crate) fn artifacts(scene: &mut Scene) {
+    let checklist = "# Launch checklist\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n- Print the programme\n";
+    let page = "<!doctype html>\n<html>\n  <head>\n    <title>Acme</title>\n  </head>\n  <body>\n    <h1>Acme launch</h1>\n";
+    let script = "import csv\nimport sys\n\nrows = []\nfor name in sys.argv[1:]:\n    with open(name) as file:\n        rows += csv.reader(file)\n";
+    let budget =
+        "Item,Cost,Paid by\nHall hire,300,Acme\nCatering,1200,Acme\nPrinting,85,Alex Morgan\n";
+    for (kind, title, text) in [
+        ("document", "Launch checklist", checklist),
+        ("page", "Landing page draft", page),
+        ("code", "CSV merge script", script),
+        ("table", "Budget table", budget),
+    ] {
+        scene.shell(|shell, window, cx| shell.new_chat(window, cx));
+        made(scene, kind, title, text);
+    }
+    scene.shell(|shell, _, cx| {
+        shell.set_second_pane_open(false, cx);
+        shell.open_artifacts(cx);
+    });
+    scene.settle();
+}
+
+/// One of them open beside the others.
+pub(crate) fn artifacts_open(scene: &mut Scene) {
+    artifacts(scene);
+    scene.shell(|shell, _, cx| {
+        let all = shell.all_artifacts().iter();
+        let of = |title: &str| all.clone().find(|l| l.artifact.title == title);
+        let id = of("Launch checklist").expect("made").artifact.id.clone();
+        shell.open_artifact(&id, cx);
+    });
+    scene.settle();
+}
+
+/// The trash, with one in it.
+pub(crate) fn artifacts_trash(scene: &mut Scene) {
+    artifacts(scene);
+    scene.shell(|shell, _, cx| {
+        let id = shell.all_artifacts()[0].artifact.id.clone();
+        shell.trash_artifact(&id, true, cx);
+        shell.show_artifacts(isonomic_chat::ArtifactTab::Trash, cx);
+    });
+    scene.settle();
+}
+
+/// What a reply made, of one kind, open beside the conversation.
+pub(crate) fn made(scene: &mut Scene, kind: &str, title: &str, text: &str) {
+    let make = ScriptedTool::ask_tool(
+        "make_artifact",
+        Value::object([
+            ("kind", Value::from(kind)),
+            ("title", Value::from(title)),
+            ("content", Value::from(text)),
+        ]),
+    );
+    scene
+        .host()
+        .script(ScriptedReply::text("The plan is in the panel.").with_tool(make));
+    scene.send("Write a plan for the launch");
+    for _ in 0..3 {
+        scene.host().finish();
+        scene.settle();
+    }
+    scene.open_detail();
+}
+
+/// The model picker, open over a hosted model that was picked.
+pub(crate) fn picker(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.pick_model("acme/huge".into(), cx));
+    let click = |window: &mut ui::Window, cx: &mut ui::App| {
+        window.render_frame(cx);
+        window.click((ui::ElementId::from("model-picker"), "trigger"), cx);
+    };
+    let update = scene
+        .cx
+        .update_window(scene.handle, |_, w, cx| click(w, cx));
+    update.expect("the window is open");
     scene.settle();
 }

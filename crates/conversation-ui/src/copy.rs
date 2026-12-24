@@ -9,6 +9,8 @@ use ui::SharedString;
 /// Every string the conversation view shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConversationCopy {
+    /// Finding words in the conversation.
+    pub find: crate::FindCopy,
     /// The empty composer's placeholder.
     pub placeholder: SharedString,
     /// The status while the host works before the first words.
@@ -126,6 +128,13 @@ pub struct ConversationCopy {
     /// The same, in a read-only view, where there is nowhere to type:
     /// `{text}` is the message, shown here instead.
     pub send_returned_read_only: SharedString,
+    /// A message that could not be kept to wait for the reply, given back.
+    pub not_waiting: SharedString,
+    /// A message that waited, and may have been sent or not when the app
+    /// went away: `{text}` is the message.
+    pub not_sent: SharedString,
+    /// About the files that go with a message.
+    pub files: crate::FilesCopy,
     /// The row of a folder listing.
     pub files_list: SharedString,
     /// The row of a file read.
@@ -268,6 +277,7 @@ impl Default for ConversationCopy {
             tool_denied: "Denied".into(),
             tool_stopped: "Stopped before it ran".into(),
             tool_timed_out: "Timed out".into(),
+            find: Default::default(),
             tool_no_result: "No result came back".into(),
             waiting_approval: "Waiting for your approval".into(),
             show_approval: "Show".into(),
@@ -280,6 +290,7 @@ impl Default for ConversationCopy {
             model_denied: "This app isn't allowed to use that model.".into(),
             model_unknown: "That model isn't available any more. Pick another.".into(),
             empty_table: "Nothing to show.".into(),
+            files: Default::default(),
             files_list: "List folder".into(),
             files_read: "Read file".into(),
             files_search: "Search files".into(),
@@ -333,6 +344,9 @@ impl Default for ConversationCopy {
             send_returned_read_only: "Your message wasn't sent because another conversation \
                 opened: \u{201c}{text}\u{201d}"
                 .into(),
+            not_waiting: "Your message couldn't be kept to send later. It's back where you type."
+                .into(),
+            not_sent: "Not sent \u{b7} {text}".into(),
         }
     }
 }

@@ -24,18 +24,26 @@
 //! it was given says so (`feature: skipped: …`) and returns.
 
 mod approvals;
+mod artifacts;
 mod ask_tools;
 mod asks;
 mod backend;
 mod connectors;
 mod context;
+mod files;
 mod install;
 mod load;
+#[path = "../mint/mod.rs"]
+mod mint;
 mod models;
+mod presets;
 mod providers;
 mod recovery;
 mod servers;
+mod session_tools;
 mod sessions;
+// Its test engine listens on a Unix socket.
+#[cfg(unix)]
 mod socket;
 mod steps;
 mod turns;

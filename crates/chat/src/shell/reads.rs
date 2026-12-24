@@ -27,9 +27,9 @@ pub(super) fn may_pass(error: &HostError) -> bool {
 
 impl ChatShell {
     /// Load the chats and the pins, newest activity first, pinned on top;
-    /// again while either cannot be read yet. The chats never wait for the
-    /// pins, and are not listed again for them: that could undo what the
-    /// person did meanwhile.
+    /// again while either cannot be read yet, or was read during a write,
+    /// since that could undo what the person did meanwhile. The chats never
+    /// wait for the pins, and are not listed again for them.
     ///
     /// A load replaces the one before it (its task is dropped), and a chat
     /// deleted while it was on its way stays deleted.
@@ -42,11 +42,31 @@ impl ChatShell {
                 let pins_missing = if unlisted {
                     // Every session: a chat's versions count in the list, so
                     // a limit could push chats out.
+                    let asked = this.update(cx, |this, _| this.writes());
+                    let Ok(asked) = asked else {
+                        return;
+                    };
                     let listed = backend.host.list(SessionQuery::default()).await;
                     let pins = backend.store.pins().await;
-                    unlisted = listed.as_ref().is_err_and(may_pass);
-                    let missing = pins.as_ref().is_err_and(may_pass);
-                    if (this.update(cx, |this, cx| this.listed(listed, pins, cx))).is_err() {
+                    let mut missing = pins.as_ref().is_err_and(may_pass);
+                    let shown = this.update(cx, |this, cx| {
+                        let current = asked.is_some() && this.writes() == asked;
+                        // From before something the person did: it would undo
+                        // it on screen, so it is asked for again.
+                        unlisted = match &listed {
+                            Ok(_) => !current,
+                            Err(error) => may_pass(error),
+                        };
+                        missing &= !unlisted;
+                        if unlisted && listed.is_ok() && this.loaded {
+                            return;
+                        }
+                        if let (true, Ok(listed)) = (current, &listed) {
+                            this.not_archived(listed);
+                        }
+                        this.listed(listed, pins, cx);
+                    });
+                    if shown.is_err() {
                         return;
                     }
                     missing
@@ -111,14 +131,25 @@ impl ChatShell {
         });
         match listed {
             Ok(entries) => {
+                if let Some(kept) = &mut self.kept {
+                    kept.catch_up(&entries);
+                }
+                self.find_open_turns(&entries, cx);
                 self.show(entries, &pins);
                 self.load_error = None;
             }
-            Err(error) => self.load_error = Some(error.message.into()),
+            Err(error) => {
+                if !may_pass(&error) {
+                    self.link_refused(super::links::Listing::Chats);
+                }
+                self.load_error = Some(error.message.into());
+            }
         }
         self.loaded = true;
         self.reloading = false;
         self.loads += 1;
+        self.read_words(cx);
+        self.marks_changed(cx);
         cx.notify();
     }
 
@@ -147,11 +178,13 @@ impl ChatShell {
                     .iter()
                     .find(|(root, _)| *root == entry.id)
                     .map_or(entry.updated_at, |(_, at)| *at);
-                SessionSummary::new(id, title, pinned).active_at(active)
+                SessionSummary::new(id, title, pinned)
+                    .active_at(active)
+                    .on_model(entry.model)
             })
             .collect();
-        // Deleted here after the list was asked for.
-        sessions.retain(|s| !self.deleted.contains(&s.id));
+        // Deleted or archived here after the list was asked for.
+        sessions.retain(|s| !self.deleted.contains(&s.id) && !self.is_away(&s.id));
         // Pins keep their pin order; the rest stay newest first.
         sessions.sort_by_key(|s| {
             pins.iter()

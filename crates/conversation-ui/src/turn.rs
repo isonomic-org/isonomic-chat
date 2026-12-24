@@ -21,6 +21,7 @@ use ui::extra::thinking_indicator::{OrbState, ThinkingIndicator};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Entity, FocusHandle, SharedString, Window, div};
 
+use crate::contained::Contained as _;
 use crate::spoken::Spoken as _;
 use crate::{ConversationCopy, metrics};
 
@@ -63,6 +64,8 @@ pub(crate) struct ReplyControls {
     /// Open or close a call's detail beside the conversation; `None` when
     /// the layout has no room, and the detail shows in the turn.
     pub(crate) on_detail: Option<crate::tools::DetailHandler>,
+    /// Open or close the text of a file that went with the prompt.
+    pub(crate) on_file: Option<crate::files::FileHandler>,
     /// The call whose detail is open.
     pub(crate) opened: Option<conversation_model::schema::CallId>,
     /// The display widgets the view knows, and how the person sorted them.
@@ -96,11 +99,14 @@ pub(crate) fn render_turn(
         .w_full()
         .min_w_0()
         .gap_6();
-    if !turn.prompt.is_empty() {
+    if turn.has_prompt() {
         let (on_edit, editing) = (controls.on_edit.take(), controls.editing.take());
         let focus = controls.prompt_focus.take();
-        row = row.child(match editing {
+        let files = crate::files::sent(index, turn, &copy.files, controls.on_file.take());
+        row = row.children(files).child(match editing {
             Some(editing) => edit_box(index, editing, copy, cx).into_any_element(),
+            // Files alone have no words to copy or edit.
+            None if turn.prompt.is_empty() => div().into_any_element(),
             None => prompt(index, turn, copy, on_edit, focus, cx).into_any_element(),
         });
     }
@@ -218,6 +224,7 @@ fn reply(
                 .line_height(metrics::text_line())
                 .child(
                     TextView::new(shown)
+                        .contained()
                         // Design 0.2 has one heading level, 18 / 28 semibold; blocks
                         // 12 apart (the text view's own paragraph gap).
                         .style(

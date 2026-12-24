@@ -18,6 +18,8 @@ pub struct SessionSummary {
     /// When anything in the chat last changed, in milliseconds since the
     /// epoch: the newest of its versions. `None` when unknown.
     pub active_at: Option<u64>,
+    /// The model it was made with; `None` when the preset's runs.
+    pub model: Option<String>,
 }
 
 impl SessionSummary {
@@ -28,7 +30,14 @@ impl SessionSummary {
             title: title.into(),
             pinned,
             active_at: None,
+            model: None,
         }
+    }
+
+    /// The same chat, started on `model`.
+    pub fn on_model(mut self, model: Option<String>) -> Self {
+        self.model = model;
+        self
     }
 
     /// The same chat, last active at `at` (milliseconds since the epoch).
@@ -39,11 +48,10 @@ impl SessionSummary {
 }
 
 /// The sidebar's chats: one pinned, then recent ones.
-pub fn sessions() -> Vec<SessionSummary> {
+pub fn sessions(now: u64) -> Vec<SessionSummary> {
     const MINUTE: u64 = 60_000;
     const HOUR: u64 = 60 * MINUTE;
     const DAY: u64 = 24 * HOUR;
-    let now = crate::clock::now_ms();
     [
         ("s1", "Getting started with Isonomic Chat", true, 3 * DAY),
         (

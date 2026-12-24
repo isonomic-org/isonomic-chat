@@ -11,14 +11,31 @@
 //! [`FixtureHost`] plays a recorded log, for the gallery.
 
 mod actions;
+pub mod files;
 mod fixture;
+pub mod found;
 pub mod inference;
+pub mod kept;
+pub mod library;
+mod read;
 mod scripted;
+mod tools;
+pub mod unsent;
 pub mod workers;
 
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
+pub use files::{FileStore, MemoryFiles};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
+pub use kept::{
+    ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, every_session, forks_reach, origins,
+};
+pub use read::read_conversation;
+pub use tools::{
+    AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
+    Wait,
+};
+pub use unsent::{MemoryUnsent, UnsentStore, WaitingMessage, WaitingState};
 pub use workers::{MemoryWorkers, WorkerSource};
 
 pub use scripted::{
@@ -107,6 +124,15 @@ pub struct SessionEntry {
     /// The session it was forked from and the last `seq` of that session it
     /// shares; `None` for a session that is not a fork.
     pub forked_from: Option<(SessionId, Seq)>,
+}
+
+/// How far a session's log goes, and whether its last turn is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SessionHead {
+    /// The last durable event's `seq`; 0 when there is none.
+    pub seq: Seq,
+    /// Whether a turn is open.
+    pub turn_open: bool,
 }
 
 /// Where a fork leaves its parent: at a turn boundary.
@@ -249,6 +275,22 @@ pub trait ConversationHost {
         Box::pin(std::future::ready(Ok(())))
     }
 
+    /// Return what one of the app's own tools answered a call with
+    /// (`tools.result`). Never an ask's: that is the person's
+    /// ([`answer_call`](Self::answer_call)).
+    fn tool_result(
+        &self,
+        session: &SessionId,
+        call: &CallId,
+        outcome: ClientOutcome,
+    ) -> HostFuture<()> {
+        let _ = (session, call, outcome);
+        Box::pin(std::future::ready(Err(HostError::new(
+            "unsupported",
+            "This host cannot answer a tool call.",
+        ))))
+    }
+
     /// Return the person's answer to a call of one of the app's ask tools
     /// as its result (`tools.result`). Only ever with the person's input:
     /// an answer with values goes with a user-action token minted for the
@@ -269,6 +311,19 @@ pub trait ConversationHost {
         false
     }
 
+    /// The person's click or key press is reaching the control that answers
+    /// `target`: ask the window for its token now, and keep it for what
+    /// that input sends. A window gives a token only while the input is
+    /// being handled, and a control reports what the person did just after.
+    /// Asks nothing of the engine by itself. The caller calls
+    /// [`release_action`](Self::release_action) once the input is over.
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        let _ = (session, target);
+    }
+
+    /// The input is over: let go of a token kept and not used.
+    fn release_action(&self) {}
+
     /// Send the person's action on a shown component: a new message that
     /// carries it ([`ComponentAction::blocks`]), with a user-action token
     /// minted for its call ([`ActionTarget::Action`]), asked for at once,
@@ -285,6 +340,11 @@ pub trait ConversationHost {
 
     /// Follow a session from just after `from_seq` (0 for everything).
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream>;
+
+    /// How far the session's log goes now (`sessions.open`), so a reader
+    /// that acts on what is open reads the whole log first. No default: a
+    /// wrong one would have calls answered long ago run again.
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead>;
 
     /// The whole body of one version of an artifact `session` wrote
     /// (`artifacts.get`). Hosts that keep no artifacts refuse.

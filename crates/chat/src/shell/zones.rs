@@ -14,7 +14,7 @@ use ui::prelude::*;
 use ui::{AnyElement, Entity, TestSupportExt as _, Window, div};
 
 use super::{ChatShell, Route};
-use crate::copy;
+use crate::{copy, metrics};
 
 impl ChatShell {
     /// The zones a conversation has in the window as it is now.
@@ -36,7 +36,7 @@ impl ChatShell {
     }
 
     /// The conversation on screen, if one is.
-    fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
+    pub(super) fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
         match &self.route {
             Route::Session(id) => self.threads.get(id),
             _ => None,
@@ -50,6 +50,9 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        if let Some(shelf) = self.shelf().cloned() {
+            shelf.update(cx, |shelf, cx| shelf.forget(cx));
+        }
         let panel = thread
             .read(cx)
             .detail(cx)
@@ -62,8 +65,14 @@ impl ChatShell {
 
     /// The detail the conversation on screen has open in the panel.
     pub(super) fn panel_detail(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (zone, element) = self.shown_thread()?.read(cx).detail(cx)?;
-        (zone == Zone::Panel).then(|| {
+        let element = match self.artifact_panel() {
+            Some(panel) => panel,
+            None => {
+                let (zone, element) = self.shown_thread()?.read(cx).detail(cx)?;
+                (zone == Zone::Panel).then_some(element)?
+            }
+        };
+        Some(
             v_flex()
                 .id("second_pane_detail")
                 .test_support()
@@ -71,8 +80,8 @@ impl ChatShell {
                 .p_4()
                 .overflow_y_scroll()
                 .child(element)
-                .into_any_element()
-        })
+                .into_any_element(),
+        )
     }
 
     /// The sheet over the window, while the conversation on screen has a
@@ -82,16 +91,25 @@ impl ChatShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let thread = self.shown_thread()?.clone();
-        let (zone, element) = thread.read(cx).detail(cx)?;
-        if zone != Zone::Sheet {
-            return None;
-        }
-        let close = thread.downgrade();
+        let beside = self.second_pane_fits();
+        let (shell, thread) = (cx.entity().downgrade(), self.shown_thread().cloned());
+        let element = match self.artifact_panel() {
+            Some(panel) => (!beside).then_some(panel)?,
+            None => {
+                let (zone, element) = thread.as_ref()?.read(cx).detail(cx)?;
+                (zone == Zone::Sheet).then_some(element)?
+            }
+        };
         let sheet = Drawer::new(window, cx)
             .title(copy::DETAIL_TITLE)
-            .on_close(move |_, _, cx| {
-                let _ = close.update(cx, |view, cx| view.close_detail(cx));
+            .size(metrics::sheet_width().min(window.viewport_size().width))
+            .on_close(move |_, _, cx| match &thread {
+                Some(thread) => thread.update(cx, |view, cx| {
+                    view.close_detail(cx);
+                }),
+                None => {
+                    let _ = shell.update(cx, |shell, cx| shell.close_artifact(cx));
+                }
             })
             .child(
                 div()

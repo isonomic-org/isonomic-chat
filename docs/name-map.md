@@ -18,7 +18,8 @@ Verified 15 Nov 2026 against isonomic-ui `main` at `4cf5571` (the commit in `UI_
 | Approval | `extra::approval_card::ApprovalCard`, `extra::permission_prompt::PermissionPrompt` | `ApprovalCard`, `ApprovalSheet` | on main; the Sev 1 keyboard issue #168 is closed |
 | Question | `extra::question_card::QuestionCard` | `QuestionCard` | on main |
 | Citations | `extra::sourced_answer::SourcedAnswer` | `CitationMarker`, `SourcesPanel` | on main (web citations are out of scope for M0) |
-| Attachments | `extra::file_dropzone::FileDropzone`; `component::attachment` | `AttachmentChip`, `FileCard` | on main |
+| Messages that wait | `extra::prompt_composer::PromptComposer`'s queue tray (`QueuedPrompt`) | the kit's `ConversationView` (`view/waiting.rs`) | on main |
+| Attachments | `extra::prompt_composer::PromptComposer`'s chips; `component::attachment`; `extra::code_block::CodeBlock` | the kit's `Attachments` (`files.rs`) and the chips of a sent message (`files/sent.rs`) | on main: a refused file is a card above the field, and the opened text has no line numbers (O41) |
 | Code in messages | `extra::code_block::CodeBlock` | used inside `Message` | on main |
 | `ModelSelector` | `extra::model_picker::ModelPicker` | `ModelSelector` | on main |
 | Usage | `extra::usage_meter::UsageMeter`, `extra::context_usage_grid::ContextUsageGrid` | `UsageMeter` | on main |
@@ -51,6 +52,10 @@ Asked of Isonomic UI in `docs/requests.md` O28; until each lands, Chat uses the 
 | The second pane's tab (bordered tile, shortcut chip) | `component::tab::{TabBar, Tab}`, segmented | Chat `shell::bar` | **missing**: O28; placeholder is the segmented tab, no chip |
 | The second pane's content | `component::empty::Empty`; a call's detail the person opened (Registries and zones) | Chat `shell::panes` | **missing**: O28; placeholder is a labelled empty state |
 | The composer's tray | none yet | Chat `home` | **missing**: O28; no tray is drawn |
+| Search: its field, groups and rows | `component::list::{List, ListItem}` in a frame of Chat's | Chat `shell/search/` | placeholder: Isonomic UI's `CommandPalette` filters by title itself and does not say what is typed, and its rows have no second line. Request not filed yet |
+| Find in a chat: the bar | `component::input::Input`, `component::button::Button` | kit `view/find.rs` | on main |
+| Archived chats: their rows, the notice with Undo | `extra::media_list_row::MediaListRow`, `component::button::Button`, `component::notification::Notification` | Chat `shell::archive` | on main |
+| A chat's mark in the sidebar | `component::spinner::Spinner`; the dots are the sidebar row's suffix, in the theme's colours | Chat `shell::marks` | on main |
 | Sidebar group labels at 13 / 19 | `component::sidebar::SidebarGroup` | Chat `shell::sidebar` | **missing**: O28; the component's 12 / 16 |
 
 ## Registries and zones
@@ -67,6 +72,9 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | `ask_review`'s card | `component::text::TextView`, `component::input::Textarea`, `component::button::Button` | the kit's `AskRegistry` (`asks/review.rs`) | **missing**: isonomic-ui-kit #600; plain placeholder |
 | A call's detail beside the conversation | the second pane's panel; `extra::code_block::CodeBlock` for a file read | the kit's `ToolSurface::Detail`, Chat `shell::zones` | on main |
 | A call's detail on a narrow window | `component::drawer::Drawer` | Chat `shell::zones` | on main |
+| An artifact's card, its panel, a table's rows | `component::attachment::Attachment`; `extra::artifact_panel::ArtifactPanel`; `extra::sortable_table::SortableTable`, `extra::code_block::CodeBlock` | the kit's `ArtifactShelf` (`shelf.rs`) | on main; the panel has no full screen, no version times and no place for Edit |
+| An artifact in the editor | the block editor (`isonomic-editor`) for a document, `component::input::Editor` for the rest | the kit's `shelf/editing.rs` | on main |
+| All the artifacts | `extra::card::Card`, `component::tab::TabBar`, `component::empty::Empty` | `crates/chat` `shell/artifacts/` | on main |
 | Open and Close under a call's row | `component::button::Button` (ghost, small) | `tools.rs` | on main |
 
 ## Pieces Chat does not build
@@ -74,7 +82,7 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | Layer | Why |
 | --- | --- |
 | `saved_prompts`, `models_group` in the sidebar | Not in Milestone 0; recorded in `design-diffs.md` |
-| `projects_group` in the sidebar | Projects are out of scope for Milestone 0 |
+| `projects_group` in the sidebar | Projects have a page of their own; the sidebar's groups come later |
 | `Chat / Content / Growth Analysis`, `Chat/Conversation Heading/Two Actions` (hidden, Components page) | Reference instances from the kit, not Chat components |
 
 ## Display widgets (the kit's `WidgetRegistry`)
@@ -102,10 +110,11 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | Piece | Isonomic UI component | Binding | Status |
 | --- | --- | --- | --- |
 | Settings screen, Inference page | `component::setting::{Settings, SettingPage, SettingGroup, SettingItem}` | Chat `shell/screens.rs` | on main |
-| Settings screen, General page: default model, reasoning, style, location | `component::setting::{SettingPage, SettingGroup, SettingItem, SettingField}` (`scrollable_dropdown`, `dropdown`, `switch`) | Chat `shell/general.rs` | `feat/general-settings` |
+| Settings screen, General page: default model, reasoning, style, location | `component::setting::{SettingPage, SettingGroup, SettingItem, SettingField}` (`scrollable_dropdown`, `dropdown`, `switch`), `component::input::Textarea` for the instructions | Chat `shell/general.rs` | `feat/general-settings` |
 | How a written reply's reasoning shows | `extra::thinking_indicator::ThinkingIndicator` (`default_expanded`) | `conversation-ui/src/turn.rs` (`ReasoningDisplay`) | `feat/general-settings` |
 | A saved endpoint | `extra::card::Card`, `extra::status_badge::StatusBadge`, `component::tag::Tag`, `component::button::Button` | `conversation-ui/src/inference/render.rs` | on main |
 | The endpoint form, its fields and the masked key | `extra::labelled_field::LabelledField`, `component::input::Input` (`mask_toggle`) | same | on main |
+| The projects: their cards, a project's page, its dialogs, its files, moving a chat | `extra::card::Card`, `component::empty::Empty`, `component::breadcrumb::Breadcrumb`, `extra::media_list_row::MediaListRow`, `extra::labelled_field::LabelledField`, `component::radio::RadioGroup`, `component::menu::PopupMenu` | Chat `shell/projects/` | this branch |
 | A project's workers, by status, with their actions | `extra::multi_agent_dashboard::MultiAgentDashboard` (`FleetAgent`, `FleetState`, `FleetAction`) | `conversation-ui/src/workers/render.rs`, `tiles.rs` | on main at `07898bc`; its words and buttons are its own until O23 (design-diffs C1, C2, C8) |
 | A project's repositories | `component::tag::Tag` | same | on main |
 | The new-worker form | `extra::card::Card`, `extra::labelled_field::LabelledField`, `component::checkbox::Checkbox` (repositories, workers to start after), `component::radio::RadioGroup` (placement), `component::input::Textarea`, `component::button::Button` | `conversation-ui/src/workers/render.rs` | on main |

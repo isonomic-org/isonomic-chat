@@ -1,6 +1,100 @@
 # Promotions
 
-Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Entries before 27 November 2026 are in `promotions-archive.md`.
+Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
+
+## 2026-12-24 · Finding what was said
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `found`: `Texts`, `Places`, `TextStore`, `MemoryTexts`, `folded`, `words`, `holds`, `line` | `crates/conversation-host` `found.rs`, `found/` | Kit | Any app with conversations looks through what was said, by the same words |
+| `SqlTexts` and its tables | `crates/conversation-sdk` `found.rs` | Kit | The same in any app's database; the app runs the migration |
+| `ConversationView::{open_find, find_step, close_find, go_to_turn}`, `FindCopy` | `crates/conversation-ui` `view/find.rs` | Kit | A conversation is searched the same wherever it is shown |
+| The search window, its groups, and when what was said is read | `crates/chat` `shell/search/`, `shell/found.rs` | Chat | What there is to find is Chat's own; it is drawn with Isonomic UI's `List` |
+
+## 2026-12-24 · All the artifacts
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `Artifacts::{all, rename, duplicate, trash, delete}`, `ListedArtifact`; `ArtifactShelf::{panel, drop_deleted}` | `crates/conversation-host` `kept/all.rs`, `crates/conversation-ui` `shelf.rs` | Kit | Any app that keeps artifacts lists and deletes them by the same rules, and opens the same panel beside its list |
+| The Artifacts screen, its tabs, tiles and words | `crates/chat` `shell/artifacts/` | Chat only | A screen |
+
+## 2026-12-24 · Artifacts changed by hand
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Artifacts::save`, `CHANGED`; a whole new text from a model that has not read the person's is refused | `crates/conversation-host` `kept/person.rs` | Kit | Whoever keeps artifacts must not lose what the person wrote, whichever app's editor they wrote it in |
+| `ArtifactShelf::{init, edit, stop_editing, choose, editing}`, `EditState` | `crates/conversation-ui` `shelf/editing.rs` | Kit | The panel is the kit's, and so is writing in it. The app only calls `init` once |
+
+## 2026-12-24 · Drafts and waiting messages
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `UnsentStore`, `MemoryUnsent` | `crates/conversation-host` `unsent.rs` | Kit | Any conversation has words not sent yet; the place is the caller's own name for it |
+| `SqlUnsent` and its tables | `crates/conversation-sdk` | Kit | The same in any app's database; the app runs the migration |
+| `DraftKeeper`, `ConversationView::set_unsent` | `crates/conversation-ui` | Kit | Works on any prompt composer |
+| Which places there are, and when they are forgotten | `crates/chat` | Chat | Home, a project and a chat are its own |
+
+## 2026-12-24 · Files in a message
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Prompt` (words and files) | `crates/conversation-model` | Kit | What any conversation sends |
+| `FileStore`, `read_file`, `fit` | `crates/conversation-host` `files` | Kit | Reading and cutting a file has nothing of an app in it; the store is a slot |
+| `Attachments`, the chips and the opened text | `crates/conversation-ui` `files.rs` | Kit | Works on any prompt composer |
+| `SdkFiles` | `crates/conversation-sdk` | Kit | The app's own blobs, whatever the app |
+| Which chat's model decides the room | `crates/chat` `shell/files.rs` | Chat | Only the shell knows a chat's model before it opens |
+
+## 2026-12-24 · Links
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Place`, `ChatShell::open_place` | `crates/chat` `shell/links.rs` | Chat | The places are its own; the window routes links by app already |
+
+## 2026-12-24 · Projects
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `PresetDraft::asked_as`, `KeptPresets::refused_as` | `crates/conversation-sdk` `presets.rs` | Kit | Any app can want more than one set of instructions; the names are its own |
+| `every_session`, `origins`, `new_id` | `crates/conversation-host` `kept.rs` | Kit | Where a session was forked from, and an id for a row of the app's own, are the same for every app |
+| Projects: the tables, the pages, the dialogs, their presets | `crates/chat` `store/projects.rs`, `shell/projects/`, `preset.rs` | Chat | Its grouping of its chats, its words and its layout. If another app groups its sessions the same way, the store moves first |
+| Archived chats, their screen, and the marks on a chat's row | `crates/chat` `store/archive.rs`, `shell/archive.rs`, `shell/marks.rs` | Chat | Which chats the person put away, and how its sidebar says what waits. The parts under them are the kit's already: `list`, `archive`, `open_ask`, `pending_approval`. A session list for every app would take the marks with it |
+| Files kept for a place (`library`: the store's contract, the opening, the reader tool under the app's name), `Attachments::collecting`, `ConversationView::set_opening`, `ToolRegistry::with_reader` | `conversation-host`, `conversation-ui` | Kit | Any app that groups its sessions can keep files for them |
+| `project_files`, its rows on the page, the tool's name | `crates/chat` | Chat | A project is its own |
+
+## 2026-12-24 · Breaking Chat on purpose
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Contained` (no image loaded, only web and mail links) | `crates/conversation-ui` `contained.rs`, private | Kit | Every app that draws a model's words needs it |
+| The keyboard goes back to the composer | `crates/conversation-ui` `view/keyboard.rs` | Kit | It is the conversation's own buttons and cards that go |
+| The keyboard goes to the chat on screen | `crates/chat` `shell/keyboard.rs` | Chat | Only the shell knows which chat that is |
+
+## 2026-12-24 · What Chat says to a UI test
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Facts`, `Link`, `Waiting`, `ChatShell::facts` | `crates/chat` `shell/facts.rs` | Chat | They are about its own route, list and model; the kit already says what a conversation is doing |
+
+## 2026-12-24 · Artifacts
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Artifacts`, `ArtifactStore`, `ArtifactKind`, `Reach`, `forks_reach`, `Made`, the three tools | `crates/conversation-host` `kept.rs`, `kept/` | Kit | Any app whose model writes something to keep needs the same versions, limits and calls that write once. Who may reach one is the app's (`Reach`) |
+| `SqlArtifacts`, `TABLES` | `crates/conversation-sdk` `artifacts.rs` | Kit | The same tables in each app's own schema; the app makes them with its migrations |
+| `ArtifactShelf`, `ShelfCopy`, `ShelfEvent`, `read_csv` | `crates/conversation-ui` `shelf.rs`, `shelf/` | Kit | The card and the panel are the same everywhere; the words, closing and saving a file are the app's |
+| `AppTool::{run_in_turn, runs_again}`, `SessionTools::catch_up_on` | `crates/conversation-host` `tools.rs` | Kit | A tool that keeps one version a turn must know the turn; an app that has listed its sessions need not list them twice |
+| One desk and one shelf for the shell, the save dialog, when to make one (`preset.rs`) | `crates/chat` `shell/kept.rs`, `preset.rs` | Chat | Its layout, its files and its text |
+
+## 2026-12-24 · One tool desk, and an app's own presets
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `SessionTools`, `AppTool`, `ClientChannel`, `ClientOutcome`, `HostChannel` | `crates/conversation-host` `tools.rs`, again from `conversation-sdk` | Kit | Every app whose model calls its own tools needs one registration a session and one answer a call. In `conversation-host`, not the SDK crate, because the view and the panel use it and depend on no SDK |
+| `KeptPresets`, `PresetStore`, `PresetDraft` | `crates/conversation-sdk` `presets.rs` | Kit | Every app with its own presets must keep each version and give them back. Where they are kept is the app's (`PresetStore`), and so is what is in them (`Drafts`) |
+| Chat's presets, the instructions box, the migrations | `crates/chat` `preset.rs`, `shell/instructions.rs`, `store/` | Chat | Its text, its screen and its tables |
+| `SessionHead`, `ConversationHost::{head, tool_result}` | `crates/conversation-host` | Kit | Mirrors `sessions.open` and `tools.result`; whoever acts on a log must know when it has read all of it |
+| `SdkChannel` | `crates/conversation-sdk` `channel.rs` | Kit | The same two calls for every app on the SDK |
+| `session_tools`, `ConversationView::{set_session_tools, set_client_tools}` | `crates/conversation-ui` `view/ask_tools.rs` | Kit | Runs the desk on the app's foreground; a view adds tools and their rows, and registers nothing itself |
 
 ## 2026-12-23 · Chats back after a restart
 
@@ -24,7 +118,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `Approval::{confirm, calls, typed, is_batch, covers}` | `crates/conversation-model` `tools.rs` | Kit | How a gate must be confirmed and what it covers is the host's, read from the log; every app draws it the same deny-safe way |
 | `Writing`, `partial_input`, `Turn::writing` | `crates/conversation-model` `writing.rs` | Kit | Any view of a conversation draws a component while its call is written; nothing acts on it |
 | `ComponentAction`, `Turn::action`, `Thread::action_on` | `crates/conversation-model` `actions.rs` | Kit | The message an action is and the frozen state it leaves are the engine's rules, the same in every app |
-| `UserActionToken`, `ActionTarget`, `UserActions`, `ConversationHost::{takes_actions, act}` | `crates/conversation-host` | Kit, the minting is the host's | Only the window can mint a token; the kit asks for it inside the person's input and sends it. `SdkHost` waits on the wire (`docs/requests.md` O33) |
+| `UserActionToken`, `ActionTarget`, `UserActions`, `ConversationHost::{takes_actions, act, hold_action, release_action}` | `crates/conversation-host` | Kit, the minting is the host's | Only the window can mint a token; the kit asks for it inside the person's input and sends it. A target is an approval, a question, an ask card's answer or a component action, and `SdkHost` sends the token with each |
 | `GateShape::{Typed, Batch}`, `TypedGate`, `BatchGate` | `crates/conversation-ui` `gates/confirm.rs` | Kit | A stricter gate must never fall back to a one-click card, whatever an app's registry holds |
 | `show_cards`, `show_recommendation`, `ask_review` bindings; `WidgetContext::{writing, on_action, taken}` | `crates/conversation-ui` `widgets/`, `asks/review.rs` | Kit | Widgets of the engine's tier, offered to any app that mounts the kit |
 | `cross` | `crates/conversation-sdk` `wire.rs` | Kit, for now | Only while the SDK carries an older schema revision; it goes when the SDK moves |
@@ -42,86 +136,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `ToolSurface`, `ToolBinding::offers`, `placement`, `surface` | `crates/conversation-ui` `bindings.rs` | Kit | A tool's live output, result and detail are the tool's, whoever mounts it; `read_file` opens its text as a detail |
 | `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
 | The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
-
-## 2026-12-06 · The two-pane shell
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| The frame (bar, rail, panels), the second pane's open state and fit | `crates/chat` `shell/panes.rs`, `bar.rs`, `rail.rs`, `layout.rs` | Only Chat | It arranges Chat's own routes and sidebar; a frame other apps could share is asked of Isonomic UI (O28), not built in the kit |
-
-## 2026-12-06 · The version 1 batch
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| Folding waiting updates together (`metrics::UPDATE_BATCH`, `view/follow.rs`) | `crates/conversation-ui` | Kit | Every app that opens a long session needs it; nothing in it names a product |
-| The performance measures (`tests/perf.rs`) | `crates/conversation-ui` | Kit | They time the kit's view on recorded and scripted sessions; an app's own shell adds its own on top |
-| `ReasoningDisplay::row_id` | `crates/conversation-ui` `reasoning.rs` | Kit | The view's own row ids |
-| `GeneralSettings::over`, `ChatShell::settings_page`, the one `SettingsPage` (General, Inference, Chats) | `crates/chat` `settings.rs`, `shell/general.rs`, `shell/screens.rs` | Chat | Chat's settings and screens |
-
-## 2026-12-05 · The coordinator's thread
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `Workspace::thread`, `WorkersEvent::OpenThread`, `WorkersView::open_thread`, `WorkersCopy::thread` | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers.rs`, `workers/render.rs` | Kit | Any app that hands out work (Agents, the Activity tab) talks to whoever hands it out; the thread is a plain session on the source's host, drawn by the conversation view |
-| `ScriptedHost::standing_reply`, `ScriptedHost::play_sends_through` | `crates/conversation-host` `scripted/ask.rs`, `scripted/host.rs` | Kit | Demo and test hosts only |
-| The thread's route, header title and composer words | `crates/chat` `shell/screens.rs`, `copy.rs` | Chat | Chat's screens and words |
-
-## 2026-12-05 · The assistant panel
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
-| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. It lives beside the panel so the host trait stays as it is; it may move to `conversation-host` with the SDK adapter |
-
-## 2026-12-05 · Dashboard words and actions; several repositories
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `WorkerSource::controls`, `WorkerControl::fits`, `WorkerControl::ALL` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show only what their source can do, by the same rule |
-| `WorkerStatus` (and its dashboard state), `WorkersView::press`, `answer`, `WorkersEvent::Answer`, `WorkersCopy::queued` and `asks` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work maps its workers onto the dashboard the same way and answers a question from its transcript; nothing in it names a product. `WorkerAction`, `actions`, `act` and the status and action words went on 6 Dec: the dashboard decides both until O23 |
-| `WorkerBrief::repositories`, `WorkerBrief::after`; the form's checkboxes (`set_repository`, `set_after`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers/start.rs` | Kit | The coordinator's task takes several repositories and the tasks it starts after; ordering them stays the coordinator's |
-| Answer opening the transcript | `crates/chat` `shell/screens.rs` | Chat | Chat's navigation only |
-
-## 2026-12-05 · General settings and the turn context
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `ReasoningDisplay`, `ConversationView::set_reasoning` | `crates/conversation-ui` `reasoning.rs`, `view/reasoning.rs` | Kit | Every surface that shows a conversation (Agents, an in-app assistant, the Activity tab) lets the person choose how reasoning shows; built on Isonomic UI's thinking indicator (`default_expanded`) |
-| `TurnContext`, `TurnContextSource`, `SdkHost::with_turn_context` | `crates/conversation-sdk` `lib.rs` | Kit | Any app that sends turns adds the person's date, language, style and location opt-in the same way; no product terms |
-| `GeneralSettings`, `Style`, the locale to language tag, `turn_context` | `crates/chat` `settings.rs` | Chat | Chat's own settings from the spec; another app picks its own |
-| The General page | `crates/chat` `shell/general.rs` | Chat | Built from Isonomic UI's setting page, dropdowns and switch only |
-| Storing the settings | `crates/chat` `store.rs` (a `settings` table in Chat's schema) | Chat | Only Chat means them; the window's settings store is in memory until the engine keeps settings |
-| The style in a reply, changing a session's location opt-in | the SDK and the engine | Host | Requests O25 |
-
-## 2026-12-04 · New worker and live status
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| A worker's question (`Worker::question`), answering in a read-only view (`ConversationView::set_answers_questions`, `may_answer`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `view/read_only.rs` | Kit | Any app that watches work done for the person (Agents, the Activity tab) lets them answer what it asks without taking over its session; approvals stay undecidable there (deny-safe) |
-| The memory source's transcript host clearing an answered question (`MemoryWorkers::answered_in`), `ScriptedHost::play_through` | `crates/conversation-host` `workers/answers.rs`, `scripted/ask.rs` | Kit | Demo and test sources only; a real coordinator clears the question itself and reports it |
-| `Placement`, `WorkerBrief`, `WorkerChange`, `WorkerChanges`; `WorkerSource::placements`, `start`, `changes` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab start and follow the same work; shaped on the engine coordinator's task, no product terms |
-| The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
-| Which remote cell a worker gets; when a worker's dependencies let it start | the coordinator | Host | Placement and scheduling are the coordinator's; the kit asks only local or remote, and names the workers to start after |
-| The project words and the `Started` event | `crates/chat` `copy.rs`, `shell/screens.rs` | Chat | Chat's words only |
-
-## 2026-12-04 · Follow-ups
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `ConversationView::set_read_only` | `crates/conversation-ui` `view/read_only.rs` | Kit | Agents and the Activity tab show sessions someone else runs; nothing in it names a worker |
-| The unsent-message notice and `composer_text` | `crates/conversation-ui` `view/notice.rs` | Kit | Any surface that starts a session on its first send has the same race |
-| `MissingField`, `inference::NAME` | `crates/conversation-host` `inference.rs` | Kit | Every surface that saves an endpoint names the missing field the same way |
-| Deleting an empty session | the host | Host | The kit archives it; a delete is the host's policy (no `ConversationHost` call) |
-
-## 2026-12-04 · Inference settings and the coordinator's view
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `InferenceSource`, `ApiKey`, `Platform`, `CredentialField`, `Endpoint`, `EndpointDraft`, `MemoryInference` | `crates/conversation-host` `inference.rs` | Kit | Agents and an in-app assistant pick models from the same endpoints. Storage and secrets stay the host's: the kit hands a key over once and only learns that it is set |
-| `WorkerSource`, `Workspace`, `Repository`, `Worker`, `Cell`, `WorkerControl`, `MemoryWorkers` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show the same work; "workspace" because kit names carry no product terms |
-| `InferenceSettings`, `WorkersView` and their copy | `crates/conversation-ui` | Kit | Built only from Isonomic UI (cards, labelled fields, inputs, buttons, tags, status badges, the dashboard); the app supplies the words |
-| The platforms offered natively, and their credential fields | the source (the engine's gateway) | Host | The kit and Chat name no platform; the gateway says what it can reach |
-| Settings, Projects and the transcript route; the example sources | `crates/chat` `shell/screens.rs`, `demo.rs` | Chat | Chat's navigation and words only |
 
 ## Inventory of existing Chat code in isonomic-desktop
 
@@ -147,9 +161,6 @@ Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, d
 | Static demo data (session titles, connections, user name, model label) | `crates/chat` `demo` module | Development data for the shell and home; replaced by the host's data, never shipped as defaults |
 | Copy: greeting by part of day, starter prompts, titles from the first message | `crates/chat` `copy` module | Chat's words and defaults. The title heuristic is a stand-in: titles come from the preset's post-turn step run by the host (story 4) |
 | Layout sizes (sidebar, context panel, content width, header height) | `crates/chat` `metrics` module | Chat's layout; colours and type stay in the theme |
-| Icons Chat draws | `crates/chat` `icons` module, with `ALL` for the host | One place to map roles to Isonomic UI icons |
-| Rename and delete of the open chat | `crates/chat` `shell` (header and its menu) | Chat owns rename in the header; persistence moves to the host's session registry through the kit |
-| Key bindings: new chat, toggle sidebar, toggle context panel | `crates/chat` `init` | App navigation: Chat only |
 | Offscreen screenshots | `crates/chat/tests/screenshots.rs` | Chat's states only; `xtask screenshots` will cover the gallery and every binding |
 | Session list and archive (`SessionEntry`, `SessionQuery`, `list`, `archive`) | `crates/conversation-host` | Any app with sessions lists them the same way; mirrors `sessions.list` and `sessions.archive` |
 | Pins and the `chat` schema (`store.rs`) | `crates/chat` | Only Chat pins chats; storage is Chat's own schema through the SDK |
@@ -159,3 +170,4 @@ Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, d
 | The ask tools the kit draws (`ASK_TOOLS_DRAWN`, `ask_tool_specs`, `ConversationView::set_ask_tools`) | `crates/conversation-ui` | Any app that mounts the kit draws the same cards, so it offers the same tools, from the engine's own specs. Chat only calls `set_ask_tools` |
 | Skill rows (`skill_view`, `skill_search`, `skill_save`) | `crates/conversation-ui` `bindings/skills.rs`, in `ToolRegistry::standard()` | Skills are the engine's, offered to any app's sessions |
 | The selection eval (prompts, loop, scores, marks) | `crates/selection-eval`, beside the kit | It tests the kit's catalog text, not Chat's screens; no app builds against it, so it is a tool and not a kit crate |
+| A conversation as Markdown (`written`), read whole from its logs (`read_conversation`) | `conversation-ui`, `conversation-host` | Any app with conversations can let the person take one out; the app passes the two names and picks where it goes |

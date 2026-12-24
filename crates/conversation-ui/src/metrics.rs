@@ -112,11 +112,27 @@ pub(crate) fn clip(value: &str) -> String {
     }
 }
 
+/// How many times in a row a session the engine cannot serve now is asked
+/// for again before the person is told: about half a minute, longer than an
+/// engine takes to stop.
+pub(crate) const FAULTS_IN_A_ROW: u32 = 7;
+
 /// How long to wait before following a session again after its stream
 /// ended: a quarter second, doubling with each try, at most eight seconds.
 pub(crate) fn reconnect_wait(tries: u32) -> Duration {
     let millis = 250u64.saturating_mul(1 << tries.min(5));
     Duration::from_millis(millis.min(8_000))
+}
+
+/// How long after a change to it a draft is kept.
+pub(crate) fn draft_wait() -> Duration {
+    Duration::from_millis(500)
+}
+
+/// How long until a message being sent elsewhere is looked at again: by
+/// then it went, or nobody knows.
+pub(crate) fn unsure_wait() -> Duration {
+    Duration::from_secs(conversation_host::unsent::UNSURE_AFTER + 1)
 }
 
 /// The most updates folded into a thread in one step. Updates that
@@ -135,9 +151,39 @@ pub(crate) fn preview_max_height() -> Pixels {
     px(640.)
 }
 
+/// How long after a change by hand an artifact is kept.
+pub(crate) fn edit_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(1)
+}
+
+/// The least height of an artifact's text in its panel.
+pub(crate) fn artifact_height() -> Pixels {
+    px(480.)
+}
+
+/// The height of an artifact's editor in a window this tall: what is left
+/// under the bars and its own head.
+pub(crate) fn editor_height(window: Pixels) -> Pixels {
+    (window - px(200.)).max(px(320.))
+}
+
 /// How many previews in one conversation draw their view live at once;
 /// the others offer to show theirs.
 pub(crate) const LIVE_PREVIEWS: usize = 4;
+
+/// How many lines of a file's text show before the rest is asked for.
+pub(crate) const FILE_LINES: usize = 200;
+
+/// How long a turn that was gone to is marked.
+pub(crate) fn mark_time() -> Duration {
+    Duration::from_secs(3)
+}
+
+/// The most height the files that cannot go take over the composer: two
+/// rows of them, and a part of the third.
+pub(crate) fn troubles_height() -> Pixels {
+    px(148.)
+}
 
 #[cfg(test)]
 mod tests {

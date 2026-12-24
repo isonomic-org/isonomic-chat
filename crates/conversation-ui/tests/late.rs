@@ -11,7 +11,7 @@ extern crate ui as gpui;
 
 use conversation_host::{
     ConversationHost, ForkAt, HostError, HostFuture, NewSession, ScriptedHost, ScriptedReply,
-    ScriptedTool, SessionEntry, SessionQuery, UpdateStream,
+    ScriptedTool, SessionEntry, SessionHead, SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
@@ -28,13 +28,15 @@ type Events = Rc<RefCell<Vec<ConversationEvent>>>;
 
 /// The scripted host, but while `hold` is set its sends, forks,
 /// continues, decisions and replies are refused, and while `hold_create`
-/// is set a new session is made; either answer arrives only at
-/// [`Late::release`]. The sessions sent to are kept in `sent`.
+/// is set a new session is made, and refused with `refuse_create`; any answer arrives only at
+/// [`Late::release`]. With `no_stop`, a stop gets no answer. The sessions sent to are kept in `sent`.
 #[derive(Clone, Default)]
 struct Late {
     host: ScriptedHost,
     hold: Rc<Cell<bool>>,
     hold_create: Rc<Cell<bool>>,
+    refuse_create: Rc<Cell<bool>>,
+    no_stop: Rc<Cell<bool>>,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
     sent: Rc<RefCell<Vec<SessionId>>>,
 }
@@ -45,7 +47,7 @@ impl Late {
         self.gates.borrow_mut().push(send);
         Box::pin(async move {
             let _ = receive.await;
-            Err(HostError::new("refused", "Too late."))
+            Err(HostError::new("busy", "Too late."))
         })
     }
 
@@ -67,6 +69,9 @@ impl Late {
 
 impl ConversationHost for Late {
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
+        if self.refuse_create.get() {
+            return self.refused();
+        }
         let answer = self.host.create(request);
         if self.hold_create.get() {
             return self.after(answer);
@@ -87,6 +92,10 @@ impl ConversationHost for Late {
         self.host.resume(session)
     }
     fn cancel(&self, session: &SessionId) -> HostFuture<()> {
+        if self.no_stop.get() {
+            let error = HostError::new("timed_out", "No answer.");
+            return Box::pin(async { Err(error) });
+        }
         self.host.cancel(session)
     }
     fn rename(&self, session: &SessionId, title: String) -> HostFuture<()> {
@@ -130,6 +139,9 @@ impl ConversationHost for Late {
             return self.refused();
         }
         self.host.answer(s, q, reply)
+    }
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        self.host.head(session)
     }
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
         self.host.subscribe(session, from_seq)
@@ -214,6 +226,8 @@ fn last(cx: &mut TestAppContext, view: &Entity<ConversationView>) -> Option<(Str
     })
 }
 
+#[path = "late/early_stop.rs"]
+mod early_stop;
 #[path = "late/returned.rs"]
 mod returned;
 

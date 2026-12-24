@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The sidebar, in the first panel beside the conversation: New chat and
-//! the search button, the nav (Projects), then the Pinned and Recents
-//! groups of chats. Closed, it leaves the panel to the conversation; the
+//! the search button, the nav (Projects, Artifacts), then the Pinned and Recents
+//! groups of chats, the newest of them first, and the archived ones behind
+//! the last row. Closed, it leaves the panel to the conversation; the
 //! rail and the bar's toggle stay.
 
 use ui::component::button::{Button, ButtonVariants as _};
@@ -15,7 +16,8 @@ use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window, div};
 
-use super::{ChatShell, Route};
+use super::projects::Places;
+use super::{ChatShell, Route, marks, written};
 use crate::demo::SessionSummary;
 use crate::{NewChat, SearchChats, copy, icons, metrics};
 
@@ -40,13 +42,22 @@ pub(super) fn render(
         .tooltip(copy::SEARCH)
         .accessibility_label(copy::SEARCH)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx));
-    let nav = SidebarMenu::new().gap(metrics::row_gap()).child(
-        row_padding(SidebarMenuItem::new(copy::PROJECTS))
-            .id("chat-projects")
-            .icon(icons::projects())
-            .active(shell.in_projects())
-            .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
-    );
+    let nav = SidebarMenu::new()
+        .gap(metrics::row_gap())
+        .child(
+            row_padding(SidebarMenuItem::new(copy::PROJECTS))
+                .id("chat-projects")
+                .icon(icons::projects())
+                .active(shell.in_projects())
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+        )
+        .child(
+            row_padding(SidebarMenuItem::new(copy::artifacts::ARTIFACTS))
+                .id("chat-artifacts")
+                .icon(icons::artifacts())
+                .active(shell.route() == &Route::Artifacts)
+                .on_click(cx.listener(|shell, _, _, cx| shell.open_artifacts(cx))),
+        );
     let header = v_flex()
         .w_full()
         .gap(metrics::row_gap())
@@ -78,10 +89,54 @@ pub(super) fn render(
     if !pinned.is_empty() {
         sidebar = sidebar.child(group(copy::PINNED, &pinned, shell, cx));
     }
+    // The open chat is always among those shown.
+    let open = match shell.route() {
+        Route::Session(id) => recents.iter().position(|chat| chat.id == *id),
+        _ => None,
+    };
+    let rows = shell.rows.max(open.map_or(0, |at| at + 1));
+    let more = recents.len() > rows;
+    let archived =
+        !shell.archived().is_empty() || shell.archive_failed() || shell.route() == &Route::Archived;
     if !recents.is_empty() {
-        sidebar = sidebar.child(group(copy::RECENTS, &recents, shell, cx));
+        let shown = &recents[..rows.min(recents.len())];
+        sidebar = sidebar.child(group(copy::RECENTS, shown, shell, cx));
+    }
+    if more || archived {
+        sidebar = sidebar.child(last_rows(more.then_some(rows), archived, shell, cx));
     }
     sidebar.footer(status(shell, cx))
+}
+
+/// What ends the list: the next chats, and the archived ones.
+fn last_rows(
+    more_after: Option<usize>,
+    archived: bool,
+    shell: &ChatShell,
+    cx: &mut Context<ChatShell>,
+) -> SidebarGroup<SidebarMenu> {
+    let more = more_after.map(|rows| {
+        row_padding(SidebarMenuItem::new(copy::archive::SHOW_MORE))
+            .id("chats-more")
+            .on_click(cx.listener(move |shell, _, _, cx| {
+                shell.rows = rows + metrics::ROWS;
+                cx.notify();
+            }))
+    });
+    let archived = archived.then(|| {
+        row_padding(SidebarMenuItem::new(copy::archive::ARCHIVED))
+            .id("chats-archived")
+            .icon(icons::archive())
+            .active(shell.route() == &Route::Archived)
+            .on_click(cx.listener(|shell, _, _, cx| shell.open_archived(cx)))
+    });
+    SidebarGroup::new("")
+        .padding(metrics::group_padding())
+        .child(
+            SidebarMenu::new()
+                .gap(metrics::row_gap())
+                .children(more.into_iter().chain(archived)),
+        )
 }
 
 /// One group of chat rows.
@@ -95,16 +150,16 @@ fn group(
         Route::Session(id) => Some(id.clone()),
         _ => None,
     };
+    let places = shell.places();
     let rows = sessions.iter().map(|session| {
+        let places = places.of(&session.id, shell);
         let id = session.id.clone();
-        let running = shell.is_running(&session.id, cx);
+        let mark = shell.mark(&session.id, cx);
+        let archive = shell.may_archive(&session.id);
+        let write = shell.may_write_out(&session.id);
         let (view, row, pinned) = (cx.entity(), session.id.clone(), session.pinned);
         let title = session.title.clone();
-        let name = if running {
-            SharedString::from(copy::running(&title))
-        } else {
-            title.clone()
-        };
+        let name = marks::name(mark, &title);
         row_padding(SidebarMenuItem::new(session.title.clone()))
             .id(SharedString::from(format!("chat-row-{}", session.id)))
             .accessibility_label(name)
@@ -112,23 +167,15 @@ fn group(
             .suffix(move |_, cx| {
                 h_flex()
                     .gap_2p5()
-                    .when(running, |this| {
-                        this.child(
-                            div()
-                                .size(metrics::status_box())
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(
-                                    div()
-                                        .id("running")
-                                        .size(metrics::status_dot())
-                                        .rounded_full()
-                                        .bg(cx.theme().muted_foreground),
-                                ),
-                        )
-                    })
-                    .child(row_menu(view.clone(), row.clone(), title.clone(), pinned))
+                    .children(mark.map(|mark| marks::render(mark, cx)))
+                    .child(row_menu(
+                        view.clone(),
+                        row.clone(),
+                        title.clone(),
+                        pinned,
+                        (archive, write),
+                        places.clone(),
+                    ))
             })
             .on_click(
                 cx.listener(move |shell, _, window, cx| shell.open_session(id.clone(), window, cx)),
@@ -147,12 +194,15 @@ fn row_padding(item: SidebarMenuItem) -> SidebarMenuItem {
         .focusable(true)
 }
 
-/// A row's menu: open, pin or unpin, rename, delete.
+/// A row's menu: open, pin or unpin, rename, move to a project, copy, save,
+/// archive, delete.
 fn row_menu(
     view: Entity<ChatShell>,
     id: SharedString,
     title: SharedString,
     pinned: bool,
+    (may_archive, may_write): (bool, Option<bool>),
+    places: Places,
 ) -> impl IntoElement {
     Button::new(SharedString::from(format!("chat-row-menu-{id}")))
         .ghost()
@@ -160,7 +210,7 @@ fn row_menu(
         .icon(icons::more())
         .tooltip(copy::MORE)
         .accessibility_label(copy::more_for(&title))
-        .dropdown_menu(move |menu, _, _| {
+        .dropdown_menu(move |menu, window, cx| {
             let (open, pin, rename, delete) =
                 (view.clone(), view.clone(), view.clone(), view.clone());
             let (open_id, pin_id, rename_id, delete_id) =
@@ -170,7 +220,8 @@ fn row_menu(
             } else {
                 (copy::PIN, icons::pin())
             };
-            menu.min_w(metrics::menu_width())
+            let menu = menu
+                .min_w(metrics::menu_width())
                 .item(
                     PopupMenuItem::new(copy::OPEN)
                         .id(SharedString::from(format!("chat-row-menu-{id}-open")))
@@ -199,19 +250,41 @@ fn row_menu(
                                 shell.begin_rename(window, cx);
                             })
                         }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new(copy::DELETE)
-                        .id(SharedString::from(format!("chat-row-menu-{id}-delete")))
-                        .destructive()
-                        .icon(icons::delete())
-                        .on_click(move |_, window, cx| {
-                            delete.update(cx, |shell, cx| {
-                                shell.confirm_delete(&delete_id, window, cx)
-                            })
-                        }),
-                )
+                );
+            let menu = places.add(menu, &id, &view, window, cx);
+            let ids = format!("chat-row-menu-{id}");
+            let menu = written::add_items(menu, &ids, &id, &view, may_write).item(archive_item(
+                format!("chat-row-menu-{id}-archive"),
+                &id,
+                &view,
+                may_archive,
+            ));
+            menu.separator().item(
+                PopupMenuItem::new(copy::DELETE)
+                    .id(SharedString::from(format!("chat-row-menu-{id}-delete")))
+                    .destructive()
+                    .icon(icons::delete())
+                    .on_click(move |_, window, cx| {
+                        delete.update(cx, |shell, cx| shell.confirm_delete(&delete_id, window, cx))
+                    }),
+            )
+        })
+}
+
+/// The item that archives a chat, in a row's menu and in the title's.
+pub(super) fn archive_item(
+    item: impl Into<SharedString>,
+    id: &SharedString,
+    view: &Entity<ChatShell>,
+    may: bool,
+) -> PopupMenuItem {
+    let (id, view) = (id.clone(), view.clone());
+    PopupMenuItem::new(copy::archive::ARCHIVE)
+        .id(item.into())
+        .icon(icons::archive())
+        .disabled(!may)
+        .on_click(move |_, window, cx| {
+            view.update(cx, |shell, cx| shell.archive_session(&id, window, cx))
         })
 }
 
