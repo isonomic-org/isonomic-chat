@@ -46,4 +46,4 @@ The architecture documentation of this project is maintained outside this reposi
 
 ## Builds
 
-Every merge to main builds the standalone Chat window for macOS (Intel), Linux (x86_64) and Windows (x86_64): `.github/workflows/build.yml`. The builds are not public: nothing is kept as an artifact of the run or published as a release, so there is no download from this repository; build from source as above. They are unsigned development builds on the scripted host.
+Every merge to main builds the standalone Chat window for macOS (Apple silicon and Intel), Linux (x86_64) and Windows (x86_64): `.github/workflows/build.yml`. The builds are not public: nothing is kept as an artifact of the run or published as a release, so there is no download from this repository; build from source as above. They are unsigned development builds on the scripted host.

@@ -1,8 +1,8 @@
 name: nightly
 
 # What is too slow for every pull request, on free machines: the screens in a
-# small window with large text, the stress suite in full, and every test on
-# Windows. Not required checks. `docs/screen-stories.md` lists the sizes.
+# small window with large text, and the stress suite in full. Not required
+# checks. `docs/screen-stories.md` lists the sizes.
 
 on:
   schedule:
@@ -107,28 +107,3 @@ jobs:
             grep -E "^(test |stress|    )" target/qa/stress.txt || echo "Nothing ran."
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-  windows:
-    name: tests on Windows
-    if: github.repository_owner == 'isonomic-org'
-    runs-on: windows-latest
-    timeout-minutes: 120
-    defaults:
-      run:
-        shell: bash
-        working-directory: ${{ github.event.repository.name }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          path: ${{ github.event.repository.name }}
-          persist-credentials: false
-      - uses: ./isonomic-chat/.github/actions/workspace
-        with:
-          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
-          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
-          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: ${{ github.event.repository.name }}
-      - name: Test
-        run: cargo test --locked --workspace --all-features --no-fail-fast

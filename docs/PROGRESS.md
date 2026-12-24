@@ -7,7 +7,7 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | Task | Where | State |
 | --- | --- | --- |
 | Every screen and state listed, each with a story played at seven sizes | `docs/screen-stories.md`, `qa/inventory` | done; two sizes on every pull request |
-| Small windows, stress and Windows every night; four more sizes and speed on macOS every week | `nightly.yml`, `weekly.yml` | done; the kept speed numbers come from the first run |
+| Every test on Apple silicon and Intel Macs after each merge; small windows and stress every night; four more sizes and speed on macOS every week | `mac.yml`, `nightly.yml`, `weekly.yml` | done; the kept speed numbers come from the first run |
 | An issue beside every known gap of the component stories, held by a test | `docs/component-stories.md` | done |
 | What the screens showed in the kit | isonomic-ui-kit #616 to #623 | filed |
 | Chat's half of the first flows inside Desktop | Desktop's stories | next |
@@ -83,7 +83,7 @@ The platform pins are at their latest (SDK `743bdb1`, Isonomic UI Kit `7c2f54f`,
 
 | Task | Where | State |
 | --- | --- | --- |
-| Builds of every merge for macOS (Intel), Linux and Windows, not published | `.github/workflows/build.yml` | committed; the first run on main follows the merge |
+| Builds of every merge for macOS (Apple silicon and Intel), Linux and Windows, not published | `.github/workflows/build.yml` | committed; the first run on main follows the merge |
 
 ## 2026-12-07 · Feature coverage, end to end
 
