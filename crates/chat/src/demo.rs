@@ -18,6 +18,8 @@ pub struct SessionSummary {
     /// When anything in the chat last changed, in milliseconds since the
     /// epoch: the newest of its versions. `None` when unknown.
     pub active_at: Option<u64>,
+    /// The model picked when it was started; `None` when the preset's runs.
+    pub model: Option<String>,
 }
 
 impl SessionSummary {
@@ -28,7 +30,14 @@ impl SessionSummary {
             title: title.into(),
             pinned,
             active_at: None,
+            model: None,
         }
+    }
+
+    /// The same chat, started on `model`.
+    pub fn on_model(mut self, model: Option<String>) -> Self {
+        self.model = model;
+        self
     }
 
     /// The same chat, last active at `at` (milliseconds since the epoch).
