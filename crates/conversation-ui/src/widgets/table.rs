@@ -43,8 +43,12 @@ struct Sort {
 /// one comes first, or counts as 0 where the column is totalled.
 pub(crate) fn one_order(columns: &[TableColumn], rows: &mut [TableRow]) {
     for (index, column) in columns.iter().enumerate() {
-        let mut cells = rows.iter().filter_map(|row| row.cells.get(index));
-        if !column.numeric && cells.all(|cell| is_number(cell)) {
+        // Its value too: that is what the table sorts by.
+        let number = |row: &TableRow| {
+            row.values.get(index).is_some_and(Option::is_some)
+                && row.cells.get(index).is_some_and(|cell| is_number(cell))
+        };
+        if !column.numeric && rows.iter().all(number) {
             continue;
         }
         let none = if column.total { 0. } else { f64::MIN };
@@ -169,6 +173,7 @@ mod tests {
         assert_eq!(ordered(text(), &["10", "1", "2"]), [ten, one, two]);
         assert_eq!(ordered(text(), &["10", "none", "2"]), [None; 3]);
         assert_eq!(ordered(text(), &["Q1 2026", "Q4 2025"]), [None; 2]);
+        assert_eq!(ordered(text(), &["--5", "$1200", "5"]), [None; 3]);
         let money = ["$1,200", "-3%"];
         assert_eq!(ordered(text(), &money), [Some(1_200.), Some(-3.)]);
         assert_eq!(ordered(number(), &["10", "none"]), [ten, Some(f64::MIN)]);

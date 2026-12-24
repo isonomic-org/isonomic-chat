@@ -112,7 +112,7 @@ pub trait ProjectStore {
 #[derive(Clone)]
 pub struct SqlProjects {
     sql: Sql,
-    /// One request at a time, so a read answers with the writes before it.
+    /// One request at a time: a read asked for during a write waits for it.
     turn: Rc<Mutex<()>>,
     ready: Rc<Cell<bool>>,
 }

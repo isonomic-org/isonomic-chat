@@ -278,6 +278,12 @@ impl ChatShell {
             move |this, cx| {
                 for chat in &unnamed {
                     let chat = this.now_named(chat);
+                    if this.project_of(&chat).is_none_or(|p| p.id != project) {
+                        continue; // Moved out meanwhile.
+                    }
+                    if this.route == Route::Session(chat.clone()) {
+                        this.route = Route::Projects;
+                    }
                     this.sessions.retain(|session| session.id != chat);
                     this.deleted.insert(chat.clone());
                     if this.drop_thread(&chat) {

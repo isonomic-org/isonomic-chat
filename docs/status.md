@@ -10,7 +10,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Kept by the app:** in Chat's schema (migration 3): the projects, and which chat is in which. No id of the person's account or computer is in them.
 - **Artifacts:** a chat now reaches what the other chats in its project made, looked up at each call, so not after either is moved out.
 - **Deleting one** keeps its chats, unless the person picks to remove them too; then the chats are put away first, and the project stays if that fails.
-- **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more. Every version of a preset is kept and none is taken away; they are read a page at a time.
+- **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more. Every version of a preset is kept and none is taken away; they are read a page at a time. The projects are read in one answer of at most 1 MiB: several hundred with full instructions.
 - **The workers' dashboard** shows only when an app gives Chat a worker source; until now the Projects entry said projects were not offered.
 - **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O39).
 - **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 660 pass, 14 ignored. Not compared with a design or drawn to a picture yet.
