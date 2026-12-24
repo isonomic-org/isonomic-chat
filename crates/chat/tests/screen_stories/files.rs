@@ -9,6 +9,11 @@ use isonomic_chat::Route;
 use std::path::PathBuf;
 
 fn add(scene: &mut Scene, files: &[(&str, String)]) {
+    add_to(scene, None, files);
+}
+
+/// Onto the composer on screen, or into a project.
+fn add_to(scene: &mut Scene, project: Option<&str>, files: &[(&str, String)]) {
     // Each run of a state has a folder of its own.
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -21,7 +26,11 @@ fn add(scene: &mut Scene, files: &[(&str, String)]) {
     };
     let paths = files.iter().map(write).collect();
     scene.shell(|shell, _, cx| {
-        let files = shell.files(cx).expect("Chat keeps files");
+        let files = match project {
+            Some(project) => shell.adding_files(project, cx),
+            None => shell.files(cx),
+        };
+        let files = files.expect("Chat keeps files");
         files.update(cx, |files, cx| files.add(paths, cx));
     });
     let _ = std::fs::remove_dir_all(folder);
@@ -34,6 +43,16 @@ fn some() -> Vec<(&'static str, String)> {
         ("server.log", "an ordinary line of a log\n".repeat(5_000)),
         ("notes.md", "# Notes\n\nCount again in April.\n".into()),
     ]
+}
+
+/// Many on a project's page, one cut, and one that cannot be kept.
+pub(crate) fn kept(scene: &mut Scene, project: &str) {
+    let mut files = some();
+    files[1].1 = "an ordinary line of a log\n".repeat(12_000);
+    files.push(("Terms.pdf", "%PDF-1.7".into()));
+    files.extend(["Budget.csv", "Guests.csv", "Rooms.csv"].map(|name| (name, "1,2".to_owned())));
+    add_to(scene, Some(project), &files);
+    scene.settle();
 }
 
 /// Ready, cut, and three that cannot go.

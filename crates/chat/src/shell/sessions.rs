@@ -183,6 +183,7 @@ impl ChatShell {
             self.load(backend, cx);
             self.load_projects(cx);
             self.load_archived(cx);
+            self.load_project_files(cx);
             cx.notify();
         }
     }

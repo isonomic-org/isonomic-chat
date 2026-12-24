@@ -29,6 +29,8 @@ pub const ALL: &[&[&str]] = &[
     super::projects::TABLES,
     // 4: the chats the person archived.
     super::archive::TABLES,
+    // 5: the files of the projects.
+    super::projects::FILE_TABLES,
 ];
 
 /// Make those this database lacks.

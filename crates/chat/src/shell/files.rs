@@ -64,11 +64,15 @@ impl ChatShell {
 
     /// A model not known to be hosted is taken for one on this computer.
     fn file_budget(&self, model: Option<&str>) -> usize {
-        let option = model.zip(self.catalog.as_ref());
-        let option = option.and_then(|(id, catalog)| catalog.get(id));
-        match option.is_some_and(|option| option.remote) {
+        match self.is_hosted(model) {
             true => HOSTED_BUDGET,
             false => LOCAL_BUDGET,
         }
+    }
+
+    pub(super) fn is_hosted(&self, model: Option<&str>) -> bool {
+        let option = model.zip(self.catalog.as_ref());
+        let option = option.and_then(|(id, catalog)| catalog.get(id));
+        option.is_some_and(|option| option.remote)
     }
 }

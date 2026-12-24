@@ -6,6 +6,7 @@
 //! in the second pane.
 
 use conversation_host::kept::Reach;
+use conversation_host::library::PlaceOf;
 use conversation_host::{
     ClientChannel, ConversationHost, HostChannel, SessionEntry, SessionTools, every_session,
     origins,
@@ -13,12 +14,14 @@ use conversation_host::{
 use conversation_model::schema::SessionId;
 use conversation_ui::{ArtifactShelf, ConversationView, ShelfCopy, ShelfEvent, ToolRegistry};
 use futures::FutureExt as _;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task};
 
 use super::ChatShell;
+use super::projects::files::{READ_PROJECT_FILE, reader};
 use crate::store::projects::ProjectStore;
 use crate::{Backend, copy};
 
@@ -46,6 +49,8 @@ impl Kept {
         let artifacts = conversation_host::Artifacts::new(backend.store.artifacts(), reach);
         desk.set_asks(conversation_ui::ask_tool_specs());
         desk.add_tools(artifacts.tools());
+        let project_of = project_of(backend.host.clone(), backend.store.projects());
+        desk.add_tools([reader(backend.store.projects().files(), project_of)]);
         let shelf = cx.new(|cx| ArtifactShelf::new(artifacts, ShelfCopy::default(), cx));
         let _asked = cx.subscribe(&shelf, |this, _, event, cx| match event {
             ShelfEvent::Close => this.close_panel(cx),
@@ -53,9 +58,11 @@ impl Kept {
                 this.save_file(file_name.clone(), text.clone(), cx);
             }
         });
+        let rows =
+            ToolRegistry::standard().with_reader(READ_PROJECT_FILE, copy::projects::FILE_READ);
         Self {
             desk,
-            rows: ArtifactShelf::rows(&shelf, ToolRegistry::standard(), cx),
+            rows: ArtifactShelf::rows(&shelf, rows, cx),
             caught_up: false,
             shelf,
             _serving,
@@ -136,12 +143,30 @@ fn project_reach(host: Rc<dyn ConversationHost>, projects: Rc<dyn ProjectStore>)
                 return Ok(true);
             }
             let chats = projects.chats().await?;
-            let of = |versions: &[SessionId]| {
-                let mut placed = versions.iter().filter_map(|id| chats.get(id.as_str()));
-                placed.next().cloned()
-            };
-            let project = of(&from);
-            Ok(project.is_some() && project == of(&origins(&sessions, &made_in)))
+            let project = placed(&chats, &from);
+            Ok(project.is_some() && project == placed(&chats, &origins(&sessions, &made_in)))
+        }
+        .boxed_local()
+    })
+}
+
+/// The project of the first of a chat's versions that is in one.
+fn placed(chats: &BTreeMap<String, String>, versions: &[SessionId]) -> Option<String> {
+    let mut placed = versions.iter().filter_map(|id| chats.get(id.as_str()));
+    placed.next().cloned()
+}
+
+/// The project a chat is in now, by any of its versions.
+fn project_of(host: Rc<dyn ConversationHost>, projects: Rc<dyn ProjectStore>) -> PlaceOf {
+    Rc::new(move |session| {
+        let (host, projects) = (host.clone(), projects.clone());
+        async move {
+            let chats = projects.chats().await?;
+            if let Some(project) = chats.get(session.as_str()) {
+                return Ok(Some(project.clone()));
+            }
+            let sessions = every_session(&*host).await?;
+            Ok(placed(&chats, &origins(&sessions, &session)))
         }
         .boxed_local()
     })

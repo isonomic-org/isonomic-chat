@@ -124,6 +124,7 @@ impl ChatShell {
                     .into_any_element(),
                 false => v_flex().children(rows).into_any_element(),
             });
+        let side = self.project_side(&project, cx);
         v_flex()
             .id("project")
             .w_full()
@@ -145,7 +146,7 @@ impl ChatShell {
                     .items_start()
                     .gap_6()
                     .child(middle)
-                    .child(self.project_side(&project, cx)),
+                    .child(side),
             )
             .into_any_element()
     }
@@ -189,7 +190,8 @@ impl ChatShell {
     }
 
     /// The right column: what the project's chats are told.
-    fn project_side(&self, project: &Project, cx: &mut Context<Self>) -> AnyElement {
+    fn project_side(&mut self, project: &Project, cx: &mut Context<Self>) -> AnyElement {
+        let files = self.files_section(project, cx);
         let id = project.id.clone();
         let told = project.instructions.lines().next().unwrap_or_default();
         let (value, action) = match told.is_empty() {
@@ -230,6 +232,7 @@ impl ChatShell {
                         .child(copy::REFUSED),
                 )
             })
+            .children(files)
             .child(
                 div()
                     .px_2()

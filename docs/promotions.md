@@ -26,6 +26,8 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `every_session`, `origins`, `new_id` | `crates/conversation-host` `kept.rs` | Kit | Where a session was forked from, and an id for a row of the app's own, are the same for every app |
 | Projects: the tables, the pages, the dialogs, their presets | `crates/chat` `store/projects.rs`, `shell/projects/`, `preset.rs` | Chat | Its grouping of its chats, its words and its layout. If another app groups its sessions the same way, the store moves first |
 | Archived chats, their screen, and the marks on a chat's row | `crates/chat` `store/archive.rs`, `shell/archive.rs`, `shell/marks.rs` | Chat | Which chats the person put away, and how its sidebar says what waits. The parts under them are the kit's already: `list`, `archive`, `open_ask`, `pending_approval`. A session list for every app would take the marks with it |
+| Files kept for a place (`library`: the store's contract, the opening, the reader tool under the app's name), `Attachments::collecting`, `ConversationView::set_opening`, `ToolRegistry::with_reader` | `conversation-host`, `conversation-ui` | Kit | Any app that groups its sessions can keep files for them |
+| `project_files`, its rows on the page, the tool's name | `crates/chat` | Chat | A project is its own |
 
 ## 2026-12-24 · Breaking Chat on purpose
 
@@ -132,15 +134,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | --- | --- | --- | --- |
 | `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
 | `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. The last two moved to `conversation-host` on 23 December |
-
-## 2026-12-05 · Dashboard words and actions; several repositories
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `WorkerSource::controls`, `WorkerControl::fits`, `WorkerControl::ALL` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show only what their source can do, by the same rule |
-| `WorkerStatus` (and its dashboard state), `WorkersView::press`, `answer`, `WorkersEvent::Answer`, `WorkersCopy::queued` and `asks` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work maps its workers onto the dashboard the same way and answers a question from its transcript; nothing in it names a product. `WorkerAction`, `actions`, `act` and the status and action words went on 6 Dec: the dashboard decides both until O23 |
-| `WorkerBrief::repositories`, `WorkerBrief::after`; the form's checkboxes (`set_repository`, `set_after`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers/start.rs` | Kit | The coordinator's task takes several repositories and the tasks it starts after; ordering them stays the coordinator's |
-| Answer opening the transcript | `crates/chat` `shell/screens.rs` | Chat | Chat's navigation only |
 
 ## Inventory of existing Chat code in isonomic-desktop
 
