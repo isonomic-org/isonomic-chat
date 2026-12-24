@@ -89,7 +89,7 @@ impl ChatShell {
                 self.asked_polls += 1;
             }
             if waiting && self.asked_polls > metrics::ASK_POLLS {
-                // The window never started it: offer Install again.
+                // The window never started it: stop asking.
                 self.install_asked = None;
             } else if !pending.contains(&asked.to_string()) {
                 pending.push(asked.to_string());
@@ -176,11 +176,14 @@ impl ChatShell {
         self.model.as_deref()
     }
 
-    /// Load the chat list again, after it failed.
+    /// Load the chat list and the projects again, after one failed.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         if let Some(backend) = self.backend.clone() {
             self.load_error = None;
             self.load(backend, cx);
+            self.load_projects(cx);
+            self.load_archived(cx);
+            self.load_project_files(cx);
             cx.notify();
         }
     }
@@ -224,8 +227,6 @@ impl ChatShell {
         let thread = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::conversation(), window, cx);
             view.set_model_menu(false, cx);
-            // An ask left open when Chat went away can be answered again.
-            view.set_ask_tools(conversation_ui::ask_tool_specs(), cx);
             view
         });
         self.watch(id.clone(), &thread, cx);
@@ -237,17 +238,15 @@ impl ChatShell {
         &mut self,
         id: SharedString,
         host: Rc<dyn ConversationHost>,
+        preset: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ConversationView> {
         let model = self.model_for_new_chat();
         let thread = cx.new(|cx| {
-            let mut view =
-                ConversationView::new(host, crate::PRESET, copy::conversation(), window, cx);
+            let mut view = ConversationView::new(host, preset, copy::conversation(), window, cx);
             // Home's footer picks the model; the thread's composer has none.
             view.set_model_menu(false, cx);
-            // The model may ask through the kit's ask cards.
-            view.set_ask_tools(conversation_ui::ask_tool_specs(), cx);
             // The model picked on home, or in an earlier chat, runs this one.
             if let Some(model) = model {
                 view.select_model(model, cx);
@@ -269,20 +268,26 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) {
         self.dress(thread, cx);
+        self.give_thread_files(thread, cx);
+        // The kit's ask cards and Chat's own tools. An ask left open when
+        // Chat went away can be answered again.
+        if let Some(kept) = &self.kept {
+            thread.update(cx, |view, cx| kept.equip(view, cx));
+        }
         let local = Rc::new(std::cell::RefCell::new(id));
+        self.mark_from(local.clone(), thread, cx);
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();
             match event {
                 ConversationEvent::TitleChanged(title) => {
-                    if let Some(session) = this.sessions.iter_mut().find(|s| s.id == current) {
-                        session.title = title.clone();
-                    }
+                    this.retitle(&current, title);
                 }
                 ConversationEvent::SessionStarted(session) => {
                     let named = SharedString::from(session.0.clone());
                     this.unnamed.remove(&current);
                     *local.borrow_mut() = named.clone();
                     if this.leaving.remove(&current).is_some() {
+                        this.projects.leave(&current);
                         // Deleted before the host named it: archived now.
                         this.archive_left(named, cx);
                         return;
@@ -290,6 +295,8 @@ impl ChatShell {
                     if let Some(summary) = this.sessions.iter_mut().find(|s| s.id == current) {
                         summary.id = named.clone();
                     }
+                    this.place_named(&current, &named, cx);
+                    this.link_from_named(&current, &named);
                     this.threads.remove(&current);
                     this.threads.insert(named.clone(), thread);
                     if this.route == super::Route::Session(current.clone()) {

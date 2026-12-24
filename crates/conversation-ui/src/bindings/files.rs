@@ -15,7 +15,10 @@ use crate::ConversationCopy;
 pub(super) fn bindings() -> Vec<Rc<dyn ToolBinding>> {
     vec![
         Rc::new(ListDir),
-        Rc::new(ReadFile),
+        Rc::new(ReadFile {
+            name: "read_file",
+            label: None,
+        }),
         Rc::new(SearchFiles),
         Rc::new(Change::WRITE),
         Rc::new(Change::EDIT),
@@ -64,11 +67,27 @@ impl ToolBinding for ListDir {
     }
 }
 
-struct ReadFile;
+/// Reads a file: of the linked folders, or of those an app keeps, which
+/// have a name and no path.
+pub(super) struct ReadFile {
+    pub name: &'static str,
+    /// The row's words, when not the linked folders'.
+    pub label: Option<SharedString>,
+}
+
+impl ReadFile {
+    fn target(&self, call: &ToolUse) -> Option<String> {
+        if self.label.is_none() {
+            return path(call);
+        }
+        let name = call.input_text_field("name").map(str::trim);
+        name.filter(|name| !name.is_empty()).map(str::to_owned)
+    }
+}
 
 impl ToolBinding for ReadFile {
     fn name(&self) -> &'static str {
-        "read_file"
+        self.name
     }
 
     fn row(&self, call: &ToolUse, copy: &ConversationCopy) -> ToolRow {
@@ -78,11 +97,11 @@ impl ToolBinding for ReadFile {
             .and_then(|line| serde_json::to_value(line).ok())
             .and_then(|line| line.as_u64())
             .filter(|line| *line > 1);
-        let target = path(call).map(|path| match from {
+        let target = self.target(call).map(|path| match from {
             Some(line) => copy.from_line(&path, line),
             None => path,
         });
-        row(&copy.files_read, target)
+        row(self.label.as_ref().unwrap_or(&copy.files_read), target)
     }
 
     /// The text it read, to open beside the conversation.
@@ -106,7 +125,7 @@ impl ToolBinding for ReadFile {
         let mut block = ui::extra::code_block::CodeBlock::new(cx.id.clone(), call.output.clone())
             .line_numbers(true)
             .copyable(true);
-        if let Some(path) = path(call) {
+        if let Some(path) = self.target(call) {
             block = block.filename(path);
         }
         Some(block.into_any_element())

@@ -112,6 +112,11 @@ pub(crate) fn clip(value: &str) -> String {
     }
 }
 
+/// How many times in a row a session the engine cannot serve now is asked
+/// for again before the person is told: about half a minute, longer than an
+/// engine takes to stop.
+pub(crate) const FAULTS_IN_A_ROW: u32 = 7;
+
 /// How long to wait before following a session again after its stream
 /// ended: a quarter second, doubling with each try, at most eight seconds.
 pub(crate) fn reconnect_wait(tries: u32) -> Duration {
@@ -135,9 +140,23 @@ pub(crate) fn preview_max_height() -> Pixels {
     px(640.)
 }
 
+/// The least height of an artifact's text in its panel.
+pub(crate) fn artifact_height() -> Pixels {
+    px(480.)
+}
+
 /// How many previews in one conversation draw their view live at once;
 /// the others offer to show theirs.
 pub(crate) const LIVE_PREVIEWS: usize = 4;
+
+/// How many lines of a file's text show before the rest is asked for.
+pub(crate) const FILE_LINES: usize = 200;
+
+/// The most height the files that cannot go take over the composer: two
+/// rows of them, and a part of the third.
+pub(crate) fn troubles_height() -> Pixels {
+    px(148.)
+}
 
 #[cfg(test)]
 mod tests {

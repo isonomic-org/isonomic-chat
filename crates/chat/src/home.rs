@@ -5,6 +5,7 @@
 //! under it, the footer with the model picker. A 720 column, centred, lifted
 //! above true centre. No suggestion chips.
 
+use ui::Role;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{
     Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
@@ -21,8 +22,11 @@ use conversation_model::{Availability, ModelCatalog};
 
 /// The greeting row: the sparkle and a time-of-day greeting.
 pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElement {
+    let words = copy::greeting(part, examples.then_some(demo::FIRST_NAME));
     h_flex()
         .id("greeting")
+        .role(Role::Heading)
+        .aria_label(words.clone())
         .test_support()
         .gap_3p5()
         .items_center()
@@ -34,7 +38,7 @@ pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElem
                 .text_size(metrics::greeting_size())
                 .line_height(metrics::greeting_line())
                 .text_color(cx.theme().foreground)
-                .child(copy::greeting(part, examples.then_some(demo::FIRST_NAME))),
+                .child(words),
         )
 }
 
@@ -61,19 +65,24 @@ pub(crate) fn render(
                 .max_w(metrics::content_max_width())
                 .child(composer.clone()),
         )
-        .child(
-            // Always its full height, so the group sits where the design puts
-            // it whether or not there is a picker.
-            h_flex()
-                .id("composer-footer")
-                .w_full()
-                .max_w(metrics::content_max_width())
-                .h(metrics::footer_height())
-                .px_2()
-                .justify_end()
-                .children(footer(shell, cx)),
-        )
+        .child(composer_footer(shell, cx))
         .into_any_element()
+}
+
+/// The row under a composer that starts a chat. Always its full height, so
+/// the group sits where the design puts it whether or not there is a picker.
+pub(crate) fn composer_footer(
+    shell: &ChatShell,
+    cx: &mut Context<ChatShell>,
+) -> impl IntoElement + use<> {
+    h_flex()
+        .id("composer-footer")
+        .w_full()
+        .max_w(metrics::content_max_width())
+        .h(metrics::footer_height())
+        .px_2()
+        .justify_end()
+        .children(footer(shell, cx))
 }
 
 /// The footer's control: the picker once there are models, or a way to list
@@ -160,20 +169,11 @@ fn picker(
 }
 
 /// Home when no chat model can answer: in place of a composer that cannot
-/// reply, an empty state whose one button asks the window to install the
-/// recommended model.
+/// reply, the card that offers to install one.
 pub(crate) fn render_install(
     model: &conversation_model::ModelOption,
-    asked: bool,
     cx: &mut Context<ChatShell>,
 ) -> AnyElement {
-    let id = model.id.clone();
-    // Once asked, the button says the model is on its way and stands still.
-    let label = if asked {
-        copy::MODEL_DOWNLOADING.to_owned()
-    } else {
-        copy::install_model(&model.name)
-    };
     v_flex()
         .id("home-install")
         .size_full()
@@ -181,38 +181,55 @@ pub(crate) fn render_install(
         .justify_center()
         .px_4()
         .pb(metrics::home_lift())
-        .child(
-            // Design 0.2 `EmptyState`: 360 wide, 28 / 24 padding, 8 gap.
-            Empty::new()
-                .w(metrics::empty_width())
-                .gap_2()
-                .py(metrics::empty_padding_y())
-                .px_6()
-                .header(
-                    EmptyHeader::new()
-                        .max_w(metrics::empty_text_width())
-                        .media(
-                            EmptyMedia::new()
-                                .with_variant(EmptyMediaVariant::Icon)
-                                .size(metrics::empty_tile())
-                                .child(Icon::new(icons::greeting()).size(metrics::empty_icon())),
-                        )
-                        .title(EmptyTitle::new().child(copy::NO_MODEL_TITLE))
-                        .description(EmptyDescription::new().child(copy::NO_MODEL)),
-                )
-                .content(
-                    EmptyContent::new().child(
-                        Button::new("install-model")
-                            .primary()
-                            .icon(icons::install())
-                            .label(label)
-                            .disabled(asked)
-                            .on_click(cx.listener(move |shell, _, _, cx| {
-                                shell.install_model(&id, cx);
-                                cx.notify();
-                            })),
-                    ),
-                ),
-        )
+        .child(install_card(model, cx))
         .into_any_element()
+}
+
+/// An empty state whose one button asks the window to install the
+/// recommended model.
+pub(crate) fn install_card(
+    model: &conversation_model::ModelOption,
+    cx: &mut Context<ChatShell>,
+) -> impl IntoElement + use<> {
+    let id = model.id.clone();
+    // While the model downloads the button says so and stands still. Having
+    // asked is not enough: the person may have said not now, which the
+    // window doesn't tell, and asking it again is safe.
+    let downloading = model.availability == Availability::Downloading;
+    let label = if downloading {
+        copy::MODEL_DOWNLOADING.to_owned()
+    } else {
+        copy::install_model(&model.name)
+    };
+    // Design 0.2 `EmptyState`: 360 wide, 28 / 24 padding, 8 gap.
+    Empty::new()
+        .w(metrics::empty_width())
+        .gap_2()
+        .py(metrics::empty_padding_y())
+        .px_6()
+        .header(
+            EmptyHeader::new()
+                .max_w(metrics::empty_text_width())
+                .media(
+                    EmptyMedia::new()
+                        .with_variant(EmptyMediaVariant::Icon)
+                        .size(metrics::empty_tile())
+                        .child(Icon::new(icons::greeting()).size(metrics::empty_icon())),
+                )
+                .title(EmptyTitle::new().child(copy::NO_MODEL_TITLE))
+                .description(EmptyDescription::new().child(copy::NO_MODEL)),
+        )
+        .content(
+            EmptyContent::new().child(
+                Button::new("install-model")
+                    .primary()
+                    .icon(icons::install())
+                    .label(label)
+                    .disabled(downloading)
+                    .on_click(cx.listener(move |shell, _, _, cx| {
+                        shell.install_model(&id, cx);
+                        cx.notify();
+                    })),
+            ),
+        )
 }

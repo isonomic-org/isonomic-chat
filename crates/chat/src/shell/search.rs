@@ -33,7 +33,7 @@ impl ChatShell {
 
     /// Open the search palette over the shell, focused.
     pub fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = crate::clock::now_ms();
+        let now = crate::clock::shown_ms(cx);
         let mut commands: Vec<PaletteCommand> = self
             .sessions()
             .iter()

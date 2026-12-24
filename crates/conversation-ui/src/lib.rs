@@ -24,13 +24,16 @@ extern crate ui as gpui;
 mod asks;
 mod assistant;
 mod bindings;
+mod contained;
 mod copy;
+mod files;
 mod gates;
 mod inference;
 mod metrics;
 mod permission;
 mod preview;
 mod reasoning;
+mod shelf;
 mod spoken;
 mod status;
 mod tools;
@@ -46,6 +49,7 @@ pub use assistant::{
 };
 pub use bindings::{SurfaceContext, ToolBinding, ToolRegistry, ToolRow, ToolSurface, surface_id};
 pub use copy::ConversationCopy;
+pub use files::{Attachments, FileState, FilesCopy};
 pub use gates::{
     ApprovalGate, BatchGate, GateBinding, GateContext, GateRegistry, GateShape, PermissionGate,
     TypedGate,
@@ -57,11 +61,12 @@ pub use inference::{
 pub use permission::permission_prompt_id;
 pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;
+pub use shelf::{ArtifactShelf, ShelfCopy, ShelfEvent, read_csv};
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{DecideHandler, approval_card_id, detail_button_id, tool_row_id};
 pub use view::{
-    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, ask_tool_specs,
-    gate_frame_id, preview_id, show_preview_id,
+    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, Opening, ask_tool_specs,
+    gate_frame_id, preview_id, session_tools, show_preview_id,
 };
 pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,

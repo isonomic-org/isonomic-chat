@@ -1,0 +1,110 @@
+name: weekly
+
+# Once a week, on free machines: the screens at the four sizes no other run
+# plays, and the speed of a long thread on macOS, held to the numbers kept in
+# `qa/perf`. Not required checks.
+# `docs/screen-stories.md` lists the sizes and says how numbers are kept.
+
+on:
+  schedule:
+    - cron: "11 7 * * 0"
+  workflow_dispatch:
+  # Only when what it runs is changed.
+  pull_request:
+    paths:
+      - .github/workflows/weekly.yml
+      - crates/conversation-ui/tests/perf.rs
+      - qa/perf/**
+
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  screens:
+    name: screens, ${{ matrix.row }}
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        row: [W4, W5, W6, W7]
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - name: System libraries
+        working-directory: .
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxkbcommon-dev libxkbcommon-x11-dev \
+            libwayland-dev libxcb1-dev libx11-xcb-dev libfontconfig-dev libfreetype-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Play every screen
+        run: |
+          SCREEN_ROWS="${{ matrix.row }}" cargo test --locked -p isonomic-chat --all-features \
+            --test screen_stories -- --nocapture
+      - name: Table
+        if: ${{ !cancelled() }}
+        run: bash qa/table.sh target/qa/screens.tsv "Screens" >> "$GITHUB_STEP_SUMMARY"
+
+  speed:
+    name: speed on macOS
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      - uses: ./isonomic-chat/.github/actions/workspace
+        with:
+          sdk-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          ui-key: ${{ secrets.UI_DEPLOY_KEY }}
+          harness-key: ${{ secrets.HARNESS_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ github.event.repository.name }}
+      - name: Measure
+        env:
+          PERF_GATE: 1
+          PERF_RUNS: 5
+        run: |
+          kept="$PWD/qa/perf/macos.tsv"
+          [ ! -f "$kept" ] || export PERF_KEPT="$kept"
+          cargo test --locked -p conversation-ui --release --features test-support --test perf
+      - name: Table
+        if: ${{ !cancelled() }}
+        run: bash qa/table.sh target/qa/perf.tsv "Speed on macOS" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: speed
+          path: ${{ github.event.repository.name }}/target/qa/perf.tsv
+          retention-days: 30

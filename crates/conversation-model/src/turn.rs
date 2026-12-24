@@ -6,7 +6,8 @@
 use crate::actions::ComponentAction;
 use crate::artifacts::ArtifactRef;
 use crate::asks::Ask;
-use crate::schema::{CallId, DisplayOutcome, Seq, StepId, TurnId};
+use crate::prompt::Prompt;
+use crate::schema::{Attachment, CallId, DisplayOutcome, Seq, StepId, TurnId};
 use crate::tools::{Approval, ToolUse};
 use crate::writing::Writing;
 use std::collections::BTreeMap;
@@ -67,6 +68,8 @@ pub struct Turn {
     pub ids: Vec<TurnId>,
     /// The person's prompt, as text. Empty for a turn nobody typed.
     pub prompt: String,
+    /// The files sent with it, each with the text the model reads.
+    pub files: Vec<Attachment>,
     /// Reasoning text, committed and streaming.
     pub reasoning: String,
     /// The reply's committed text.
@@ -119,10 +122,24 @@ pub struct Turn {
 }
 
 impl Turn {
+    /// Whether the person sent anything: words, or files alone.
+    pub fn has_prompt(&self) -> bool {
+        !self.prompt.is_empty() || !self.files.is_empty()
+    }
+
+    /// What the person sent, to send again.
+    pub fn sent(&self) -> Prompt {
+        Prompt {
+            text: self.prompt.clone(),
+            files: self.files.clone(),
+        }
+    }
+
     pub(crate) fn new(id: Option<TurnId>, prompt: String, state: TurnState) -> Self {
         Self {
             ids: id.into_iter().collect(),
             prompt,
+            files: Vec::new(),
             start_seq: 0,
             reasoning: String::new(),
             text: String::new(),

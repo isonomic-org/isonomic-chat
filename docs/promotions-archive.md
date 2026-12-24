@@ -1,6 +1,15 @@
 # Promotions, archive
 
-The older entries of `promotions.md`, newest first, moved here to keep that file small. Nothing here is changed.
+The older entries of `promotions.md`, moved here to keep that file small. Nothing here is changed.
+
+## 2026-12-05 · Dashboard words and actions; several repositories
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `WorkerSource::controls`, `WorkerControl::fits`, `WorkerControl::ALL` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show only what their source can do, by the same rule |
+| `WorkerStatus` (and its dashboard state), `WorkersView::press`, `answer`, `WorkersEvent::Answer`, `WorkersCopy::queued` and `asks` | `crates/conversation-ui` `workers/tiles.rs` | Kit | Any app that watches work maps its workers onto the dashboard the same way and answers a question from its transcript; nothing in it names a product. `WorkerAction`, `actions`, `act` and the status and action words went on 6 Dec: the dashboard decides both until O23 |
+| `WorkerBrief::repositories`, `WorkerBrief::after`; the form's checkboxes (`set_repository`, `set_after`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers/start.rs` | Kit | The coordinator's task takes several repositories and the tasks it starts after; ordering them stays the coordinator's |
+| Answer opening the transcript | `crates/chat` `shell/screens.rs` | Chat | Chat's navigation only |
 
 ## 2026-12-10 · View previews in the thread
 
@@ -12,6 +21,47 @@ The older entries of `promotions.md`, newest first, moved here to keep that file
 | Drawing the previews in the thread, the live cap (`view/previews.rs`) | `crates/conversation-ui` | Kit | Part of the conversation view |
 | `ScriptedArtifact`, `ScriptedTool::writes`, `ScriptedHost::artifact_reads` | `crates/conversation-host` `scripted/artifacts.rs` | Kit | Demo and test hosts only |
 | `ui::views` | `crates/ui` | The one re-export | Views draws with Isonomic UI, so only `crates/ui` names it |
+
+## 2026-12-05 · General settings and the turn context
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `ReasoningDisplay`, `ConversationView::set_reasoning` | `crates/conversation-ui` `reasoning.rs`, `view/reasoning.rs` | Kit | Every surface that shows a conversation (Agents, an in-app assistant, the Activity tab) lets the person choose how reasoning shows; built on Isonomic UI's thinking indicator (`default_expanded`) |
+| `TurnContext`, `TurnContextSource`, `SdkHost::with_turn_context` | `crates/conversation-sdk` `lib.rs` | Kit | Any app that sends turns adds the person's date, language, style and location opt-in the same way; no product terms |
+| `GeneralSettings`, `Style`, the locale to language tag, `turn_context` | `crates/chat` `settings.rs` | Chat | Chat's own settings from the spec; another app picks its own |
+| The General page | `crates/chat` `shell/general.rs` | Chat | Built from Isonomic UI's setting page, dropdowns and switch only |
+| Storing the settings | `crates/chat` `store.rs` (a `settings` table in Chat's schema) | Chat | Only Chat means them; the window's settings store is in memory until the engine keeps settings |
+| The style in a reply, changing a session's location opt-in | the SDK and the engine | Host | Requests O25 |
+
+## 2026-12-04 · New worker and live status
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| A worker's question (`Worker::question`), answering in a read-only view (`ConversationView::set_answers_questions`, `may_answer`) | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `view/read_only.rs` | Kit | Any app that watches work done for the person (Agents, the Activity tab) lets them answer what it asks without taking over its session; approvals stay undecidable there (deny-safe) |
+| The memory source's transcript host clearing an answered question (`MemoryWorkers::answered_in`), `ScriptedHost::play_through` | `crates/conversation-host` `workers/answers.rs`, `scripted/ask.rs` | Kit | Demo and test sources only; a real coordinator clears the question itself and reports it |
+| `Placement`, `WorkerBrief`, `WorkerChange`, `WorkerChanges`; `WorkerSource::placements`, `start`, `changes` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab start and follow the same work; shaped on the engine coordinator's task, no product terms |
+| The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
+| Which remote cell a worker gets; when a worker's dependencies let it start | the coordinator | Host | Placement and scheduling are the coordinator's; the kit asks only local or remote, and names the workers to start after |
+| The project words and the `Started` event | `crates/chat` `copy.rs`, `shell/screens.rs` | Chat | Chat's words only |
+
+## 2026-12-04 · Follow-ups
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `ConversationView::set_read_only` | `crates/conversation-ui` `view/read_only.rs` | Kit | Agents and the Activity tab show sessions someone else runs; nothing in it names a worker |
+| The unsent-message notice and `composer_text` | `crates/conversation-ui` `view/notice.rs` | Kit | Any surface that starts a session on its first send has the same race |
+| `MissingField`, `inference::NAME` | `crates/conversation-host` `inference.rs` | Kit | Every surface that saves an endpoint names the missing field the same way |
+| Deleting an empty session | the host | Host | The kit archives it; a delete is the host's policy (no `ConversationHost` call) |
+
+## 2026-12-04 · Inference settings and the coordinator's view
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `InferenceSource`, `ApiKey`, `Platform`, `CredentialField`, `Endpoint`, `EndpointDraft`, `MemoryInference` | `crates/conversation-host` `inference.rs` | Kit | Agents and an in-app assistant pick models from the same endpoints. Storage and secrets stay the host's: the kit hands a key over once and only learns that it is set |
+| `WorkerSource`, `Workspace`, `Repository`, `Worker`, `Cell`, `WorkerControl`, `MemoryWorkers` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show the same work; "workspace" because kit names carry no product terms |
+| `InferenceSettings`, `WorkersView` and their copy | `crates/conversation-ui` | Kit | Built only from Isonomic UI (cards, labelled fields, inputs, buttons, tags, status badges, the dashboard); the app supplies the words |
+| The platforms offered natively, and their credential fields | the source (the engine's gateway) | Host | The kit and Chat name no platform; the gateway says what it can reach |
+| Settings, Projects and the transcript route; the example sources | `crates/chat` `shell/screens.rs`, `demo.rs` | Chat | Chat's navigation and words only |
 
 ## 2026-11-27 · The gallery
 
@@ -60,4 +110,6 @@ The older entries of `promotions.md`, newest first, moved here to keep that file
 | The status bar above the composer (reconnecting, closed, how the last reply ended, continue and try again) | `crates/conversation-ui` `status` | Kit | Any conversation surface shows the same states with the same actions |
 | Copy under a prompt and a reply, copy in code fences | `crates/conversation-ui` `turn` | Kit | Generic; the label comes from `ConversationCopy::copy` |
 | The centred 720 column and its dock | `crates/conversation-ui` `view`, `metrics::column_width` | Kit | Every conversation surface reads the same way; the app keeps only the disclaimer under it |
-
+| Icons Chat draws | `crates/chat` `icons` module, with `ALL` for the host | Chat | One place to map roles to Isonomic UI icons |
+| Rename and delete of the open chat | `crates/chat` `shell` (header and its menu) | Chat | Chat owns rename in the header; persistence moves to the host's session registry through the kit |
+| Key bindings: new chat, toggle sidebar, toggle context panel | `crates/chat` `init` | Chat | App navigation: Chat only |

@@ -51,6 +51,8 @@ fn boot(store: &Arc<MemoryStore>) -> Boot {
         skills: None,
         web: harness_host::WebDeps::default(),
         exec: None,
+        kits: Default::default(),
+        presets: Arc::new(harness_host::MemoryPresets::default()),
     };
     Boot {
         host: Host::new(deps, memory_config()),
@@ -71,6 +73,7 @@ impl Boot {
         let input = Input {
             content: cross(&text(prompt)),
             client_ref: None,
+            user_action: None,
         };
         let send = self.host.send(caller, session, input);
         self.spawner.block_on(send).expect("send");

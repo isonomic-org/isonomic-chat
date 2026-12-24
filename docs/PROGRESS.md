@@ -2,6 +2,16 @@
 
 Newest first. Updated with each change, so the work can be picked up from this repository alone. Detail is in `status.md`.
 
+## 2026-12-23 · Every screen at every size
+
+| Task | Where | State |
+| --- | --- | --- |
+| Every screen and state listed, each with a story played at seven sizes | `docs/screen-stories.md`, `qa/inventory` | done; two sizes on every pull request |
+| Small windows, stress and Windows every night; four more sizes and speed on macOS every week | `nightly.yml`, `weekly.yml` | done; the kept speed numbers come from the first run |
+| An issue beside every known gap of the component stories, held by a test | `docs/component-stories.md` | done |
+| What the screens showed in the kit | isonomic-ui-kit #616 to #623 | filed |
+| Chat's half of the first flows inside Desktop | Desktop's stories | next |
+
 ## 2026-12-23 · Hosted models beside local ones
 
 | Task | Where | State |
@@ -43,13 +53,12 @@ Newest first. Updated with each change, so the work can be picked up from this r
 
 ## 2026-12-13 · Where Chat stands, and what is left
 
-The platform pins are at their latest (SDK `66c95cf`, Isonomic UI Kit `5fabddf`, editor 1.0.0, harness `25a19d8` as the SDK pins it, Views `v1.0.0-rc.6`). The ask tools (#71) and skill rows (#70) are in. Detail in `status.md`.
+The platform pins are at their latest (SDK `743bdb1`, Isonomic UI Kit `7c2f54f`, editor 1.0.0, harness `beefcda` as the SDK pins it, Views `v1.0.0-rc.6`). The ask tools (#71) and skill rows (#70) are in. Detail in `status.md`.
 
 | Task | Where | State |
 | --- | --- | --- |
 | Pins at their latest; the ask tools' cards with Skip; skill rows; the known-failure marks of isonomic-capsule #117 and #118 removed | this change | done |
 | Run every scenario on a real engine again, the ask tools' new ones too, and update the run's tables | `docs/real-engine-run.md` | next |
-| The harness past `25a19d8` (an app coming back writes a status only into sessions awaiting it; no stale "awaiting the app" after a timeout, an answer, a cancel or a restart): moves when the SDK's pin does | the SDK's harness pin | waiting |
 | Views past `v1.0.0-rc.6` (a request refused as one too many waiting is cancelled with the host): moves with its next release | Views | waiting |
 | A view document from an engine: none writes one yet, so previews run against the scripted host; variants of a view wait on an ask the engine does not offer; views draw once their call ends; the clock is in UTC | the engine | waiting |
 | A lost `turn.end` on the last turn leaves it running; a gap reported late may mark a prompt just sent as incomplete | the event log | known limit |
@@ -113,7 +122,7 @@ The platform pins are at their latest (SDK `66c95cf`, Isonomic UI Kit `5fabddf`,
 | Gap 18: the performance gate's measures (`conversation-ui/tests/perf.rs`); waiting updates folded in together | `task/push-v1-batch` | done here; the reference Mac's numbers to come |
 | The reference Mac's numbers: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the 2020 13-inch reference Intel Mac and record the four `perf:` lines | the reference Intel Mac | waiting |
 | Gaps 1–4 (O22, O24), 11–16 | other repositories first | waiting |
-| Gap 9 (text attachments) | product decision | waiting |
+| Gap 9 (text attachments) | `feat/files` | done; PDFs and pictures wait for the engine |
 | Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design | part done; the rest waiting |
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
 | To file: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |

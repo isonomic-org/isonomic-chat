@@ -13,8 +13,8 @@
 //! The log is read only: every write is refused with `read_only`.
 
 use crate::{
-    ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionQuery,
-    UpdateStream,
+    ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionHead,
+    SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     ApprovalId, Block, CallId, Decision, DeltaKind, Event, ForkReason, LiveDelta, QuestionId, Seq,
@@ -253,6 +253,22 @@ impl ConversationHost for FixtureHost {
 
     fn answer(&self, _: &SessionId, _: &QuestionId, _: Reply) -> HostFuture<()> {
         Self::refuse()
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        let inner = self.inner.borrow();
+        let log = inner.sessions.get(session).map(|s| s.log.as_slice());
+        let log = log.unwrap_or_default();
+        let turn = log.iter().rev().find_map(|e| match &e.event {
+            Event::TurnStart(_) => Some(true),
+            Event::TurnEnd(_) => Some(false),
+            _ => None,
+        });
+        let head = SessionHead {
+            seq: log.last().map_or(0, |e| e.seq),
+            turn_open: turn.unwrap_or(false),
+        };
+        future::ready(Ok(head)).boxed_local()
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {

@@ -5,6 +5,7 @@
 //! and followed again when the stream ends.
 
 use super::{ConversationEvent, ConversationView};
+use conversation_host::HostError;
 use conversation_model::schema::SessionId;
 use conversation_model::{InputState, Update};
 use futures::StreamExt as _;
@@ -15,9 +16,9 @@ impl ConversationView {
     /// stream ends, follow again from there after a short wait that grows
     /// with each try, so nothing is missed and nothing is shown twice.
     pub(super) fn follow(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        // Offer the app's ask tools first, so an ask left open when the
-        // app went away can be answered again.
-        self.register_ask_tools(&session, cx);
+        // Offer the app's tools first, so a call left open when the app
+        // went away can be answered again, and the first send has them.
+        self.desk.open(&session);
         let from = self.thread.borrow().last_seq();
         let subscribe = self.host.subscribe(&session, from);
         let wait = crate::metrics::reconnect_wait(self.reconnects);
@@ -35,12 +36,24 @@ impl ConversationView {
                     }
                 }
                 // A dropped connection or a call that went unanswered is
-                // tried again; any other refusal is final.
-                Err(error) if !matches!(error.code.as_str(), "disconnected" | "timed_out") => {
-                    let _ = this.update(cx, |this, cx| this.refused(error, cx));
-                    return;
+                // tried again, and `internal` a few times: an engine that
+                // is stopping says it, and so does one that cannot read the
+                // session. Any other refusal is final.
+                Err(error) => {
+                    let ended = this.update(cx, |this, cx| {
+                        let again = this.tries_again(&error);
+                        if !again {
+                            this.reconnecting = false;
+                            (this.reconnects, this.faults) = (0, 0);
+                            this.refused(error, cx);
+                            cx.notify();
+                        }
+                        !again
+                    });
+                    if ended.unwrap_or(true) {
+                        return;
+                    }
                 }
-                Err(_) => {}
             }
             let again = this.update(cx, |this, cx| this.lost(cx)).unwrap_or(false);
             if !again {
@@ -51,7 +64,23 @@ impl ConversationView {
         }));
     }
 
+    /// Whether to follow again after this refusal.
+    fn tries_again(&mut self, error: &HostError) -> bool {
+        match error.code.as_str() {
+            "disconnected" | "timed_out" => {
+                self.faults = 0;
+                true
+            }
+            "internal" => {
+                self.faults += 1;
+                self.faults <= crate::metrics::FAULTS_IN_A_ROW
+            }
+            _ => false,
+        }
+    }
+
     fn connected(&mut self, cx: &mut Context<Self>) {
+        self.faults = 0;
         if self.reconnecting {
             self.reconnecting = false;
             self.reconnects = 0;

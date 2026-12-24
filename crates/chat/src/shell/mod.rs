@@ -5,14 +5,24 @@
 //! the sidebar and the conversation (home, a thread or a screen); the
 //! second pane opens beside it. The frame is drawn in `panes`.
 
+mod archive;
 mod bar;
 mod confirm;
+mod facts;
+mod files;
 mod general;
+mod instructions;
+mod kept;
+mod keyboard;
 mod layout;
+mod links;
+mod marks;
 mod models;
 mod panes;
+mod projects;
 mod rail;
 mod reads;
+mod rename;
 mod screens;
 mod search;
 mod sessions;
@@ -20,18 +30,22 @@ mod sidebar;
 mod writes;
 mod zones;
 
+pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
+pub use links::Place;
+pub use marks::{Mark, OnWaiting};
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
-use ui::component::input::{InputEvent, InputState};
 use ui::component::{ActiveTheme as _, v_flex};
 use ui::prelude::*;
 use ui::{
     AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription, Window, div,
 };
 
+use conversation_model::Prompt;
 use conversation_ui::ConversationView;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::composer::{Composer, ComposerEvent};
 use crate::copy::{self, DayPart};
@@ -47,19 +61,16 @@ pub enum Route {
     Session(SharedString),
     /// Settings, on the page it was opened on.
     Settings,
-    /// The projects and the workers they spawned.
+    /// The projects.
     Projects,
+    /// One project, by id.
+    Project(SharedString),
+    /// The archived chats.
+    Archived,
     /// A worker's transcript, by its session id.
     Transcript(SharedString),
     /// A project's coordinator thread, by its session id.
     Thread(SharedString),
-}
-
-/// An inline rename of the open chat's title, in the header.
-pub(crate) struct Rename {
-    pub(crate) id: SharedString,
-    pub(crate) field: Entity<InputState>,
-    _subscription: Subscription,
 }
 
 /// Chat's root view.
@@ -80,6 +91,7 @@ pub struct ChatShell {
     confirming_all: bool,
     composer: Entity<Composer>,
     backend: Option<Backend>,
+    kept: Option<kept::Kept>,
     threads: HashMap<SharedString, Entity<ConversationView>>,
     load_error: Option<SharedString>,
     fit: Option<layout::Fit>,
@@ -88,6 +100,10 @@ pub struct ChatShell {
     reloading: bool,
     /// How many loads of the list have finished.
     loads: u64,
+    /// A place a link names, not known yet.
+    awaited: Option<links::Awaited>,
+    /// Whether a link left the keyboard to no field, and it is still so.
+    rested: bool,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
     /// Chats started here that the host has not named yet, by local id.
@@ -114,9 +130,17 @@ pub struct ChatShell {
     asked_polls: u32,
     save_error: Option<SharedString>,
     _load: Option<ui::Task<()>>,
-    rename: Option<Rename>,
+    rename: Option<rename::Rename>,
+    /// Where the files of messages are kept, once Chat was told.
+    files: Option<Rc<dyn conversation_host::FileStore>>,
     screens: screens::Screens,
-    day_part: DayPart,
+    projects: projects::Projects,
+    archive: archive::Archive,
+    marks: marks::Marks,
+    /// How many recent chats the sidebar shows.
+    rows: usize,
+    /// The greeting's part of the day, where a picture needs one.
+    day_part: Option<DayPart>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -131,16 +155,21 @@ impl ChatShell {
                 &composer,
                 window,
                 |this, _, event, window, cx| match event {
-                    ComposerEvent::Submit(text) => this.start_session(text, window, cx),
+                    ComposerEvent::Submit(prompt) => {
+                        this.start_session(prompt.clone(), None, window, cx)
+                    }
                 },
             );
         let screens = screens::Screens::new(backend.is_none(), window, cx);
         let sessions = match backend {
             Some(_) => Vec::new(),
-            None => demo::sessions(),
+            None => demo::sessions(crate::clock::shown_ms(cx)),
         };
+        let focus_handle = cx.focus_handle();
+        let [lost, out] = keyboard::keep(&focus_handle, window, cx);
+        let taken = cx.on_blur(&focus_handle, window, |shell, _, _| shell.rested = false);
         let mut shell = Self {
-            focus_handle: cx.focus_handle(),
+            focus_handle,
             route: Route::Home,
             sessions,
             next_id: 1,
@@ -151,6 +180,7 @@ impl ChatShell {
             confirming: None,
             confirming_all: false,
             composer,
+            kept: backend.as_ref().map(|backend| kept::Kept::new(backend, cx)),
             backend: backend.clone(),
             threads: HashMap::new(),
             load_error: None,
@@ -158,6 +188,8 @@ impl ChatShell {
             loaded: backend.is_none(),
             reloading: false,
             loads: 0,
+            awaited: None,
+            rested: false,
             deleted: HashSet::new(),
             unnamed: HashSet::new(),
             leaving: HashMap::new(),
@@ -176,14 +208,21 @@ impl ChatShell {
             save_error: None,
             _load: None,
             rename: None,
+            files: None,
             screens,
-            day_part: DayPart::from_hour(local_hour()),
-            _subscriptions: vec![subscription],
+            projects: projects::Projects::default(),
+            archive: archive::Archive::default(),
+            marks: marks::Marks::default(),
+            rows: metrics::ROWS,
+            day_part: None,
+            _subscriptions: vec![subscription, lost, out, taken],
         };
         if let Some(backend) = backend {
             shell.load_settings(&backend, cx);
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
+            shell.load_projects(cx);
+            shell.load_archived(cx);
         }
         shell
     }
@@ -205,8 +244,13 @@ impl ChatShell {
 
     /// Fixes the greeting's part of the day (for screenshots and tests).
     pub fn set_day_part(&mut self, part: DayPart, cx: &mut Context<Self>) {
-        self.day_part = part;
+        self.day_part = Some(part);
         cx.notify();
+    }
+
+    fn part_of_day(&self, cx: &App) -> DayPart {
+        self.day_part
+            .unwrap_or_else(|| DayPart::from_hour(crate::clock::hour(cx)))
     }
 
     /// Puts text in the composer, as if typed or picked from a starter.
@@ -260,6 +304,7 @@ impl ChatShell {
         }
         self.rename = None;
         self.ensure_thread(&id, window, cx);
+        self.mark_seen(&id);
         self.route = Route::Session(id);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
@@ -272,80 +317,56 @@ impl ChatShell {
         self.threads.get(id)
     }
 
-    /// Sending from home starts a chat titled from the text, opens its
-    /// conversation and sends the text to the host.
-    fn start_session(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.route != Route::Home {
+    /// Sending from home, or from a project's page, starts a chat titled
+    /// from the text, opens its conversation and sends the text to the host.
+    fn start_session(
+        &mut self,
+        prompt: Prompt,
+        project: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let from = match &project {
+            Some(project) => Route::Project(project.clone().into()),
+            None => Route::Home,
+        };
+        if self.route != from {
             return;
         }
         let id: SharedString = format!("new-{}", self.next_id).into();
         self.next_id += 1;
-        let title = copy::title_from(text, metrics::TITLE_MAX_CHARS);
+        // Files sent alone name it.
+        let named = match prompt.files.first() {
+            Some(file) if prompt.text.is_empty() => &file.name,
+            _ => &prompt.text,
+        };
+        let title = copy::title_from(named, metrics::TITLE_MAX_CHARS);
         let at = self.sessions.iter().take_while(|s| s.pinned).count();
         self.sessions.insert(
             at,
-            SessionSummary::new(id.clone(), title, false).active_at(crate::clock::now_ms()),
+            SessionSummary::new(id.clone(), title, false)
+                .active_at(crate::clock::shown_ms(cx))
+                .on_model(self.model_for_new_chat()),
         );
         let Some(backend) = self.backend.clone() else {
             self.open_session(id, window, cx);
             return;
         };
-        let thread = self.new_thread(id.clone(), backend.host, window, cx);
-        let text = text.to_owned();
-        thread.update(cx, |thread, cx| thread.send(text, cx));
+        let preset = match &project {
+            Some(project) => crate::preset::of_project(project),
+            None => crate::PRESET.to_owned(),
+        };
+        if let Some(project) = &project {
+            self.projects.begin(id.to_string(), project.clone());
+        }
+        let thread = self.new_thread(id.clone(), backend.host, preset, window, cx);
+        if let Some(project) = &project {
+            let model = self.model_for_new_chat();
+            self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
+        }
+        thread.update(cx, |thread, cx| thread.send_prompt(prompt, cx));
         thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
         self.open_session(id, window, cx);
-    }
-
-    /// Starts renaming the open chat in the header.
-    pub fn begin_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.current().cloned() else {
-            return;
-        };
-        let field = cx.new(|cx| InputState::new(window, cx).default_value(session.title.clone()));
-        field.update(cx, |field, cx| field.focus(window, cx));
-        let subscription =
-            cx.subscribe_in(&field, window, |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.commit_rename(window, cx),
-                InputEvent::Blur => this.commit_rename(window, cx),
-                _ => {}
-            });
-        self.rename = Some(Rename {
-            id: session.id,
-            field,
-            _subscription: subscription,
-        });
-        cx.notify();
-    }
-
-    /// Close the rename field and keep the title as it was.
-    pub fn cancel_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.rename.take().is_some() {
-            window.focus(&self.focus_handle, cx);
-            cx.notify();
-        }
-    }
-
-    /// Whether the header shows the rename field.
-    pub fn is_renaming(&self) -> bool {
-        self.rename.is_some()
-    }
-
-    /// Keeps a non-empty new title; an empty one leaves the title as it was.
-    fn commit_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(rename) = self.rename.take() else {
-            return;
-        };
-        let title = rename.field.read(cx).value().trim().to_string();
-        if let Some(session) = self.sessions.iter_mut().find(|s| s.id == rename.id)
-            && !title.is_empty()
-            && session.title.as_ref() != title
-        {
-            session.title = title.clone().into();
-            self.sync(&rename.id, writes::Change::Rename(title), cx);
-        }
-        window.focus(&self.focus_handle, cx);
-        cx.notify();
     }
 
     /// Drops the open chat and goes home.
@@ -370,6 +391,7 @@ impl ChatShell {
         if self.route == Route::Session(id.clone()) {
             self.new_chat(window, cx);
         }
+        self.marks_changed(cx);
         cx.notify();
     }
 
@@ -427,30 +449,39 @@ impl ChatShell {
     }
 
     fn render_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if matches!(self.route, Route::Home | Route::Settings) {
+        self.budget_files(cx);
+        if matches!(
+            self.route,
+            Route::Home | Route::Settings | Route::Project(_)
+        ) {
             self.refresh_models(cx);
         }
-        if let Some(screen) = self.render_screen(cx) {
+        self.prepare_instructions(window, cx);
+        if let Some(screen) = self.render_screen(window, cx) {
             return screen;
         }
         match self.route {
             Route::Home => match self.missing_model().cloned() {
-                Some(model) => {
-                    let asked = self
-                        .install_asked()
-                        .is_some_and(|asked| asked.as_ref() == model.id);
-                    home::render_install(&model, asked, cx)
-                }
-                None => home::render(self, self.day_part, &self.composer.clone(), window, cx),
+                Some(model) => home::render_install(&model, cx),
+                None => home::render(
+                    self,
+                    self.part_of_day(cx),
+                    &self.composer.clone(),
+                    window,
+                    cx,
+                ),
             },
             Route::Session(ref id) => match self.threads.get(id) {
                 Some(thread) => self.render_conversation(thread.clone(), cx),
                 None => self.render_thread(cx),
             },
             // Drawn by `render_screen`.
-            Route::Settings | Route::Projects | Route::Transcript(_) | Route::Thread(_) => {
-                div().into_any_element()
-            }
+            Route::Settings
+            | Route::Projects
+            | Route::Project(_)
+            | Route::Archived
+            | Route::Transcript(_)
+            | Route::Thread(_) => div().into_any_element(),
         }
     }
 
@@ -522,10 +553,4 @@ impl Focusable for ChatShell {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
     }
-}
-
-/// The local hour, for the greeting.
-fn local_hour() -> u32 {
-    use chrono::Timelike as _;
-    chrono::Local::now().hour()
 }

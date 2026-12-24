@@ -18,6 +18,7 @@ use ui::extra::recommendation_card::{RecommendationCard, RecommendationOption};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, div};
 
+use crate::contained::Contained as _;
 use crate::spoken::Spoken as _;
 
 use super::{BindError, WidgetBinding, WidgetContext, WidgetProps, parse};
@@ -100,10 +101,9 @@ impl WidgetBinding for Recommendation {
             .gap_2()
             .child(card)
             .when(!props.points.is_empty(), |this| {
-                this.child(TextView::markdown(
-                    part(cx, "points"),
-                    bullets(&props.points),
-                ))
+                this.child(
+                    TextView::markdown(part(cx, "points"), bullets(&props.points)).contained(),
+                )
             })
             .into_any_element()
     }
@@ -121,7 +121,11 @@ fn as_text(props: &RecommendationProps, cx: &WidgetContext, app: &App) -> AnyEle
         .w_full()
         .min_w_0()
         .gap_1()
-        .child(TextView::markdown(part(cx, "text"), text).selectable(true))
+        .child(
+            TextView::markdown(part(cx, "text"), text)
+                .contained()
+                .selectable(true),
+        )
         .when(cx.taken.is_some(), |this| {
             this.child(
                 div()

@@ -21,7 +21,11 @@ use isonomic_app::App as _;
 use isonomic_chat::settings::GeneralSettings;
 use isonomic_chat::store::{SqlStore, Store as _};
 use isonomic_chat::{Backend, Chat, ChatShell};
-use isonomic_client::{AppClient, Client, Options, unix_connector};
+#[cfg(windows)]
+use isonomic_client::pipe_connector as engine_connector;
+#[cfg(unix)]
+use isonomic_client::unix_connector as engine_connector;
+use isonomic_client::{AppClient, Client, Options};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use ui::test::TestWindowExt as _;
@@ -89,7 +93,7 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
     let runtime = tokio::runtime::Runtime::new().expect("a runtime");
     let window = Client::start(
         runtime.handle(),
-        unix_connector(socket.as_str()),
+        engine_connector(socket.as_str()),
         Options::new("chat-restart-features"),
     );
     let client = runtime.block_on(async {
@@ -104,7 +108,16 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
     };
     let store = SqlStore::new(client.sql());
     runtime.block_on(async {
-        store.clear_pins().await.expect("clear");
+        // An engine just started answers before its database does.
+        let mut cleared = store.clear_pins().await;
+        for _ in 0..100 {
+            if cleared.is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            cleared = store.clear_pins().await;
+        }
+        cleared.expect("clear");
         store.save_settings(&kept).await.expect("save");
     });
 

@@ -12,6 +12,21 @@ impl ScriptedHost {
     pub fn refuse_next_write(&self, error: HostError) {
         self.inner.borrow_mut().refuse_write = Some(error);
     }
+
+    /// The next message fails with `error`, as a host that will not carry
+    /// it would; the one after goes through.
+    pub fn refuse_next_send(&self, error: HostError) {
+        self.inner.borrow_mut().refuse_send = Some(error);
+    }
+}
+
+impl ScriptedHost {
+    /// Refuse to be followed, once for each of `errors`, in order.
+    pub fn refuse_following(&self, errors: impl IntoIterator<Item = HostError>) {
+        let mut errors: Vec<_> = errors.into_iter().collect();
+        errors.reverse();
+        self.inner.borrow_mut().refuse_follow = errors;
+    }
 }
 
 impl Inner {

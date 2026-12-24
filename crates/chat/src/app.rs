@@ -4,18 +4,24 @@
 //! Chat as an Isonomic app: the manifest the window shows and grants, and
 //! the root view it mounts.
 
-use conversation_host::HostError;
-use conversation_sdk::{SdkHost, UserActions};
+use conversation_host::files::FILE_LIMIT;
+use conversation_host::{
+    ActionTarget, HostError, UserActionToken, UserActions, missing_user_action,
+};
+use conversation_model::schema::CallId;
+use conversation_sdk::{KeptPresets, SdkFiles, SdkHost};
 use futures::FutureExt as _;
 use isonomic_app::{
-    AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
+    AppContext, Attention, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess,
+    UserActionError,
 };
-use isonomic_proto::manifest::AgentsAccess;
+use isonomic_proto::agents::CallTarget;
+use isonomic_proto::manifest::{AgentsAccess, BlobAccess};
 use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
 use ui::{AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, Render, Window};
 
-use crate::ChatShell;
+use crate::{ChatShell, Place};
 
 /// Chat's app id. Settings and data are keyed by it.
 pub const APP_ID: &str = "com.isonomic.chat";
@@ -31,7 +37,9 @@ pub const LINK_PREFIX: &str = "isonomic://chat/";
 pub struct Chat {
     app: AppContext,
     shell: Entity<ChatShell>,
-    opened: Vec<String>,
+    /// Links handed over since Chat was last drawn: only then is there a
+    /// window to open them in.
+    links: Vec<String>,
 }
 
 /// Marks Chat's key bindings as registered, so a second build skips them.
@@ -49,11 +57,6 @@ impl Chat {
     pub fn shell(&self) -> &Entity<ChatShell> {
         &self.shell
     }
-
-    /// Deep links handed to Chat so far.
-    pub fn opened(&self) -> &[String] {
-        &self.opened
-    }
 }
 
 impl isonomic_app::App for Chat {
@@ -69,6 +72,8 @@ impl isonomic_app::App for Chat {
             capabilities: Capabilities {
                 agents: Some(AgentsAccess {
                     kits: vec![FILES_KIT.into()],
+                    // Chat reads no skills yet, so its chats are offered none.
+                    skills: None,
                 }),
                 // Any model the person has: those on this computer, and the
                 // hosted ones of a provider they connected in the window.
@@ -80,6 +85,10 @@ impl isonomic_app::App for Chat {
                     ..Default::default()
                 }),
                 sql: Some(SqlAccess::default()),
+                // The files the person attaches to a message.
+                blobs: Some(BlobAccess {
+                    max_bytes: Some(FILE_LIMIT),
+                }),
                 ..Default::default()
             },
             schemas: vec![Schema {
@@ -100,14 +109,24 @@ impl isonomic_app::App for Chat {
         // The general settings the shell keeps, read by the host for each
         // turn: the location opt-in, the date and language.
         let settings = crate::settings::Shared::default();
+        let store = Rc::new(crate::store::SqlStore::new(cx.client().sql()));
+        let timer = app.background_executor().clone();
+        let presets = KeptPresets::new(
+            cx.client(),
+            crate::preset::BASE,
+            crate::preset::drafts(store.clone()),
+            store.clone(),
+            Rc::new(move |time| timer.timer(time).boxed_local()),
+        );
         let backend = crate::Backend {
             host: Rc::new(
                 SdkHost::new(cx.client().agents())
+                    .with_presets(presets.clone())
                     .with_models(cx.client().models())
                     .with_user_actions(user_actions(cx.clone()))
                     .with_turn_context(crate::settings::turn_context(settings.clone())),
             ),
-            store: Rc::new(crate::store::SqlStore::new(cx.client().sql())),
+            store,
             install_model: Some({
                 let app = cx.clone();
                 Rc::new(move |model: &str| {
@@ -117,9 +136,12 @@ impl isonomic_app::App for Chat {
                 })
             }),
         };
-        let shell = app.new(|shell| {
-            let mut shell = ChatShell::new(Some(backend), window, shell);
+        let shell = app.new(|shell_cx| {
+            let mut shell = ChatShell::new(Some(backend), window, shell_cx);
             shell.share_settings(settings);
+            shell.set_presets(presets, shell_cx);
+            shell.set_files(Rc::new(SdkFiles::new(cx.client().blobs())), shell_cx);
+            shell.on_waiting(attention(cx.clone()), shell_cx);
             shell
         });
         // The window's header sits on Chat's rail; its own rail goes.
@@ -131,17 +153,17 @@ impl isonomic_app::App for Chat {
         app.new(|_| Chat {
             app: cx,
             shell,
-            opened: Vec::new(),
+            links: Vec::new(),
         })
         .into()
     }
 
     fn open_link(&mut self, url: &str) -> bool {
-        if !url.starts_with(LINK_PREFIX) {
-            return false;
+        let known = Place::of(url).is_some();
+        if known {
+            self.links.push(url.to_owned());
         }
-        self.opened.push(url.to_owned());
-        true
+        known
     }
 
     fn search(&mut self, _q: &str) -> Vec<SearchHit> {
@@ -150,30 +172,68 @@ impl isonomic_app::App for Chat {
 }
 
 impl Render for Chat {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        for link in std::mem::take(&mut self.links) {
+            let shell = self.shell.clone();
+            window.defer(cx, move |window, cx| {
+                shell.update(cx, |shell, cx| shell.open_place(&link, window, cx));
+            });
+        }
         self.shell.clone()
     }
 }
 
-/// The window's user-action tokens, for the person's answers to approvals.
-/// The window gives one only while the person is clicking or pressing a
-/// key in Chat; otherwise the approval stays pending and they are asked to
-/// answer again.
+/// The mark on the window's rail: on while any chat waits for the person.
+fn attention(cx: AppContext) -> crate::OnWaiting {
+    Rc::new(move |waiting| {
+        cx.set_attention(match u32::try_from(waiting) {
+            Ok(0) => Attention::None,
+            Ok(waiting) => Attention::Count(waiting),
+            Err(_) => Attention::Dot,
+        })
+    })
+}
+
+/// The window's user-action tokens, for the person's decisions, answers and
+/// actions. The window gives one only while the person is clicking or
+/// pressing a key in Chat; otherwise what they did is not taken, and they
+/// are asked to do it again.
 fn user_actions(cx: AppContext) -> UserActions {
-    Rc::new(move |session, approval| {
+    Rc::new(move |session, target| {
         // The window's ids are the SDK's revision of the schema's.
         let session = isonomic_proto::agents::SessionId::new(session.as_str());
-        let approval = isonomic_proto::agents::ApprovalId::new(approval.as_str());
-        let token = cx.user_action(&session, &approval);
+        let call = |call: &CallId, target| {
+            let call = isonomic_proto::agents::CallId::new(call.as_str());
+            cx.call_user_action(&session, &call, target)
+        };
+        let token = match target {
+            ActionTarget::Approval(approval) => {
+                let approval = isonomic_proto::agents::ApprovalId::new(approval.as_str());
+                cx.user_action(&session, &approval)
+            }
+            ActionTarget::Question(question) => {
+                let question = isonomic_proto::agents::QuestionId::new(question.as_str());
+                cx.question_user_action(&session, &question)
+            }
+            ActionTarget::Result(id) => call(id, CallTarget::Result),
+            ActionTarget::Action(id) => call(id, CallTarget::Action),
+            // A later kind of target has no way to be minted here yet.
+            _ => return async { Err(missing_user_action()) }.boxed_local(),
+        };
+        let again = match target {
+            ActionTarget::Approval(_) => "Allow again from this window.",
+            _ => "Try again from this window.",
+        };
         async move {
-            token.await.map_err(|error| {
+            let token = token.await.map_err(|error| {
                 let message = match &error {
-                    UserActionError::NoUserInput => "Allow again from this window.".to_owned(),
+                    UserActionError::NoUserInput => again.to_owned(),
                     UserActionError::Engine { message, .. } => message.clone(),
                     other => other.to_string(),
                 };
                 HostError::new(error.code(), message)
-            })
+            })?;
+            Ok(UserActionToken::new(token.as_str()))
         }
         .boxed_local()
     })

@@ -17,6 +17,7 @@ mod metrics;
 mod recommendation;
 mod steps;
 mod table;
+pub(crate) use table::one_order;
 
 use conversation_model::schema::{CallId, DisplayOutcome, Value};
 use conversation_model::{ComponentAction, ToolUse, Turn, Writing};
@@ -30,6 +31,7 @@ use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, SharedString, TestSupportExt as _, Window, div};
 
 use crate::ConversationCopy;
+use crate::contained::Contained as _;
 use crate::spoken::Spoken as _;
 
 /// A handler for a sort the person asks of a widget: the column, counted
@@ -174,6 +176,7 @@ impl WidgetRegistry {
                 binding.render(&props, cx, app)
             }
             Shown::Fallback(text) => TextView::markdown(cx.id.clone(), text)
+                .contained()
                 .selectable(true)
                 .into_any_element(),
             Shown::Generic(name) => {

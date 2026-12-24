@@ -282,7 +282,7 @@ fn a_report_is_told_in_seconds_minutes_or_hours_ago(cx: &mut TestAppContext) {
     let now: u64 = 1_000_000_000;
     vcx.update(|_, cx| view.update(cx, |view, cx| view.set_clock(Rc::new(move || now), cx)));
     let words = |vcx: &mut VisualTestContext, at: Option<u64>| {
-        vcx.update(|_, cx| view.read(cx).reported_words(at).to_string())
+        vcx.update(|_, cx| view.read(cx).reported_words(at, cx).to_string())
     };
     let secs = |n: u64| Some(now - n * 1000);
     assert_eq!(words(vcx, None), "not yet");

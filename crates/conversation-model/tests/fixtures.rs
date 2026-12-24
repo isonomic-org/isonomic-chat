@@ -222,7 +222,7 @@ fn only_a_failed_or_rejected_last_turn_can_be_tried_again() {
     thread.begin_send("Hello");
     assert_eq!(thread.take_retry(), None, "a send in flight is not retried");
     thread.fail_send("Not connected to the engine.");
-    assert_eq!(thread.take_retry().as_deref(), Some("Hello"));
+    assert_eq!(thread.take_retry(), Some("Hello".into()));
     assert!(
         thread.turns().is_empty(),
         "the rejected local send is dropped"

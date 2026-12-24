@@ -45,6 +45,8 @@ struct Story {
     see: Option<String>,
     not_here: Option<String>,
     gap: Option<String>,
+    /// Where the gap is on file: `repository#number`.
+    issue: Option<String>,
 }
 
 fn stories() -> Vec<Story> {
@@ -136,12 +138,24 @@ fn every_story_is_told_once_and_one_way() {
             "{}: a gap is played",
             story.id
         );
+        assert_eq!(
+            story.gap.is_some(),
+            story.issue.as_deref().is_some_and(is_on_file),
+            "{}: a gap has its issue, repository#number, and nothing else has one",
+            story.id
+        );
         let entry = story.id.split('.').nth(1).expect("au.<entry>.<kind>.<n>");
         *entries.entry(entry.to_owned()).or_default() += 1;
     }
     for entry in conversation_model::CATALOG {
         assert!(entries.contains_key(entry.id), "{} has no story", entry.id);
     }
+}
+
+fn is_on_file(issue: &str) -> bool {
+    issue.split_once('#').is_some_and(|(repository, number)| {
+        repository.starts_with("isonomic-") && number.parse::<u32>().is_ok_and(|n| n > 0)
+    })
 }
 
 #[test]

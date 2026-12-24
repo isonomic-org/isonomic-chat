@@ -99,6 +99,7 @@ struct Inner {
     refuse_list: Option<HostError>,
     /// The next rename, archive or fork fails with this.
     refuse_write: Option<HostError>,
+    refuse_send: Option<HostError>,
     /// Sessions whose stream never sends anything.
     stalled: std::collections::BTreeSet<SessionId>,
     /// Whether list answers wait for `release_lists`, and those waiting.
@@ -124,6 +125,10 @@ struct Inner {
     refused_reads: usize,
     /// How user-action tokens are minted, if they are.
     user_actions: Option<crate::UserActions>,
+    /// Refusals of the next reads of a session's updates, one each.
+    refuse_follow: Vec<HostError>,
+    /// Every target a token was asked for ahead, and how many were let go.
+    held: (Vec<crate::ActionTarget>, usize),
     /// Whether the person can act on shown components.
     takes_actions: bool,
     /// Every answer to an ask call and the token it carried.
@@ -241,6 +246,13 @@ impl ScriptedHost {
             }
         }
         self.is_busy()
+    }
+
+    /// From now on, what happens is at `ms` (since the epoch) and after.
+    /// Never sets it back.
+    pub fn set_time(&self, ms: u64) {
+        let mut inner = self.inner.borrow_mut();
+        inner.clock = inner.clock.max(ms.saturating_sub(EPOCH_MS));
     }
 
     /// Stream every open reply to its end.

@@ -29,17 +29,12 @@ conversation-sdk = { path = "crates/conversation-sdk" }
 futures = "0.3"
 # Structured logs of the kit's paths: key-value records, never a token.
 log = { version = "0.4", features = ["kv"] }
-# The session event schema and its recorded fixtures. The kit folds the
-# schema at a newer commit than isonomic-sdk pins (typed and batch
-# approvals, streamed calls, the widget tier), so two revisions are built
-# until the SDK moves (docs/requests.md O33): harness-core and its fixtures
-# at the kit's, harness-host and harness-log at the SDK's, for the tests
-# that drive the SDK's test engine. `conversation-sdk` crosses values
-# between the two by their wire form. CI fetches both with the shared
-# workflow's `harness` input.
+# The session event schema and its recorded fixtures, at the commit
+# isonomic-sdk pins: one copy of the harness, the kit's and the test
+# engine's. CI fetches it with the shared workflow's `harness` input.
 harness-core = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-host = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "25a19d8957bd171787e95c71a704c09173d62a73" }
-harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "25a19d8957bd171787e95c71a704c09173d62a73" }
+harness-host = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
 harness-testkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
 # Isonomic UI and its extra components come through the SDK
 # (isonomic_app::ui, isonomic_app::extra). Its pin is UI_REF here while it
@@ -50,19 +45,34 @@ isonomic-app = { path = "../isonomic-sdk/crates/app", features = ["extra"] }
 isonomic-client = { path = "../isonomic-sdk/crates/client" }
 isonomic-proto = { path = "../isonomic-sdk/crates/proto" }
 isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
+# Named directly only to turn on `bidi-direction`: a paragraph the host gives
+# a direction is then shaped and wrapped in it. `crates/ui` carries it; code
+# takes Isonomic UI from the SDK as before. The feature needs the `gpui-pre`
+# patch below.
+isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false, features = ["bidi-direction"] }
 # The editor engine. It takes Isonomic UI by git: see the patch below.
 # Release 1.0.0 (untagged at the time of the pin: the release commit).
 isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "df84658bd725d5c35c03cb18d0a1a3c474192194" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# An app's presets are derived from the engine's, keeping its text as is.
+toml_edit = "0.25"
+form_urlencoded = "1.2"
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
+quick-xml = "0.41"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1.1"
 # Views: documents drawn live with Isonomic UI components, for previews in
 # a thread. It takes Isonomic UI by git: see the patch below.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through the
-# facade. The UI workspace applies the same patch.
+# facade, and its copy of GPUI, which wraps right-to-left paragraphs in
+# reading order. The UI workspace applies the same patches. An app that builds
+# Chat needs both lines too: a dependency's patches do not reach it.
 [patch.crates-io]
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
+gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
 
 # The editor takes Isonomic UI by git and Chat takes it by path; both
 # must be one package, or Cargo refuses the two `links` of its assets. The

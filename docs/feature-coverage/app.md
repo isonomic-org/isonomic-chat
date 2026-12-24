@@ -26,15 +26,32 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `settings.default-model` | The default model, kept in Chat's schema | e2e | store `settings_are_kept…`, `on_a_real_engine…`; chat `settings.rs` |
 | `settings.reasoning` | Reasoning collapsed, expanded or hidden, in every open chat | e2e | store; chat `settings.rs`; ui `thought.rs` |
 | `settings.location` | Share my location: off by default, sent when a chat is created | e2e | `context::the_location_goes_only…`; store |
+| `settings.instructions` | Instructions for every chat: kept when the box is left, in the system prompt of new chats, gone when cleared | e2e-mem | chat `instructions.rs` |
+| `presets.versions` | A chat keeps the instructions it began with, also after a restart of an engine that stores presets (the pinned one does not) | e2e | `presets::a_session_keeps…`, `an_engine_that_forgot…` |
+| `presets.refused` | A preset the engine refuses is offered once and stops no chat | e2e | `presets::a_preset_the_engine_refuses…` |
+| `presets.windows` | Two windows starting together keep one version | e2e | `presets::two_windows…` |
+| `presets.store-away` | With Chat's store out of reach, chats run the engine's own preset | e2e | `presets::a_store_out_of_reach…`, `presets_lost…` |
 | `context.date-language` | The date and language go with every turn | e2e | `context::*` |
 | `context.location-kept` | A chat keeps the choice it started with | e2e | `context::*` |
-| `settings.errors` | Unreadable settings keep the defaults; a refused write says so | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |
+| `settings.errors` | Unreadable settings keep the defaults; a refused write says so; the last choice wins, and another window's stay | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |
 | `settings.inference` | Inference endpoints: add, test, save, remove | n/a | not offered on a backend yet; ui `inference.rs` on the example source |
 
 ## Projects
 
 | Id | Feature | Status | Covered by |
 | --- | --- | --- | --- |
+| `chat.links` | A link opens a chat or a project, also one not listed yet, and says when it is gone | view | chat `links.rs`, `app.rs` |
+| `chat.links-new` | A link fills the new chat's composer and never sends | view | chat `links.rs` |
+| `chat.projects` | A project is made, a chat begins in it on its own preset, and both are there when Chat starts again | view | chat `projects.rs` |
+| `chat.projects-instructions` | A project's instructions, written on its page | view | chat `projects.rs` |
+| `chat.projects-list` | Search, sort, pin, archive and restore | view | chat `projects.rs` |
+| `chat.projects-move` | A chat moved into a project and out of it, also before the host has named it | view | chat `projects.rs` |
+| `chat.projects-delete` | Deleting one keeps its chats, or removes them when the person picks that | view | chat `projects.rs` |
+| `chat.projects-artifacts` | Chats in one project read what the others made, while they are in it | view | chat `projects.rs` |
+| `chat.projects-files` | Files kept on a project's page, carried by its new chats, read by the model, let go with it | view | chat `project_files.rs`; host `library` |
+| `store.projects` | Projects and their chats in the database, read from another window | e2e-real | store `on_a_real_engine_pins_and_settings…` |
+| `store.project-files` | A project's files and their texts in the database, read from another window | e2e-real | store `on_a_real_engine_pins_and_settings…` |
+| `presets.asked-as` | Two presets that say opposite things: each session runs the one it asks for, and the usual one when that is refused | e2e | `presets::a_session_runs_the_preset_it_asks_for` |
 | `projects.view` | Workspaces, repositories and workers with their state | n/a | chat `screens.rs`, `threads.rs`; ui `workers*` |
 | `projects.controls` | Pause, Resume and Stop where they fit | n/a | as `projects.view` |
 | `projects.new-worker` | The new worker form | n/a | as `projects.view` |
@@ -67,6 +84,9 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `persist.engine-late` | Chat opened before the engine is back shows chats, history, pins, settings and models once it is | view | chat `restart.rs` |
 | `persist.engine-restart` | On a real engine: Chat opened while it restarts shows the chat, its history, its pin, the settings and the models once it is back | e2e-real | chat `restart_engine.rs` |
 | `persist.database-late` | Pins and settings show once the engine's database is up; the chats do not wait | view | chat `restart.rs` |
+| `flow.ask-stop-quit-find` | Ask, answer what is asked back, stop, quit, start, and find the chat again, using only what the window shows | view | chat `flow.rs` |
+| `flow.quit-mid-reply` | A quit or a dropped connection mid-reply loses and repeats nothing once the reply ends | view | chat `flow.rs` (until then it reads from its middle, O39) |
+| `facts.state` | Chat says to a UI test which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and no words of the person's | view | chat `flow.rs` |
 | `recovery.follow-from-last` | A dropped stream is followed again from the last event: nothing missed or doubled | e2e | `recovery::following_again`; ui `view.rs`; stress `reconnects` |
 | `recovery.offline` | Calls fail at once while the engine is away, and work after | e2e-mem | `recovery::calls_fail_at_once` |
 | `recovery.gap` | A gap ends the stream so the view follows again | e2e-mem | sdk `turn.rs` `a_gap_ends_the_stream…` |

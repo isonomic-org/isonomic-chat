@@ -19,6 +19,15 @@ fn main() {
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "screen_stories/files.rs"]
+mod files;
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[allow(dead_code)]
+#[path = "screenshots/scene.rs"]
+mod scene;
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "screenshots/scenes.rs"]
 mod scenes;
 
@@ -30,10 +39,12 @@ mod screenshots {
 
     use std::rc::Rc;
 
+    use crate::files;
+    use crate::scene::Scene;
     use crate::scenes::*;
     use conversation_host::ScriptedHost;
+    use isonomic_chat::ChatShell;
     use isonomic_chat::copy::DayPart;
-    use isonomic_chat::{ChatShell, Route};
     use ui::assets::AllAssets;
     use ui::component::{ActiveTheme as _, Theme, ThemeMode};
     use ui::test::TestWindowExt as _;
@@ -51,109 +62,6 @@ mod screenshots {
     const HEIGHT: f32 = 1024.;
     /// The Mac's window at its usual size (2200 x 1442 at 2x).
     const MAC: f32 = 1100.;
-
-    /// What a state needs: the window, the shell and, when live, its host.
-    pub(crate) struct Scene<'a> {
-        cx: &'a mut HeadlessAppContext,
-        handle: AnyWindowHandle,
-        shell: Entity<ChatShell>,
-        host: Option<ScriptedHost>,
-    }
-
-    impl Scene<'_> {
-        pub(crate) fn shell(
-            &mut self,
-            f: impl FnOnce(&mut ChatShell, &mut ui::Window, &mut ui::Context<ChatShell>),
-        ) {
-            let shell = self.shell.clone();
-            self.cx
-                .update_window(self.handle, |_, window, cx| {
-                    shell.update(cx, |shell, cx| f(shell, window, cx))
-                })
-                .unwrap();
-            self.cx.run_until_parked();
-        }
-
-        /// Type a prompt on home and send it.
-        pub(crate) fn send(&mut self, text: &str) {
-            let shell = self.shell.clone();
-            let text = text.to_owned();
-            self.cx
-                .update_window(self.handle, |_, window, cx| {
-                    shell.update(cx, |shell, cx| shell.set_draft(&text, window, cx));
-                    window.render_frame(cx);
-                    window.press("enter", cx);
-                })
-                .unwrap();
-            self.cx.run_until_parked();
-        }
-
-        /// Type into the open conversation's composer and send it.
-        pub(crate) fn reply(&mut self, text: &str) {
-            let shell = self.shell.clone();
-            let text = text.to_owned();
-            self.cx
-                .update_window(self.handle, |_, _, cx| {
-                    let id = match shell.read(cx).route() {
-                        Route::Session(id) => id.clone(),
-                        _ => return,
-                    };
-                    let thread = shell.read(cx).thread(&id).cloned();
-                    if let Some(thread) = thread {
-                        thread.update(cx, |thread, cx| thread.send(text, cx));
-                    }
-                })
-                .unwrap();
-            self.cx.run_until_parked();
-        }
-
-        /// Write the open conversation's reply at `index` again.
-        pub(crate) fn again(&mut self, index: usize) {
-            let shell = self.shell.clone();
-            self.cx
-                .update_window(self.handle, |_, _, cx| {
-                    let Route::Session(id) = shell.read(cx).route().clone() else {
-                        return;
-                    };
-                    if let Some(thread) = shell.read(cx).thread(&id).cloned() {
-                        thread.update(cx, |thread, cx| thread.regenerate(index, cx));
-                    }
-                })
-                .unwrap();
-            self.cx.run_until_parked();
-        }
-
-        /// Open the edit field on the prompt at `index`.
-        pub(crate) fn begin_edit(&mut self, index: usize) {
-            let shell = self.shell.clone();
-            self.cx
-                .update_window(self.handle, |_, window, cx| {
-                    let Route::Session(id) = shell.read(cx).route().clone() else {
-                        return;
-                    };
-                    if let Some(thread) = shell.read(cx).thread(&id).cloned() {
-                        thread.update(cx, |thread, cx| thread.begin_edit(index, window, cx));
-                    }
-                })
-                .unwrap();
-            self.cx.run_until_parked();
-        }
-
-        pub(crate) fn host(&self) -> &ScriptedHost {
-            self.host.as_ref().expect("a live state")
-        }
-
-        pub(crate) fn settle(&mut self) {
-            self.cx.run_until_parked();
-        }
-
-        /// Draw one frame, as the window does between streamed pieces.
-        pub(crate) fn frame(&mut self) {
-            self.cx
-                .update_window(self.handle, |_, window, cx| window.render_frame(cx))
-                .unwrap();
-        }
-    }
 
     struct State {
         name: &'static str,
@@ -209,6 +117,33 @@ mod screenshots {
                     shell.open_session("s2".into(), window, cx);
                     shell.set_sidebar_open(false, cx);
                 })
+            },
+        },
+        State {
+            name: "archived",
+            width: WIDE,
+            live: false,
+            before: nothing,
+            setup: |scene| {
+                scene.shell(|shell, window, cx| {
+                    shell.archive_session(&"s2".into(), window, cx);
+                    shell.open_archived(cx);
+                })
+            },
+        },
+        State {
+            name: "project-files",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: |scene| {
+                scene.shell(|shell, _, cx| {
+                    shell.make_project("Acme launch", "Everything for February.", cx)
+                });
+                scene.settle();
+                let mut id = String::new();
+                scene.shell(|shell, _, _| id.clone_from(&shell.projects()[0].id));
+                files::kept(scene, &id);
             },
         },
         State {
@@ -469,6 +404,30 @@ mod screenshots {
             setup: settings_not_offered,
         },
         State {
+            name: "files-attached",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: files::attached,
+        },
+        State {
+            name: "files-sent",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: |scene| {
+                files::sent(scene);
+                files::open(scene);
+            },
+        },
+        State {
+            name: "artifact",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifact,
+        },
+        State {
             name: "home-install-model",
             width: WIDE,
             live: true,
@@ -567,7 +526,16 @@ mod screenshots {
                     ..Default::default()
                 },
                 cx,
-                |window, cx| cx.new(|cx| ChatShell::new(backend, window, cx)),
+                |window, cx| {
+                    cx.new(|cx| {
+                        let keeps = backend.is_some();
+                        let mut shell = ChatShell::new(backend, window, cx);
+                        if keeps {
+                            shell.set_files(Rc::new(conversation_host::MemoryFiles::new()), cx);
+                        }
+                        shell
+                    })
+                },
             )
         })
         .expect("open the headless window")

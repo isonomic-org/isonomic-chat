@@ -41,6 +41,7 @@ impl ConversationView {
         let request = self
             .host
             .decide_remembering(&session, &approval, decision, remember);
+        let request = self.desk.first(&session, request);
         let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;

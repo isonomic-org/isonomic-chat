@@ -436,6 +436,13 @@ fn with_no_model_installed_home_asks_the_window_to_install_the_recommended_one(
             Some("large")
         )
     });
+    // The person said not now, and nothing is downloading: the button is
+    // still there to be pressed again.
+    with_window(cx, window, |window, cx| {
+        window.render_frame(cx);
+        window.click("install-model", cx);
+    });
+    assert_eq!(*asked.borrow(), ["large", "large"]);
 }
 
 #[ui::test]

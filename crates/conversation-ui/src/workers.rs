@@ -144,7 +144,8 @@ pub struct WorkersView {
     /// after it, a later count, clears or replaces the error.
     error_since: u64,
     filters: HashMap<String, Option<WorkerStatus>>,
-    clock: Clock,
+    /// Tells the time in place of the app's clock.
+    clock: Option<Clock>,
     _load: Option<Task<()>>,
     /// Each pause, resume or stop runs in its own task, keyed by when it
     /// was asked for, so a later one never drops an earlier one; each
@@ -188,7 +189,7 @@ impl WorkersView {
             reads: 0,
             error_since: 0,
             filters: HashMap::new(),
-            clock: Rc::new(system_now),
+            clock: None,
             _load: None,
             controls: HashMap::new(),
             next_control: 0,
@@ -211,7 +212,7 @@ impl WorkersView {
 
     /// Tell the time with `clock` (for tests and screenshots).
     pub fn set_clock(&mut self, clock: Clock, cx: &mut Context<Self>) {
-        self.clock = clock;
+        self.clock = Some(clock);
         cx.notify();
     }
 
@@ -362,8 +363,8 @@ impl WorkersView {
     }
 
     /// When a worker last reported, in words.
-    pub fn reported_words(&self, at: Option<u64>) -> SharedString {
-        self.ago(at)
+    pub fn reported_words(&self, at: Option<u64>, cx: &ui::App) -> SharedString {
+        self.ago(at, cx)
     }
 
     /// Show only a workspace's workers in `state`; `None` shows them all.
@@ -377,11 +378,15 @@ impl WorkersView {
         cx.notify();
     }
 
-    fn ago(&self, at: Option<u64>) -> SharedString {
+    fn ago(&self, at: Option<u64>, cx: &ui::App) -> SharedString {
         let Some(at) = at else {
             return self.copy.not_reported.clone();
         };
-        let secs = (self.clock)().saturating_sub(at) / 1000;
+        let now = self
+            .clock
+            .as_ref()
+            .map_or_else(|| app_now(cx), |clock| clock());
+        let secs = now.saturating_sub(at) / 1000;
         match secs {
             0..5 => self.copy.just_now.clone(),
             5..60 => fill(&self.copy.seconds_ago, "n", &secs.to_string()),
@@ -399,8 +404,9 @@ impl WorkersView {
     }
 }
 
-fn system_now() -> u64 {
-    std::time::SystemTime::now()
+/// Milliseconds since the epoch, on the app's clock.
+fn app_now(cx: &ui::App) -> u64 {
+    ui::clock::now(cx)
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or_default()

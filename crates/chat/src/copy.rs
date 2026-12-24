@@ -3,6 +3,9 @@
 
 //! Everything Chat says on screen, in one place.
 
+pub mod archive;
+pub mod projects;
+
 /// The title of a chat before it has one, and the sidebar's new-chat entry.
 pub const NEW_CHAT: &str = "New chat";
 /// The product's name in the wordmark, after "Isonomic".
@@ -50,7 +53,7 @@ pub const CANCEL: &str = "Cancel";
 pub fn delete_body(title: &str) -> String {
     format!(
         "\u{201c}{title}\u{201d} will be removed from Chat, and you can\u{2019}t bring it back. \
-         Its messages stay stored on this computer."
+         Its messages and files stay stored on this computer."
     )
 }
 /// The Settings page for the chats themselves.
@@ -59,7 +62,7 @@ pub const CHATS_PAGE: &str = "Chats";
 pub const DELETE_ALL_ITEM: &str = "Delete all chats";
 /// Under the Settings item.
 pub const DELETE_ALL_HINT: &str = "Remove every chat from the sidebar, pinned ones too. Their messages \
-     stay stored on this computer.";
+     and files stay stored on this computer.";
 /// The Settings button that asks before every chat is deleted.
 pub const DELETE_ALL: &str = "Delete all";
 /// The title of the dialog that asks before every chat is deleted.
@@ -73,7 +76,7 @@ pub fn delete_all_body(count: usize) -> String {
     };
     format!(
         "{which} will be removed from Chat, and you can\u{2019}t bring {them} back. \
-         {their} messages stay stored on this computer."
+         {their} messages and files stay stored on this computer."
     )
 }
 /// Shown where the conversation view will be.
@@ -81,6 +84,9 @@ pub const NO_CHATS: &str = "Start a chat and Isonomic will keep track of it here
 pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SAVE_FAILED: &str = "A change couldn't be saved.";
+
+/// When a file could not be written where the person asked.
+pub const FILE_NOT_SAVED: &str = "The file couldn't be saved there.";
 
 pub const NO_MODEL: &str = "Chat needs a model before it can reply: one on this \
      computer, or a hosted one from a provider you connect in Settings.";
@@ -123,6 +129,9 @@ pub const MODELS_FAILED: &str = "Models couldn't load.";
 pub fn install_model(name: &str) -> String {
     format!("Install {name}")
 }
+
+/// Said when a link names a chat that was deleted.
+pub const CHAT_GONE: &str = "This chat isn't here any more.";
 
 pub const THREAD_PENDING: &str = "This example chat has no conversation behind it.";
 
@@ -272,6 +281,20 @@ pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the 
 pub const LOCATION: &str = "Share my location";
 pub const LOCATION_HINT: &str =
     "Let new chats use your approximate location. A chat keeps the choice it started with.";
+/// General › what every new chat is told.
+pub const INSTRUCTIONS: &str = "Instructions for every chat";
+
+/// Under the instructions' title: when they count, and how long they are.
+pub fn instructions_hint(used: usize, limit: usize, cut: bool) -> String {
+    let hint = format!("Used in new chats. {used} of {limit} characters.");
+    match cut {
+        _ if used > limit => format!("{hint} Shorten them to save."),
+        true => format!("{hint} A model on this computer reads only the first part."),
+        false => hint,
+    }
+}
+/// General, when the engine did not take Chat's own preset.
+pub const INSTRUCTIONS_REFUSED: &str = "Instructions could not be loaded. Restart Isonomic.";
 /// General, when the settings could not be read or kept.
 pub const SETTINGS_LOAD_FAILED: &str =
     "Your settings couldn\u{2019}t load. Chat is using the defaults.";
@@ -298,8 +321,6 @@ pub const BACK_TO_PROJECTS: &str = "Back to projects";
 /// Settings › Inference on a backend whose host offers no inference
 /// settings yet.
 pub const INFERENCE_NOT_OFFERED: &str = "This connection does not offer inference settings yet.";
-/// Projects on a backend whose host offers no projects yet.
-pub const PROJECTS_NOT_OFFERED: &str = "This connection does not offer projects yet.";
 
 /// Chat's words for the kit's inference settings.
 pub fn inference() -> conversation_ui::InferenceCopy {
