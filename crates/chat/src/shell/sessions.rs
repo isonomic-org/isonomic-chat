@@ -230,6 +230,7 @@ impl ChatShell {
             view
         });
         self.watch(id.clone(), &thread, cx);
+        self.keep_unsent(&thread, window, cx);
         self.threads.insert(id.clone(), thread);
     }
 
@@ -254,6 +255,7 @@ impl ChatShell {
             view
         });
         self.watch(id.clone(), &thread, cx);
+        self.keep_unsent(&thread, window, cx);
         self.unnamed.insert(id.clone());
         self.threads.insert(id, thread.clone());
         thread

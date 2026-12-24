@@ -23,9 +23,12 @@ use ui::prelude::*;
 use ui::{AnyElement, Entity, ExternalPaths, SharedString, Subscription, Task};
 use ui::{TestSupportExt as _, div};
 
+use super::page::place;
 use crate::copy::projects as copy;
+use crate::shell::archive::forget_unsent;
 use crate::shell::{Route, reads};
-use crate::store::projects::{Project, ProjectChange, ProjectStore};
+use crate::store::Store;
+use crate::store::projects::{Project, ProjectChange};
 use crate::{ChatShell, icons, metrics};
 
 /// The tool a model reads a project's files with.
@@ -393,12 +396,14 @@ impl ChatShell {
 /// Delete a project with its files: their rows go with it, their bytes
 /// after it.
 pub(super) async fn delete_project(
-    projects: Rc<dyn ProjectStore>,
+    store: Rc<dyn Store>,
     blobs: Option<Rc<dyn FileStore>>,
     project: String,
 ) -> Result<(), HostError> {
+    let projects = store.projects();
     let kept = projects.files().files(&project).await?;
     projects.change(&project, ProjectChange::Delete).await?;
+    let _ = forget_unsent(&store, blobs.as_ref(), &place(&project)).await;
     if let Some(blobs) = blobs {
         for file in kept {
             let _ = blobs.delete(&file.file).await;

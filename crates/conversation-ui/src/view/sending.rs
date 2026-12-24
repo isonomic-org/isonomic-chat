@@ -4,14 +4,15 @@
 //! Sending a message, trying it again, stopping the reply and going on
 //! with it.
 
+use super::waiting::{Waited, Went};
 use super::{ConversationEvent, ConversationView};
-use conversation_host::{FileStore, HostError, HostFuture, NewSession};
+use conversation_host::{FileStore, HostError, HostFuture, NewSession, WaitingMessage};
 use conversation_model::Prompt;
 use conversation_model::schema::{Attachment, BlobId};
 use std::cell::Cell;
 use std::rc::Rc;
 use ui::prelude::*;
-use ui::{App, Entity};
+use ui::{App, AsyncApp, Entity, WeakEntity};
 
 /// Refusals made before a message is taken. After any other error the host
 /// may have it, and its files are left alone.
@@ -88,6 +89,7 @@ impl ConversationView {
             return;
         };
         let mut unsent = std::mem::take(&mut self.unsent);
+        unsent.extend(self.waiting_nowhere());
         let returned = self.returned.take().map(|prompt| prompt.files);
         unsent.extend(returned.into_iter().flatten().map(|file| file.blob));
         files.update(cx, |files, cx| files.let_go(unsent, cx));
@@ -147,6 +149,37 @@ impl ConversationView {
 
     /// Send a message whose files an earlier one may carry.
     pub(super) fn send_again(&mut self, prompt: Prompt, cx: &mut Context<Self>) {
+        self.send_and(prompt, None, cx);
+    }
+
+    /// Send one that waited, and forget that it did once it went. Its files
+    /// stay with the kept message until then.
+    pub(super) fn send_kept(&mut self, message: WaitingMessage, cx: &mut Context<Self>) {
+        self.send_and(message.prompt, Some((message.id, message.state)), cx);
+    }
+
+    /// A message did not go. One that waited waits again, and is no turn.
+    fn not_sent(
+        &mut self,
+        loads: u64,
+        handed: Option<Vec<BlobId>>,
+        waited: bool,
+        error: HostError,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_none_next();
+        if waited && self.loads == loads {
+            self.thread.borrow_mut().drop_send();
+            self.reply_runs(false);
+            self.rows_changed(cx);
+            self.notice = Some(error.message.clone().into());
+        } else if let Some(handed) = handed {
+            self.take_back(handed);
+        }
+        self.refused_during(loads, error, cx);
+    }
+
+    fn send_and(&mut self, prompt: Prompt, waited: Option<Waited>, cx: &mut Context<Self>) {
         if prompt.is_empty() || self.read_only {
             return;
         }
@@ -162,6 +195,7 @@ impl ConversationView {
         let others = others.filter(|blob| !handed.contains(blob)).cloned();
         self.shared.extend(others);
         self.thread.borrow_mut().begin_send(prompt.clone());
+        self.reply_runs(true);
         self.rows_changed(cx);
         let (host, desk) = (self.host.clone(), self.desk.clone());
         let session = self.session();
@@ -176,15 +210,16 @@ impl ConversationView {
         // Dropped when the host is given the message, or never will be.
         let early = Rc::new(Cell::new(false));
         self.stopped_early = Rc::downgrade(&early);
-        self.spawn_request(cx, async move |this, cx| {
+        let store = self.unsent_store();
+        let again = waited.is_some();
+        let sending = async move |this: WeakEntity<Self>, cx: &mut AsyncApp| {
             let first = match asked(&opening).await {
                 Ok(first) => first,
                 Err(error) => {
                     let _ = this.update(cx, |this, cx| {
-                        this.take_back(handed);
-                        this.refused_during(loads, error, cx);
+                        this.not_sent(loads, Some(handed), again, error, cx)
                     });
-                    return;
+                    return Went::No;
                 }
             };
             let mut opened = first.as_ref().map(|file| file.blob.clone());
@@ -221,17 +256,16 @@ impl ConversationView {
                                     this.let_opening_go(opened, cx);
                                     this.return_unsent(prompt, cx)
                                 });
-                                return;
+                                return Went::Yes;
                             }
                             session
                         }
                         Err(error) => {
                             let _ = this.update(cx, |this, cx| {
                                 this.let_opening_go(opened, cx);
-                                this.take_back(handed);
-                                this.refused_during(loads, error, cx);
+                                this.not_sent(loads, Some(handed), again, error, cx);
                             });
-                            return;
+                            return Went::No;
                         }
                     }
                 }
@@ -254,10 +288,9 @@ impl ConversationView {
                     Ok(first) => first,
                     Err(error) => {
                         let _ = this.update(cx, |this, cx| {
-                            this.take_back(handed);
-                            this.refused_during(loads, error, cx);
+                            this.not_sent(loads, Some(handed), again, error, cx)
                         });
-                        return;
+                        return Went::No;
                     }
                 };
                 opened = first.as_ref().map(|file| file.blob.clone());
@@ -268,27 +301,34 @@ impl ConversationView {
             let stopped = early.get();
             drop(early);
             let sent = desk.first(&session, send).await;
-            if sent.is_ok() {
-                let _ = this.update(cx, |this, _| this.opening = None);
-            }
-            let mut taken = true;
-            if let Err(error) = sent {
-                taken = !NOT_TAKEN.contains(&error.code.as_str());
-                let _ = this.update(cx, |this, cx| {
-                    if !taken {
-                        this.let_opening_go(opened, cx);
-                        this.take_back(handed);
-                    }
-                    this.refused_during(loads, error, cx);
-                });
-            }
+            let went = match sent {
+                Ok(()) => {
+                    let _ = this.update(cx, |this, _| this.opening = None);
+                    Went::Yes
+                }
+                Err(error) => {
+                    let refused = NOT_TAKEN.contains(&error.code.as_str());
+                    let _ = this.update(cx, |this, cx| {
+                        if refused {
+                            this.let_opening_go(opened, cx);
+                        }
+                        this.not_sent(loads, refused.then_some(handed), again, error, cx);
+                    });
+                    if refused { Went::No } else { Went::Perhaps }
+                }
+            };
             // Stopped before the host had it: there is a reply to stop now.
             if stopped
-                && taken
+                && !matches!(went, Went::No)
                 && let Err(error) = host.cancel(&session).await
             {
                 let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
+            went
+        };
+        self.spawn_request(cx, async move |this, cx| {
+            let went = sending(this.clone(), cx).await;
+            Self::went(this, store, waited, went, cx).await;
         });
     }
 

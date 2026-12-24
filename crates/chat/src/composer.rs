@@ -5,9 +5,9 @@
 //! the same one the thread uses. The model is picked in the footer under
 //! it, not in the composer.
 
-use conversation_host::FileStore;
+use conversation_host::{FileStore, UnsentStore};
 use conversation_model::Prompt;
-use conversation_ui::Attachments;
+use conversation_ui::{Attachments, DraftKeeper};
 use std::rc::Rc;
 use ui::extra::prompt_composer::{PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
@@ -26,6 +26,7 @@ pub enum ComposerEvent {
 pub struct Composer {
     field: Entity<PromptComposer>,
     files: Option<Entity<Attachments>>,
+    draft: Option<Entity<DraftKeeper>>,
     _subscription: Subscription,
 }
 
@@ -63,6 +64,7 @@ impl Composer {
         Self {
             field,
             files: None,
+            draft: None,
             _subscription: subscription,
         }
     }
@@ -71,6 +73,31 @@ impl Composer {
     pub fn set_files(&mut self, store: Rc<dyn FileStore>, cx: &mut Context<Self>) {
         let words = copy::conversation().files;
         self.files = Some(Attachments::new(store, words, &self.field, cx));
+        if let Some(draft) = &self.draft {
+            draft.update(cx, |draft, cx| draft.set_files(self.files.clone(), cx));
+        }
+    }
+
+    /// Keeps what is written here at `place` in `store`, and puts back what
+    /// was kept there.
+    pub fn keep_draft(
+        &mut self,
+        store: Rc<dyn UnsentStore>,
+        place: &str,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (field, files) = (self.field.clone(), self.files.clone());
+        let draft = DraftKeeper::new(store, field, files, window, cx);
+        draft.update(cx, |draft, cx| draft.set_place(place, cx));
+        self.draft = Some(draft);
+    }
+
+    /// Keeps nothing more: what this belongs to is going away.
+    pub fn stop_keeping(&mut self, cx: &mut Context<Self>) {
+        if let Some(draft) = self.draft.take() {
+            draft.update(cx, |draft, cx| draft.stop(cx));
+        }
     }
 
     /// The files of the message being written, once Chat keeps files.
@@ -96,6 +123,9 @@ impl Composer {
         let text = text.to_owned();
         self.field
             .update(cx, |field, cx| field.set_text(text, window, cx));
+        if let Some(draft) = &self.draft {
+            draft.update(cx, |draft, cx| draft.touch(cx));
+        }
         self.focus(window, cx);
         cx.notify();
     }

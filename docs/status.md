@@ -14,6 +14,15 @@ Newest first. Every deviation from the plan is recorded here.
 - **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
 - **Tests:** `chat/tests/shell.rs`.
 
+## 2026-12-24 · Queued messages and drafts
+
+- **Waiting:** a message sent while a reply is written waits in a tray on the composer, and goes when the reply ends, in order. Each can be sent now (the reply stops first), edited or taken out. After a stop, a failure or the output limit, and in a chat opened again after its reply ended, nothing goes by itself: the person sends the next, and the rest follow.
+- **Kept by the app:** `queue` and `drafts` (migration 6), files in Chat's blobs. One that waits goes once, whichever window sends it, and none overtakes one still being sent. One that is refused waits again, with the reason in the notice. One whose sending was cut off (Chat quit in between, or no answer came) reads "Not sent" and goes only by hand, since it may have arrived. One that can't be kept goes back to the composer and says so.
+- **Drafts:** what is written on home, a project's page or in a chat, with its files, is back after a restart. It is written half a second after the last change, so that much can be lost at a kill, and never over a draft that could not be read yet.
+- **Deleting** a chat or a project deletes what it held of these, with the files.
+- **Not yet:** two windows that write in one place at once keep the last one's words; no dragging into another order.
+- **Tests:** chat `unsent/`, `store_engine.rs` (passed on the pinned engine and on its newer `main`), and one new screen at every size.
+
 ## 2026-12-24 · Files kept on a project
 
 - **On its page:** files picked with Add or dropped there are read as a message's are, and kept with the project: up to 200, each under a name of its own, with a button that takes it out. One longer than 240,000 characters is kept up to there, and its row says so.
@@ -101,35 +110,4 @@ Newest first. Every deviation from the plan is recorded here.
 - **Gap:** no test can compose text in the composer as an input method does (B05).
 - **Not yet:** what needs a real engine, disk, sleep or eight hours is for the desktop app.
 
-## 2026-12-24 · Ready to be tested inside the real app
-
-- **What:** `ChatShell::facts` says which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and nothing a person wrote. `chat/tests/flow.rs` goes the whole way with ids and keys only: ask, answer, deny, stop, quit, start, find the chat; quit mid-reply; a connection dropped mid-reply. The screen stories now ask an id of every control and a role of what can be clicked.
-- **Kept now:** a chat in the sidebar knows the model it was started on (`SessionSummary::model`).
-- **Found:** a chat opened while its reply is being written shows it from its middle until it ends (O39).
-- **Not yet:** the window's port to these facts, then the same steps in Desktop.
-
-## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
-
-- **What:** the model puts a long document, code, a table or a page in an artifact with three tools of Chat's own: `make_artifact`, `change_artifact` and `read_artifact`. A card in the turn opens it in the second pane, with every version, Copy, Save as a file and Restore. A page is shown as its source, and a document's images are not loaded: nothing the model writes is run or fetched here. Images in a reply still go to the window's loader, as before.
-- **Kept by the app:** in Chat's schema (migration 2). The rules are in `conversation-host` (`kept`), the SQL in `conversation-sdk` (`artifacts`), the card and the panel in `conversation-ui` (`shelf`).
-- **One version a turn:** what the model changes twice in one turn is one version. The person's Restore is a new version, and nothing is ever taken away.
-- **Nothing twice:** each write has a number and the id of the call it answers, both unique in the database. A call that runs again after a restart is answered with what it wrote, and a write made from an older reading is made again from the newer one. When the connection drops before the answer, the desk runs the call again (`AppTool::runs_again`) rather than telling the model it failed. The calls of one step write one after another.
-- **Who may reach one:** the chat it was made in and the chats forked from it, since an edited message goes on in a fork. Another chat is told it is not there.
-- **One desk for all chats:** the shell keeps one `SessionTools`, so a chat off screen uses the tools too, and a call left open when Chat stopped is answered at the next start, from the shell's own first list.
-- **Fixed on the way:** sorting a `show_table` column that mixes words and numbers could stop the app, since such cells have no one order; a text column now sorts as text (`one_order`).
-- **Limits:** 200 KB a version; the model reads at most 8,000 bytes at a time and is told where to go on from. A table over 20,000 cells or 100 columns is shown as its text.
-- **Cost:** the tools take about 280 more of a local model's 8,192 tokens, now 2,220 with the engine's own.
-- **Not yet:** renaming or deleting one, a list of them, and full screen.
-- **Tests:** `conversation-host/tests/kept`, the `artifacts` scenario, chat `artifacts.rs` and `store_engine.rs`. A small local model made one and changed it in its next turn on two real engines, and both databases pass the same steps. 644 pass, 14 ignored. The panel was not compared with a design or drawn to a picture yet.
-
-## 2026-12-24 · Instructions for every chat, on Chat's own presets
-
-- **What:** Settings › General has "Instructions for every chat". They reach new chats through two presets of Chat's own, one for models on this computer and one for hosted ones, made from the engine's `chat` with a longer reply and a day to answer an approval. A chat keeps the instructions it began with, also after the engine restarts if the engine stores presets.
-- **Kept by the app:** `KeptPresets` (`conversation-sdk`) keeps every version in Chat's schema and gives the engine back what it lacks before any request about a session: at the pinned version an engine forgets an app's presets when it restarts. One window at a time does so.
-- **A refused preset** is offered once and never again, since the engine keeps it as that preset's newest. New chats then run the engine's own, and General says so.
-- **Not at the pinned engine:** it opens stored chats as it starts, before Chat can give their presets back, so after a restart an old chat goes on with the engine's own text and limits, and at its next message loses the instructions. The newer engine stores presets, and the same scenario passes there.
-- **Settings in two windows:** a save writes only what changed in its window over what the store holds now, so one window no longer undoes the other.
-- **Tables:** Chat's schema has numbered migrations now (`store/migrations.rs`), each made once and as a whole.
-- **Also:** a stop goes out behind the message it stops; a message that waits for the tools is freed if the desk's work is dropped; a tool set the engine refuses for good is told once.
-- **Found:** the tools the engine offers take 1,900 of a local model's 8,192 tokens, about twice their share.
-- **Tests:** the `presets` scenarios, in memory and on two real engines across a restart; chat `instructions.rs`, `store_engine.rs`; `conversation-host/tests/tool_desk.rs`.
+Older entries are in `status-archive-7.md`, then `status-history.md`.

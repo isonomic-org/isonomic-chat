@@ -35,6 +35,7 @@ mod replies;
 mod requests;
 mod sending;
 mod versions;
+mod waiting;
 mod widgets;
 mod zones;
 
@@ -118,6 +119,8 @@ pub struct ConversationView {
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<Prompt>,
+    /// Messages that wait for the reply to end, and the draft.
+    unsent_kept: Option<waiting::Unsent>,
     /// Files of messages that surely never went: this view alone holds them.
     unsent: Vec<conversation_model::schema::BlobId>,
     /// What the first message also carries, until it went.
@@ -186,12 +189,16 @@ impl ConversationView {
             composer
         });
         let composer_events =
-            cx.subscribe_in(&composer, window, |this, _, event, _, cx| match event {
-                PromptComposerEvent::Submit { text, .. } => this.submit(text.to_string(), cx),
-                PromptComposerEvent::Stop => this.stop(cx),
-                PromptComposerEvent::SelectModel(id) => this.select_model(id.to_string(), cx),
-                _ => {}
-            });
+            cx.subscribe_in(
+                &composer,
+                window,
+                |this, _, event, window, cx| match event {
+                    PromptComposerEvent::Submit { text, .. } => this.submit(text.to_string(), cx),
+                    PromptComposerEvent::Stop => this.stop(cx),
+                    PromptComposerEvent::SelectModel(id) => this.select_model(id.to_string(), cx),
+                    event => this.on_waiting(event, window, cx),
+                },
+            );
         let channel = Rc::new(HostChannel(host.clone()));
         let (desk, serving) = crate::session_tools(host.clone(), channel, cx);
         let focus = cx.focus_handle();
@@ -229,6 +236,7 @@ impl ConversationView {
             ask_card: None,
             answering: Vec::new(),
             queued: None,
+            unsent_kept: None,
             unsent: Vec::new(),
             opening: None,
             shared: Vec::new(),

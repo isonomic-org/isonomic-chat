@@ -57,6 +57,7 @@ impl ConversationView {
             let typed = Prompt::from(composer.text(cx).to_string());
             composer.set_text(Prompt::from(text).and(typed).text, window, cx);
         });
+        self.draft_changed(cx);
     }
 
     /// The notice the status bar shows, if any.

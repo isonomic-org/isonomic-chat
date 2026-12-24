@@ -9,7 +9,7 @@ use conversation_host::files::{HOSTED_BUDGET, LOCAL_BUDGET};
 use conversation_ui::{Attachments, ConversationView};
 use std::rc::Rc;
 use ui::prelude::*;
-use ui::{App, Entity};
+use ui::{App, Entity, Window};
 
 use super::{ChatShell, Route};
 use crate::composer::Composer;
@@ -35,6 +35,19 @@ impl ChatShell {
     ) {
         if let Some(store) = self.files.clone() {
             thread.update(cx, |thread, cx| thread.set_files(store, cx));
+        }
+    }
+
+    /// Lets messages wait in a chat, and keeps them and its draft.
+    pub(super) fn keep_unsent(
+        &self,
+        thread: &Entity<ConversationView>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(backend) = &self.backend {
+            let store = backend.store.unsent();
+            thread.update(cx, |thread, cx| thread.set_unsent(store, window, cx));
         }
     }
 

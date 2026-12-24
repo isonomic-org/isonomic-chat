@@ -194,6 +194,7 @@ fn thread() -> Vec<State> {
             files::open(scene);
         })
         .or_sheet(),
+        state("thread.waiting", Live(nothing), files::waiting),
         state("composer.attachments", Live(nothing), files::attached),
         state("thread.rename", Demo, |scene| {
             scene.shell(|shell, window, cx| {

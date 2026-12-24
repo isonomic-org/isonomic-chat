@@ -2,6 +2,15 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Drafts and waiting messages
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `UnsentStore`, `MemoryUnsent` | `crates/conversation-host` `unsent.rs` | Kit | Any conversation has words not sent yet; the place is the caller's own name for it |
+| `SqlUnsent` and its tables | `crates/conversation-sdk` | Kit | The same in any app's database; the app runs the migration |
+| `DraftKeeper`, `ConversationView::set_unsent` | `crates/conversation-ui` | Kit | Works on any prompt composer |
+| Which places there are, and when they are forgotten | `crates/chat` | Chat | Home, a project and a chat are its own |
+
 ## 2026-12-24 · Files in a message
 
 | Piece | Where | Verdict | Why |

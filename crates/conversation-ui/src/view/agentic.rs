@@ -87,6 +87,7 @@ impl ConversationView {
         let call = action.call.clone();
         Rc::make_mut(&mut self.agentic.acting).push(call.clone());
         self.thread.borrow_mut().begin_send(action.text.clone());
+        self.reply_runs(true);
         self.rows_changed(cx);
         let loads = self.loads;
         let request = self.desk.first(&session, self.host.act(&session, action));

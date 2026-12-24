@@ -124,6 +124,17 @@ pub(crate) fn reconnect_wait(tries: u32) -> Duration {
     Duration::from_millis(millis.min(8_000))
 }
 
+/// How long after a change to it a draft is kept.
+pub(crate) fn draft_wait() -> Duration {
+    Duration::from_millis(500)
+}
+
+/// How long until a message being sent elsewhere is looked at again: by
+/// then it went, or nobody knows.
+pub(crate) fn unsure_wait() -> Duration {
+    Duration::from_secs(conversation_host::unsent::UNSURE_AFTER + 1)
+}
+
 /// The most updates folded into a thread in one step. Updates that
 /// already wait, as a long session's do when it opens, are folded
 /// together up to this many.

@@ -19,6 +19,8 @@ impl ConversationView {
         // Offer the app's tools first, so a call left open when the app
         // went away can be answered again, and the first send has them.
         self.desk.open(&session);
+        self.place_unsent(session.as_str(), cx);
+        self.ask_how_far(&session, cx);
         let from = self.thread.borrow().last_seq();
         let subscribe = self.host.subscribe(&session, from);
         let wait = crate::metrics::reconnect_wait(self.reconnects);
@@ -113,6 +115,7 @@ impl ConversationView {
         if self.queued.is_some() {
             self.flush_queued(cx);
         }
+        self.mind_the_reply(cx);
         let title = self.thread.borrow().title().map(str::to_owned);
         if title.is_some() && title != self.title {
             self.title = title.clone();

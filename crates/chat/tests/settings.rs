@@ -226,6 +226,10 @@ impl Store for Slow {
         self.store.projects()
     }
 
+    fn unsent(&self) -> Rc<dyn conversation_host::UnsentStore> {
+        self.store.unsent()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         self.store.pins()
     }

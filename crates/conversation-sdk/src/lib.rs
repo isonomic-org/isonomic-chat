@@ -41,6 +41,7 @@ mod errors;
 mod files;
 mod next;
 mod presets;
+pub mod unsent;
 mod user_actions;
 mod wire;
 pub use channel::SdkChannel;

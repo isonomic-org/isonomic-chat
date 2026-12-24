@@ -18,6 +18,7 @@ Verified 15 Nov 2026 against isonomic-ui `main` at `4cf5571` (the commit in `UI_
 | Approval | `extra::approval_card::ApprovalCard`, `extra::permission_prompt::PermissionPrompt` | `ApprovalCard`, `ApprovalSheet` | on main; the Sev 1 keyboard issue #168 is closed |
 | Question | `extra::question_card::QuestionCard` | `QuestionCard` | on main |
 | Citations | `extra::sourced_answer::SourcedAnswer` | `CitationMarker`, `SourcesPanel` | on main (web citations are out of scope for M0) |
+| Messages that wait | `extra::prompt_composer::PromptComposer`'s queue tray (`QueuedPrompt`) | the kit's `ConversationView` (`view/waiting.rs`) | on main |
 | Attachments | `extra::prompt_composer::PromptComposer`'s chips; `component::attachment`; `extra::code_block::CodeBlock` | the kit's `Attachments` (`files.rs`) and the chips of a sent message (`files/sent.rs`) | on main: a refused file is a card above the field, and the opened text has no line numbers (O41) |
 | Code in messages | `extra::code_block::CodeBlock` | used inside `Message` | on main |
 | `ModelSelector` | `extra::model_picker::ModelPicker` | `ModelSelector` | on main |

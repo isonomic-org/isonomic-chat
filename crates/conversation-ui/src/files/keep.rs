@@ -43,7 +43,7 @@ pub(super) async fn keep(
 }
 
 /// The file's name stays out of the log.
-fn failed(step: &str, code: String) -> State {
+pub(super) fn failed(step: &str, code: String) -> State {
     log::warn!(target: "conversation_ui::files", step, code; "a file was not attached");
     State::Failed
 }

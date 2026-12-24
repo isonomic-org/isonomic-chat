@@ -375,6 +375,10 @@ impl Store for SlowPins {
         self.kept.projects()
     }
 
+    fn unsent(&self) -> Rc<dyn conversation_host::UnsentStore> {
+        self.kept.unsent()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         let (answer, read) = oneshot::channel();
         self.asked.borrow_mut().push(answer);

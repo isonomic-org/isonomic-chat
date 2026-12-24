@@ -141,6 +141,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | T15 | Edit box: input 16 / 24 at the padding edge; 34 high buttons; small shadow | Same (buttons 32: token) | Fixed |
 | T16 | Composer dock 720, disclaimer 8 below, 12 bottom padding | Same | — |
 | T17 | No way back to a waiting card scrolled away | The status bar has Show while one waits in the turn | Accepted (no design yet) |
+| T18 | Queued messages: drag to order, one menu a row | Isonomic UI's tray: Send now, Edit and Remove on each row, no drag. One that may have gone already starts with "Not sent ·"; files show as their names after the words | Accepted (the kit's tray) |
 
 ## Settings and Projects (Settings › General is designed; the workers' dashboard has no design yet)
 

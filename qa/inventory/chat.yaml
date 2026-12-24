@@ -55,6 +55,7 @@
 - {"id": "thread.older_shell", "design": "basic-chat-page", "not_here": "An older drawing of the same screens."}
 - {"id": "thread.files", "design": "attachments"}
 - {"id": "thread.file_open", "design": "attachments"}
+- {"id": "thread.waiting", "design": "composer"}
 - {"id": "composer.attachments", "design": "attachments"}
 - {"id": "composer.menus", "design": "composer-part-2", "not_here": "Not part of version 1. The composer has no plus menu."}
 

@@ -31,6 +31,8 @@ pub const ALL: &[&[&str]] = &[
     super::archive::TABLES,
     // 5: the files of the projects.
     super::projects::FILE_TABLES,
+    // 6: what was being written, and the messages that wait.
+    conversation_sdk::unsent::TABLES,
 ];
 
 /// Make those this database lacks.

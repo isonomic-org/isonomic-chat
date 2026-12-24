@@ -63,6 +63,14 @@ impl MemoryFiles {
 }
 
 impl FileStore for MemoryFiles {
+    fn get(&self, file: &BlobId) -> HostFuture<Vec<u8>> {
+        let inner = self.0.borrow();
+        let found = inner.files.get(file.as_str());
+        let found = found.map(|(_, bytes)| bytes.clone());
+        let gone = || HostError::new("not_found", "This file is not kept any more.");
+        futures::future::ready(found.ok_or_else(gone)).boxed_local()
+    }
+
     fn put(&self, media_type: &str, bytes: Vec<u8>) -> HostFuture<BlobId> {
         let (store, media_type) = (self.0.clone(), media_type.to_owned());
         async move {

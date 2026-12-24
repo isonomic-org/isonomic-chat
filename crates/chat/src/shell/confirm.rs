@@ -141,7 +141,8 @@ impl ChatShell {
     pub fn delete_all_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<SharedString> = self.sessions.drain(..).map(|s| s.id).collect();
         self.deleted.extend(ids.iter().cloned());
-        let named: Vec<SharedString> = ids.into_iter().filter(|id| self.drop_thread(id)).collect();
+        let named = ids.into_iter().filter(|id| self.drop_thread(id, cx));
+        let named: Vec<SharedString> = named.collect();
         if let Some(backend) = &self.backend {
             let (host, store) = (backend.host.clone(), backend.store.clone());
             let sessions: Vec<SessionId> = named
@@ -150,12 +151,13 @@ impl ChatShell {
                 .collect();
             // Each store call is made only when its turn comes: a refused
             // archive must not have cleared a pin already.
+            let files = self.files.clone();
             let (before, done) = self.next_write();
             self.save(
                 async move {
                     let _done = done;
                     let _ = before.await;
-                    if let Err(error) = forget(&store, &named).await {
+                    if let Err(error) = forget(&store, files.as_ref(), &named).await {
                         return Err((error.message, named));
                     }
                     let Err(refused) = host.archive_many(&sessions).await else {

@@ -20,6 +20,7 @@ use ui::{AnyElement, App, Window, div};
 use ui::{Entity, PathPromptOptions, SharedString, Subscription, TestSupportExt as _, WeakEntity};
 
 mod copy;
+mod drafted;
 mod keep;
 mod sent;
 pub use copy::FilesCopy;
@@ -67,10 +68,19 @@ enum State {
     Failed,
 }
 
+/// Where the bytes of a file are.
+#[derive(Clone)]
+enum Source {
+    /// On the person's disk, to be read and kept.
+    Path(PathBuf),
+    /// Kept already, with a message that was not sent.
+    Kept(Attachment),
+}
+
 struct Item {
     id: u64,
     name: String,
-    path: PathBuf,
+    from: Source,
     state: State,
     /// When it was added or asked for again, against `Attachments::next`.
     since: u64,
@@ -92,6 +102,10 @@ pub struct Attachments {
     next: u64,
     /// How many attempts have come to an end.
     ended: u64,
+    /// Whether the app keeps what is on the composer when this goes.
+    drafted: bool,
+    /// Files the host may have.
+    held: Vec<BlobId>,
     /// The attempts being made, until they end or are given up on.
     running: Vec<(u64, u32)>,
     _composer_events: Option<Subscription>,
@@ -112,7 +126,7 @@ impl Attachments {
                 PromptComposerEvent::DropFiles(paths) => this.add(paths.clone(), cx),
                 PromptComposerEvent::PasteImages(images) => {
                     for _ in images {
-                        this.push(this.copy.pasted.to_string(), PathBuf::new());
+                        this.push(this.copy.pasted.to_string(), Source::Path(PathBuf::new()));
                         if let Some(item) = this.items.last_mut() {
                             item.state = State::Refused(Refusal::Picture);
                         }
@@ -146,11 +160,9 @@ impl Attachments {
         // What was never sent is kept by nobody.
         cx.on_release(|this, cx| {
             let items = std::mem::take(&mut this.items).into_iter();
-            let kept = items.filter_map(|item| match item.state {
-                State::Ready(_, blob) => Some(blob),
-                _ => None,
-            });
-            this.let_go(kept, cx);
+            if !this.drafted {
+                this.let_go(items.filter_map(Item::kept), cx);
+            }
         })
         .detach();
         let (composer, events) = on.unzip();
@@ -163,14 +175,21 @@ impl Attachments {
             most: COUNT_LIMIT,
             next: 1,
             ended: 0,
+            drafted: false,
+            held: Vec::new(),
             running: Vec::new(),
             _composer_events: events,
         }
     }
 
+    /// Never delete these from here: the host may have them.
+    pub(crate) fn hold(&mut self, blobs: impl IntoIterator<Item = BlobId>) {
+        self.held.extend(blobs);
+    }
+
     /// Delete files kept for a message that was never sent.
     pub(crate) fn let_go(&self, blobs: impl IntoIterator<Item = BlobId>, cx: &mut App) {
-        for blob in blobs {
+        for blob in blobs.into_iter().filter(|b| !self.held.contains(b)) {
             let gone = self.store.delete(&blob);
             cx.spawn(async move |_| drop(gone.await)).detach();
         }
@@ -211,7 +230,7 @@ impl Attachments {
             let name = path.file_name().unwrap_or(path.as_os_str());
             let name = one_line(&name.to_string_lossy());
             let full = self.items.iter().filter(|item| !item.is_refused()).count() >= self.most;
-            self.push(name, path);
+            self.push(name, Source::Path(path));
             if let Some(item) = self.items.last_mut().filter(|_| full) {
                 item.state = State::Refused(Refusal::TooMany);
             }
@@ -220,12 +239,12 @@ impl Attachments {
         self.changed(cx);
     }
 
-    fn push(&mut self, name: String, path: PathBuf) {
+    fn push(&mut self, name: String, from: Source) {
         self.items.push(Item {
             id: self.next,
             since: self.next,
             name,
-            path,
+            from,
             state: State::Waiting,
             attempt: 0,
         });
@@ -237,9 +256,8 @@ impl Attachments {
         let Some(at) = self.items.iter().position(|item| item.id == id) else {
             return;
         };
-        if let State::Ready(_, blob) = self.items.remove(at).state {
-            self.let_go([blob], cx);
-        }
+        let kept = self.items.remove(at).kept();
+        self.let_go(kept, cx);
         self.changed(cx);
     }
 
@@ -322,7 +340,7 @@ impl Attachments {
     /// Put files back that were taken but not sent.
     pub fn put_back(&mut self, files: Vec<Attachment>, cx: &mut Context<Self>) {
         for file in files {
-            self.push(file.name, PathBuf::new());
+            self.push(file.name, Source::Path(PathBuf::new()));
             if let Some(item) = self.items.last_mut() {
                 let text = file.text.unwrap_or_default();
                 let read = Read {
@@ -367,7 +385,7 @@ impl Attachments {
             item.attempt += 1;
             let (id, attempt) = (item.id, item.attempt);
             self.running.push((id, attempt));
-            let (name, path, store) = (item.name.clone(), item.path.clone(), self.store.clone());
+            let (name, from, store) = (item.name.clone(), item.from.clone(), self.store.clone());
             let (next, ended) = (self.next, self.ended);
             let late = cx.background_executor().timer(PATIENCE);
             let patience = cx.spawn(async move |this, cx| {
@@ -389,9 +407,13 @@ impl Attachments {
             // Goes on by itself: a file given up on may still be kept in the
             // end, and must then be let go.
             cx.spawn(async move |this, cx| {
-                let kept = keep(&store, name, path, cx).await;
-                let blob = match &kept {
-                    State::Ready(_, blob) => Some(blob.clone()),
+                let kept = match &from {
+                    Source::Path(path) => keep(&store, name, path.clone(), cx).await,
+                    Source::Kept(file) => drafted::read(&store, file, cx).await,
+                };
+                let blob = match (&kept, &from) {
+                    // One kept before goes when it is taken off, not here.
+                    (State::Ready(_, blob), Source::Path(_)) => Some(blob.clone()),
                     _ => None,
                 };
                 let wanted = this.update(cx, |this, cx| {
@@ -474,6 +496,15 @@ impl Attachments {
 }
 
 impl Item {
+    /// The bytes kept for it.
+    fn kept(self) -> Option<BlobId> {
+        match (self.state, self.from) {
+            (State::Ready(_, blob), _) => Some(blob),
+            (_, Source::Kept(file)) => Some(file.blob),
+            _ => None,
+        }
+    }
+
     fn is_refused(&self) -> bool {
         matches!(self.state, State::Refused(_))
     }
