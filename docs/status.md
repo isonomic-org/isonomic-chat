@@ -2,6 +2,16 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · First run, and what a model means
+
+- **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.
+- **Hosted:** once a hosted model is picked, home says so beside its name, and an open chat under its composer, also when it is opened again. It goes by the model the chat was made with, not the one picked.
+- **No model yet:** home says what is needed, offers the recommended model on this computer, and says what a model here means. A hosted model is never offered to install.
+- **By keyboard:** from the button that installs, the first answer takes writing and Enter. The composer has the keyboard as soon as the model is here.
+- **Scrolled up** in a chat, a round button at the foot goes back to the end, by keyboard too. It is the kit's, and has a test now.
+- **Not yet:** a button that opens the page to connect a provider, and the size of a download (`docs/requests.md` O43). A provider is named as its id has it.
+- **Tests:** chat `first_run.rs`.
+
 ## 2026-12-24 · A chat copied or saved as Markdown
 
 - **What:** a chat's menu, in the sidebar and by its title, has Copy as Markdown and Save as Markdown, which asks where. The text has the chat's title, what the person sent with the names of its files, what they were asked and answered, and the replies.
@@ -115,12 +125,3 @@ Newest first. Every deviation from the plan is recorded here.
 - **Over the screen:** a link closes an open dialog (which answers it with no) and the search first, and gives the keyboard to no field when the person was in the middle of something, so an Enter on its way never sends the link's words. A late answer leaves alone whoever opened one since.
 - **Not yet:** the caret starts before the link's words, since the kit's composer has no way to put it after them. `/a/<artifact>`: nothing makes such a link until there is a list of artifacts. A link to an earlier version of a chat finds no chat.
 - **Tests:** chat `links.rs`, and `app.rs` through the window's own call.
-
-## 2026-12-24 · On the newest SDK, with the person's token on every answer
-
-- **Pins:** `SDK_REF` to `743bdb1`, and one harness, `beefcda`, where Chat built two. `UI_REF` is unchanged.
-- **Tokens:** the engine now takes an answer, a skip, an ask card's values and a component action only with a token the window gives while the person clicks or presses a key. The cards report an answer through an event, which comes after the window's gate has shut, so the view asks as the input reaches the card and keeps the token until that input is over (`conversation-ui/src/view/input.rs`, `ConversationHost::hold_action`). Asked for outside their input, nothing is sent, the card comes back, Chat says to try again, and a message meant to follow goes back to the composer.
-- **An engine that stops in order** now ends its streams with a reason. A chat that was deleted or that Chat may no longer read closes; any other follows again once the engine is back (`next.rs`, `view/follow.rs`).
-- **Skills:** the manifest asks for none, so nothing changes there yet.
-- **On a real engine that asks for the tokens:** decisions, answers, skips, ask cards, presets, and Chat's window across a stop and a kill. One scenario did not finish (`turns::a_message_sent_while_a_turn_runs…`): the small model asked a question back, which its script does not answer.
-- **Tests:** `chat/tests/answers.rs` (real clicks and keys, against a gate that shuts as the window's does), `refusals.rs`, `confirm.rs`, `conversation-sdk/tests/mint`, `components.rs`, and the suites that answer.

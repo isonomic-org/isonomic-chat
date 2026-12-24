@@ -126,7 +126,17 @@ impl ChatShell {
         if catalog.can_answer() {
             return None;
         }
-        catalog.recommended().or_else(|| catalog.options().first())
+        // A hosted one is connected in the window, not installed.
+        let here = |option: &&conversation_model::ModelOption| !option.remote;
+        let recommended = catalog.recommended().filter(here);
+        recommended.or_else(|| catalog.options().iter().find(here))
+    }
+
+    /// That a model runs at a provider, and where what is written goes.
+    pub(crate) fn hosted_note(&self, model: &str) -> Option<SharedString> {
+        let option = self.catalog.as_ref()?.get(model)?;
+        let note = || copy::hosted_note(option.provider()).into();
+        option.remote.then(note)
     }
 
     /// Whether listing the models failed; home offers to try again.
@@ -296,6 +306,8 @@ impl ChatShell {
                     }
                     if let Some(summary) = this.sessions.iter_mut().find(|s| s.id == current) {
                         summary.id = named.clone();
+                        // It may not be the one that was picked.
+                        summary.model = thread.read(cx).began_on().map(str::to_owned);
                     }
                     this.place_named(&current, &named, cx);
                     this.link_from_named(&current, &named);

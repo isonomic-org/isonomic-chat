@@ -26,6 +26,13 @@ impl ConversationView {
         }
     }
 
+    /// The model the session was made with, which may not be the one that
+    /// was picked when the message was sent: `None` until this view has made
+    /// a session, and when the preset's model runs it.
+    pub fn began_on(&self) -> Option<&str> {
+        self.began_on.as_deref()
+    }
+
     /// Prefer this model for the session this view creates.
     pub fn select_model(&mut self, id: String, cx: &mut Context<Self>) {
         self.wanted = Some(id.clone());

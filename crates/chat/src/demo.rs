@@ -18,7 +18,7 @@ pub struct SessionSummary {
     /// When anything in the chat last changed, in milliseconds since the
     /// epoch: the newest of its versions. `None` when unknown.
     pub active_at: Option<u64>,
-    /// The model picked when it was started; `None` when the preset's runs.
+    /// The model it was made with; `None` when the preset's runs.
     pub model: Option<String>,
 }
 

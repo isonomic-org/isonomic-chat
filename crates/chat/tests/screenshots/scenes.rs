@@ -185,7 +185,7 @@ pub(crate) fn models(host: &ScriptedHost) {
     let option = |id: &str, name: &str, availability| ModelOption {
         id: id.into(),
         name: name.into(),
-        remote: false,
+        remote: id.contains('/'),
         availability,
     };
     host.set_models(ModelCatalog::new(
@@ -193,6 +193,7 @@ pub(crate) fn models(host: &ScriptedHost) {
             option("small", "Small", Availability::Installed),
             option("medium", "Medium", Availability::Installed),
             option("large", "Large", Availability::NotInstalled),
+            option("acme/huge", "Huge", Availability::Installed),
         ],
         Some("medium".into()),
     ));
@@ -527,4 +528,18 @@ pub(crate) fn made(scene: &mut Scene, kind: &str, title: &str, text: &str) {
         scene.settle();
     }
     scene.open_detail();
+}
+
+/// The model picker, open over a hosted model that was picked.
+pub(crate) fn picker(scene: &mut Scene) {
+    scene.shell(|shell, _, cx| shell.pick_model("acme/huge".into(), cx));
+    let click = |window: &mut ui::Window, cx: &mut ui::App| {
+        window.render_frame(cx);
+        window.click((ui::ElementId::from("model-picker"), "trigger"), cx);
+    };
+    let update = scene
+        .cx
+        .update_window(scene.handle, |_, w, cx| click(w, cx));
+    update.expect("the window is open");
+    scene.settle();
 }

@@ -87,6 +87,8 @@ pub struct ConversationView {
     catalog_loaded: bool,
     model_menu: bool,
     wanted: Option<String>,
+    /// The model the session was made with, if this view made it with one.
+    began_on: Option<String>,
     _models: Option<Task<()>>,
     reconnecting: bool,
     reconnects: u32,
@@ -223,6 +225,7 @@ impl ConversationView {
             catalog_loaded: false,
             model_menu: true,
             wanted: None,
+            began_on: None,
             _models: None,
             reconnecting: false,
             reconnects: 0,
