@@ -25,7 +25,7 @@ What this repository needs from others, and what others asked of it. Newest firs
 **To:** isonomic-sdk. **Status:** done at isonomic-sdk `743bdb1` (#179, #182, #185), in use. Chat builds one harness, and a decision, an answer, a skip and a component action each go with the person's token, asked of the window as they click. Left:
 
 - **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
-- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), as it does for approvals and questions. Until then those two are tested in `conversation-sdk`, not through Chat's window.
+- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), and `user_input` stays open while the events an input set off are delivered, where the real window's gate is shut by then. `chat/tests/answers.rs` brings a gate of its own that behaves as the window's does.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
 

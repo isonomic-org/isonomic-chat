@@ -34,10 +34,20 @@ impl ConversationView {
                         }
                     }
                 }
-                // A dropped connection or a call that went unanswered is
-                // tried again; any other refusal is final.
-                Err(error) if !matches!(error.code.as_str(), "disconnected" | "timed_out") => {
-                    let _ = this.update(cx, |this, cx| this.refused(error, cx));
+                // A dropped connection, a call that went unanswered or an
+                // engine that is stopping (`internal`) is tried again; any
+                // other refusal is final.
+                Err(error)
+                    if !matches!(
+                        error.code.as_str(),
+                        "disconnected" | "timed_out" | "internal"
+                    ) =>
+                {
+                    let _ = this.update(cx, |this, cx| {
+                        this.reconnecting = false;
+                        this.refused(error, cx);
+                        cx.notify();
+                    });
                     return;
                 }
                 Err(_) => {}

@@ -288,6 +288,14 @@ impl ConversationHost for ScriptedHost {
         })
     }
 
+    fn hold_action(&self, _: &SessionId, target: crate::ActionTarget) {
+        self.inner.borrow_mut().held.0.push(target);
+    }
+
+    fn release_action(&self) {
+        self.inner.borrow_mut().held.1 += 1;
+    }
+
     fn takes_actions(&self) -> bool {
         self.inner.borrow().takes_actions
     }
@@ -320,6 +328,9 @@ impl ConversationHost for ScriptedHost {
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
         let session = session.clone();
         self.call(move |inner| {
+            if let Some(error) = inner.refuse_follow.pop() {
+                return Err(error);
+            }
             if inner.stalled.contains(&session) {
                 return Ok(futures::stream::pending().boxed_local());
             }

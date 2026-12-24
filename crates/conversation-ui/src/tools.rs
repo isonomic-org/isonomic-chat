@@ -116,6 +116,10 @@ pub(crate) fn render_tools(
 /// A gate's card, in the frame the dock's pointer leads to if it is the
 /// one pointed to.
 fn framed(controls: &ToolControls, approval: &Approval, card: AnyElement) -> AnyElement {
+    let card = match controls.typed {
+        Some(typed) => typed.wrap(&approval.id, card),
+        None => card,
+    };
     match controls.spot {
         Some(spot) => spot.frame(&approval.id, card),
         None => card,

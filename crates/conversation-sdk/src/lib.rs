@@ -57,7 +57,7 @@ use isonomic_proto::models::ModelState;
 pub struct SdkHost {
     agents: Ready,
     models: Option<Models>,
-    user_actions: Option<UserActions>,
+    user_actions: Option<user_actions::Tokens>,
     context: Option<TurnContextSource>,
 }
 
@@ -90,7 +90,7 @@ impl SdkHost {
     /// acts on a shown component. Without it these go without one, and the
     /// engine refuses them (`missing_user_action`).
     pub fn with_user_actions(mut self, user_actions: UserActions) -> Self {
-        self.user_actions = Some(user_actions);
+        self.user_actions = Some(user_actions::Tokens::new(user_actions));
         self
     }
 
@@ -134,6 +134,18 @@ impl ConversationHost for SdkHost {
 
     fn act(&self, session: &SessionId, action: ComponentAction) -> HostFuture<()> {
         self.send_action(session, action)
+    }
+
+    fn hold_action(&self, session: &SessionId, target: ActionTarget) {
+        if let Some(tokens) = &self.user_actions {
+            tokens.hold(session, target);
+        }
+    }
+
+    fn release_action(&self) {
+        if let Some(tokens) = &self.user_actions {
+            tokens.release();
+        }
     }
 
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {

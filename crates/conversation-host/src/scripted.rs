@@ -124,6 +124,10 @@ struct Inner {
     refused_reads: usize,
     /// How user-action tokens are minted, if they are.
     user_actions: Option<crate::UserActions>,
+    /// Refusals of the next reads of a session's updates, one each.
+    refuse_follow: Vec<HostError>,
+    /// Every target a token was asked for ahead, and how many were let go.
+    held: (Vec<crate::ActionTarget>, usize),
     /// Whether the person can act on shown components.
     takes_actions: bool,
     /// Every answer to an ask call and the token it carried.

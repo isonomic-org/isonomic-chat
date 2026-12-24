@@ -26,7 +26,7 @@ pub enum Next {
 }
 
 /// Sort one SDK update for a session stream: an event, a delta or the end
-/// of a purged session is delivered; a stream that fell behind is opened again
+/// of a session gone or out of reach is delivered; a stream that fell behind is opened again
 /// from where it stopped; a gap is reported and passed over, and the SDK's
 /// stream goes on with the event after it. An event that cannot be read
 /// here is a gap of its own, and a delta that cannot be read is passed
@@ -57,10 +57,12 @@ fn sort(
         SessionUpdate::Delta(sent) => {
             delta(&sent).map_or(Next::Skip, |delta| Next::Update(Update::Delta(delta)))
         }
-        SessionUpdate::Ended(EndReason::Purged) => Next::Update(Update::Ended),
-        // The session is still there: the engine is stopping, or this app
-        // may no longer read it. Followed again, it goes on once the engine
-        // is back, or is refused with the reason.
+        // Purged, or no longer this app's to read: closed here.
+        SessionUpdate::Ended(EndReason::Purged | EndReason::Revoked | EndReason::AccessLost) => {
+            Next::Update(Update::Ended)
+        }
+        // The engine is stopping, or a reason not known here: followed
+        // again, it goes on once the engine is back.
         SessionUpdate::Ended(_) => Next::Stop,
         SessionUpdate::Behind { after } => Next::Again(after),
         SessionUpdate::Gap { after, next } => Next::Update(Update::Gap { after, next }),
@@ -95,20 +97,15 @@ mod tests {
         assert!(matches!(next(delta()), Next::Update(Update::Delta(_))));
     }
 
-    /// Only a purge closes the thread for good: an engine that stops says
-    /// so on the stream now, and its chats go on once it is back.
+    /// An engine that stops says so on the stream, and its chats go on once
+    /// it is back. One purged, or taken out of the app's reach, is over.
     #[test]
-    fn only_a_purged_session_is_over() {
-        assert_eq!(
-            next(SessionUpdate::Ended(EndReason::Purged)),
-            Next::Update(Update::Ended)
-        );
-        for still_there in [
-            EndReason::EngineShutdown,
-            EndReason::Revoked,
-            EndReason::AccessLost,
-            EndReason::Unrecognized,
-        ] {
+    fn a_session_is_over_when_gone_or_out_of_reach() {
+        for over in [EndReason::Purged, EndReason::Revoked, EndReason::AccessLost] {
+            let ended = next(SessionUpdate::Ended(over));
+            assert_eq!(ended, Next::Update(Update::Ended));
+        }
+        for still_there in [EndReason::EngineShutdown, EndReason::Unrecognized] {
             assert_eq!(next(SessionUpdate::Ended(still_there)), Next::Stop);
         }
     }
