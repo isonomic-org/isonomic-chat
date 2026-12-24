@@ -127,6 +127,13 @@ impl ToolRegistry {
         self.with_rc(Rc::new(binding))
     }
 
+    /// Add the row of a tool that reads files the app keeps, by its name for
+    /// it: [`Library::reader`](conversation_host::library::Library::reader).
+    pub fn with_reader(self, name: &'static str, label: impl Into<SharedString>) -> Self {
+        let label = Some(label.into());
+        self.with(files::ReadFile { name, label })
+    }
+
     fn with_rc(mut self, binding: Rc<dyn ToolBinding>) -> Self {
         self.bindings.insert(binding.name(), binding);
         self

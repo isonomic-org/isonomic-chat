@@ -24,6 +24,7 @@ mod tools;
 pub use edit::Edit;
 pub use memory::MemoryArtifacts;
 pub use tools::{CHANGE_ARTIFACT, MADE, MAKE_ARTIFACT, Made, READ_ARTIFACT, READ_LIMIT};
+pub(crate) use tools::{kind as tool_type, number, object as tool_object};
 
 use crate::{ConversationHost, HostError, HostFuture, SessionEntry, SessionQuery};
 use conversation_model::schema::SessionId;

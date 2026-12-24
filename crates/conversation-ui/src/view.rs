@@ -47,6 +47,7 @@ pub use pointer::gate_frame_id;
 pub use previews::{preview_id, show_preview_id};
 use replies::Replies;
 use requests::Requests;
+pub use sending::Opening;
 use versions::{SlotAt, Start};
 
 /// What a conversation view reports to the app that mounts it.
@@ -116,6 +117,8 @@ pub struct ConversationView {
     queued: Option<Prompt>,
     /// Files of messages that surely never went: this view alone holds them.
     unsent: Vec<conversation_model::schema::BlobId>,
+    /// What the first message also carries, until it went.
+    opening: Option<Opening>,
     /// Files that more than one try to send carried: never this view's
     /// alone again, whichever of the tries is refused last.
     shared: Vec<conversation_model::schema::BlobId>,
@@ -223,6 +226,7 @@ impl ConversationView {
             answering: Vec::new(),
             queued: None,
             unsent: Vec::new(),
+            opening: None,
             shared: Vec::new(),
             asks: Rc::new(crate::AskRegistry::standard()),
             gates: Rc::new(crate::GateRegistry::standard()),

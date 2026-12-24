@@ -282,6 +282,10 @@ fn projects() -> Vec<State> {
         state("projects.page", Live(nothing), |scene| {
             some_projects(scene);
         }),
+        state("projects.files", Live(nothing), |scene| {
+            let id = some_projects(scene);
+            files::kept(scene, &id);
+        }),
         state("projects.page_archived", Live(nothing), |scene| {
             let id = some_projects(scene);
             let away = ProjectChange::Archive(true);

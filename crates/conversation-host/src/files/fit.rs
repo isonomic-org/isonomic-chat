@@ -34,6 +34,11 @@ impl Cut {
     pub fn of_text(text: &str) -> Option<Self> {
         split_note(text).map(|(_, cut)| cut)
     }
+
+    /// It as [`fit`] writes it in a text's last line.
+    pub fn note(self) -> String {
+        note(self)
+    }
 }
 
 const NOTE_START: &str = "[Only the first ";

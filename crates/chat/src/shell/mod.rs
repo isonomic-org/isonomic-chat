@@ -356,10 +356,14 @@ impl ChatShell {
             Some(project) => crate::preset::of_project(project),
             None => crate::PRESET.to_owned(),
         };
-        if let Some(project) = project {
-            self.projects.begin(id.to_string(), project);
+        if let Some(project) = &project {
+            self.projects.begin(id.to_string(), project.clone());
         }
         let thread = self.new_thread(id.clone(), backend.host, preset, window, cx);
+        if let Some(project) = &project {
+            let model = self.model_for_new_chat();
+            self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
+        }
         thread.update(cx, |thread, cx| thread.send_prompt(prompt, cx));
         thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
         self.open_session(id, window, cx);

@@ -241,7 +241,7 @@ async fn answer(
 }
 
 /// A whole number the model gave, as a number or in quotes.
-fn number(call: &ToolUse, key: &str) -> Result<Option<u64>, HostError> {
+pub(crate) fn number(call: &ToolUse, key: &str) -> Result<Option<u64>, HostError> {
     let given = match call.input.get(key) {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(text)) => text.trim().to_owned(),
@@ -271,7 +271,7 @@ fn list(call: &ToolUse) -> Result<Option<Vec<Edit>>, HostError> {
         .ok_or_else(|| HostError::new(BAD_INPUT, why))
 }
 
-fn kind(kind: &str) -> Value {
+pub(crate) fn kind(kind: &str) -> Value {
     Value::object([("type", Value::from(kind))])
 }
 
@@ -291,7 +291,7 @@ fn edits() -> Value {
     ])
 }
 
-fn object(properties: Vec<(&str, Value)>, required: &[&str]) -> Value {
+pub(crate) fn object(properties: Vec<(&str, Value)>, required: &[&str]) -> Value {
     let required = required.iter().map(|name| Value::from(*name)).collect();
     Value::object([
         ("type", Value::from("object")),

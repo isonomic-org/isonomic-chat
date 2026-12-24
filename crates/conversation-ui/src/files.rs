@@ -5,23 +5,25 @@
 //! pasted, read off the main thread, kept in the app's [`FileStore`], and
 //! shown on the composer. A file that cannot go says why above the field.
 
-use conversation_host::files::{Cut, FILE_LIMIT, FileText, LOCAL_BUDGET, Refusal, fit, read_file};
-use conversation_host::{FileStore, HostError};
+use conversation_host::FileStore;
+use conversation_host::files::{Cut, FileText, HOSTED_BUDGET, LOCAL_BUDGET, Refusal, fit};
 use conversation_model::Prompt;
 use conversation_model::schema::{Attachment, BlobId};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 use ui::component::attachment::{self as kit, AttachmentStatus};
 use ui::component::h_flex;
 use ui::extra::prompt_composer::{ComposerAttachment, PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
-use ui::{AnyElement, App, AsyncApp, Window, div};
+use ui::{AnyElement, App, Window, div};
 use ui::{Entity, PathPromptOptions, SharedString, Subscription, TestSupportExt as _, WeakEntity};
 
 mod copy;
+mod keep;
 mod sent;
 pub use copy::FilesCopy;
+use keep::{keep, one_line};
 pub(crate) use sent::{FileHandler, sent, text};
 
 /// How many files are read at once: each may take as much memory as the
@@ -76,19 +78,23 @@ struct Item {
     attempt: u32,
 }
 
-/// The files of a message being written, on one composer.
+/// The files of a message being written, on one composer; or files being
+/// collected for something else ([`Self::collecting`]).
 pub struct Attachments {
     store: Rc<dyn FileStore>,
-    composer: WeakEntity<PromptComposer>,
+    /// None for files that go with no message.
+    composer: Option<WeakEntity<PromptComposer>>,
     copy: FilesCopy,
     items: Vec<Item>,
     budget: usize,
+    /// The most files at once.
+    most: usize,
     next: u64,
     /// How many attempts have come to an end.
     ended: u64,
     /// The attempts being made, until they end or are given up on.
     running: Vec<(u64, u32)>,
-    _composer_events: Subscription,
+    _composer_events: Option<Subscription>,
 }
 
 impl Attachments {
@@ -120,28 +126,46 @@ impl Attachments {
                 }
                 _ => {}
             });
-            // What was never sent is kept by nobody.
-            cx.on_release(|this, cx| {
-                let items = std::mem::take(&mut this.items).into_iter();
-                let kept = items.filter_map(|item| match item.state {
-                    State::Ready(_, blob) => Some(blob),
-                    _ => None,
-                });
-                this.let_go(kept, cx);
-            })
-            .detach();
-            Self {
-                store,
-                composer: composer.downgrade(),
-                copy,
-                items: Vec::new(),
-                budget: LOCAL_BUDGET,
-                next: 1,
-                ended: 0,
-                running: Vec::new(),
-                _composer_events: events,
-            }
+            Self::empty(store, copy, Some((composer.downgrade(), events)), cx)
         })
+    }
+
+    /// Files read and kept for the app, not for a message: it takes each
+    /// with [`Self::take_each`] once it is ready, and shows this where the
+    /// person sees those that cannot be kept.
+    pub fn collecting(store: Rc<dyn FileStore>, copy: FilesCopy, cx: &mut App) -> Entity<Self> {
+        cx.new(|cx| Self::empty(store, copy, None, cx))
+    }
+
+    fn empty(
+        store: Rc<dyn FileStore>,
+        copy: FilesCopy,
+        on: Option<(WeakEntity<PromptComposer>, Subscription)>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        // What was never sent is kept by nobody.
+        cx.on_release(|this, cx| {
+            let items = std::mem::take(&mut this.items).into_iter();
+            let kept = items.filter_map(|item| match item.state {
+                State::Ready(_, blob) => Some(blob),
+                _ => None,
+            });
+            this.let_go(kept, cx);
+        })
+        .detach();
+        let (composer, events) = on.unzip();
+        Self {
+            store,
+            composer,
+            copy,
+            items: Vec::new(),
+            budget: LOCAL_BUDGET,
+            most: COUNT_LIMIT,
+            next: 1,
+            ended: 0,
+            running: Vec::new(),
+            _composer_events: events,
+        }
     }
 
     /// Delete files kept for a message that was never sent.
@@ -158,6 +182,11 @@ impl Attachments {
             self.budget = budget;
             self.changed(cx);
         }
+    }
+
+    /// Take no more than `most` files at once.
+    pub fn set_most(&mut self, most: usize) {
+        self.most = most;
     }
 
     /// Ask the person for files, and add them.
@@ -181,7 +210,7 @@ impl Attachments {
         for path in paths {
             let name = path.file_name().unwrap_or(path.as_os_str());
             let name = one_line(&name.to_string_lossy());
-            let full = self.items.iter().filter(|item| !item.is_refused()).count() >= COUNT_LIMIT;
+            let full = self.items.iter().filter(|item| !item.is_refused()).count() >= self.most;
             self.push(name, path);
             if let Some(item) = self.items.last_mut().filter(|_| full) {
                 item.state = State::Refused(Refusal::TooMany);
@@ -265,6 +294,29 @@ impl Attachments {
         }
         self.changed(cx);
         Prompt { text, files }
+    }
+
+    /// The files that are ready, which leave here: each with as much of its
+    /// text as any message could carry, whatever the others take.
+    pub fn take_each(&mut self, cx: &mut Context<Self>) -> Vec<Attachment> {
+        let is_ready = |item: &mut Item| matches!(item.state, State::Ready(..));
+        let ready: Vec<Item> = self.items.extract_if(.., is_ready).collect();
+        if !ready.is_empty() {
+            self.changed(cx);
+        }
+        let ready = ready.into_iter().filter_map(|item| match item.state {
+            State::Ready(read, blob) => Some(Attachment {
+                text: fit(&[&read.text], HOSTED_BUDGET)
+                    .pop()
+                    .map(|(text, _)| text),
+                blob,
+                name: item.name,
+                media_type: read.media_type,
+                bytes: read.size,
+            }),
+            _ => None,
+        });
+        ready.collect()
     }
 
     /// Put files back that were taken but not sent.
@@ -386,10 +438,12 @@ impl Attachments {
         let chips = self.files().into_iter().filter_map(chip).collect();
         let trouble = self.items.iter().any(Item::is_trouble);
         let above = trouble.then(|| cx.entity().into());
-        let _ = self.composer.update(cx, |composer, cx| {
-            composer.set_attachments(chips, cx);
-            composer.set_above_slot(above, cx);
-        });
+        if let Some(composer) = &self.composer {
+            let _ = composer.update(cx, |composer, cx| {
+                composer.set_attachments(chips, cx);
+                composer.set_above_slot(above, cx);
+            });
+        }
         cx.notify();
     }
 
@@ -447,69 +501,4 @@ impl Render for Attachments {
             .children(cards)
             .test_support()
     }
-}
-
-/// A file's name on one line, read in one direction: the model reads it
-/// above the text.
-fn one_line(name: &str) -> String {
-    let odd = |c: char| {
-        c.is_control()
-            || matches!(c, '\u{2028}' | '\u{2029}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-    };
-    let plain = name.chars().map(|c| if odd(c) { ' ' } else { c });
-    plain.take(NAME_LIMIT).collect()
-}
-
-/// Read a file off the main thread, then keep its bytes.
-async fn keep(store: &Rc<dyn FileStore>, name: String, path: PathBuf, cx: &mut AsyncApp) -> State {
-    let read = cx
-        .background_executor()
-        .spawn(async move { read_at(&name, &path) });
-    let (read, bytes) = match read.await {
-        Ok(read) => read,
-        Err(Trouble::Refused(why)) => return State::Refused(why),
-        Err(Trouble::Io(error)) => return failed("read", error.kind().to_string()),
-    };
-    match store.put(&read.media_type, bytes).await {
-        Ok(blob) => State::Ready(read, blob),
-        Err(HostError { code, .. }) => failed("keep", code),
-    }
-}
-
-/// The file's name stays out of the log.
-fn failed(step: &str, code: String) -> State {
-    log::warn!(target: "conversation_ui::files", step, code; "a file was not attached");
-    State::Failed
-}
-
-enum Trouble {
-    Refused(Refusal),
-    Io(std::io::Error),
-}
-
-fn read_at(name: &str, path: &Path) -> Result<(Read, Vec<u8>), Trouble> {
-    use std::io::Read as _;
-    let file = std::fs::metadata(path).map_err(Trouble::Io)?;
-    if file.is_dir() {
-        return Err(Trouble::Refused(Refusal::Folder));
-    }
-    // A pipe or a device might never end.
-    if !file.is_file() {
-        return Err(Trouble::Refused(Refusal::Unreadable));
-    }
-    if file.len() > FILE_LIMIT {
-        return Err(Trouble::Refused(Refusal::TooLarge));
-    }
-    // It may grow while it is read.
-    let mut bytes = Vec::with_capacity(file.len() as usize);
-    let open = std::fs::File::open(path).map_err(Trouble::Io)?;
-    let mut open = open.take(FILE_LIMIT + 1);
-    open.read_to_end(&mut bytes).map_err(Trouble::Io)?;
-    let found = read_file(name, &bytes).map_err(Trouble::Refused)?;
-    let read = Read {
-        text: FileText::new(&found.text),
-        media_type: found.media_type,
-        size: bytes.len() as u64,
-    };
-    Ok((read, bytes))
 }

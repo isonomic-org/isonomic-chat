@@ -147,7 +147,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | # | Design | Built | Verdict |
 | --- | --- | --- | --- |
 | P1 | A project card with an icon of its own | Every card has the folder icon | Recorded (later) |
-| P2 | A project's page has files, a folder, memory and scheduled rows beside its chats | Its instructions only | Recorded (files next; the folder needs O40) |
+| P2 | A project's page has files, a folder, memory and scheduled rows beside its chats | Its instructions, and its files listed under their row | Recorded (the folder needs O40) |
 | P3 | A project's page may set its model | Chats start on the model home shows | Recorded (later) |
 | C1 | Worker states Queued, Running, Paused, Done, Failed | Isonomic UI's `MultiAgentDashboard`, in its own words: Working, Waiting, Paused, Failed, Done. A queued worker shows as Waiting with "Queued" first on its line; a worker that asks the person shows as Waiting | Needs UI (O23: caller words, a queued state) |
 | C2 | Only the actions a source supports | The dashboard's buttons per state (pause, stop, open; resume), icon only. One the source does not take is refused in the source's words when pressed; Open on a worker with no transcript says so | Needs UI (O23: a caller-chosen action list) |

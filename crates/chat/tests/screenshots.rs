@@ -132,6 +132,21 @@ mod screenshots {
             },
         },
         State {
+            name: "project-files",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: |scene| {
+                scene.shell(|shell, _, cx| {
+                    shell.make_project("Acme launch", "Everything for February.", cx)
+                });
+                scene.settle();
+                let mut id = String::new();
+                scene.shell(|shell, _, _| id.clone_from(&shell.projects()[0].id));
+                files::kept(scene, &id);
+            },
+        },
+        State {
             name: "two-panes",
             width: FULL,
             live: false,

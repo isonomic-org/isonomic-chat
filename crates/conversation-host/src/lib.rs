@@ -15,6 +15,7 @@ pub mod files;
 mod fixture;
 pub mod inference;
 pub mod kept;
+pub mod library;
 mod scripted;
 mod tools;
 pub mod workers;

@@ -13,7 +13,10 @@
 #[path = "../../conversation-host/tests/kept/steps.rs"]
 mod kept;
 
+use conversation_host::files::Cut;
 use conversation_host::kept::new_id;
+use conversation_host::library::LibraryFile;
+use conversation_model::schema::BlobId;
 use conversation_sdk::{CONFLICT, KeptPreset, PresetStore as _};
 use conversation_ui::ReasoningDisplay;
 use isonomic_app::App as _;
@@ -200,6 +203,7 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
     });
     runtime.block_on(presets_kept_once(&store, &again));
     runtime.block_on(projects_and_their_chats(&store, &again));
+    runtime.block_on(files_of_a_project(&store, &again));
     runtime.block_on(archived_chats(&store, &again));
     runtime.block_on(kept::keeps_every_version(
         store.artifacts(),
@@ -267,6 +271,46 @@ async fn archived_chats(store: &SqlStore, again: &SqlStore) {
     assert_eq!(read().await, std::slice::from_ref(&two));
     store.set_archived(&two, false).await.expect("taken off");
     assert!(read().await.is_empty());
+}
+
+/// store.project-files: kept in one window, read in another, and gone with
+/// their project.
+async fn files_of_a_project(store: &SqlStore, again: &SqlStore) {
+    let (projects, project) = (store.projects(), new_id());
+    let (here, there) = (projects.files(), again.projects().files());
+    projects.make(&project, "Files", "").await.expect("made");
+    let file = |n: usize, cut| LibraryFile {
+        file: BlobId::new(format!("{project}-{n}")),
+        name: format!("It's \"{n}\" שלום.csv"),
+        media_type: "text/csv".into(),
+        bytes: 33_000_000,
+        text_bytes: 10,
+        cut,
+    };
+    let cut = Cut::Lines { kept: 2, of: 90 };
+    let (one, two) = (file(1, None), file(2, Some(cut)));
+    here.add(&project, &one, "a,'b'\nשל").await.expect("kept");
+    here.add(&project, &two, "a,\"b\"\ncdef")
+        .await
+        .expect("kept");
+    let kept = there.files(&project).await.expect("read");
+    assert_eq!(kept, [one.clone(), two.clone()]);
+    let text = there.text(&project, &one.file).await.expect("read");
+    assert_eq!(text.as_deref(), Some("a,'b'\nשל"));
+    // Near the most one message may hold.
+    let long = "שלום\n".repeat(48_000);
+    let three = file(3, None);
+    here.add(&project, &three, &long).await.expect("a long one");
+    assert_eq!(
+        there.text(&project, &three.file).await.expect("read"),
+        Some(long)
+    );
+    here.remove(&project, &one.file).await.expect("removed");
+    assert_eq!(there.text(&project, &one.file).await.expect("read"), None);
+    assert!(here.add("none", &one, "a").await.is_err());
+    let gone = projects.change(&project, ProjectChange::Delete);
+    gone.await.expect("deleted");
+    assert_eq!(there.files(&project).await.expect("read"), []);
 }
 
 /// store.projects: made, changed, pinned, put away and deleted in one

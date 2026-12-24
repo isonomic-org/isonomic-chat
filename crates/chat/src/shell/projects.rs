@@ -8,6 +8,7 @@
 //! `page`, what is asked in dialogs in `ask`, a chat's menu in `place`.
 
 mod ask;
+pub(super) mod files;
 mod list;
 mod page;
 mod place;
@@ -16,6 +17,7 @@ pub(super) use place::Places;
 
 use conversation_host::kept::new_id;
 use conversation_model::schema::SessionId;
+use futures::FutureExt as _;
 use std::collections::{BTreeMap, HashMap};
 use ui::component::WindowExt as _;
 use ui::component::input::InputState;
@@ -56,6 +58,8 @@ pub(super) struct Projects {
     archived_shown: bool,
     /// Each project's own composer, with what was typed in it.
     composers: HashMap<String, PageComposer>,
+    /// The files of each project whose page was opened.
+    files: HashMap<String, files::ProjectFiles>,
     /// The sessions of the chats begun here, by their local ids: a menu
     /// opened before a chat had one still names it so.
     named: HashMap<SharedString, SharedString>,
@@ -200,6 +204,7 @@ impl ChatShell {
         self.rename = None;
         self.route = Route::Project(id.to_owned().into());
         self.projects.focus = true;
+        self.load_project_files(cx);
         cx.notify();
     }
 
@@ -235,7 +240,13 @@ impl ChatShell {
         let Some(backend) = &self.backend else {
             return;
         };
-        let request = backend.store.projects().change(id, change.clone());
+        let projects = backend.store.projects();
+        let request = match change {
+            ProjectChange::Delete => {
+                files::delete_project(projects, self.files.clone(), id.to_owned()).boxed_local()
+            }
+            _ => projects.change(id, change.clone()),
+        };
         let projects = &mut self.projects;
         projects.changes += 1;
         if change == ProjectChange::Delete {
@@ -245,6 +256,7 @@ impl ChatShell {
             projects.all.retain(|project| project.id != id);
             projects.chats.retain(|_, project| project != id);
             projects.composers.remove(id);
+            projects.files.remove(id);
         } else if let Some(project) = projects.all.iter_mut().find(|project| project.id == id) {
             project.apply(&change);
         }
@@ -348,6 +360,7 @@ impl ChatShell {
             Some(place) => (self.projects.chats).insert(chat.to_string(), place.id.clone()),
             None => self.projects.chats.remove(chat.as_ref()),
         };
+        self.files_of_moved(chat, project, cx);
         // One with no session yet is placed when it has one.
         if !self.unnamed.contains(chat) {
             self.keep_place(chat, project, cx);

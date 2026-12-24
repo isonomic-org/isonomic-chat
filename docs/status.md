@@ -8,6 +8,16 @@ Newest first. Every deviation from the plan is recorded here.
 - **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
 - **Tests:** `chat/tests/shell.rs`.
 
+## 2026-12-24 · Files kept on a project
+
+- **On its page:** files picked with Add or dropped there are read as a message's are, and kept with the project: up to 200, each under a name of its own, with a button that takes it out. One longer than 240,000 characters is kept up to there, and its row says so.
+- **On a model on this computer** a new chat's first message carries their names and sizes, about 300 tokens at most. The model reads one with `read_project_file`, 8,000 bytes at a time, or lists them.
+- **On a hosted model** it also carries the texts, in their order, each that still fits in 400,000 bytes (about 100,000 tokens). The page marks the others "Read when needed", and says that files are sent.
+- **Never silent:** when the files can't be had, the message is not sent and says why; the next try carries them.
+- **Kept by the app:** `project_files` (migration 5) and Chat's blobs. Taking a file out, or deleting the project, deletes the bytes; a chat that began with it keeps its own copy.
+- **Not yet:** a chat moved into a project after it began is not told of its files, though its model can list them; nor is one whose first message was refused before Chat quit; no preview; PDFs and pictures can't be read; no search over many files.
+- **Tests:** chat `project_files.rs`, `store_engine.rs` (passed on the pinned engine and on its newer `main`), host `library`, and one new screen at every size.
+
 ## 2026-12-24 · Archived chats, and what each chat waits for
 
 - **Archive** is in a chat's menus, beside Delete: the chat leaves the sidebar with everything in it, and a notice offers Undo. "Archived" at the end of the sidebar opens the archived ones, each with Restore. What the chat was doing goes on.
@@ -117,17 +127,3 @@ Newest first. Every deviation from the plan is recorded here.
 - **Also:** a stop goes out behind the message it stops; a message that waits for the tools is freed if the desk's work is dropped; a tool set the engine refuses for good is told once.
 - **Found:** the tools the engine offers take 1,900 of a local model's 8,192 tokens, about twice their share.
 - **Tests:** the `presets` scenarios, in memory and on two real engines across a restart; chat `instructions.rs`, `store_engine.rs`; `conversation-host/tests/tool_desk.rs`.
-
-## 2026-12-23 · One tool desk for an app's sessions
-
-- **What:** `SessionTools` (`conversation-host/src/tools.rs`) offers an app's ask tools and the tools it runs itself together, since the engine keeps one set a session, and answers the calls of every session it was given, shown or not. Views only add to it. `AssistantPanel` runs on it. `SdkChannel` carries it over the SDK.
-- **When it offers:** when the set changes, when a session opens (also while an earlier try waits) and after each reconnect. One registration at a time a session, so the last set stays.
-- **Before a turn goes on:** every request a view sends (message, continue, action, decision, answer) goes through `SessionTools::first`, which offers the tools and waits for the engine to have them: an engine just back has none.
-- **What it runs:** only calls still open once the whole log is read (`ConversationHost::head`): an old call looks open until its result is folded in, and its approval is in the log too.
-- **Stops and restarts:** a call left open when the app stopped runs at the next start (`catch_up`, only in sessions with an open turn), so a tool that writes keys its row on the call's id.
-- **Fixed on the way:** the ask tools could reach the engine after a new chat's first message.
-- **Cost:** a session the desk follows is folded a second time beside its view. It follows only when the app runs tools of its own, and until the session is gone: an app that opens very many keeps them all.
-- **Not yet:** Chat has no tool of its own, so its views still use a desk each; the shell keeps one for all with the first.
-- **Tests:** the `session_tools` scenarios, `conversation-ui/tests/client_tools.rs`, and the panel's own, unchanged.
-
-Older entries are in `status-history.md`.

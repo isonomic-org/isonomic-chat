@@ -283,6 +283,11 @@ pub(crate) fn project_side_width() -> Pixels {
     px(260.)
 }
 
+/// The most height a project's list of files takes before it scrolls.
+pub(crate) fn project_files_height() -> Pixels {
+    px(320.)
+}
+
 /// Width of the dialog a project's instructions are written in.
 pub(crate) fn project_dialog_width() -> Pixels {
     px(560.)

@@ -5,9 +5,9 @@
 //! with it.
 
 use super::{ConversationEvent, ConversationView};
-use conversation_host::{FileStore, HostError, NewSession};
+use conversation_host::{FileStore, HostError, HostFuture, NewSession};
 use conversation_model::Prompt;
-use conversation_model::schema::BlobId;
+use conversation_model::schema::{Attachment, BlobId};
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{App, Entity};
@@ -30,7 +30,47 @@ const NOT_TAKEN: &[&str] = &[
     "unsupported",
 ];
 
+/// What the first message of a conversation also carries: asked for when it
+/// goes, and again when it did not go.
+pub type Opening = Rc<dyn Fn() -> HostFuture<Option<Attachment>>>;
+
+async fn asked(opening: &Option<Opening>) -> Result<Option<Attachment>, HostError> {
+    match opening {
+        Some(opening) => opening().await,
+        None => Ok(None),
+    }
+}
+
+fn same(one: &Option<Opening>, other: &Option<Opening>) -> bool {
+    match (one, other) {
+        (Some(one), Some(other)) => Rc::ptr_eq(one, other),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 impl ConversationView {
+    /// Let the first message of this new conversation carry one more file.
+    /// The message fails as one the host refused when it can't be had.
+    /// One set while the message is on its way is the one it carries.
+    pub fn set_opening(&mut self, opening: Option<Opening>) {
+        self.opening = opening;
+    }
+
+    /// The first message, while the host has none of this conversation.
+    pub fn first_unsent(&self) -> Option<Prompt> {
+        let thread = self.thread.borrow();
+        let first = thread.turns().first().filter(|_| !self.has_begun());
+        first.map(|turn| turn.sent())
+    }
+
+    /// Whether the host has a message of this conversation, also one it
+    /// took without saying so in time, or one written anew since.
+    fn has_begun(&self) -> bool {
+        let thread = self.thread.borrow();
+        !self.slots.is_empty() || thread.turns().iter().any(|turn| !turn.ids.is_empty())
+    }
+
     /// Let messages carry files, kept in `store`.
     pub fn set_files(&mut self, store: Rc<dyn FileStore>, cx: &mut Context<Self>) {
         let words = self.copy.files.clone();
@@ -64,6 +104,13 @@ impl ConversationView {
     fn take_back(&mut self, handed: Vec<BlobId>) {
         let alone = handed.into_iter().filter(|b| !self.shared.contains(b));
         self.unsent.extend(alone);
+    }
+
+    /// What the first message was to carry is asked for again.
+    fn let_opening_go(&self, blob: Option<BlobId>, cx: &mut Context<Self>) {
+        if let (Some(files), Some(blob)) = (&self.files, blob) {
+            files.update(cx, |files, cx| files.let_go([blob], cx));
+        }
     }
 
     /// The files of the message being written, once the app keeps files.
@@ -121,7 +168,22 @@ impl ConversationView {
         let model = self.model().map(str::to_owned);
         let components = self.components_text();
         let loads = self.loads;
+        if self.has_begun() {
+            self.opening = None;
+        }
+        let opening = self.opening.clone();
         self.spawn_request(cx, async move |this, cx| {
+            let first = match asked(&opening).await {
+                Ok(first) => first,
+                Err(error) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.take_back(handed);
+                        this.refused_during(loads, error, cx);
+                    });
+                    return;
+                }
+            };
+            let mut opened = first.as_ref().map(|file| file.blob.clone());
             let session = match session {
                 Some(session) => session,
                 None => {
@@ -151,13 +213,17 @@ impl ConversationView {
                             // the empty session is archived, out of sight.
                             if !current {
                                 let _ = host.archive(&session, true).await;
-                                let _ = this.update(cx, |this, cx| this.return_unsent(prompt, cx));
+                                let _ = this.update(cx, |this, cx| {
+                                    this.let_opening_go(opened, cx);
+                                    this.return_unsent(prompt, cx)
+                                });
                                 return;
                             }
                             session
                         }
                         Err(error) => {
                             let _ = this.update(cx, |this, cx| {
+                                this.let_opening_go(opened, cx);
                                 this.take_back(handed);
                                 this.refused_during(loads, error, cx);
                             });
@@ -166,10 +232,43 @@ impl ConversationView {
                     }
                 }
             };
+            // The app may have set another while this one was asked for.
+            let (mut opening, mut first) = (opening, first);
+            loop {
+                let changed = this.update(cx, |this, cx| {
+                    if this.loads != loads || same(&this.opening, &opening) {
+                        return None;
+                    }
+                    this.let_opening_go(opened.take(), cx);
+                    Some(this.opening.clone())
+                });
+                let Ok(Some(now)) = changed else {
+                    break;
+                };
+                opening = now;
+                first = match asked(&opening).await {
+                    Ok(first) => first,
+                    Err(error) => {
+                        let _ = this.update(cx, |this, cx| {
+                            this.take_back(handed);
+                            this.refused_during(loads, error, cx);
+                        });
+                        return;
+                    }
+                };
+                opened = first.as_ref().map(|file| file.blob.clone());
+            }
+            let mut prompt = prompt;
+            prompt.files.splice(0..0, first);
             let send = host.send(&session, prompt.blocks());
-            if let Err(error) = desk.first(&session, send).await {
+            let sent = desk.first(&session, send).await;
+            if sent.is_ok() {
+                let _ = this.update(cx, |this, _| this.opening = None);
+            }
+            if let Err(error) = sent {
                 let _ = this.update(cx, |this, cx| {
                     if NOT_TAKEN.contains(&error.code.as_str()) {
+                        this.let_opening_go(opened, cx);
                         this.take_back(handed);
                     }
                     this.refused_during(loads, error, cx);

@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 conversation-model.workspace = true
 futures.workspace = true
+icu_normalizer.workspace = true
 quick-xml.workspace = true
 flate2.workspace = true
 zip.workspace = true

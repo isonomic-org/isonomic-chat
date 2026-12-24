@@ -79,6 +79,7 @@
 - {"id": "projects.empty", "design": "agent-work-and-side-panel"}
 - {"id": "projects.cards", "design": "agent-work-and-side-panel"}
 - {"id": "projects.page", "design": "agent-work-and-side-panel"}
+- {"id": "projects.files", "design": "agent-work-and-side-panel"}
 - {"id": "projects.page_archived", "design": "agent-work-and-side-panel"}
 - {"id": "projects.new", "design": "agent-work-and-side-panel"}
 - {"id": "projects.instructions", "design": "agent-work-and-side-panel"}

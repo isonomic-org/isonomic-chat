@@ -67,7 +67,7 @@ impl FilesCopy {
     }
 
     /// How much of a file goes with the message, when not all of it does.
-    pub(crate) fn cut(&self, cut: Cut) -> SharedString {
+    pub fn cut(&self, cut: Cut) -> SharedString {
         let (words, kept, of) = match cut {
             Cut::Lines { kept, of } => (&self.cut, kept, of),
             Cut::Characters { kept, of } => (&self.cut_inside, kept, of),

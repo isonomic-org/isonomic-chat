@@ -65,6 +65,39 @@ pub const INSTRUCTIONS: &str = "Instructions";
 pub const INSTRUCTIONS_NONE: &str = "Tell every chat here how to answer.";
 pub const EDIT: &str = "Edit";
 pub const ADD: &str = "Add";
+/// The files of a project.
+pub const FILES: &str = "Files";
+pub fn files(count: usize) -> String {
+    match count {
+        0 => "Keep files here for every chat to read.".to_owned(),
+        1 => "1 file".to_owned(),
+        n => format!("{n} files"),
+    }
+}
+/// What becomes of them, on a model of each kind.
+pub const FILES_LOCAL: &str = "New chats know these by name. The model reads one when it needs it.";
+pub const FILES_HOSTED: &str = "Sent to the hosted model with a new chat's first message.";
+/// One too large for that beside the others.
+pub const FILE_LATER: &str = "Read when needed";
+pub const FILE_READING: &str = "Reading\u{2026}";
+/// The row of the call that reads one.
+pub const FILE_READ: &str = "Read project file";
+pub const TOO_MANY_FILES: &str = "Too many files, over 200";
+pub const NO_FOLDERS: &str = "Folders can't be added";
+pub fn remove_file(name: &str) -> String {
+    format!("Remove {name}")
+}
+/// What a chat's first message calls them.
+pub fn files_in(project: &str) -> String {
+    format!("Files in {project}")
+}
+/// A file's size.
+pub fn size(bytes: u64) -> String {
+    match bytes {
+        0..1_000_000 => format!("{} KB", bytes.div_ceil(1_000)),
+        _ => format!("{}.{} MB", bytes / 1_000_000, bytes / 100_000 % 10),
+    }
+}
 /// The page's quiet line.
 pub const PRIVATE: &str = "Only you can see this.";
 pub const IS_ARCHIVED: &str = "This project is archived. Restore it to start a chat in it.";
