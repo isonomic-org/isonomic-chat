@@ -246,6 +246,13 @@ mod screenshots {
             setup: asks::refused,
         },
         State {
+            name: "thread-approval-refused",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: asks::approval_refused,
+        },
+        State {
             name: "thread-narrow",
             width: NARROW,
             live: true,

@@ -66,7 +66,9 @@ pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;
 pub use shelf::{ArtifactShelf, EditState, ShelfCopy, ShelfEvent, file_name, read_csv};
 pub use status::{STATUS_ID, StatusButton};
-pub use tools::{DecideHandler, approval_card_id, detail_button_id, tool_row_id};
+pub use tools::{
+    DecideHandler, approval_card_id, approval_refused_id, detail_button_id, tool_row_id,
+};
 pub use view::{
     ASK_REFUSED_ID, ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, FindCopy,
     Opening, ask_tool_specs, gate_frame_id, preview_id, session_tools, show_preview_id,

@@ -12,11 +12,14 @@ extern crate ui as gpui;
 #[path = "agentic/harness.rs"]
 mod harness;
 
-use conversation_host::{ActionTarget, ScriptedReply, ScriptedTool};
+use conversation_host::{ActionTarget, HostError, ScriptedReply, ScriptedTool};
 use conversation_model::schema::{Basis, Confirm, Decision, ToolOutcome};
 use conversation_model::{Approval, TurnState};
-use conversation_ui::{ApprovalGate, GateRegistry, GateShape, approval_card_id};
+use conversation_ui::{
+    ApprovalGate, GateRegistry, GateShape, approval_card_id, approval_refused_id,
+};
 use harness::{Harness, json, open, part};
+use std::time::Duration;
 use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{ElementId, TestAppContext};
 
@@ -110,6 +113,59 @@ fn typing_the_word_then_confirming_allows(cx: &mut TestAppContext) {
     assert_eq!(turn.tools[0].outcome, Some(ToolOutcome::Ok));
     assert_eq!(turn.reply(), "The plan is gone.");
     assert!(!h.shows(cx, GO), "the dialog goes once it is answered");
+}
+
+/// A refused allow decides nothing: the dialog is still there with the word
+/// typed, says why, and sends nothing until Confirm is pressed again.
+#[ui::test]
+fn a_refused_confirm_says_why_and_waits_for_the_person(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, Some(Confirm::Typed));
+    type_word(&h, cx, "delete_file", "delete_file");
+    refuse(&h);
+    h.click(cx, GO);
+    still_waits(&h, cx, &approval);
+    let go = h.find(cx, GO).expect("the dialog's allow");
+    assert_ne!(go.disabled(), Some(true), "the word is still there");
+    h.click(cx, GO);
+    assert_eq!(decision(&h, cx), Some((Decision::Allow, Basis::User)));
+    assert!(!h.shows(cx, approval_refused_id(&approval.id)));
+}
+
+/// The same for the one-click card, refused twice, then denied.
+#[ui::test]
+fn a_refused_allow_can_still_be_denied(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let approval = asked(&h, cx, None);
+    let card = approval_card_id(&approval.id);
+    for _ in 0..2 {
+        refuse(&h);
+        h.click(cx, part(card.clone(), "approve"));
+        still_waits(&h, cx, &approval);
+    }
+    h.click(cx, part(card, "deny"));
+    assert_eq!(decision(&h, cx), Some((Decision::Deny, Basis::User)));
+}
+
+fn refuse(h: &Harness) {
+    h.host.refuse_next_answer(HostError::new(
+        "missing_user_action",
+        "Try again from this window.",
+    ));
+}
+
+/// Undecided, with the reason above the card, however long it is left.
+fn still_waits(h: &Harness, cx: &mut TestAppContext, approval: &Approval) {
+    cx.executor().advance_clock(Duration::from_secs(60));
+    h.settle(cx);
+    assert_eq!(decision(h, cx), None);
+    assert!(h.host.is_waiting(&h.host.sessions()[0]));
+    assert!(h.shows(cx, approval_refused_id(&approval.id)));
+    let said = cx.update(|cx| h.view.read(cx).decision_refused(&approval.id).cloned());
+    assert_eq!(
+        said.as_deref(),
+        Some("Your answer wasn't sent. Try again from this window.")
+    );
 }
 
 #[ui::test]

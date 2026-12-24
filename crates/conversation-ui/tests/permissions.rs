@@ -7,15 +7,18 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{ConversationHost, ScriptedHost, ScriptedKit, ScriptedReply, ScriptedTool};
+use conversation_host::{
+    ConversationHost, HostError, ScriptedHost, ScriptedKit, ScriptedReply, ScriptedTool,
+};
 use conversation_model::schema::{Decision, Remember, Value};
 use conversation_model::{Thread, Turn, TurnState};
 use conversation_ui::{
-    ConversationCopy, ConversationView, ToolRegistry, approval_card_id, permission_prompt_id,
+    ConversationCopy, ConversationView, ToolRegistry, approval_card_id, approval_refused_id,
+    permission_prompt_id,
 };
 use harness_testkit::fixtures;
 use std::rc::Rc;
-use ui::test::TestWindowExt as _;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
     AppContext as _, Bounds, ElementId, Entity, TestAppContext, WindowBounds, WindowHandle,
     WindowOptions, base::Root, px, size,
@@ -106,6 +109,23 @@ impl Harness {
         .expect("the window is open")
     }
 
+    /// Press the button that starts with this label.
+    fn press(&self, cx: &mut TestAppContext, label: &str) {
+        self.settle(cx);
+        cx.update_window(self.window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let elements = window.elements();
+            let button = elements
+                .iter()
+                .find(|e| e.label().is_some_and(|said| said.starts_with(label)));
+            let id = button.and_then(|e| e.path().last().cloned());
+            window.click(id.unwrap_or_else(|| panic!("no {label:?}")), cx);
+        })
+        .expect("the window is open");
+        self.settle(cx);
+    }
+
     fn decide(&self, cx: &mut TestAppContext, decision: Decision, remember: Option<Remember>) {
         let approval = self
             .last(cx)
@@ -154,6 +174,33 @@ fn an_allow_for_this_chat_is_remembered_and_the_row_says_so(cx: &mut TestAppCont
     h.send(cx, "Make Alex the owner of the brief.");
     h.decide(cx, Decision::Allow, Some(Remember::Session));
     assert_eq!(h.host.remembered(), [Some(Remember::Session)]);
+    let turn = h.last(cx);
+    assert_eq!(turn.state, TurnState::Done);
+    assert_eq!(turn.approvals[0].remembered, Some(Remember::Session));
+}
+
+/// The prompt keeps no answer of its own: one the host refused is not
+/// shown as given, the choice of how long stays, and nothing goes until
+/// the person allows again.
+#[ui::test]
+fn a_refused_allow_never_reads_as_allowed(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host.script(
+        ScriptedReply::text("Alex owns the brief now.")
+            .with_tool(edit(Some(Remember::Session), true)),
+    );
+    h.send(cx, "Make Alex the owner of the brief.");
+    let approval = h.last(cx).pending_approval().expect("it asks").id.clone();
+    h.press(cx, "This chat");
+    h.host.refuse_next_answer(HostError::new(
+        "missing_user_action",
+        "Try again from this window.",
+    ));
+    h.press(cx, "Allow for this chat");
+    assert!(h.last(cx).pending_approval().is_some(), "undecided");
+    assert!(h.shows(cx, approval_refused_id(&approval)), "it says why");
+    h.press(cx, "Allow for this chat");
+    assert_eq!(h.host.remembered().last(), Some(&Some(Remember::Session)));
     let turn = h.last(cx);
     assert_eq!(turn.state, TurnState::Done);
     assert_eq!(turn.approvals[0].remembered, Some(Remember::Session));
