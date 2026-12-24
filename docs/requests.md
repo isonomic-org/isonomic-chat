@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O42 · Isonomic UI Kit: a Markdown text that stops the app
+
+**To:** isonomic-ui-kit. **Status:** to file, first of all. `TextView::markdown` panics on "- ```sh" with "1. next" on the line after it, in the parser; a reply can hold that. Asked: a newer parser or a guard, and `ArtifactPanel` with a place for an action.
+
 ### O41 · Isonomic UI Kit: line numbers and refused files
 
 **To:** isonomic-ui-kit. **Status:** to file. `CodeBlock`'s line numbers are 2.3 to 1 on white, so an attached file's text is shown without them. `PromptComposer`'s chips have no failed state with a reason and Try again, so those files sit above the field on `Attachment` cards.

@@ -70,7 +70,8 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | `ask_review`'s card | `component::text::TextView`, `component::input::Textarea`, `component::button::Button` | the kit's `AskRegistry` (`asks/review.rs`) | **missing**: isonomic-ui-kit #600; plain placeholder |
 | A call's detail beside the conversation | the second pane's panel; `extra::code_block::CodeBlock` for a file read | the kit's `ToolSurface::Detail`, Chat `shell::zones` | on main |
 | A call's detail on a narrow window | `component::drawer::Drawer` | Chat `shell::zones` | on main |
-| An artifact's card, its panel, a table's rows | `component::attachment::Attachment`; `extra::artifact_panel::ArtifactPanel`; `extra::sortable_table::SortableTable`, `extra::code_block::CodeBlock` | the kit's `ArtifactShelf` (`shelf.rs`) | on main; the panel has no full screen and no version times |
+| An artifact's card, its panel, a table's rows | `component::attachment::Attachment`; `extra::artifact_panel::ArtifactPanel`; `extra::sortable_table::SortableTable`, `extra::code_block::CodeBlock` | the kit's `ArtifactShelf` (`shelf.rs`) | on main; the panel has no full screen, no version times and no place for Edit |
+| An artifact in the editor | the block editor (`isonomic-editor`) for a document, `component::input::Editor` for the rest | the kit's `shelf/editing.rs` | on main |
 | Open and Close under a call's row | `component::button::Button` (ghost, small) | `tools.rs` | on main |
 
 ## Pieces Chat does not build

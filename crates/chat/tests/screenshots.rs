@@ -435,6 +435,20 @@ mod screenshots {
             setup: artifact,
         },
         State {
+            name: "artifact-editing",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifact_editing,
+        },
+        State {
+            name: "artifact-changed",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifact_changed,
+        },
+        State {
             name: "home-install-model",
             width: WIDE,
             live: true,

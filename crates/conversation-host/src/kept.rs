@@ -19,10 +19,12 @@
 
 mod edit;
 mod memory;
+mod person;
 mod tools;
 
 pub use edit::Edit;
 pub use memory::MemoryArtifacts;
+pub use person::CHANGED;
 pub use tools::{CHANGE_ARTIFACT, MADE, MAKE_ARTIFACT, Made, READ_ARTIFACT, READ_LIMIT};
 pub(crate) use tools::{kind as tool_type, number, object as tool_object};
 
@@ -32,6 +34,7 @@ use futures::FutureExt as _;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures::lock::Mutex;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::hash::{BuildHasher as _, RandomState};
 use std::rc::Rc;
 
@@ -248,6 +251,13 @@ struct Inner {
     /// must read what the one before it wrote.
     writing: Mutex<()>,
     listeners: RefCell<Vec<UnboundedSender<String>>>,
+    /// What each session read of an artifact.
+    seen: RefCell<HashMap<(SessionId, String), person::Seen>>,
+    /// The last write by the person, by artifact.
+    by_hand: RefCell<HashMap<String, u32>>,
+    /// The person's writes whose answer was lost, by artifact: which each
+    /// would be, and its text.
+    unheard: RefCell<HashMap<String, Vec<(u32, String)>>>,
 }
 
 /// The artifacts an app keeps. A clone is the same ones.
@@ -263,6 +273,9 @@ impl Artifacts {
             reach,
             writing: Mutex::new(()),
             listeners: RefCell::default(),
+            seen: RefCell::default(),
+            by_hand: RefCell::default(),
+            unheard: RefCell::default(),
         }))
     }
 
@@ -357,6 +370,11 @@ impl Artifacts {
             }
             let read = self.0.store.read(id, artifact.latest).await?;
             let (newest, body) = read.ok_or_else(missing)?;
+            // A whole new text would undo what the person did unseen.
+            let whole = matches!(change, Change::Content(_));
+            if whole && !self.has_seen(&by.session, &artifact).await? {
+                return Err(HostError::new(CHANGED, person::UNSEEN));
+            }
             let changed = edit::apply(&body, change)?;
             fits(&changed)?;
             if changed.trim().is_empty() {
@@ -381,34 +399,6 @@ impl Artifacts {
             }
         }
         Err(refused.map_or_else(missing, |(error, _)| error))
-    }
-
-    /// Make an older version the newest again, as a new version with
-    /// `note`. Answers with its number.
-    pub async fn restore(&self, id: &str, version: u32, note: &str) -> Result<u32, HostError> {
-        let _writing = self.0.writing.lock().await;
-        let artifact = self.0.store.get(id).await?.ok_or_else(missing)?;
-        let body = self.body(id, version).await?;
-        let version = KeptVersion {
-            version: artifact.latest + 1,
-            made_by: Author::Person,
-            session: None,
-            turn: None,
-            note: Some(note.to_owned()),
-            made_at: 0,
-        };
-        let newest = version.version;
-        let write = ArtifactWrite {
-            artifact: id.to_owned(),
-            write: artifact.writes + 1,
-            version,
-            over: false,
-            body,
-            call: None,
-        };
-        self.0.store.write(write).await?;
-        self.tell(id);
-        Ok(newest)
     }
 
     fn tell(&self, id: &str) {

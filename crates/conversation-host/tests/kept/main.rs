@@ -9,7 +9,7 @@ mod lost;
 mod steps;
 
 use conversation_host::kept::{
-    ARTIFACT_LIMIT, ArtifactKind, ArtifactStore, ArtifactWrite, Artifacts, KeptArtifact,
+    ARTIFACT_LIMIT, ArtifactKind, ArtifactStore, ArtifactWrite, Artifacts, CHANGED, KeptArtifact,
     KeptVersion, READ_LIMIT,
 };
 use conversation_host::{
@@ -312,4 +312,81 @@ fn the_tools_are_few_words_and_ask_for_nothing() {
     for kind in ArtifactKind::ALL {
         assert_eq!(ArtifactKind::from_id(kind.id()), Some(kind));
     }
+}
+
+/// kept.by-hand
+#[test]
+fn a_change_by_hand_is_one_version_and_outlives_the_models_next() {
+    let (_, calls) = calls();
+    block_on(async {
+        let id = made(&calls.make("c1", "Plan", "Hall: 30\nBand: 20\n").await).id;
+        let save = |writes, mine, text: &str| calls.artifacts.save(&id, writes, mine, text.into());
+        let first = save(1, None, "Hall: 35\nBand: 20\n").await.expect("kept");
+        assert_eq!((first.latest, first.writes), (2, 2));
+        // More of the same writing is the same version; nothing new is none.
+        let text = "Hall: 40\nBand: 20\n";
+        let more = save(2, Some(2), text).await.expect("kept");
+        assert_eq!((more.latest, more.writes), (2, 3));
+        assert_eq!(save(3, Some(2), text).await, Ok(more));
+
+        // The model may change a part. All of it, only once it has read it.
+        let whole = calls.change("c2", &id, ("content", "Hall: 30\n")).await;
+        assert!(
+            whole.failed() && whole.output.contains("read_artifact"),
+            "{}",
+            whole.output
+        );
+        assert_eq!(calls.text(&id).await, text);
+        let part = calls.edit("c3", &id, &[("Band: 20", "Band: 25")]).await;
+        assert_eq!(made(&part).version, 3);
+        assert_eq!(calls.text(&id).await, "Hall: 40\nBand: 25\n");
+
+        // Written from the older text: refused, and nothing is lost.
+        let late = save(3, Some(2), "Hall: 50\nBand: 20\n").await;
+        assert_eq!(late.expect_err("refused").code, CHANGED);
+        assert_eq!(calls.text(&id).await, "Hall: 40\nBand: 25\n");
+        let mine = save(4, None, "Hall: 50\nBand: 20\n").await.expect("kept");
+        assert_eq!(mine.latest, 4);
+        calls
+            .call("c4", "read_artifact", input(&[("id", &id)]))
+            .await;
+        let whole = calls.change("c5", &id, ("content", "Hall: 50\n")).await;
+        assert_eq!(made(&whole).version, 5);
+
+        assert!(save(6, None, " \n").await.is_err(), "it has some text");
+        let long = "a".repeat(ARTIFACT_LIMIT + 1);
+        assert!(save(6, None, &long).await.is_err());
+    });
+}
+
+/// kept.by-hand-unread
+#[test]
+fn a_whole_new_text_needs_all_of_the_persons_read_first() {
+    let (_, calls) = calls();
+    block_on(async {
+        let long = "A line of the plan.\n".repeat(900);
+        let id = made(&calls.make("c1", "Plan", &long).await).id;
+        let mine = format!("{long}MINE\nend\n");
+        let kept = calls.artifacts.save(&id, 1, None, mine).await;
+        assert_eq!(kept.expect("kept").latest, 2);
+        let read = async |n: &str, from: usize| {
+            let id = Value::from(id.as_str());
+            let input = Value::object([("id", id), ("from", Value::from(from as i64))]);
+            calls.call(n, "read_artifact", input).await
+        };
+        let replace = async |n: &str| calls.change(n, &id, ("content", "All new.")).await;
+        // A small change of its own does not count, nor a part, nor the end.
+        let edit = calls.edit("c2", &id, &[("end", "The end")]).await;
+        assert_eq!(made(&edit).version, 3);
+        assert!(replace("c3").await.failed(), "not read");
+        assert!(read("c4", 90_000).await.failed());
+        assert!(!read("c5", 0).await.failed());
+        assert!(!read("c6", 16_000).await.failed(), "past a part");
+        assert!(replace("c7").await.failed(), "not all of it");
+        assert!(calls.text(&id).await.contains("MINE"));
+        for (n, from) in [("c8", 7_900), ("c9", 15_800)] {
+            assert!(!read(n, from).await.failed());
+        }
+        assert_eq!(made(&replace("c10").await).version, 4);
+    });
 }

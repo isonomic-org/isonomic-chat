@@ -48,7 +48,8 @@ const APPROVAL_TIMEOUT_MS: i64 = 86_400_000;
 /// message.
 const ARTIFACTS: &str = "Put a document, code, a table or a page longer than about 15 lines that \
      the person will keep in make_artifact, not in the reply. Change it with change_artifact and \
-     its id: never make a second one. Do not repeat its text in the reply.";
+     its id: never make a second one. The person can change it by hand: use read_artifact again \
+     before you talk about it. Do not repeat its text in the reply.";
 
 const INSTRUCTIONS_LEAD: &str = "The person wrote these instructions for every chat. Follow them \
      unless a message asks for something else.\n\n";

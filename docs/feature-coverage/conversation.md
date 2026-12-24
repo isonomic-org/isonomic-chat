@@ -160,5 +160,14 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `kept.reach` | A chat reaches its own and those of the chats it was forked from | view | host `kept` |
 | `kept.lost-answer` | A write whose answer was lost is made once and told as made | view | host `kept/lost.rs` |
 | `kept.one-step` | Many changes in one step are all made, in order | view | host `kept/lost.rs` |
-| `chat.artifacts-table` | A click on a column sorts the table | view | chat `artifacts.rs` |
-| `chat.artifacts` | The card, the panel, its versions, Restore, and all of it after Chat starts again; a call left open is answered then | view | chat `artifacts.rs` |
+| `kept.by-hand` | A change by hand is one version, outlives the model's next change, and is not written over unread | view | host `kept` |
+| `kept.by-hand-lost` | One whose answer was lost is gone on from | view | host `kept/lost.rs` |
+| `kept.by-hand-unread` | A whole new text needs all of the person's version read first | view | host `kept` |
+| `chat.artifacts-by-hand-caret` | The text is not changed under the person's caret | view | chat `artifacts/edits.rs` |
+| `chat.artifacts-by-hand-lost` | What was taken back is not kept after a late or lost answer | view | chat `artifacts/edits.rs` |
+| `chat.artifacts-by-hand-text` | A document the block editor cannot hold is changed as text | view | chat `artifacts/edits.rs` |
+| `chat.artifacts-by-hand` | Written in the panel and kept as it is written; Done | view | chat `artifacts/edits.rs` |
+| `chat.artifacts-by-hand-both` | When both wrote, both are shown and the person chooses | view | chat `artifacts/edits.rs` |
+| `chat.artifacts-by-hand-close` | Closing the panel keeps the rest; by keyboard | view | chat `artifacts/edits.rs` |
+| `chat.artifacts-table` | A click on a column sorts the table | view | chat `artifacts/` |
+| `chat.artifacts` | The card, the panel, its versions, Restore, and all of it after Chat starts again; a call left open is answered then | view | chat `artifacts/` |

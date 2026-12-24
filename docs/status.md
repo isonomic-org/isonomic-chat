@@ -8,6 +8,15 @@ Newest first. Every deviation from the plan is recorded here.
 - **Fixed on the way:** a stress test still waited for one question for each call. Since the SDK moved, the engine asks once for all calls of a step to one tool. No scheduled run has started yet, so nobody saw it fail.
 - **Not covered:** the built app is not started here; the window's own runs do that. The performance targets still wait for the reference Mac.
 
+## 2026-12-24 · An artifact changed by hand
+
+- **Edit** over the panel opens the newest version: a document in the block editor, code, a table or a page as text in the code editor. A document over 64 KB, or with something the block editor would drop (a footnote, a link by name or without words, HTML, a formula, a small heading, a list under a numbered line), is changed as text too. What is written is kept a second after each change and at Done, as one version of the person's. Closing the panel keeps the rest too. Mod-S keeps it at once and goes to Done, since the editors use Tab themselves.
+- **The model** may change another part, and the editor goes on from that. A whole new text is refused until it has read all of the person's last version, also after small changes of its own: "The person changed it by hand". The plan had the next message tell it so; this costs no words in a chat that never touches the artifact again.
+- **Both at once:** when someone else wrote while some of the person's was not kept yet, or while the caret is in the editor, it says "Changed meanwhile", shows both, and asks: Keep mine (a new version) or Use the newest. Every version stays.
+- **Not yet:** when Chat quits or is killed, the last second of writing is lost, and so is a text left at "Changed meanwhile" or "Not saved yet". A document changed in the block editor is written back in its way: other bullets and spacing, the same words. A window learns of another window's change when it next keeps or opens.
+- **Drafts, two rare faults:** taking a waiting message back to edit could lose it when the chat was closed in the same moment, or when a draft was being kept just then.
+- **Tests:** host `kept/`, chat `artifacts/edits.rs`, two new screens at every size.
+
 ## 2026-12-24 · Stop, right after a new chat's first message
 
 - **The fault:** while the engine was still making the chat there was no session to stop, so the press was dropped and the reply was written to its end. The window's tests found it.

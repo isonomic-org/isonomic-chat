@@ -183,6 +183,18 @@ fn thread() -> Vec<State> {
             })
         }),
         state("thread.artifact", Live(nothing), scenes::artifact).or_sheet(),
+        state(
+            "thread.artifact_editing",
+            Live(nothing),
+            scenes::artifact_editing,
+        )
+        .or_sheet(),
+        state(
+            "thread.artifact_changed",
+            Live(nothing),
+            scenes::artifact_changed,
+        )
+        .or_sheet(),
         state("thread.artifact_table", Live(nothing), |scene| {
             let text = "Item,Cost,Paid by\n".to_owned() + &"Hall hire,300,The club\n".repeat(40);
             scenes::made(scene, "table", "Costs of the launch", &text);

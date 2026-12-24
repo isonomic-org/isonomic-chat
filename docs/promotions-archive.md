@@ -113,3 +113,18 @@ The older entries of `promotions.md`, moved here to keep that file small. Nothin
 | Icons Chat draws | `crates/chat` `icons` module, with `ALL` for the host | Chat | One place to map roles to Isonomic UI icons |
 | Rename and delete of the open chat | `crates/chat` `shell` (header and its menu) | Chat | Chat owns rename in the header; persistence moves to the host's session registry through the kit |
 | Key bindings: new chat, toggle sidebar, toggle context panel | `crates/chat` `init` | Chat | App navigation: Chat only |
+
+## 2026-12-06 · The two-pane shell
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| The frame (bar, rail, panels), the second pane's open state and fit | `crates/chat` `shell/panes.rs`, `bar.rs`, `rail.rs`, `layout.rs` | Only Chat | It arranges Chat's own routes and sidebar; a frame other apps could share is asked of Isonomic UI (O28), not built in the kit |
+
+## 2026-12-06 · The version 1 batch
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| Folding waiting updates together (`metrics::UPDATE_BATCH`, `view/follow.rs`) | `crates/conversation-ui` | Kit | Every app that opens a long session needs it; nothing in it names a product |
+| The performance measures (`tests/perf.rs`) | `crates/conversation-ui` | Kit | They time the kit's view on recorded and scripted sessions; an app's own shell adds its own on top |
+| `ReasoningDisplay::row_id` | `crates/conversation-ui` `reasoning.rs` | Kit | The view's own row ids |
+| `GeneralSettings::over`, `ChatShell::settings_page`, the one `SettingsPage` (General, Inference, Chats) | `crates/chat` `settings.rs`, `shell/general.rs`, `shell/screens.rs` | Chat | Chat's settings and screens |

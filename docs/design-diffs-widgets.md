@@ -34,6 +34,8 @@ The rest of `design-diffs.md`, with the same verdicts.
 | K4 | A box to ask for a change to this artifact | The composer | Recorded (later) |
 | K5 | A table to sort | Isonomic UI's sortable table, with checkboxes that do nothing | Recorded (as W3) |
 | K6 | The panel is beside the chat | In a window too narrow for two panes, a sheet over it, 640 wide at most | Recorded (no design for a narrow window) |
+| K7 | Edit in the panel's own row of actions | A button over the panel | Recorded (the panel takes no action of the app's) |
+| K8 | A changed artifact while the person writes | Both texts, one over the other, with two buttons | Recorded (no design yet) |
 
 ## View previews (no design yet)
 

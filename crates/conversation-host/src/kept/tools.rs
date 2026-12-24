@@ -96,6 +96,8 @@ impl Artifacts {
         version: Option<u32>,
         from: usize,
     ) -> Result<String, HostError> {
+        // Not while one is written: what is read is what its number says.
+        let _writing = self.0.writing.lock().await;
         let artifact = self.reached(session, id).await?;
         let version = version.unwrap_or(artifact.latest);
         let read = self.0.store.read(id, version).await?;
@@ -109,6 +111,7 @@ impl Artifacts {
             // Whole lines, unless the first is longer than that.
             to = body[from..to].rfind('\n').map_or(to, |end| from + end + 1);
         }
+        self.saw(session, &artifact, version, from..to, all);
         let title = &artifact.title;
         let mut head = format!("{title}, version {version}");
         if from > 0 || to < all {
