@@ -1,9 +1,9 @@
 # Faults the screen stories show that are on file. An entry a line, as JSON.
-- {"why": "the settings list of pages is not reached with Tab", "issue": "isonomic-ui-kit#616", "check": "reachable", "says": ["controls like TreeItem", "TreeItem \"General\"", "TreeItem \"Inference\"", "TreeItem \"Chats\""], "screens": ["settings.", "confirm."]}
+- {"why": "the settings list of pages is not reached with Tab", "issue": "isonomic-ui-kit#616", "check": "reachable", "says": ["TreeItem \""], "screens": ["settings.", "confirm."]}
 - {"why": "a menu's separator is a menu item with no name", "issue": "isonomic-ui-kit#617", "check": "reachable", "says": ["MenuItem \"\""]}
 - {"why": "a menu's separator is a menu item with no name", "issue": "isonomic-ui-kit#617", "check": "named", "says": ["MenuItem \"\""]}
 - {"why": "Show password is not reached with Tab", "issue": "isonomic-ui-kit#618", "check": "reachable", "says": ["\"Show password\""], "screens": ["settings."]}
-- {"why": "the shortcut on a filled button is not seen", "issue": "isonomic-ui-kit#619", "check": "contrast", "says": ["\"Ctrl+Enter\""], "screens": ["component."]}
+- {"why": "the shortcut on a filled button is not seen", "issue": "isonomic-ui-kit#619", "check": "contrast", "says": ["#1f1f1f on #1e1e1e", "#e9e9e9 on #eaeaea", "#f1cfc5 on #cd5331", "#4d312f on #da776a"], "screens": ["component."]}
 - {"why": "a status colour on its own tint is pale", "issue": "isonomic-ui-kit#620", "check": "contrast", "says": ["#c4320a on #f3d6ce", "#c4320a on #edd0c8", "#1b8049 on #ddece4", "#1b8049 on #e4f0e9", "#1b8049 on #e8f2ed", "#b25e00 on #f3e5d6", "#b25e00 on #f6ece0", "#b25e00 on #f7f7f7", "#0070d6 on #e0eefa"], "rows": ["W1", "W3", "W5", "W7"]}
 - {"why": "muted words on a chip or a highlight are pale", "issue": "isonomic-ui-kit#621", "check": "contrast", "says": ["#707070 on #f2f2f2", "#8a8a8b on #252526", "#8a8a8b on #28282b"]}
 - {"why": "the quiet pager's count is pale", "issue": "isonomic-ui-kit#622", "check": "contrast", "says": ["\"2 / 2\""], "screens": ["thread.versions"]}

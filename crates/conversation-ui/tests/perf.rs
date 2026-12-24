@@ -20,8 +20,9 @@
 //! `PERF_KEPT`, a file of the same form. With `PERF_GATE=1` a measure a fifth
 //! slower than its kept number fails too. Kept numbers hold only for the kind
 //! of machine they were measured on; `docs/screen-stories.md` says how the
-//! weekly run keeps them. `PERF_RUNS` measures that often and takes the
-//! middle, for a machine that others share.
+//! weekly run keeps them. `PERF_RUNS` measures that often, each
+//! time in a program of its own, and takes the middle, for a machine that
+//! others share.
 
 extern crate ui as gpui;
 
@@ -95,24 +96,21 @@ mod perf {
     }
 
     pub fn run() {
-        let mut cx = HeadlessAppContext::with_platform(
-            ui::platform::current_platform(true).text_system(),
-            Arc::new(AllAssets),
-            ui::platform::current_headless_renderer,
-        );
-        cx.allow_parking();
-        cx.update(ui::init);
+        // One run of several: measure, and say only the numbers.
+        if std::env::var_os(ONE).is_some() {
+            for took in measure() {
+                println!("{ONE} {}", took.as_nanos());
+            }
+            return;
+        }
         if cfg!(debug_assertions) {
             println!("perf: a debug build; its numbers say nothing. Use --release.");
         }
-
         let runs = std::env::var("PERF_RUNS").ok();
         let runs = runs.map_or(1, |n| n.parse().expect("PERF_RUNS is a number"));
         let mut took: [Vec<Duration>; 4] = Default::default();
         for _ in 0..runs {
-            let (open, frame) = long_thread(&mut cx);
-            let (first, later) = switches(&mut cx);
-            for (all, one) in took.iter_mut().zip([open, frame, first, later]) {
+            for (all, one) in took.iter_mut().zip(apart()) {
                 all.push(one);
             }
         }
@@ -147,6 +145,43 @@ mod perf {
                 std::process::exit(1);
             }
         }
+    }
+
+    /// Set for a run of this program that only measures.
+    const ONE: &str = "PERF_ONE";
+
+    /// The measures, taken in a program of their own: opening and the first
+    /// switch count what a program does once, such as reading fonts.
+    fn apart() -> [Duration; 4] {
+        let program = std::env::current_exe().expect("this program");
+        let run = std::process::Command::new(program)
+            .env(ONE, "1")
+            .output()
+            .expect("a run of its own");
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(
+            run.status.success(),
+            "the run failed: {said}{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let lines = said.lines().filter_map(|line| line.strip_prefix(ONE));
+        let took: Vec<Duration> = lines
+            .map(|line| Duration::from_nanos(line.trim().parse().expect("a number")))
+            .collect();
+        took.try_into().expect("a number for each measure")
+    }
+
+    fn measure() -> [Duration; 4] {
+        let mut cx = HeadlessAppContext::with_platform(
+            ui::platform::current_platform(true).text_system(),
+            Arc::new(AllAssets),
+            ui::platform::current_headless_renderer,
+        );
+        cx.allow_parking();
+        cx.update(ui::init);
+        let (open, frame) = long_thread(&mut cx);
+        let (first, later) = switches(&mut cx);
+        [open, frame, first, later]
     }
 
     /// The numbers kept from an earlier run, by measure.

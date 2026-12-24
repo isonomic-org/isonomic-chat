@@ -25,8 +25,8 @@ pub struct Run {
     pub bounds: [f64; 4],
     /// Cut off by what it is painted in.
     pub cut: bool,
-    /// How far the text stands out from what is behind it, 1 to 21; none
-    /// where that is not one plain colour.
+    /// How far the palest part of the text stands out from what is behind
+    /// it, 1 to 21; none where that is not one plain colour.
     pub contrast: Option<Contrast>,
     pub size: f64,
     /// Behind a dialog, whose veil is over it.
@@ -90,7 +90,8 @@ impl PlatformTextSystem for Characters {
     fn glyph_raster_bounds(&self, glyph: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
         let em = f32::from(glyph.font_size) * glyph.scale_factor;
         let wide = width(char::from_u32(glyph.glyph_id.0).unwrap_or(' ')) * em;
-        let [wide, tall] = [wide, em * 0.7].map(|side| DevicePixels(side.max(1.) as i32));
+        // Rounded, so that a size read back from the height is near enough.
+        let [wide, tall] = [wide, em * 0.7].map(|side| DevicePixels(side.max(1.).round() as i32));
         Ok(Bounds {
             origin: point(DevicePixels(0), DevicePixels(-tall.0)),
             size: size(wide, tall),
@@ -393,31 +394,12 @@ fn finished(run: Vec<Glyph>, scene: &Scene) -> Option<Run> {
     }
     let scale = SCALE;
     let [first, last] = [&run[0], &run[run.len() - 1]].map(|glyph| sides(&glyph.bounds));
-    let at = middle(&run[0].bounds);
-    let mut behind: Vec<_> = scene
-        .quads
+    // Colour and ground may change within a line: the palest part counts.
+    let contrast = run
         .iter()
-        .filter(|quad| quad.order <= run[0].order)
-        .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at))
-        .filter(|quad| !quad.background.is_transparent())
-        .collect();
-    behind.sort_by_key(|quad| quad.order);
-    let ground = behind.iter().try_fold(None, |below, quad| {
-        let top = quad.background.as_solid()?;
-        Some(Some(match below {
-            _ if top.a > 0.99 => Rgba::from(top),
-            Some(below) => mixed(Rgba::from(top), below),
-            None => return None,
-        }))
-    });
-    let contrast = ground.flatten().map(|ground| {
-        let ink = mixed(Rgba::from(run[0].color), ground);
-        let [a, b] = [ink, ground].map(luminance);
-        Contrast {
-            ratio: (a.max(b) + 0.05) / (a.min(b) + 0.05),
-            pair: format!("{} on {}", hex(ink), hex(ground)),
-        }
-    });
+        .filter(|glyph| !glyph.c.is_whitespace())
+        .filter_map(|glyph| contrast(glyph, scene))
+        .min_by(|a, b| a.ratio.total_cmp(&b.ratio));
     let veiled = scene.quads.iter().any(|quad| {
         let [w, h] = [quad.bounds.size.width.0, quad.bounds.size.height.0];
         let clear = quad
@@ -435,6 +417,35 @@ fn finished(run: Vec<Glyph>, scene: &Scene) -> Option<Run> {
         cut,
         contrast,
         size: f64::from((first[3] - first[1]) / scale / 0.7),
+    })
+}
+
+/// How far `glyph` stands out from what is painted under its middle; none
+/// where that is not plain colours down to a solid one.
+fn contrast(glyph: &Glyph, scene: &Scene) -> Option<Contrast> {
+    let at = middle(&glyph.bounds);
+    let mut behind: Vec<_> = scene
+        .quads
+        .iter()
+        .filter(|quad| quad.order <= glyph.order)
+        .filter(|quad| quad.bounds.contains(&at) && quad.content_mask.bounds.contains(&at))
+        .filter(|quad| !quad.background.is_transparent())
+        .collect();
+    behind.sort_by_key(|quad| quad.order);
+    let ground = behind.iter().try_fold(None, |below, quad| {
+        let top = quad.background.as_solid()?;
+        Some(Some(match below {
+            _ if top.a > 0.99 => Rgba::from(top),
+            Some(below) => mixed(Rgba::from(top), below),
+            None => return None,
+        }))
+    });
+    let ground = ground.flatten()?;
+    let ink = mixed(Rgba::from(glyph.color), ground);
+    let [a, b] = [ink, ground].map(luminance);
+    Some(Contrast {
+        ratio: (a.max(b) + 0.05) / (a.min(b) + 0.05),
+        pair: format!("{} on {}", hex(ink), hex(ground)),
     })
 }
 

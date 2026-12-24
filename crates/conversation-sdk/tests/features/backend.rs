@@ -15,7 +15,11 @@ use conversation_model::schema::{ApprovalId, SessionId};
 use conversation_sdk::SdkHost;
 use futures::FutureExt as _;
 use isonomic_app::testing::TestHost;
-use isonomic_client::{AppClient, Client, ClientError, Options, unix_connector};
+#[cfg(windows)]
+use isonomic_client::pipe_connector as engine_connector;
+#[cfg(unix)]
+use isonomic_client::unix_connector as engine_connector;
+use isonomic_client::{AppClient, Client, ClientError, Options};
 use isonomic_proto::agents::PurgeReport;
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_testkit::FakeAgents;
@@ -180,7 +184,7 @@ impl Rig {
             .expect("a runtime");
         let mut options = Options::new("conversation-features");
         options.reconnect_min = Duration::from_millis(50);
-        let shell = Client::start(runtime.handle(), unix_connector(socket), options);
+        let shell = Client::start(runtime.handle(), engine_connector(socket), options);
         let app = runtime.block_on(async {
             connected(&shell, 30).await;
             let token = shell.grant(manifest()).await.expect("grant the app");
@@ -297,7 +301,7 @@ impl Rig {
             } => {
                 let options = Options::new("conversation-features-again");
                 let shell =
-                    Client::start(runtime.handle(), unix_connector(socket.as_str()), options);
+                    Client::start(runtime.handle(), engine_connector(socket.as_str()), options);
                 connected(&shell, 30).await;
                 let token = shell.grant(manifest()).await.expect("grant the app");
                 shell.scoped(token)

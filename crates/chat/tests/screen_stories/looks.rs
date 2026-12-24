@@ -117,7 +117,8 @@ pub fn frame(window: &Window, painted: &[Run], within: Option<&str>, wrong: &mut
         if run.cut && !run.text.contains('…') {
             wrong.insert(("no_cut_text", format!("{:?}", run.text)));
         }
-        let least = if run.size >= 24. { 3. } else { 4.5 };
+        // Read back from whole pixels, so half a pixel is let off.
+        let least = if run.size >= 23.5 { 3. } else { 4.5 };
         if let Some(contrast) = &run.contrast
             && contrast.ratio < least
             && !pale.iter().any(|bounds| holds(bounds, run))
@@ -209,12 +210,12 @@ pub fn missed(
             false => _ = wrong.insert(("reachable", words(&control))),
         }
     }
+    // Which of them was missed cannot be told, so each is named: a mark for
+    // one kind on file does not hide another.
     if silent.len() > unnamed {
-        let (all, first) = (silent.len(), &silent[0]);
-        wrong.insert((
-            "reachable",
-            format!("{unnamed} stops for {all} controls like {first}"),
-        ));
+        for words in silent {
+            wrong.insert(("reachable", format!("{words}, or one that is as silent")));
+        }
     }
 }
 
