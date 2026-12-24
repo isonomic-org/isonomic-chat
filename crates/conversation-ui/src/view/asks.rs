@@ -159,6 +159,16 @@ impl ConversationView {
         (at.zone == conversation_model::Zone::Dock).then_some(binding)
     }
 
+    /// After the zones change: the open card stays, with what the person
+    /// has put in it, unless the ask is now drawn by the other kind.
+    pub(super) fn keep_ask_card(&mut self) {
+        let bound = self.open_ask().map(|ask| self.bound(&ask).is_some());
+        self.ask_card = self
+            .ask_card
+            .take()
+            .filter(|card| bound == Some(matches!(card.card, Card::Bound(_))));
+    }
+
     fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {
         let question = super::plain::question(ask, &self.copy);
         let card = cx.new(|cx| QuestionCard::new(window, cx).questions([question]));

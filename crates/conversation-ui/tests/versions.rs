@@ -257,3 +257,38 @@ fn an_edited_prompt_is_a_new_version_and_cancel_keeps_the_old(cx: &mut TestAppCo
     pick(cx, &view, 0, 0);
     assert_eq!(shown(cx, &view), [turn("Name a fruit", "Apple.")]);
 }
+
+#[ui::test]
+fn a_hundred_edits_and_a_hundred_tries_keep_every_version(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let view = view(cx, &host, None);
+    say(cx, &host, &view, "Name a fruit", "Apple.");
+    say(cx, &host, &view, "Name a colour", "Red.");
+    for n in 1..=100 {
+        host.script(ScriptedReply::text(format!("Colour {n}.")));
+        let prompt = format!("Name colour {n}");
+        cx.update(|cx| view.update(cx, |view, cx| view.edit(1, prompt, cx)));
+        cx.run_until_parked();
+        host.finish();
+        cx.run_until_parked();
+    }
+    assert_eq!(versions(cx, &view, 1), Some((101, 100)));
+    for n in 1..=100 {
+        again(cx, &host, &view, 1, &format!("Try {n}."));
+    }
+    assert_eq!(versions(cx, &view, 1), Some((201, 200)));
+    let first = turn("Name a fruit", "Apple.");
+    let last = turn("Name colour 100", "Try 100.");
+    assert_eq!(shown(cx, &view), [first.clone(), last]);
+    // Any of them is still there, whole.
+    pick(cx, &view, 1, 0);
+    assert_eq!(
+        shown(cx, &view),
+        [first.clone(), turn("Name a colour", "Red.")]
+    );
+    pick(cx, &view, 1, 50);
+    assert_eq!(
+        shown(cx, &view),
+        [first, turn("Name colour 50", "Colour 50.")]
+    );
+}

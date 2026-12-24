@@ -8,145 +8,15 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{ConversationHost, HostError, ScriptedHost, ScriptedReply, ScriptedTool};
+#[path = "support/run.rs"]
+#[allow(dead_code)]
+mod run;
+
+use conversation_host::{HostError, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
-use conversation_model::{Availability, ModelCatalog, ModelOption};
-use isonomic_chat::store::MemoryStore;
-use isonomic_chat::{Backend, ChatShell, Facts, Link, Waiting};
-use std::rc::Rc;
-use ui::test::TestWindowExt as _;
-use ui::{
-    AppContext as _, Bounds, ElementId, Entity, Focusable as _, TestAppContext, WindowBounds,
-    WindowHandle, WindowOptions, base::Root, px, size,
-};
-
-/// Chat, from a start to a quit, on an engine and a store that outlive it.
-struct Run {
-    host: ScriptedHost,
-    window: WindowHandle<Root>,
-    shell: Entity<ChatShell>,
-}
-
-impl Run {
-    fn start(cx: &mut TestAppContext, host: &ScriptedHost, store: &Rc<MemoryStore>) -> Self {
-        let backend = Backend {
-            host: Rc::new(host.clone()) as Rc<dyn ConversationHost>,
-            store: store.clone(),
-            install_model: None,
-        };
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: Default::default(),
-                size: size(px(1_440.), px(900.)),
-            })),
-            ..Default::default()
-        };
-        let (window, shell) = cx.update(|cx| {
-            let (window, shell) = ui::open_window(options, cx, |window, cx| {
-                let shell = cx.new(|cx| ChatShell::new(Some(backend), window, cx));
-                let focus = shell.read(cx).focus_handle(cx);
-                window.focus(&focus, cx);
-                shell
-            })
-            .expect("open the test window");
-            (window.downcast::<Root>().expect("a root view"), shell)
-        });
-        cx.run_until_parked();
-        Self {
-            host: host.clone(),
-            window,
-            shell,
-        }
-    }
-
-    fn quit(self, cx: &mut TestAppContext) {
-        let window = self.window;
-        drop(self);
-        cx.update_window(window.into(), |_, window, _| window.remove_window())
-            .expect("the window is open");
-        cx.run_until_parked();
-    }
-
-    fn click(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) {
-        let id = id.into();
-        cx.update_window(self.window.into(), |_, window, cx| {
-            window.render_frame(cx);
-            window.click(id, cx);
-        })
-        .expect("the window is open");
-        cx.run_until_parked();
-    }
-
-    /// Type into the message box on screen, and send it.
-    fn ask(&self, cx: &mut TestAppContext, words: &str) {
-        cx.update_window(self.window.into(), |_, window, cx| {
-            window.render_frame(cx);
-            // A question's card may have a field of its own.
-            match window.try_find("composer").is_some() {
-                true => window.within("composer").click("input-state", cx),
-                false => window.click("input-state", cx),
-            }
-            window.render_frame(cx);
-            window.input(words, cx);
-            window.press("enter", cx);
-        })
-        .expect("the window is open");
-        cx.run_until_parked();
-    }
-
-    fn answered(&self, cx: &mut TestAppContext) {
-        self.host.finish();
-        cx.run_until_parked();
-    }
-
-    fn facts(&self, cx: &mut TestAppContext) -> Facts {
-        cx.update(|cx| self.shell.read(cx).facts(cx))
-    }
-
-    /// The ids on screen that `is` holds of.
-    fn shows(&self, cx: &mut TestAppContext, is: impl Fn(&str) -> bool) -> Vec<ElementId> {
-        cx.update_window(self.window.into(), |_, window, cx| {
-            window.render_frame(cx);
-            use ui::test::TestQueryExt as _;
-            let all = window.elements().into_iter();
-            let ids = all.filter_map(|e| e.path().last().cloned());
-            ids.filter(|id| is(&id.to_string())).collect()
-        })
-        .expect("the window is open")
-    }
-
-    /// The words of the open chat, prompt and reply, turn by turn.
-    fn reads(&self, cx: &mut TestAppContext) -> Vec<(String, String)> {
-        cx.update(|cx| {
-            let shell = self.shell.read(cx);
-            let id = shell.facts(cx).chat.expect("a chat is open");
-            let view = shell.thread(&id).expect("its conversation").read(cx);
-            let thread = view.thread();
-            let turns = thread.turns().iter();
-            turns.map(|t| (t.prompt.clone(), t.reply())).collect()
-        })
-    }
-}
-
-fn models() -> ModelCatalog {
-    let model = |id: &str| ModelOption {
-        id: id.into(),
-        name: id.into(),
-        remote: false,
-        availability: Availability::Installed,
-    };
-    ModelCatalog::new(vec![model("small"), model("large")], Some("small".into()))
-}
-
-fn setup(cx: &mut TestAppContext) -> (ScriptedHost, Rc<MemoryStore>) {
-    cx.update(|cx| {
-        ui::init(cx);
-        isonomic_chat::init(cx);
-    });
-    let host = ScriptedHost::new();
-    host.set_models(models());
-    (host, Rc::default())
-}
+use isonomic_chat::{Facts, Link, Waiting};
+use run::{Run, setup};
+use ui::TestAppContext;
 
 /// flow.ask-stop-quit-find
 #[ui::test]
@@ -192,9 +62,7 @@ fn ask_stop_quit_start_and_find_the_chat_again(cx: &mut TestAppContext) {
     chat.quit(cx);
     let chat = Run::start(cx, &host, &store);
     assert_eq!(chat.facts(cx).chat, None, "it starts on home");
-    let rows = chat.shows(cx, |id| {
-        id.starts_with("chat-row-") && !id.starts_with("chat-row-menu-")
-    });
+    let rows = chat.rows(cx);
     assert_eq!(rows.len(), 1, "{rows:?}");
     chat.click(cx, rows[0].clone());
     let now = chat.facts(cx);
@@ -276,8 +144,7 @@ fn a_quit_mid_reply_loses_and_repeats_nothing(cx: &mut TestAppContext) {
     chat.quit(cx);
 
     let chat = Run::start(cx, &host, &store);
-    let row = |id: &str| id.starts_with("chat-row-") && !id.starts_with("chat-row-menu-");
-    let rows = chat.shows(cx, row);
+    let rows = chat.rows(cx);
     assert_eq!(rows.len(), 1, "{rows:?}");
     chat.click(cx, rows[0].clone());
     assert!(chat.facts(cx).streaming, "it is still being written");

@@ -23,7 +23,7 @@ impl ConversationView {
             return;
         }
         self.zones = zones;
-        self.ask_card = None;
+        self.keep_ask_card();
         self.rows_changed_from(0, cx);
         if self.opened.is_some() {
             cx.emit(ConversationEvent::DetailChanged);
