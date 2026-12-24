@@ -106,7 +106,9 @@ impl ConversationView {
                         && let Some(text) = this.queued.take()
                     {
                         this.return_unsent(text, cx);
-                        this.notice = Some(this.copy.not_waiting.clone());
+                        if !this.read_only {
+                            this.notice = Some(this.copy.not_waiting.clone());
+                        }
                     }
                     this.refused(error, cx);
                 }
@@ -250,12 +252,12 @@ impl ConversationView {
         let card = cx.new(|cx| QuestionCard::new(window, cx).questions([question]));
         let events = cx.subscribe_in(&card, window, move |this, _, event, _, cx| {
             if let QuestionCardEvent::Answered { answer, .. } = event {
+                let ask = this.open_ask();
                 let kept = this.ask_card.as_mut().map(|card| &mut card.words);
-                let answer = super::plain::said(answer, kept);
-                match this
-                    .open_ask()
-                    .and_then(|ask| super::plain::reply_for(&ask, &answer))
-                {
+                match ask.and_then(|ask| {
+                    let answer = super::plain::said(&ask, answer, kept);
+                    super::plain::reply_for(&ask, &answer)
+                }) {
                     Some(reply) => this.answer(reply, cx),
                     // Not a clear answer: nothing is sent, and the card
                     // asks again.

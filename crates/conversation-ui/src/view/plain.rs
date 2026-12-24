@@ -30,16 +30,26 @@ fn is_review(ask: &Ask) -> bool {
 /// The option that answers with the person's own words once more.
 const AGAIN: &str = "own-words-again";
 
+/// That option's id: never one of the ask's own choices.
+fn again_id(ask: &Ask) -> String {
+    let mut id = AGAIN.to_owned();
+    while ask.choices.iter().any(|choice| choice.id == id) {
+        id.push('+');
+    }
+    id
+}
+
 /// What the person said on the card, their own words kept in `kept` for as
 /// long as the ask is open: the card's field lets go of them, and takes
 /// none back, so after a refusal they are offered as an option.
 pub(super) fn said(
+    ask: &Ask,
     answer: &QuestionAnswer,
     kept: Option<&mut Option<SharedString>>,
 ) -> QuestionAnswer {
     match (answer, kept) {
         (QuestionAnswer::Text(text), Some(kept)) => *kept = Some(text.clone()),
-        (QuestionAnswer::Option(id), Some(Some(words))) if id.as_ref() == AGAIN => {
+        (QuestionAnswer::Option(id), Some(Some(words))) if id.as_ref() == again_id(ask) => {
             return QuestionAnswer::Text(words.clone());
         }
         _ => {}
@@ -59,8 +69,9 @@ pub(super) fn question(
     let question = asked(ask, copy);
     // Last, so the choices keep their numbers.
     match words {
-        Some(words) => question
-            .option(QuestionOption::new(AGAIN, words.clone()).summary(copy.answer_again.clone())),
+        Some(words) => question.option(
+            QuestionOption::new(again_id(ask), words.clone()).summary(copy.answer_again.clone()),
+        ),
         None => question,
     }
 }
@@ -132,7 +143,7 @@ fn review_values(ask: &Ask, answer: &QuestionAnswer, words: Option<String>) -> O
 
 #[cfg(test)]
 mod tests {
-    use super::reply_for;
+    use super::{AGAIN, again_id, reply_for, said};
     use conversation_model::schema::ask::{ASK_SPECS, validate_answer};
     use conversation_model::schema::{QuestionId, Value};
     use conversation_model::{Ask, AskChoice, AskState, Reply};
@@ -170,6 +181,18 @@ mod tests {
             Some(Reply::Given(values)) => serde_json::to_string(&values).unwrap(),
             other => panic!("no values: {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_choice_is_never_taken_for_the_words_offered_again() {
+        let mut ask = ask();
+        ask.choices[0].id = AGAIN.into();
+        let choice = QuestionAnswer::Option(AGAIN.into());
+        let words = QuestionAnswer::Text("The attic".into());
+        let mut kept = Some("The attic".into());
+        assert_eq!(said(&ask, &choice, Some(&mut kept)), choice);
+        let again = QuestionAnswer::Option(again_id(&ask).into());
+        assert_eq!(said(&ask, &again, Some(&mut kept)), words);
     }
 
     #[test]

@@ -80,6 +80,7 @@ impl AskBinding for Amount {
             AskContext::part_id(ask, "skip"),
         );
         let label = SharedString::from(input.label.clone());
+        let again = stepper.clone();
         AskCard::new(move |_, _| {
             let (sent, skip, value) = (on_answer.clone(), on_answer.clone(), stepper.clone());
             let send_button = Button::new(send_id.clone())
@@ -109,7 +110,11 @@ impl AskBinding for Amount {
                 .into_any_element()
         })
         .keep(events)
-        .reopens(|_| true)
+        .reopens(move |cx| {
+            // Escape froze it as skipped; the amount stays.
+            again.update(cx, |stepper, cx| stepper.set_unanswered(None, cx));
+            true
+        })
     }
 }
 

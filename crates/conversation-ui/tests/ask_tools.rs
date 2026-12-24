@@ -244,6 +244,49 @@ fn a_refused_skip_shows_the_form_again(cx: &mut TestAppContext) {
     );
 }
 
+/// Escape in the amount's field skips it, and freezes it: after a refusal
+/// it takes an amount again.
+#[ui::test]
+fn an_amount_refused_as_skipped_can_still_be_changed(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let amount = r#"{"label":"Budget","min":100,"max":900,"step":50,"decimals":0,"unit":"$","unit_position":"before"}"#;
+    h.host.script(
+        ScriptedReply::text("Done.").with_tool(ScriptedTool::ask_tool("ask_amount", json(amount))),
+    );
+    h.send(cx, "Plan my trip");
+    h.host
+        .refuse_next_answer(HostError::new("unavailable", "The engine is stopping."));
+    cx.update_window(h.window.into(), |_, window, cx| {
+        let elements = window.elements();
+        let field = elements
+            .iter()
+            .filter(|e| e.path().contains(&ElementId::Name("ask-card".into())))
+            .find_map(|e| {
+                let input = |id: &&ElementId| matches!(id, ElementId::NamedInteger(name, _) if name == "input");
+                e.path().iter().rev().find(input).cloned()
+            });
+        window.click(field.expect("the amount's field"), cx);
+        window.press("escape", cx);
+    })
+    .expect("the window is open");
+    h.settle(cx);
+    h.says(cx, Some("Your answer wasn't sent. The engine is stopping."));
+    h.press(cx, "Increase Budget");
+    let ask = h.turns(cx)[0].asks[0].id.clone();
+    cx.update_window(h.window.into(), |_, window, cx| {
+        window.click(
+            ElementId::Name(format!("ask-send-{}", ask.as_str()).into()),
+            cx,
+        );
+    })
+    .expect("the window is open");
+    h.settle(cx);
+    assert_eq!(
+        h.returned(),
+        [json(r#"{"answered":true,"values":{"value":150.0}}"#)]
+    );
+}
+
 #[ui::test]
 fn a_new_message_moves_on_from_an_ask_tool(cx: &mut TestAppContext) {
     let h = open(cx);
