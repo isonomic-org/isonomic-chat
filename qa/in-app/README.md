@@ -9,6 +9,13 @@ Runs of Chat in the desktop app's check build: its real window, its real engine 
 
 `.github/workflows/in-app.yml` plays them every night on free Macs, Apple silicon and Intel, with this repository's own commit in the app. When the app does not build with this commit (another SDK or Isonomic UI, or a change the app has not followed yet), the Chat it pins is played instead; the run's summary says which it was (`app.sh`). A failed run leaves a picture of the window, its element tree and the logs in the run's artifact.
 
+## Known faults
+
+A run that meets one goes on and says so in its log, since neither loses anything the person wrote:
+
+- The app can start another engine while it quits, and leaves it running (the app's own).
+- A reply joined in its middle is shown without its beginning until it ends (`docs/requests.md`, O39).
+
 ## Run them
 
 Never on a computer somebody works on: a window opens and takes the keyboard. It takes a checkout of isonomic-desktop beside this one, and its pinned siblings.

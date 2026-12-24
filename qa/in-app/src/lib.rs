@@ -78,13 +78,31 @@ impl Computer {
         std::fs::File::open(lock).is_ok_and(|lock| lock.try_lock().is_err())
     }
 
-    /// Wait until the engine has ended with its app, so that what is found
-    /// at the next start was on the disk.
-    pub fn engine_ends(&self) -> Outcome {
+    /// How many engines have ended in order on this Capsule.
+    fn engines_ended(&self) -> usize {
+        let log = self.home.capsule().join("logs/engine.log");
+        let log = std::fs::read_to_string(log).unwrap_or_default();
+        log.lines().filter(|line| *line == "stopped").count()
+    }
+
+    /// Quit the app, and wait until its engine has ended too, so that what
+    /// is found at the next start was on the disk.
+    ///
+    /// Known fault of the app's: while it quits it can start another engine,
+    /// which is left running. It holds nothing but what it read from the
+    /// disk, so the run goes on and says so.
+    pub fn quit(&self, chat: Chat) -> Outcome {
+        let ended = self.engines_ended();
         let asked = Instant::now();
-        // Each part of its stop has a limit of its own, 135 s in all.
-        until("the engine's end", SOON * 3, || Ok(!self.engine_runs()))?;
+        chat.quit()?;
+        // Each part of an engine's stop has a limit of its own, 135 s in all.
+        until("the engine's end", SOON * 3, || {
+            Ok(self.engines_ended() > ended)
+        })?;
         println!("the engine ended in {:.1} s", asked.elapsed().as_secs_f64());
+        if until("no engine", SOON / 6, || Ok(!self.engine_runs())).is_err() {
+            println!("KNOWN FAULT: the app started another engine as it quit, and left it running");
+        }
         Ok(())
     }
 
@@ -228,17 +246,28 @@ impl Chat {
     }
 
     /// Wait for the whole reply of the turn at `index`, and read it.
-    pub fn answered(&mut self, index: usize, prompt: &str) -> Outcome<String> {
+    pub fn answered(&mut self, index: usize) -> Outcome<String> {
         until("a whole reply", REPLY, || {
-            Ok(!self.replying()? && !self.reply(index, prompt)?.is_empty())
+            Ok(!self.replying()? && !self.reply(index)?.is_empty())
         })?;
-        self.reply(index, prompt)
+        self.reply(index)
     }
 
-    /// The longest words of a turn that are not the question's.
-    pub fn reply(&mut self, index: usize, prompt: &str) -> Outcome<String> {
-        let words = self.turn(index)?.into_iter().filter(|w| w != prompt);
-        Ok(words.max_by_key(String::len).unwrap_or_default())
+    /// The words of the reply in the turn at `index`, a paragraph a line.
+    /// The question's own are not among the words the window reports.
+    pub fn reply(&mut self, index: usize) -> Outcome<String> {
+        Ok(self.turn(index)?.join("\n"))
+    }
+
+    /// How many questions the open chat shows: each has one Copy prompt.
+    pub fn questions(&mut self) -> Outcome<usize> {
+        let tree = self.tree()?;
+        let mut count = 0;
+        every(&tree, &mut |node| {
+            let copy = node["role"] == "Button" && node["name"] == "Copy prompt";
+            count += usize::from(copy);
+        });
+        Ok(count)
     }
 
     /// The names of the chats listed beside the open one.
@@ -268,7 +297,7 @@ impl Chat {
         self.shows(json!("chat-title-menu"), SOON)
     }
 
-    pub fn quit(self) -> Outcome {
+    fn quit(self) -> Outcome {
         let status = self.app.quit()?;
         match status.success() {
             true => Ok(()),

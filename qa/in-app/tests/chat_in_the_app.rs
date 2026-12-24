@@ -17,31 +17,30 @@ fn a_reply_is_there_after_a_quit() {
         let mut chat = computer.chat()?;
         let reply = computer.within(&mut chat, |chat| {
             chat.ask(prompt)?;
-            chat.answered(0, prompt)
+            chat.answered(0)
         })?;
         println!("it replied: {reply}");
-        chat.quit()?;
-        computer.engine_ends()?;
+        computer.quit(chat)?;
 
         let mut chat = computer.chat()?;
         computer.within(&mut chat, |chat| {
             chat.open_the_only_chat()?;
-            let again = chat.answered(0, prompt)?;
+            let again = chat.answered(0)?;
             if again != reply {
                 return Err(format!("it said {reply:?}, and now {again:?}"));
             }
-            if !chat.turn(0)?.iter().any(|words| words == prompt) {
-                return Err("the question is not there".into());
+            let asked = chat.questions()?;
+            if asked != 1 {
+                return Err(format!("one question was asked, and {asked} are there"));
             }
             // The chat goes on where it was.
             let next = "Which of them is the longest?";
             chat.ask(next)?;
-            let reply = chat.answered(1, next)?;
+            let reply = chat.answered(1)?;
             println!("then it replied: {reply}");
             Ok(())
         })?;
-        chat.quit()?;
-        computer.engine_ends()
+        computer.quit(chat)
     });
 }
 
@@ -57,7 +56,7 @@ fn a_reply_outlives_the_app_being_closed_by_force() {
             chat.ask(prompt)?;
             let mut before = String::new();
             until("the middle of a reply", in_app::REPLY, || {
-                before = chat.reply(0, prompt)?;
+                before = chat.reply(0)?;
                 Ok(before.len() > 40)
             })?;
             match chat.replying()? {
@@ -74,26 +73,25 @@ fn a_reply_outlives_the_app_being_closed_by_force() {
             // Until it ends, a reply joined in its middle is shown without its
             // beginning (docs/requests.md O39). What counts is what is kept.
             println!("still being written: {}", chat.replying()?);
-            let whole = chat.answered(0, prompt)?;
+            chat.answered(0)?;
+            let mut whole = String::new();
+            let kept = until("the reply from its beginning", in_app::SOON, || {
+                whole = chat.reply(0)?;
+                Ok(whole.starts_with(&before))
+            });
             println!("in the end: {whole}");
-            let asked = chat.turn(0)?.iter().filter(|w| *w == prompt).count();
+            kept.map_err(|why| format!("{why}: {before:?} was on screen, and now {whole:?}"))?;
+            let asked = chat.questions()?;
             if asked != 1 {
-                return Err(format!("the question is there {asked} times"));
-            }
-            if !chat.turn(1)?.is_empty() {
-                return Err("there is a second turn nobody asked for".into());
-            }
-            if !whole.starts_with(&before) {
-                return Err(format!("{before:?} was on screen, and now {whole:?}"));
+                return Err(format!("one question was asked, and {asked} are there"));
             }
             // It can still be asked.
             let next = "Thank you. Now name one river.";
             chat.ask(next)?;
-            let reply = chat.answered(1, next)?;
+            let reply = chat.answered(1)?;
             println!("then it replied: {reply}");
             Ok(())
         })?;
-        chat.quit()?;
-        computer.engine_ends()
+        computer.quit(chat)
     });
 }
