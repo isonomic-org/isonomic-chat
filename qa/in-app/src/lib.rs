@@ -152,15 +152,16 @@ impl Computer {
     fn keep_window(&self, chat: &mut Chat) {
         let _ = std::fs::create_dir_all(&self.left);
         println!("in front: {}", in_front());
-        let picture = self.left.join("window.png");
-        if let Err(e) = chat.call(json!({"call": "shot", "path": picture})) {
-            println!("no picture of the window: {e}");
-        }
+        // Its words first: right after a picture none are reported.
         match chat.tell() {
             Ok(tree) => {
                 let _ = std::fs::write(self.left.join("tree.json"), format!("{tree:#}"));
             }
             Err(e) => println!("no tree of the window: {e}"),
+        }
+        let picture = self.left.join("window.png");
+        if let Err(e) = chat.call(json!({"call": "shot", "path": picture})) {
+            println!("no picture of the window: {e}");
         }
     }
 

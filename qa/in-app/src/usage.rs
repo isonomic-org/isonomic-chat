@@ -33,6 +33,8 @@ impl Usage {
             let size = size.parse::<f64>().unwrap_or_default() / 1024.;
             let command = parts.collect::<Vec<_>>().join(" ");
             let name = command.rsplit('/').next().unwrap_or_default();
+            // The database has a process for each of its duties.
+            let name = name.split(':').next().unwrap_or_default();
             if id == app.to_string() {
                 usage.resident = size;
             } else if ["isonomic", "llama", "postgres", "valkey", "qdrant"]
@@ -64,13 +66,19 @@ impl std::fmt::Display for Usage {
     }
 }
 
-/// "Physical footprint:   123.4M" in the system's own summary of a process.
+/// What the system's own monitor calls the memory of a process. Tools that
+/// walk through the memory itself hold the process still while they do, and
+/// the app takes that for a hang and reports it.
 fn footprint(id: u32) -> Option<f64> {
-    let summary = said("vmmap", &["--summary", &id.to_string()]);
-    let line = summary
-        .lines()
-        .find_map(|line| line.strip_prefix("Physical footprint:"))?;
-    let size = line.trim();
+    let id = id.to_string();
+    let asked = ["-l", "1", "-pid", &id, "-stats", "pid,mem"];
+    let listed = said("top", &asked);
+    let row = listed.lines().rev().find_map(|line| {
+        let (process, size) = line.trim().split_once(char::is_whitespace)?;
+        (process == id).then_some(size)
+    })?;
+    // It marks a size that changed with a sign.
+    let size = row.trim().trim_end_matches(['+', '-']);
     let number = size.trim_end_matches(char::is_alphabetic).parse::<f64>();
     let unit = match size.chars().last()? {
         'K' => 1. / 1024.,

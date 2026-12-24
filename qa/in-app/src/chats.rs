@@ -60,6 +60,11 @@ impl Chat {
         self.shows(json!("chat-title-menu"), SOON)
     }
 
+    /// Whether the open chat says that something went wrong.
+    pub fn has_notice(&mut self) -> Outcome<bool> {
+        self.has(json!({"role": "Button", "name": "Dismiss"}))
+    }
+
     /// Leave the open chat for an empty one.
     pub fn start_another(&mut self) -> Outcome {
         self.click(json!({"role": "TreeItem", "name": "New chat"}))?;

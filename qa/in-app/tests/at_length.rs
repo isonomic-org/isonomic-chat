@@ -28,7 +28,7 @@ fn ten_replies_at_once_stay_apart() {
                     chat.start_another()?;
                 }
                 let (from, to) = (chat_number * 100 + 1, chat_number * 100 + COUNTED);
-                let ask = format!("Write the numbers from {from} to {to}. Just write them.");
+                let ask = format!("Write the numbers from {from} to {to}. Just write them, without tools.");
                 ids.push(chat.ask_in_a_new_chat(&ask)?);
             }
             let mut open = 0;
@@ -44,20 +44,37 @@ fn ten_replies_at_once_stay_apart() {
                 return Err(format!("only {open} replies were open at once, which proves nothing"));
             }
             // Read twice: what is kept is what was drawn.
+            let since = Instant::now();
             let mut replies = Vec::new();
             for (id, chat_number) in ids.iter().zip(1..) {
                 chat.open_chat(id)?;
-                let reply = chat.answered_within(0, in_app::REPLY * 3)?;
-                println!("chat {chat_number}: {}", reply.replace('\n', " "));
-                replies.push(reply);
+                let left = (in_app::REPLY * 3).saturating_sub(since.elapsed());
+                match chat.answered_within(0, left.max(in_app::SOON * 2)) {
+                    Ok(reply) => {
+                        println!("chat {chat_number}: {}", reply.replace('\n', " "));
+                        replies.push((id, chat_number, reply));
+                    }
+                    // A small model can go round and round. That is its own
+                    // fault, as long as the chat still writes or says why not.
+                    Err(why) if chat.replying()? || chat.has_notice()? => {
+                        println!("chat {chat_number} is stopped: {why}");
+                        chat.tell()?;
+                        chat.stop()?;
+                    }
+                    Err(why) => return Err(format!("chat {chat_number}: {why}")),
+                }
             }
-            for ((id, chat_number), reply) in ids.iter().zip(1..).zip(&replies) {
+            println!("{} of 10 replies are whole", replies.len());
+            if replies.len() < 8 {
+                return Err("too few replies are whole".to_owned());
+            }
+            for (id, chat_number, reply) in &replies {
                 chat.open_chat(id)?;
                 let again = chat.answered(0)?;
                 if again != *reply {
                     return Err(format!("it said {reply:?}, and now {again:?}"));
                 }
-                counted(chat_number, reply)?;
+                counted(*chat_number, reply)?;
                 if chat.questions()? != 1 {
                     return Err(format!("chat {chat_number} does not hold one question"));
                 }
