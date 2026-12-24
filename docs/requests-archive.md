@@ -1,6 +1,6 @@
 # Requests, archived
 
-Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026, O14 on 23 Dec 2026, I1 to I3 on 24 Dec 2026.
+Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026, O14 on 23 Dec 2026, I1 to I3 and O27 on 24 Dec 2026.
 
 ### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
 
@@ -8,6 +8,10 @@ Requests out of this repository that are done or superseded, moved from `request
 
 - **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
 - **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), and `user_input` stays open while the events an input set off are delivered, where the real window's gate is shut by then. `chat/tests/answers.rs` brings a gate of its own that behaves as the window's does.
+
+### O27 · SDK: move UI_REF to isonomic-ui 07898bc
+
+**To:** isonomic-sdk. **Status:** superseded: the kit commit has moved on since. As it was written: The SDK's `UI_REF` is still `cf92803`; Isonomic UI's main is 68 commits on (`07898bc`). Chat now carries its own `UI_REF` at `07898bc`, which the shared workflow reads before the SDK's; the SDK at `7206373` builds against it unchanged, and `Cargo.lock` needs no change. Asked: move the SDK's `UI_REF` to `07898bc` or later. Chat then moves `SDK_REF` and deletes its own `UI_REF`, so the window and Chat link one copy of Isonomic UI again (O4).
 
 ### O20 · SDK: an app asks the window for a user-action token
 

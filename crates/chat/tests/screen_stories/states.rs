@@ -14,6 +14,7 @@ use isonomic_chat::{Route, SettingsPage};
 use ui::test::TestWindowExt as _;
 use ui::{ElementId, SharedString};
 
+use crate::asks;
 use crate::files;
 use crate::parts;
 use crate::scene::Scene;
@@ -213,6 +214,7 @@ fn thread() -> Vec<State> {
         })
         .or_sheet(),
         state("thread.waiting", Live(nothing), files::waiting),
+        state("thread.answer_refused", Live(nothing), asks::refused),
         state("composer.attachments", Live(nothing), files::attached),
         state("thread.rename", Demo, |scene| {
             scene.shell(|shell, window, cx| {

@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · A refused answer says why
+
+- **Fixed (#165):** an answer the engine or the window refused brought the card back empty, without a word. The card stays now, with what was put in it, and a line above it says why the answer didn't go.
+- **Differs from the issue:** the person's own words come back as an option to send again, not in the field, which the kit's card clears (`docs/requests.md` O46). A form that was skipped comes back empty.
+- **A message sent in place of an answer** came back to the composer with the wrong reason, that another conversation opened. It has the right one now.
+- **Not yet:** a refused approval still says nothing.
+
 ## 2026-12-24 · Chat's page in the window's Settings
 
 - **What:** Chat hands the window its page as data: Default model, Instructions for every chat, Reasoning, and Delete all chats with its question. The window keeps the values. A change there shows in Chat at once: reasoning in open chats, the model and the instructions in the next new one.

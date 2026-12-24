@@ -160,6 +160,7 @@ impl AskBinding for Review {
                 )
                 .into_any_element()
         })
+        .reopens(|_| true)
     }
 }
 

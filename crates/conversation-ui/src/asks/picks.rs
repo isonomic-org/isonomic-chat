@@ -9,7 +9,9 @@ use super::{AnswerHandler, AskBinding, AskCard, AskContext, parse, send};
 use conversation_model::schema::Value;
 use conversation_model::{Ask, Reply};
 use serde::Deserialize;
+use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{Disableable as _, v_flex};
 use ui::extra::period_picker::{PeriodPicker, Ymd};
@@ -121,6 +123,9 @@ impl AskBinding for Decisions {
         };
         let state = app.new(|_| BTreeMap::<String, &'static str>::new());
         let (id, on_answer) = (AskContext::part_id(ask, "decisions"), cx.on_answer.clone());
+        // The list marks what was decided on it: opened again, it is a new one.
+        let opened = Rc::new(Cell::new(0u64));
+        let shown = opened.clone();
         AskCard::new(move |_, cx| {
             let made = state.read(cx).clone();
             let open = input
@@ -137,7 +142,7 @@ impl AskBinding for Decisions {
                 });
             let all: Vec<String> = input.decisions.iter().map(|d| d.id.clone()).collect();
             let (skip, decide, state) = (on_answer.clone(), on_answer.clone(), state.clone());
-            QuickDecisionList::new(id.clone())
+            QuickDecisionList::new((id.clone(), shown.get().to_string()))
                 .decisions(open)
                 // The answer is keyed by every decision, so skipping one
                 // skips the ask.
@@ -147,20 +152,24 @@ impl AskBinding for Decisions {
                         DecisionAnswer::Primary => "primary",
                         DecisionAnswer::Secondary => "secondary",
                     };
-                    let decision = decision.to_string();
-                    pick(&state, window, cx, |made| {
-                        made.insert(decision, picked);
-                    });
-                    let made = state.read(cx).clone();
-                    if all.iter().all(|id| made.contains_key(id)) {
-                        let values = made
-                            .iter()
-                            .map(|(id, picked)| (id.clone(), Value::String((*picked).to_owned())))
-                            .collect::<Vec<_>>();
-                        send(&decide, Reply::Given(Value::object(values)), window, cx);
+                    let mut now = state.read(cx).clone();
+                    now.insert(decision.to_string(), picked);
+                    if !all.iter().all(|id| now.contains_key(id)) {
+                        return pick(&state, window, cx, |made| *made = now);
                     }
+                    // The last one is not kept on the card: were the answer
+                    // refused, it is the one to decide again.
+                    let values = now
+                        .into_iter()
+                        .map(|(id, picked)| (id, Value::String(picked.to_owned())))
+                        .collect::<Vec<_>>();
+                    send(&decide, Reply::Given(Value::object(values)), window, cx);
                 })
                 .into_any_element()
+        })
+        .reopens(move |_| {
+            opened.set(opened.get() + 1);
+            true
         })
     }
 }
@@ -210,6 +219,7 @@ impl AskBinding for Slot {
                 on_answer.clone(),
             )
         })
+        .reopens(|_| true)
     }
 }
 
@@ -284,6 +294,7 @@ impl AskBinding for Period {
                 on_answer.clone(),
             )
         })
+        .reopens(|_| true)
     }
 }
 
