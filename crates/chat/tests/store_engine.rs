@@ -10,6 +10,9 @@
 //! instead: pins and settings written, read back, changed and cleared.
 //! Use a test engine, never a person's: it clears Chat's pins there.
 
+#[path = "../../conversation-host/tests/kept/steps.rs"]
+mod kept;
+
 use conversation_sdk::{CONFLICT, KeptPreset, PresetStore as _};
 use conversation_ui::ReasoningDisplay;
 use isonomic_app::App as _;
@@ -190,6 +193,11 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
         assert_eq!(again.settings().await, Ok(GeneralSettings::default()));
     });
     runtime.block_on(presets_kept_once(&store, &again));
+    runtime.block_on(kept::keeps_every_version(
+        store.artifacts(),
+        again.artifacts(),
+    ));
+    runtime.block_on(kept::refuses_a_second_write(store.artifacts()));
 }
 
 /// store.presets: on a real database, a version is kept once and never

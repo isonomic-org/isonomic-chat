@@ -1,0 +1,232 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The panel: one artifact at a version, with its other versions, to
+//! copy, save as a file or bring back.
+
+use conversation_host::kept::{ArtifactKind, KeptArtifact, KeptVersion, Made};
+use std::rc::Rc;
+use ui::component::button::Button;
+use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
+use ui::component::text::TextView;
+use ui::extra::artifact_panel::{ArtifactPanel, ArtifactVersion};
+use ui::extra::code_block::CodeBlock;
+use ui::prelude::*;
+use ui::{AnyElement, App, ElementId, Entity, SharedString, TestSupportExt as _, Window, div};
+
+use super::{ArtifactShelf, ShelfCopy, ShelfEvent, table};
+use crate::metrics;
+
+/// What a call made, drawn from the shelf, which reads it when it is first
+/// drawn.
+#[derive(IntoElement)]
+pub(super) struct Panel {
+    pub(super) id: ElementId,
+    pub(super) made: Made,
+    pub(super) shelf: Entity<ArtifactShelf>,
+}
+
+impl RenderOnce for Panel {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self { id, made, shelf } = self;
+        shelf.update(cx, |shelf, cx| shelf.want(&made, cx));
+        let state = shelf.read(cx);
+        let copy = state.copy.clone();
+        let Some(opened) = state.opened.get(&made.id) else {
+            return div().into_any_element();
+        };
+        if opened.gone {
+            return says(copy.gone.clone(), None);
+        }
+        let again = opened.failed.then(|| {
+            let (shelf, id) = (shelf.clone(), made.id.clone());
+            let button = Button::new("artifact-again").label(copy.try_again.clone());
+            button.on_click(move |_, _, cx| shelf.update(cx, |shelf, cx| shelf.read(&id, cx)))
+        });
+        let Some((artifact, versions)) = &opened.read else {
+            return match again {
+                Some(again) => says(copy.failed.clone(), Some(again.into_any_element())),
+                None => says(copy.loading.clone(), None),
+            };
+        };
+        let at = |shown: u32| versions.iter().position(|v| v.version == shown);
+        let shown = opened.shown().and_then(at);
+        let body = |version: &KeptVersion| opened.bodies.get(&version.version).cloned();
+        let mut panel = ArtifactPanel::new(
+            id,
+            artifact.title.clone(),
+            file_name(&artifact.title, artifact.kind, artifact.language.as_deref()),
+        )
+        .kind(copy.kind(artifact.kind))
+        .min_height(metrics::artifact_height());
+        for version in versions {
+            panel = panel.version(face(artifact, version, body(version), &copy));
+        }
+        if let Some(shown) = shown {
+            panel = panel.selected_version(shown);
+        }
+        let numbers: Rc<Vec<u32>> = Rc::new(versions.iter().map(|v| v.version).collect());
+        let act = |act: fn(&mut ArtifactShelf, &str, u32, &mut Context<ArtifactShelf>)| {
+            let (shelf, id, numbers) = (shelf.clone(), made.id.clone(), numbers.clone());
+            move |index: usize, _: &mut Window, cx: &mut App| {
+                if let Some(version) = numbers.get(index).copied() {
+                    shelf.update(cx, |shelf, cx| act(shelf, &id, version, cx));
+                }
+            }
+        };
+        let (close, save) = (shelf.clone(), shelf.clone());
+        let panel = panel
+            .on_version_change(act(|shelf, id, version, cx| {
+                shelf.pick(id, Some(version), cx)
+            }))
+            .on_restore(act(|shelf, id, version, cx| shelf.restore(id, version, cx)))
+            .on_download(move |file, _, cx| {
+                // Nothing to save before the text is there.
+                if file.source.is_empty() {
+                    return;
+                }
+                let event = ShelfEvent::Save {
+                    file_name: file.file_name.clone(),
+                    text: file.source.clone(),
+                };
+                save.update(cx, |_, cx| cx.emit(event));
+            })
+            .on_close(move |_, cx| close.update(cx, |_, cx| cx.emit(ShelfEvent::Close)));
+        let failed = again.map(|again| says(copy.failed.clone(), Some(again.into_any_element())));
+        div()
+            .w_full()
+            .children(failed)
+            .child(panel)
+            .into_any_element()
+    }
+}
+
+/// A line in the panel's place, with a button under it.
+fn says(words: SharedString, button: Option<AnyElement>) -> AnyElement {
+    let header = EmptyHeader::new().description(EmptyDescription::new().child(words.clone()));
+    div()
+        .id("artifact-says")
+        .w_full()
+        .child(Empty::new().header(header))
+        .children(button.map(|button| div().flex().justify_center().child(button)))
+        .test_support()
+        .into_any_element()
+}
+
+/// One version as the panel has it. Only a text that was read is drawn.
+fn face(
+    artifact: &KeptArtifact,
+    version: &KeptVersion,
+    body: Option<SharedString>,
+    copy: &ShelfCopy,
+) -> ArtifactVersion {
+    let label = format!("v{}", version.version);
+    let Some(body) = body else {
+        let loading = copy.loading.clone();
+        return ArtifactVersion::new(label, "").preview(move |_, _| says(loading.clone(), None));
+    };
+    let id: ElementId = SharedString::from(format!("{}-{label}", artifact.id)).into();
+    let (kind, language) = (artifact.kind, artifact.language.clone());
+    let mut face = ArtifactVersion::new(label, body.clone());
+    if let Some(note) = &version.note {
+        face = face.note(note.clone());
+    }
+    face.preview(move |_, _| {
+        let drawn = match kind {
+            ArtifactKind::Document => TextView::markdown(id.clone(), body.clone())
+                .selectable(true)
+                .into_any_element(),
+            ArtifactKind::Table => table::draw(id.clone(), &body),
+            ArtifactKind::Code => code(id.clone(), &body, language.as_deref()),
+            // Shown as text: nothing the model writes is run.
+            ArtifactKind::Page => code(id.clone(), &body, Some("html")),
+        };
+        // From the top, however tall: the panel centres what it is given.
+        div()
+            .w_full()
+            .min_w_0()
+            .self_start()
+            .child(drawn)
+            .into_any_element()
+    })
+}
+
+fn code(id: ElementId, body: &SharedString, language: Option<&str>) -> AnyElement {
+    let mut block = CodeBlock::new(id, body.clone()).line_numbers(true);
+    if let Some(language) = language {
+        block = block.language(language.to_owned());
+    }
+    block.into_any_element()
+}
+
+/// A name for its file: the title, without what a file name cannot have.
+pub(super) fn file_name(title: &str, kind: ArtifactKind, language: Option<&str>) -> String {
+    let safe = |c: char| match c {
+        '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+        c if c.is_control() => ' ',
+        c => c,
+    };
+    let name: String = title.chars().map(safe).take(80).collect();
+    let name = name.trim().trim_matches('.').trim();
+    let name = if name.is_empty() { "Untitled" } else { name };
+    let ending = match kind {
+        ArtifactKind::Document => "md",
+        ArtifactKind::Table => "csv",
+        ArtifactKind::Page => "html",
+        ArtifactKind::Code => ending(language.unwrap_or_default()),
+    };
+    match name.to_lowercase().ends_with(&format!(".{ending}")) {
+        true => name.to_owned(),
+        false => format!("{name}.{ending}"),
+    }
+}
+
+fn ending(language: &str) -> &'static str {
+    match language.trim().to_lowercase().as_str() {
+        "rust" | "rs" => "rs",
+        "python" | "py" => "py",
+        "javascript" | "js" => "js",
+        "typescript" | "ts" => "ts",
+        "tsx" => "tsx",
+        "jsx" => "jsx",
+        "bash" | "shell" | "sh" | "zsh" => "sh",
+        "json" => "json",
+        "yaml" | "yml" => "yaml",
+        "toml" => "toml",
+        "sql" => "sql",
+        "css" => "css",
+        "html" => "html",
+        "swift" => "swift",
+        "go" | "golang" => "go",
+        "java" => "java",
+        "kotlin" => "kt",
+        "ruby" | "rb" => "rb",
+        "c" => "c",
+        "c++" | "cpp" => "cpp",
+        "c#" | "csharp" => "cs",
+        "php" => "php",
+        "r" => "r",
+        _ => "txt",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_named_after_the_title() {
+        let name = |title, kind, language| file_name(title, kind, language);
+        assert_eq!(
+            name("Launch plan", ArtifactKind::Document, None),
+            "Launch plan.md"
+        );
+        assert_eq!(name("a/b: c", ArtifactKind::Table, None), "a-b- c.csv");
+        assert_eq!(
+            name("merge.py", ArtifactKind::Code, Some("Python")),
+            "merge.py"
+        );
+        assert_eq!(name("..", ArtifactKind::Page, None), "Untitled.html");
+        assert_eq!(name("\u{5e9}", ArtifactKind::Code, None), "\u{5e9}.txt");
+    }
+}

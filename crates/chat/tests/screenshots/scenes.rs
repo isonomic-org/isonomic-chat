@@ -393,3 +393,29 @@ pub(crate) fn general_settings(scene: &mut Scene) {
     });
     scene.settle();
 }
+
+/// A document the reply made, open beside the conversation.
+pub(crate) fn artifact(scene: &mut Scene) {
+    let make = ScriptedTool::ask_tool(
+        "make_artifact",
+        Value::object([
+            ("kind", Value::from("document")),
+            ("title", Value::from("Launch plan")),
+            (
+                "content",
+                Value::from(
+                    "# Launch plan\n\nTwo weeks, three people.\n\n- Book the hall\n- Send the invitations\n- Pay the caterer\n",
+                ),
+            ),
+        ]),
+    );
+    scene
+        .host()
+        .script(ScriptedReply::text("The plan is in the panel.").with_tool(make));
+    scene.send("Write a plan for the launch");
+    for _ in 0..3 {
+        scene.host().finish();
+        scene.settle();
+    }
+    scene.open_detail();
+}

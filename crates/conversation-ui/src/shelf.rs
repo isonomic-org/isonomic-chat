@@ -1,0 +1,365 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The artifacts a conversation made, on screen: a card where the turn
+//! made or changed one, and a panel the person opens beside the
+//! conversation, with every version.
+//!
+//! An [`ArtifactShelf`] is one for the app. Its [rows](ArtifactShelf::rows)
+//! go to each view's tool registry; what the panel asks of the app, to
+//! close or to save a file, comes as a [`ShelfEvent`].
+
+mod panel;
+mod table;
+
+pub use table::read_csv;
+
+use conversation_host::HostError;
+use conversation_host::kept::{
+    ArtifactKind, Artifacts, CHANGE_ARTIFACT, KeptArtifact, KeptVersion, MAKE_ARTIFACT, Made,
+    READ_ARTIFACT,
+};
+use conversation_model::ToolUse;
+use futures::StreamExt as _;
+use std::collections::HashMap;
+use std::rc::Rc;
+use ui::component::attachment::{
+    Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle,
+};
+use ui::prelude::*;
+use ui::{AnyElement, App, Entity, EventEmitter, SharedString, Task};
+
+use crate::{ConversationCopy, SurfaceContext, ToolBinding, ToolRegistry, ToolRow, ToolSurface};
+
+/// The shelf's words.
+#[derive(Clone, Debug)]
+pub struct ShelfCopy {
+    /// The row of a call that makes one.
+    pub make: SharedString,
+    /// The row of a call that changes one.
+    pub change: SharedString,
+    /// The row of a call that reads one.
+    pub read: SharedString,
+    /// What a document is called.
+    pub document: SharedString,
+    /// What code is called.
+    pub code: SharedString,
+    /// What a table is called.
+    pub table: SharedString,
+    /// What a page is called.
+    pub page: SharedString,
+    /// A version; `{n}` is its number.
+    pub version: SharedString,
+    /// The note of a version that brings back an older one, likewise.
+    pub restored: SharedString,
+    /// While a text is read.
+    pub loading: SharedString,
+    /// When one could not be read or restored.
+    pub failed: SharedString,
+    /// Tries again.
+    pub try_again: SharedString,
+    /// When it is not there any more.
+    pub gone: SharedString,
+}
+
+impl Default for ShelfCopy {
+    fn default() -> Self {
+        Self {
+            make: "Make".into(),
+            change: "Change".into(),
+            read: "Read".into(),
+            document: "Document".into(),
+            code: "Code".into(),
+            table: "Table".into(),
+            page: "Page".into(),
+            version: "Version {n}".into(),
+            restored: "Restored from version {n}".into(),
+            loading: "Loading\u{2026}".into(),
+            failed: "That didn't work.".into(),
+            try_again: "Try again".into(),
+            gone: "This isn't here any more.".into(),
+        }
+    }
+}
+
+impl ShelfCopy {
+    /// What a kind is called.
+    pub fn kind(&self, kind: ArtifactKind) -> SharedString {
+        match kind {
+            ArtifactKind::Document => self.document.clone(),
+            ArtifactKind::Code => self.code.clone(),
+            ArtifactKind::Table => self.table.clone(),
+            ArtifactKind::Page => self.page.clone(),
+        }
+    }
+
+    fn numbered(text: &SharedString, n: u32) -> SharedString {
+        text.replace("{n}", &n.to_string()).into()
+    }
+}
+
+/// What the panel asks of the app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShelfEvent {
+    /// The person closed the panel.
+    Close,
+    /// The person wants a file of a version, with a name to offer.
+    Save {
+        /// The name to offer.
+        file_name: SharedString,
+        /// Its text.
+        text: SharedString,
+    },
+}
+
+/// One artifact as the panel shows it.
+#[derive(Default)]
+struct Opened {
+    /// It and its versions, once read.
+    read: Option<(KeptArtifact, Vec<KeptVersion>)>,
+    /// The texts read, by version.
+    bodies: HashMap<u32, SharedString>,
+    /// The version the person went to; the newest when none.
+    picked: Option<u32>,
+    failed: bool,
+    gone: bool,
+    reading: Option<Task<()>>,
+}
+
+impl Opened {
+    fn shown(&self) -> Option<u32> {
+        let (artifact, _) = self.read.as_ref()?;
+        Some(self.picked.unwrap_or(artifact.latest))
+    }
+}
+
+/// The artifacts opened in an app's window.
+pub struct ArtifactShelf {
+    artifacts: Artifacts,
+    copy: Rc<ShelfCopy>,
+    opened: HashMap<String, Opened>,
+    _changes: Task<()>,
+}
+
+impl EventEmitter<ShelfEvent> for ArtifactShelf {}
+
+impl ArtifactShelf {
+    /// A shelf for these artifacts.
+    pub fn new(artifacts: Artifacts, copy: ShelfCopy, cx: &mut Context<Self>) -> Self {
+        let mut changes = artifacts.changes();
+        let _changes = cx.spawn(async move |this, cx| {
+            while let Some(id) = changes.next().await {
+                let told = this.update(cx, |this, cx| {
+                    if this.opened.contains_key(&id) {
+                        this.read(&id, cx);
+                    }
+                });
+                if told.is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            artifacts,
+            copy: Rc::new(copy),
+            opened: HashMap::new(),
+            _changes,
+        }
+    }
+
+    /// `rows` and the rows of the artifact tools, for a view's
+    /// [`set_tool_rows`](crate::ConversationView::set_tool_rows).
+    pub fn rows(shelf: &Entity<Self>, rows: ToolRegistry, cx: &App) -> ToolRegistry {
+        let copy = shelf.read(cx).copy.clone();
+        [MAKE_ARTIFACT, CHANGE_ARTIFACT, READ_ARTIFACT]
+            .into_iter()
+            .fold(rows, |rows, name| {
+                rows.with(Row {
+                    name,
+                    shelf: shelf.clone(),
+                    copy: copy.clone(),
+                })
+            })
+    }
+
+    /// The version of an artifact the panel shows, and its text once read.
+    pub fn shown(&self, id: &str) -> Option<(u32, Option<SharedString>)> {
+        let opened = self.opened.get(id)?;
+        let version = opened.shown()?;
+        Some((version, opened.bodies.get(&version).cloned()))
+    }
+
+    /// Go to a version, or to the newest.
+    pub fn pick(&mut self, id: &str, version: Option<u32>, cx: &mut Context<Self>) {
+        let Some(opened) = self.opened.get_mut(id) else {
+            return;
+        };
+        let latest = opened.read.as_ref().map(|(artifact, _)| artifact.latest);
+        opened.picked = version.filter(|version| Some(*version) != latest);
+        let shown = opened.shown();
+        if shown.is_some_and(|shown| !opened.bodies.contains_key(&shown)) {
+            self.read(id, cx);
+        }
+        cx.notify();
+    }
+
+    /// Make a version the newest again.
+    pub fn restore(&mut self, id: &str, version: u32, cx: &mut Context<Self>) {
+        let note = ShelfCopy::numbered(&self.copy.restored, version);
+        let (artifacts, id) = (self.artifacts.clone(), id.to_owned());
+        cx.spawn(async move |this, cx| {
+            let restored = artifacts.restore(&id, version, &note).await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(opened) = this.opened.get_mut(&id) else {
+                    return;
+                };
+                match restored {
+                    // The change it tells of reads it again.
+                    Ok(_) => opened.picked = None,
+                    Err(error) => {
+                        log::warn!(
+                            target: "conversation_ui::shelf",
+                            code = error.code.as_str();
+                            "a version could not be restored"
+                        );
+                        opened.failed = true;
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Read an artifact again, with the version it shows.
+    fn read(&mut self, id: &str, cx: &mut Context<Self>) {
+        let (artifacts, key) = (self.artifacts.clone(), id.to_owned());
+        let opened = self.opened.entry(key.clone()).or_default();
+        opened.failed = false;
+        let picked = opened.picked;
+        // A reading still on its way gives way to this one.
+        opened.reading = Some(cx.spawn(async move |this, cx| {
+            let answer = read(&artifacts, &key, picked).await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(opened) = this.opened.get_mut(&key) else {
+                    return;
+                };
+                opened.reading = None;
+                match answer {
+                    Ok(Some((artifact, versions, body))) => {
+                        // The newest version's text may be another now.
+                        let latest = artifact.latest;
+                        opened.bodies.retain(|version, _| *version < latest);
+                        let shown = picked.unwrap_or(latest);
+                        opened.bodies.insert(shown, body.into());
+                        opened.read = Some((artifact, versions));
+                        opened.gone = false;
+                    }
+                    Ok(None) => opened.gone = true,
+                    Err(error) => {
+                        log::warn!(
+                            target: "conversation_ui::shelf",
+                            code = error.code.as_str();
+                            "an artifact could not be read"
+                        );
+                        opened.failed = true;
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    /// Read what a call made if the shelf does not have it yet.
+    fn want(&mut self, made: &Made, cx: &mut Context<Self>) {
+        let had = self.opened.get(&made.id).is_some_and(|opened| {
+            let read = opened.read.as_ref();
+            let newest = read.is_some_and(|(artifact, _)| artifact.latest >= made.version);
+            newest || opened.reading.is_some() || opened.failed || opened.gone
+        });
+        if !had {
+            self.read(&made.id, cx);
+        }
+    }
+}
+
+type Reading = Option<(KeptArtifact, Vec<KeptVersion>, String)>;
+
+async fn read(artifacts: &Artifacts, id: &str, picked: Option<u32>) -> Result<Reading, HostError> {
+    let Some(artifact) = artifacts.get(id).await? else {
+        return Ok(None);
+    };
+    let versions = artifacts.versions(id).await?;
+    let version = picked.unwrap_or(artifact.latest);
+    let body = artifacts.body(id, version).await?;
+    Ok(Some((artifact, versions, body)))
+}
+
+/// One of the tools' rows, with the card and the panel.
+struct Row {
+    name: &'static str,
+    shelf: Entity<ArtifactShelf>,
+    copy: Rc<ShelfCopy>,
+}
+
+impl ToolBinding for Row {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn row(&self, call: &ToolUse, _: &ConversationCopy) -> ToolRow {
+        let title = Made::read(call).map(|made| made.title);
+        let title = title.or_else(|| call.input_text_field("title").map(str::to_owned));
+        ToolRow {
+            label: match self.name {
+                MAKE_ARTIFACT => self.copy.make.clone(),
+                CHANGE_ARTIFACT => self.copy.change.clone(),
+                _ => self.copy.read.clone(),
+            },
+            target: title.map(SharedString::from),
+            open_on_error: false,
+        }
+    }
+
+    fn offers(&self, surface: ToolSurface, call: &ToolUse) -> bool {
+        surface != ToolSurface::Output && Made::read(call).is_some()
+    }
+
+    fn surface(
+        &self,
+        surface: ToolSurface,
+        call: &ToolUse,
+        cx: &SurfaceContext,
+        _: &App,
+    ) -> Option<AnyElement> {
+        let made = Made::read(call)?;
+        match surface {
+            ToolSurface::Output => None,
+            ToolSurface::Result => {
+                let kind = self.copy.kind(made.kind);
+                let version = ShelfCopy::numbered(&self.copy.version, made.version);
+                let words = SharedString::from(format!("{kind} \u{b7} {version}"));
+                let file = panel::file_name(&made.title, made.kind, None);
+                let card = Attachment::new()
+                    .id(cx.id.clone())
+                    .label(format!("{}, {words}", made.title))
+                    .media(AttachmentMedia::file(&file))
+                    .content(
+                        AttachmentContent::new()
+                            .title(AttachmentTitle::new(made.title))
+                            .description(AttachmentDescription::new(words)),
+                    );
+                Some(card.into_any_element())
+            }
+            ToolSurface::Detail => Some(
+                panel::Panel {
+                    id: cx.id.clone(),
+                    made,
+                    shelf: self.shelf.clone(),
+                }
+                .into_any_element(),
+            ),
+        }
+    }
+}

@@ -1,0 +1,117 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What every chat shares: one tool desk, so a chat that is not on screen
+//! can use Chat's tools too, and the artifacts those tools make, which open
+//! in the second pane.
+
+use conversation_host::{ClientChannel, HostChannel, SessionEntry, SessionTools};
+use conversation_ui::{ArtifactShelf, ConversationView, ShelfCopy, ShelfEvent, ToolRegistry};
+use std::path::PathBuf;
+use std::rc::Rc;
+use ui::prelude::*;
+use ui::{Entity, SharedString, Subscription, Task};
+
+use super::ChatShell;
+use crate::{Backend, copy};
+
+/// A call left open by an app that stopped is answered when its chat
+/// changed this recently: a day, as long as an approval waits.
+const CATCH_UP_MS: u64 = 86_400_000;
+
+/// The desk and the shelf, for as long as the shell lives.
+pub(super) struct Kept {
+    desk: SessionTools,
+    shelf: Entity<ArtifactShelf>,
+    rows: ToolRegistry,
+    /// Whether the calls left open were looked for.
+    caught_up: bool,
+    _serving: Task<()>,
+    _asked: Subscription,
+}
+
+impl Kept {
+    pub(super) fn new(backend: &Backend, cx: &mut Context<ChatShell>) -> Self {
+        let host = backend.host.clone();
+        let channel: Rc<dyn ClientChannel> = Rc::new(HostChannel(host.clone()));
+        let (desk, _serving) = conversation_ui::session_tools(host.clone(), channel, cx);
+        let reach = conversation_host::forks_reach(host);
+        let artifacts = conversation_host::Artifacts::new(backend.store.artifacts(), reach);
+        desk.set_asks(conversation_ui::ask_tool_specs());
+        desk.add_tools(artifacts.tools());
+        let shelf = cx.new(|cx| ArtifactShelf::new(artifacts, ShelfCopy::default(), cx));
+        let _asked = cx.subscribe(&shelf, |this, _, event, cx| match event {
+            ShelfEvent::Close => this.close_panel(cx),
+            ShelfEvent::Save { file_name, text } => {
+                this.save_file(file_name.clone(), text.clone(), cx);
+            }
+        });
+        Self {
+            desk,
+            rows: ArtifactShelf::rows(&shelf, ToolRegistry::standard(), cx),
+            caught_up: false,
+            shelf,
+            _serving,
+            _asked,
+        }
+    }
+
+    /// Answer the calls left open when Chat last stopped, once, from the
+    /// first list of the sessions: forks too, as a chat goes on in one.
+    pub(super) fn catch_up(&mut self, entries: &[SessionEntry]) {
+        if std::mem::replace(&mut self.caught_up, true) {
+            return;
+        }
+        let since = crate::clock::now_ms().saturating_sub(CATCH_UP_MS);
+        let recent = entries.iter().filter(|entry| entry.updated_at >= since);
+        self.desk.catch_up_on(recent.map(|entry| entry.id.clone()));
+    }
+
+    /// Give a conversation the desk and the rows of Chat's own tools.
+    pub(super) fn equip(&self, view: &mut ConversationView, cx: &mut Context<ConversationView>) {
+        view.set_session_tools(self.desk.clone());
+        view.set_tool_rows(self.rows.clone(), cx);
+    }
+}
+
+impl ChatShell {
+    /// The artifacts opened in this window, on a backend.
+    pub fn shelf(&self) -> Option<&Entity<ArtifactShelf>> {
+        self.kept.as_ref().map(|kept| &kept.shelf)
+    }
+
+    /// Close the detail open beside the conversation, and its pane.
+    fn close_panel(&mut self, cx: &mut Context<Self>) {
+        if let Some(thread) = self.shown_thread().cloned() {
+            thread.update(cx, |thread, cx| thread.close_detail(cx));
+        }
+        self.set_second_pane_open(false, cx);
+    }
+
+    /// Ask the person where, and write the file there.
+    fn save_file(&mut self, name: SharedString, text: SharedString, cx: &mut Context<Self>) {
+        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+        let home = home.map(PathBuf::from).unwrap_or_default();
+        let asked = cx.prompt_for_new_path(&home, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let path = match asked.await {
+                Ok(Ok(Some(path))) => path,
+                // They thought better of it.
+                Ok(Ok(None)) | Err(_) => return,
+                Ok(Err(_)) => return Self::not_saved(&this, cx),
+            };
+            let write = async move { std::fs::write(path, text.as_bytes()) };
+            if cx.background_executor().spawn(write).await.is_err() {
+                Self::not_saved(&this, cx);
+            }
+        })
+        .detach();
+    }
+
+    fn not_saved(this: &ui::WeakEntity<Self>, cx: &mut ui::AsyncApp) {
+        let _ = this.update(cx, |this, cx| {
+            this.save_error = Some(copy::FILE_NOT_SAVED.into());
+            cx.notify();
+        });
+    }
+}

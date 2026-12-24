@@ -36,7 +36,7 @@ impl ChatShell {
     }
 
     /// The conversation on screen, if one is.
-    fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
+    pub(super) fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
         match &self.route {
             Route::Session(id) => self.threads.get(id),
             _ => None,

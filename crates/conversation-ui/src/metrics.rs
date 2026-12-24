@@ -135,6 +135,11 @@ pub(crate) fn preview_max_height() -> Pixels {
     px(640.)
 }
 
+/// The least height of an artifact's text in its panel.
+pub(crate) fn artifact_height() -> Pixels {
+    px(480.)
+}
+
 /// How many previews in one conversation draw their view live at once;
 /// the others offer to show theirs.
 pub(crate) const LIVE_PREVIEWS: usize = 4;

@@ -6,7 +6,7 @@
 
 use super::{ClientOutcome, SessionTools, ToolsEvent, UNKNOWN_TOOL, backoff, transient};
 use crate::HostError;
-use conversation_model::schema::{CallId, ErrorInfo, SessionId, ToolKind};
+use conversation_model::schema::{CallId, ErrorInfo, SessionId, ToolKind, TurnId};
 use conversation_model::{InputState, Thread, ToolUse};
 use futures::{FutureExt as _, StreamExt as _};
 
@@ -251,12 +251,14 @@ impl SessionTools {
                 .cloned()
                 .collect()
         };
+        // A turn carried on after its limit is still the same one.
+        let exchange = turn.ids.first();
         for call in ready {
-            self.run(id.clone(), call);
+            self.run(id.clone(), exchange, call);
         }
     }
 
-    fn run(&self, id: SessionId, call: ToolUse) {
+    fn run(&self, id: SessionId, turn: Option<&TurnId>, call: ToolUse) {
         let (tool, unknown) = {
             let mut state = self.0.state.borrow_mut();
             state.running += 1;
@@ -267,7 +269,7 @@ impl SessionTools {
             (tool, state.unknown_tool.clone())
         };
         let work = match tool {
-            Some(tool) => tool.run(&id, &call),
+            Some(tool) => tool.run_in_turn(&id, turn, &call),
             None => {
                 futures::future::ready(Err(ErrorInfo::new(UNKNOWN_TOOL, unknown))).boxed_local()
             }

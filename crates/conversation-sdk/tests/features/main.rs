@@ -24,6 +24,7 @@
 //! it was given says so (`feature: skipped: …`) and returns.
 
 mod approvals;
+mod artifacts;
 mod ask_tools;
 mod asks;
 mod backend;
