@@ -114,6 +114,8 @@ struct Session {
     offers: u64,
     /// Requests that go once the newest set was answered.
     waiting: Vec<oneshot::Sender<Result<(), HostError>>>,
+    /// Why the last set was refused for good, told once.
+    refusal: Option<HostError>,
     /// Calls handed to their tool or answered, never run twice.
     handled: HashSet<CallId>,
 }
@@ -185,6 +187,21 @@ fn transient(error: &HostError) -> bool {
 /// A quarter second, doubling with each try, at most eight seconds.
 fn backoff(tries: u32) -> Duration {
     Duration::from_millis(250 << tries.min(5))
+}
+
+/// `request`, once `offered` says the host has the tools. Never answered,
+/// when the desk's work was dropped, it goes as it is.
+fn held(
+    offered: oneshot::Receiver<Result<(), HostError>>,
+    request: HostFuture<()>,
+) -> HostFuture<()> {
+    async move {
+        if let Ok(Err(error)) = offered.await {
+            return Err(error);
+        }
+        request.await
+    }
+    .boxed_local()
 }
 
 impl SessionTools {
@@ -289,22 +306,33 @@ impl SessionTools {
     /// host that refuses the tools for good still gets the request.
     pub fn first(&self, session: &SessionId, request: HostFuture<()>) -> HostFuture<()> {
         let (sender, offered) = oneshot::channel();
-        let known = {
+        {
+            // A session not opened yet is from here on; one that is over
+            // stays so, and its request goes as it is.
             let mut state = self.0.state.borrow_mut();
-            let known = state.sessions.get_mut(session).filter(|s| s.open);
-            known.map(|session| session.waiting.push(sender)).is_some()
+            let opened = || Session {
+                open: true,
+                ..Session::default()
+            };
+            let known = state.sessions.entry(session.clone());
+            known.or_insert_with(opened).waiting.push(sender);
+        }
+        self.offer(session, 0);
+        self.follow(session);
+        held(offered, request)
+    }
+
+    /// `request`, sent at once, but never before one that waits in
+    /// [`first`](Self::first): a stop goes behind the message it stops.
+    pub fn behind(&self, session: &SessionId, request: HostFuture<()>) -> HostFuture<()> {
+        let mut state = self.0.state.borrow_mut();
+        let waits = state.sessions.get_mut(session);
+        let Some(waits) = waits.filter(|s| !s.waiting.is_empty()) else {
+            return request;
         };
-        if known {
-            self.offer(session, 0);
-        }
-        async move {
-            // Dropped, never answered, once the desk itself is gone.
-            if let Ok(Err(error)) = offered.await {
-                return Err(error);
-            }
-            request.await
-        }
-        .boxed_local()
+        let (sender, offered) = oneshot::channel();
+        waits.waiting.push(sender);
+        held(offered, request)
     }
 
     /// Serve every session changed since `since` (milliseconds since the

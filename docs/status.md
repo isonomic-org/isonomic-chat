@@ -2,6 +2,18 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Instructions for every chat, on Chat's own presets
+
+- **What:** Settings › General has "Instructions for every chat". They reach new chats through two presets of Chat's own, one for models on this computer and one for hosted ones, made from the engine's `chat` with a longer reply and a day to answer an approval. A chat keeps the instructions it began with, also after the engine restarts if the engine stores presets.
+- **Kept by the app:** `KeptPresets` (`conversation-sdk`) keeps every version in Chat's schema and gives the engine back what it lacks before any request about a session: at the pinned version an engine forgets an app's presets when it restarts. One window at a time does so.
+- **A refused preset** is offered once and never again, since the engine keeps it as that preset's newest. New chats then run the engine's own, and General says so.
+- **Not at the pinned engine:** it opens stored chats as it starts, before Chat can give their presets back, so after a restart an old chat goes on with the engine's own text and limits, and at its next message loses the instructions. The newer engine stores presets, and the same scenario passes there.
+- **Settings in two windows:** a save writes only what changed in its window over what the store holds now, so one window no longer undoes the other.
+- **Tables:** Chat's schema has numbered migrations now (`store/migrations.rs`), each made once and as a whole.
+- **Also:** a stop goes out behind the message it stops; a message that waits for the tools is freed if the desk's work is dropped; a tool set the engine refuses for good is told once.
+- **Found:** the tools the engine offers take 1,900 of a local model's 8,192 tokens, about twice their share.
+- **Tests:** the `presets` scenarios, in memory and on two real engines across a restart; chat `instructions.rs`, `store_engine.rs`; `conversation-host/tests/tool_desk.rs`.
+
 ## 2026-12-23 · One tool desk for an app's sessions
 
 - **What:** `SessionTools` (`conversation-host/src/tools.rs`) offers an app's ask tools and the tools it runs itself together, since the engine keeps one set a session, and answers the calls of every session it was given, shown or not. Views only add to it. `AssistantPanel` runs on it. `SdkChannel` carries it over the SDK.
@@ -87,16 +99,5 @@ Newest first. Every deviation from the plan is recorded here.
 - **Skill rows** (#70, finished here): `skill_view` names the skill and its root, `skill_search` its query, `skill_save` the skill's name; a refused save opens with its reason. The harness's skills tools and its recorded `skills-basic` session are at the pinned harness, though harness #51 is still open.
 - **Not yet:** a period's earliest and latest dates (the picker has no bounds); `ask_amount` (shown as the plain card, and not offered); the moved-on state on the cards themselves (the card goes once the ask is answered).
 - **Tests:** the asks fixture folded through the model (`conversation-model/tests/asks.rs`); the view tests' inputs and answers checked against the engine's ask specs; the ask tools end to end through `SdkHost` (`features/ask_tools.rs`); every skill call of `skills-basic` gets its row; the catalog lists the new tools. 433 pass, 14 ignored.
-
-## 2026-12-10 · Editor v1.0.0-rc.9
-
-- **What:** the editor moved to `v1.0.0-rc.9`. It still needs Isonomic UI at `ef4cf32`, which `UI_REF` is, so that pin and both of the library's patches stay as they were; `Cargo.lock` holds one `isonomic-ui`, and only the editor's crates change version.
-- **Breaking in the editor:** pipe tables in Markdown now load as tables; in an editor that submits on Enter, Enter in a table cell submits; `@` opens the mention menu at once, so `@` then Enter puts in a date; a command's edit that only moves the selection now applies, and running it returns false. Chat links the editor but draws neither its composer nor its replies with it: the composer is Isonomic UI's prompt composer, and replies are its Markdown text view. No command, mention or table of the editor's is used here, so nothing changed and no behaviour of Chat's moved.
-- **Tests:** 418 pass, 14 ignored.
-
-## 2026-12-10 · Views v1.0.0-rc.6
-
-- **What:** Views moved to `v1.0.0-rc.6`. It still builds on Isonomic UI `8d32204`, which `UI_REF` (`ef4cf32`) contains, so that pin stays; `Cargo.lock` holds one `isonomic-ui`. The release makes its open types safe to grow: the one change here is that the preview's clock is made with `Time::new`. The preview matches no Views enum and builds no other of its types, so nothing else changed. Also new for previews: links in a view's text take the keyboard focus, capped containers scroll, and a streamed change costs only what it changed.
-- **Tests:** 418 pass, 14 ignored.
 
 Older entries are in `status-history.md`.

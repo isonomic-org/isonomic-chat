@@ -2,11 +2,13 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
-## 2026-12-23 · One tool desk
+## 2026-12-24 · One tool desk, and an app's own presets
 
 | Piece | Where | Verdict | Why |
 | --- | --- | --- | --- |
 | `SessionTools`, `AppTool`, `ClientChannel`, `ClientOutcome`, `HostChannel` | `crates/conversation-host` `tools.rs`, again from `conversation-sdk` | Kit | Every app whose model calls its own tools needs one registration a session and one answer a call. In `conversation-host`, not the SDK crate, because the view and the panel use it and depend on no SDK |
+| `KeptPresets`, `PresetStore`, `PresetDraft` | `crates/conversation-sdk` `presets.rs` | Kit | Every app with its own presets must keep each version and give them back. Where they are kept is the app's (`PresetStore`), and so is what is in them (`Drafts`) |
+| Chat's presets, the instructions box, the migrations | `crates/chat` `preset.rs`, `shell/instructions.rs`, `store/` | Chat | Its text, its screen and its tables |
 | `SessionHead`, `ConversationHost::{head, tool_result}` | `crates/conversation-host` | Kit | Mirrors `sessions.open` and `tools.result`; whoever acts on a log must know when it has read all of it |
 | `SdkChannel` | `crates/conversation-sdk` `channel.rs` | Kit | The same two calls for every app on the SDK |
 | `session_tools`, `ConversationView::{set_session_tools, set_client_tools}` | `crates/conversation-ui` `view/ask_tools.rs` | Kit | Runs the desk on the app's foreground; a view adds tools and their rows, and registers nothing itself |

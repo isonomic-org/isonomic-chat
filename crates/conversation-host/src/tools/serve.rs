@@ -13,6 +13,28 @@ use futures::{FutureExt as _, StreamExt as _};
 /// How many waiting updates are folded in together.
 const BATCH: usize = 512;
 
+/// A registration on its way. Dropped with the desk's work before it was
+/// answered (the last field), it lets go what waits for it.
+struct Offering(SessionTools, SessionId, bool);
+
+impl Offering {
+    fn answered(mut self) {
+        self.2 = true;
+    }
+}
+
+impl Drop for Offering {
+    fn drop(&mut self) {
+        if !self.2
+            && let Ok(mut state) = self.0.0.state.try_borrow_mut()
+            && let Some(session) = state.sessions.get_mut(&self.1)
+        {
+            session.registering = false;
+            session.waiting.clear();
+        }
+    }
+}
+
 impl SessionTools {
     pub(super) fn offer_everywhere(&self) {
         let open: Vec<SessionId> = {
@@ -58,11 +80,13 @@ impl SessionTools {
             return;
         }
         let (desk, id) = (self.clone(), id.clone());
+        let offering = Offering(self.clone(), id.clone(), false);
         self.spawn(async move {
             let answer = match answer {
                 Some(answer) => answer,
                 None => request.await,
             };
+            offering.answered();
             if desk.offered(&id, &answer) {
                 return;
             }
@@ -73,10 +97,22 @@ impl SessionTools {
                         desk.offer(&id, tries.saturating_add(1));
                     }
                 }
-                Err(error) => desk.refused(Some(&id), error),
+                Err(error) => desk.refused_tools(&id, error),
                 Ok(()) => {}
             }
         });
+    }
+
+    /// Told once, not with every request that offers them again.
+    fn refused_tools(&self, id: &SessionId, error: HostError) {
+        let new = {
+            let mut state = self.0.state.borrow_mut();
+            let session = state.sessions.get_mut(id);
+            session.is_some_and(|s| s.refusal.replace(error.clone()).as_ref() != Some(&error))
+        };
+        if new {
+            self.refused(Some(id), error);
+        }
     }
 
     /// A registration was answered. `true` when another was asked for
@@ -88,6 +124,9 @@ impl SessionTools {
                 return false;
             };
             session.registering = false;
+            if answer.is_ok() {
+                session.refusal = None;
+            }
             match std::mem::take(&mut session.again) {
                 true => (true, Vec::new()),
                 false => (false, std::mem::take(&mut session.waiting)),

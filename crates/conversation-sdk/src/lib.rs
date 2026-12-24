@@ -15,7 +15,7 @@
 
 pub use conversation_host::{AppTool, SessionTools, ToolsEvent};
 use conversation_host::{
-    ClientChannel as _, ClientOutcome, ConversationHost, ForkAt, HostError, HostFuture, NewSession,
+    ClientChannel as _, ClientOutcome, ConversationHost, ForkAt, HostFuture, NewSession,
     SessionEntry, SessionHead, SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
@@ -26,53 +26,34 @@ use conversation_model::{
     Availability, ComponentAction, ModelCatalog, ModelOption, Offer, Reply, Update, display_name,
 };
 pub use errors::{availability, host_error};
-use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _, stream};
 use isonomic_client::{Agents, Models};
 use isonomic_proto::agents::{
     AnswerQuestion, ClientToolResult, CreateSession, DecideApproval, DecisionInput, ForkPoint,
-    ListSessions, PresetId, UserActionToken,
+    ListSessions, PresetId,
 };
-use std::rc::Rc;
 pub use wire::cross;
 
 mod channel;
+mod context;
 mod errors;
 mod next;
+mod presets;
 mod wire;
 pub use channel::SdkChannel;
+pub use context::{TurnContext, TurnContextSource, UserActions};
 pub use next::{Next, next};
+use presets::Ready;
+pub use presets::{CONFLICT, Drafts, KeptPreset, KeptPresets, LEASE, PresetDraft, PresetStore};
 
 /// The SDK's revision of the session event schema.
 use isonomic_proto::agents::schema as sdk;
 use isonomic_proto::models::ModelState;
 
-/// The window's user-action token for the person's decision on an
-/// approval in a session: what `approvals.decide` needs. The host calls it
-/// at once, inside the person's input; only the future it returns is
-/// awaited later.
-pub type UserActions = Rc<
-    dyn Fn(SessionId, ApprovalId) -> LocalBoxFuture<'static, Result<UserActionToken, HostError>>,
->;
-
-/// What the app adds to each turn it sends, as the person set it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct TurnContext {
-    /// The person's local date, `YYYY-MM-DD`.
-    pub date: Option<String>,
-    /// The person's language, such as `en` or `en-GB`.
-    pub language: Option<String>,
-    /// Whether the person shares their location. Off unless they opted in.
-    pub location: bool,
-}
-
-/// The context of the turn being sent, read when it is sent.
-pub type TurnContextSource = Rc<dyn Fn() -> TurnContext>;
-
 /// A conversation host on the SDK's agents interface.
 #[derive(Clone)]
 pub struct SdkHost {
-    agents: Agents,
+    agents: Ready,
     models: Option<Models>,
     user_actions: Option<UserActions>,
     context: Option<TurnContextSource>,
@@ -82,7 +63,7 @@ impl SdkHost {
     /// A host over the agents interface of the app's scoped client.
     pub fn new(agents: Agents) -> Self {
         Self {
-            agents,
+            agents: Ready::new(agents),
             models: None,
             user_actions: None,
             context: None,
@@ -110,10 +91,22 @@ impl SdkHost {
         self
     }
 
+    /// Run new sessions on the app's own presets where they ask for the one
+    /// those come from, and have the engine hold them before any request
+    /// about a session.
+    pub fn with_presets(mut self, presets: KeptPresets) -> Self {
+        self.agents.presets = Some(presets);
+        self
+    }
+
     /// Also list models, through the app's `models` interface.
     pub fn with_models(mut self, models: Models) -> Self {
         self.models = Some(models);
         self
+    }
+
+    fn channel(&self) -> SdkChannel {
+        SdkChannel::over(self.agents.clone())
     }
 }
 
@@ -146,7 +139,7 @@ impl ConversationHost for SdkHost {
     }
 
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
-        let agents = self.agents.clone();
+        let agents = self.agents.get();
         // The engine adds the date, time zone and language to every turn
         // from the person's locale, and their location only in a session
         // created with the opt-in; the opt-in is fixed when it is created.
@@ -155,10 +148,16 @@ impl ConversationHost for SdkHost {
         // `sessions.create` takes no response style either, so the
         // context carries none and no app shows a setting for one.
         let context = self.turn_context();
+        let (presets, models) = (self.agents.presets.clone(), self.models.clone());
         async move {
+            let agents = agents.await?;
+            let mut preset = request.preset;
+            if let Some(presets) = presets {
+                preset = presets.pick(preset, request.model.as_deref(), models).await;
+            }
             // `model` overrides the preset's for this session; `None` keeps it.
             let request = CreateSession {
-                preset: PresetId::new(request.preset),
+                preset: PresetId::new(preset),
                 title: request.title,
                 location_opt_in: context.location,
                 model: request.model,
@@ -171,13 +170,14 @@ impl ConversationHost for SdkHost {
     }
 
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.before_stop(session), session.clone());
         // TODO(isonomic-sdk, requests O25): `sessions.send` has no field for
         // the turn's date or language; the engine adds its own date
         // and language from the person's locale. Send `self.turn_context()`
         // with the message once it has them.
         async move {
             agents
+                .await?
                 .send(&cross(&session)?, cross(&content)?)
                 .await
                 .map(|_queued| ())
@@ -187,9 +187,10 @@ impl ConversationHost for SdkHost {
     }
 
     fn resume(&self, session: &SessionId) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.before_stop(session), session.clone());
         async move {
             agents
+                .await?
                 .continue_reply(&cross(&session)?)
                 .await
                 .map_err(host_error)
@@ -198,14 +199,19 @@ impl ConversationHost for SdkHost {
     }
 
     fn cancel(&self, session: &SessionId) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone(), session.clone());
-        async move { agents.cancel(&cross(&session)?).await.map_err(host_error) }.boxed_local()
+        let (agents, session) = (self.agents.stop(session), session.clone());
+        async move {
+            let agents = agents.await;
+            agents.cancel(&cross(&session)?).await.map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn rename(&self, session: &SessionId, title: String) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.get(), session.clone());
         async move {
             agents
+                .await?
                 .rename(&cross(&session)?, &title)
                 .await
                 .map_err(host_error)
@@ -214,7 +220,7 @@ impl ConversationHost for SdkHost {
     }
 
     fn list(&self, query: SessionQuery) -> HostFuture<Vec<SessionEntry>> {
-        let agents = self.agents.clone();
+        let agents = self.agents.now();
         async move {
             // Page through until the list is complete, or `limit` is reached:
             // the engine sends at most a page at a time.
@@ -262,13 +268,14 @@ impl ConversationHost for SdkHost {
     }
 
     fn fork(&self, session: &SessionId, at: ForkAt, reason: ForkReason) -> HostFuture<SessionId> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.get(), session.clone());
         async move {
             let at = match at {
                 ForkAt::Before(turn) => ForkPoint::BeforeTurn(cross(&turn)?),
                 ForkAt::After(turn) => ForkPoint::AfterTurn(cross(&turn)?),
             };
             let forked: sdk::SessionId = agents
+                .await?
                 .fork(&cross(&session)?, at, Some(cross(&reason)?))
                 .await
                 .map_err(host_error)?;
@@ -290,9 +297,10 @@ impl ConversationHost for SdkHost {
     }
 
     fn archive(&self, session: &SessionId, archived: bool) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.get(), session.clone());
         async move {
             agents
+                .await?
                 .archive(&cross(&session)?, archived)
                 .await
                 .map_err(host_error)
@@ -349,7 +357,7 @@ impl ConversationHost for SdkHost {
         decision: Decision,
         remember: Option<Remember>,
     ) -> HostFuture<()> {
-        let (agents, session, approval) = (self.agents.clone(), session.clone(), approval.clone());
+        let (agents, session, approval) = (self.agents.get(), session.clone(), approval.clone());
         let user_actions = self.user_actions.clone();
         // Deny-safe: only a clear allow allows.
         let decision = match decision {
@@ -372,6 +380,7 @@ impl ConversationHost for SdkHost {
                 None => None,
             };
             agents
+                .await?
                 .decide_with(DecideApproval {
                     session: cross(&session)?,
                     approval: cross(&approval)?,
@@ -392,7 +401,7 @@ impl ConversationHost for SdkHost {
             Reply::Skipped | Reply::MovedOn | Reply::Given(_) => (Vec::new(), None, true),
         };
         let (session, question) = (session.clone(), question.clone());
-        let agents = self.agents.clone();
+        let agents = self.agents.get();
         async move {
             let answer = AnswerQuestion {
                 session: cross(&session)?,
@@ -401,7 +410,7 @@ impl ConversationHost for SdkHost {
                 text,
                 skipped,
             };
-            agents.answer(answer).await.map_err(host_error)
+            agents.await?.answer(answer).await.map_err(host_error)
         }
         .boxed_local()
     }
@@ -412,16 +421,19 @@ impl ConversationHost for SdkHost {
         artifact: &ArtifactId,
         version: u32,
     ) -> HostFuture<Vec<u8>> {
-        let (agents, artifact) = (self.agents.clone(), artifact.clone());
+        let (agents, artifact) = (self.agents.get(), artifact.clone());
         async move {
-            let found = agents.artifact(&cross(&artifact)?, Some(version)).await;
+            let found = agents
+                .await?
+                .artifact(&cross(&artifact)?, Some(version))
+                .await;
             found.map(|found| found.bytes.0).map_err(host_error)
         }
         .boxed_local()
     }
 
     fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
-        SdkChannel::new(self.agents.clone()).register(session, specs)
+        self.channel().register(session, specs)
     }
 
     fn tool_result(
@@ -430,12 +442,12 @@ impl ConversationHost for SdkHost {
         call: &CallId,
         outcome: ClientOutcome,
     ) -> HostFuture<()> {
-        SdkChannel::new(self.agents.clone()).result(session, call, outcome)
+        self.channel().result(session, call, outcome)
     }
 
     fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
         let (session, call) = (session.clone(), call.clone());
-        let agents = self.agents.clone();
+        let agents = self.agents.get();
         // TODO(isonomic-sdk, requests O33): `tools.result` has no field for
         // the person's user-action token yet, so an answer goes without one.
         log::info!(target: "conversation_sdk::answers", call = call.as_str(); "answer sent without a user-action token: the SDK carries none yet");
@@ -446,15 +458,19 @@ impl ConversationHost for SdkHost {
                 content: cross(&vec![Block::Json { value: answer }])?,
                 error: None,
             };
-            agents.tool_result(result).await.map_err(host_error)
+            agents.await?.tool_result(result).await.map_err(host_error)
         }
         .boxed_local()
     }
 
     fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.get(), session.clone());
         async move {
-            let now = agents.open(&cross(&session)?).await.map_err(host_error)?;
+            let now = agents
+                .await?
+                .open(&cross(&session)?)
+                .await
+                .map_err(host_error)?;
             Ok(SessionHead {
                 seq: now.summary.last_seq,
                 turn_open: now.turn_open.is_some(),
@@ -464,9 +480,10 @@ impl ConversationHost for SdkHost {
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
-        let (agents, session) = (self.agents.clone(), session.clone());
+        let (agents, session) = (self.agents.get(), session.clone());
         async move {
             let session: sdk::SessionId = cross(&session)?;
+            let agents = agents.await?;
             let stream = agents
                 .subscribe(&session, from_seq)
                 .await
