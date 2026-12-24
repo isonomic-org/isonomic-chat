@@ -50,9 +50,9 @@ pub(super) struct General {
     pub(super) error: Option<SharedString>,
     /// Changed here, so a late read never undoes the change.
     edited: bool,
-    /// Whether what the store holds was read; until then a save writes
-    /// only what changed over it.
-    loaded: bool,
+    /// What the store was last known to hold, the defaults until it was
+    /// read: a save writes only what differs from it.
+    kept: GeneralSettings,
     pub(super) instructions: Instructions,
     _save: Option<ui::Task<()>>,
 }
@@ -76,9 +76,9 @@ impl ChatShell {
     }
 
     /// Change the general settings, apply them and keep them. A new default
-    /// model is the one the next chat runs on. Until the stored settings
-    /// were read, only what changed here is written over them, so a failed
-    /// or late read never resets the rest.
+    /// model is the one the next chat runs on. Only what
+    /// changed here is written over what the store holds, so a failed or
+    /// late read, or another window's change, never resets the rest.
     pub fn set_general_settings(&mut self, settings: GeneralSettings, cx: &mut Context<Self>) {
         let before = self.general_settings();
         if before == settings {
@@ -89,21 +89,19 @@ impl ChatShell {
         let Some(backend) = self.backend.clone() else {
             return;
         };
-        let (store, loaded) = (backend.store, self.screens.general.loaded);
+        let (store, before) = (backend.store, self.screens.general.kept.clone());
         let write = async move {
-            if loaded {
-                return store.save_settings(&settings).await.map(|()| settings);
-            }
-            let merged = settings.over(store.settings().await?);
+            let merged = settings.over(&before, store.settings().await?);
             store.save_settings(&merged).await.map(|()| merged)
         };
-        // A newer save replaces one still on its way: it writes every row.
+        // A newer save replaces one still on its way: it writes its changes
+        // too, since they differ from what was last kept.
         self.screens.general._save = Some(cx.spawn(async move |this, cx| {
             let result = write.await;
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(kept) => {
-                        this.screens.general.loaded = true;
+                        this.screens.general.kept = kept.clone();
                         this.screens.general.error = None;
                         let before = this.general_settings();
                         this.instructions_kept(kept.instructions.clone(), false, cx);
@@ -150,7 +148,7 @@ impl ChatShell {
         }
         match read {
             Ok(settings) => {
-                self.screens.general.loaded = true;
+                self.screens.general.kept = settings.clone();
                 self.screens.general.error = None;
                 let before = self.general_settings();
                 self.instructions_kept(settings.instructions.clone(), true, cx);

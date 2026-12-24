@@ -27,7 +27,10 @@ pub const ALL: &[&[&str]] = &[
 
 /// Make those this database lacks.
 pub async fn run(sql: &Sql) -> Result<(), HostError> {
-    sql.execute(CREATE, Vec::new()).await.map_err(host_error)?;
+    if sql.execute(CREATE, Vec::new()).await.is_err() {
+        // Two windows making it at the same moment can fail one of them.
+        sql.execute(CREATE, Vec::new()).await.map_err(host_error)?;
+    }
     let mut made = newest(sql).await?;
     while let Some(statements) = ALL.get(made) {
         let version = i64::try_from(made + 1).unwrap_or(i64::MAX);

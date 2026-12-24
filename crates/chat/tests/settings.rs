@@ -173,6 +173,43 @@ fn unreadable_settings_keep_the_defaults(cx: &mut TestAppContext) {
     });
 }
 
+/// Two windows on one store: a change in one leaves alone what the other
+/// kept since, and takes it over.
+#[ui::test]
+fn a_change_in_one_window_keeps_what_another_kept(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    let elsewhere = GeneralSettings {
+        instructions: "Use metric units.".into(),
+        ..GeneralSettings::default()
+    };
+    futures::executor::block_on(store.save_settings(&elsewhere)).expect("saved");
+    let here = GeneralSettings {
+        share_location: true,
+        ..GeneralSettings::default()
+    };
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(here, cx)));
+    vcx.run_until_parked();
+    let both = GeneralSettings {
+        share_location: true,
+        ..elsewhere
+    };
+    let kept = futures::executor::block_on(store.settings());
+    assert_eq!(kept, Ok(both.clone()));
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).general_settings(), both));
+    // A change back to the default is a change.
+    vcx.update(|_, cx| {
+        let off = GeneralSettings {
+            share_location: false,
+            ..both
+        };
+        shell.update(cx, |shell, cx| shell.set_general_settings(off, cx))
+    });
+    vcx.run_until_parked();
+    let kept = futures::executor::block_on(store.settings());
+    assert_eq!(kept.map(|kept| kept.share_location), Ok(false));
+}
+
 #[ui::test]
 fn a_change_after_a_failed_read_keeps_the_rest_as_stored(cx: &mut TestAppContext) {
     let store = Rc::new(MemoryStore::default());

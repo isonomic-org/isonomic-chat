@@ -251,11 +251,28 @@ fn a_session_keeps_the_instructions_it_began_with_also_after_a_restart() {
             .status();
         assert!(status.expect("run the restart command").success());
         connected(rig.shell().expect("a real engine"), rig.wait()).await;
+        let listed = within(rig.wait(), rig.app.agents().presets()).await;
+        let mut listed = listed.expect("presets").into_iter();
+        let stored = listed.any(|p| p.reference.id.as_str() == app.id);
         let mut cleared = begin(&rig).await;
         knows(&rig, &mut cleared, None).await;
         knows(&rig, &mut unasked, Some("BANANA")).await;
         knows(&rig, &mut greeted, Some("CHERRY")).await;
         assert_eq!(app.versions(), [1, 2, 3], "nothing new was kept");
+
+        // Offering tools writes a session's system prompt again.
+        if !stored {
+            println!(
+                "feature: skipped: this engine forgets presets and opens stored \
+                 sessions before they are back: with tools offered, one falls \
+                 to the engine's own"
+            );
+            return;
+        }
+        for (begun, word) in [(&mut unasked, "BANANA"), (&mut greeted, "CHERRY")] {
+            rig.offer(&begun.0, "take_note", false).await;
+            knows(&rig, begun, Some(word)).await;
+        }
     });
 }
 
@@ -348,5 +365,32 @@ fn a_store_out_of_reach_holds_no_session_up() {
         knows(&rig, &mut begin(&rig).await, None).await;
         *app.store.down.borrow_mut() = None;
         knows(&rig, &mut begin(&rig).await, Some("BANANA")).await;
+    });
+}
+
+/// presets.unread: when the engine can no longer run them and the store
+/// cannot be read, new sessions run the engine's own. A broken version
+/// stands in for a restart that lost them, which this engine cannot do.
+#[test]
+fn presets_lost_with_the_store_out_of_reach_are_not_asked_for() {
+    let mut rig = Rig::new();
+    let app = App::new("lost", &rig);
+    *app.word.borrow_mut() = "BANANA".to_owned();
+    let presets = app.presets(&rig);
+    rig.sdk = rig.sdk.clone().with_presets(presets.clone());
+    rig.run(async {
+        knows(&rig, &mut begin(&rig).await, Some("BANANA")).await;
+        let broken = format!("id = \"{}\"\nversion = 2\nclass = \"none\"\n", app.id);
+        let put = rig.app.agents().put_preset(&broken).await;
+        assert!(put.is_err(), "no engine takes it");
+        for code in ["sql_error", "timed_out"] {
+            *app.store.down.borrow_mut() = Some(HostError::new(code, "No answer."));
+            presets.refresh();
+            knows(&rig, &mut begin(&rig).await, None).await;
+        }
+        // Read again, a higher version gets past the broken one.
+        *app.store.down.borrow_mut() = None;
+        knows(&rig, &mut begin(&rig).await, Some("BANANA")).await;
+        assert!(matches!(app.versions()[..], [1, next] if next > 1));
     });
 }

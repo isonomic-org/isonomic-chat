@@ -9,7 +9,9 @@
 //! sessions begun on an older one go on with it. An engine may forget an
 //! app's presets when it restarts, so every version ever given to it stays
 //! with the app, and [`KeptPresets::ready`] gives back what is missing
-//! before anything is asked of a session.
+//! before anything is asked of a session. An engine that forgets them and
+//! also opens stored sessions as it starts has by then put those on its own
+//! preset, and nothing the app gives back later changes that.
 //!
 //! An engine may keep a preset it refuses as that preset's newest, broken
 //! version, and then no session of any version of it can go on. So a text
@@ -94,7 +96,8 @@ struct State {
 
 struct Inner {
     agents: Agents,
-    /// Whether the connection changed since this was last asked.
+    /// Whether the connection, or what the engine says of itself, changed
+    /// since this was last asked. A quick loss of it shows no other way.
     changed: Box<dyn Fn() -> bool>,
     base: String,
     drafts: Drafts,
@@ -183,8 +186,9 @@ impl KeptPresets {
     }
 
     /// Answers once the engine has every version it should. Awaited before
-    /// any request about a session; it asks the engine again only when the
-    /// connection changed, and callers share one run. An error is the
+    /// any request about a session but a stop; it asks the engine again only
+    /// when the connection or the engine's services may have changed, and
+    /// callers share one run. An error is the
     /// connection's: the request would have met it too. What the app keeps
     /// may be out of reach while the engine starts; after some tries the
     /// requests go on without it.
@@ -223,22 +227,31 @@ impl KeptPresets {
     /// is logged, and the requests go on without what is missing.
     async fn give(self) -> Result<(), HostError> {
         let result = self.give_all().await;
-        let mut state = self.0.state.borrow_mut();
-        state.unread = false;
+        self.0.state.borrow_mut().unread = false;
         match result {
             Err(error) if matches!(error.code.as_str(), "disconnected" | "timed_out") => Err(error),
             // Another window kept that version first: read it.
             Err(error) if error.code == CONFLICT => {
-                state.stale = true;
+                self.refresh();
                 Ok(())
             }
             Err(error) => {
                 log::warn!(target: "conversation_sdk::presets", code = error.code.as_str(); "the app's presets are not all there: sessions go on without them");
-                state.unread = true;
-                Ok(())
+                self.0.state.borrow_mut().unread = true;
+                self.forget_missing().await
             }
             Ok(()) => Ok(()),
         }
+    }
+
+    /// After a run that did not end: of the wanted presets, new sessions
+    /// may use only those the engine still has.
+    async fn forget_missing(&self) -> Result<(), HostError> {
+        let engine = self.newest().await?;
+        for wanted in &mut self.0.state.borrow_mut().wanted {
+            wanted.accepted = runs(&engine, &wanted.id);
+        }
+        Ok(())
     }
 
     async fn give_all(&self) -> Result<(), HostError> {
@@ -250,7 +263,7 @@ impl KeptPresets {
             return self.settle(&drafts).await;
         }
         for _ in 0..(LEASE.as_millis() / 250 + 20) {
-            if self.0.store.lease(&self.0.holder).await? {
+            if self.0.store.lease(&self.0.holder).await.map_err(unread)? {
                 break;
             }
             (self.0.wait)(Duration::from_millis(250)).await;
@@ -279,12 +292,10 @@ impl KeptPresets {
             };
             tried += 1;
             match read.await {
-                Err(HostError { code, .. })
-                    if tried < tries && matches!(code.as_str(), "internal" | "timed_out") =>
-                {
+                Err(HostError { code, .. }) if tried < tries && code == "internal" => {
                     (self.0.wait)(Duration::from_millis(100 << tried.min(5))).await;
                 }
-                answer => return answer,
+                answer => return answer.map_err(unread),
             }
         }
     }
@@ -338,7 +349,7 @@ impl KeptPresets {
                     text: stamped(&draft.text, version)?,
                 };
                 // Kept first: a session never runs a version that is not.
-                self.0.store.keep(preset.clone()).await?;
+                self.0.store.keep(preset.clone()).await.map_err(unread)?;
                 self.put(&preset).await?;
             }
         }
@@ -367,14 +378,27 @@ impl KeptPresets {
     /// Note which of the wanted presets the engine can run.
     async fn settle(&self, drafts: &[PresetDraft]) -> Result<(), HostError> {
         let engine = self.newest().await?;
-        let accepted = |id: &str| engine.get(id).is_some_and(|newest| !newest.broken);
         let wanted = drafts.iter().map(|draft| Wanted {
             id: draft.id.clone(),
             hosted: draft.hosted,
-            accepted: accepted(&draft.id),
+            accepted: runs(&engine, &draft.id),
         });
         self.0.state.borrow_mut().wanted = wanted.collect();
         Ok(())
+    }
+}
+
+/// Whether the engine has a version of `id` that it can run.
+fn runs(engine: &BTreeMap<String, Newest>, id: &str) -> bool {
+    engine.get(id).is_some_and(|newest| !newest.broken)
+}
+
+/// An error of the app's store. One that took too long is not the
+/// connection's: the requests go on.
+fn unread(error: HostError) -> HostError {
+    match error.code.as_str() {
+        "timed_out" => HostError::new("store_timed_out", error.message),
+        _ => error,
     }
 }
 

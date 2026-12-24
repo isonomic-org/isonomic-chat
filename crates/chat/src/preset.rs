@@ -52,8 +52,10 @@ pub fn local_part(instructions: &str) -> &str {
     }
     let end = text.floor_char_boundary(LOCAL_INSTRUCTIONS * 4);
     let part = &text[..end];
-    // A script written without spaces is cut between letters.
-    let whole = part.rfind(char::is_whitespace).unwrap_or(end);
+    // Between letters when the last space is far back, as in a script
+    // written without them.
+    let space = part.rfind(char::is_whitespace);
+    let whole = space.filter(|at| end - at < 80).unwrap_or(end);
     part[..whole].trim_end()
 }
 

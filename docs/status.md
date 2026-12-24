@@ -4,9 +4,11 @@ Newest first. Every deviation from the plan is recorded here.
 
 ## 2026-12-24 · Instructions for every chat, on Chat's own presets
 
-- **What:** Settings › General has "Instructions for every chat". They reach new chats through two presets of Chat's own, one for models on this computer and one for hosted ones, made from the engine's `chat` with a longer reply and a day to answer an approval. A chat keeps the instructions it began with.
+- **What:** Settings › General has "Instructions for every chat". They reach new chats through two presets of Chat's own, one for models on this computer and one for hosted ones, made from the engine's `chat` with a longer reply and a day to answer an approval. A chat keeps the instructions it began with, also after the engine restarts if the engine stores presets.
 - **Kept by the app:** `KeptPresets` (`conversation-sdk`) keeps every version in Chat's schema and gives the engine back what it lacks before any request about a session: at the pinned version an engine forgets an app's presets when it restarts. One window at a time does so.
 - **A refused preset** is offered once and never again, since the engine keeps it as that preset's newest. New chats then run the engine's own, and General says so.
+- **Not at the pinned engine:** it opens stored chats as it starts, before Chat can give their presets back, so after a restart an old chat goes on with the engine's own text and limits, and at its next message loses the instructions. The newer engine stores presets, and the same scenario passes there.
+- **Settings in two windows:** a save writes only what changed in its window over what the store holds now, so one window no longer undoes the other.
 - **Tables:** Chat's schema has numbered migrations now (`store/migrations.rs`), each made once and as a whole.
 - **Also:** a stop goes out behind the message it stops; a message that waits for the tools is freed if the desk's work is dropped; a tool set the engine refuses for good is told once.
 - **Found:** the tools the engine offers take 1,900 of a local model's 8,192 tokens, about twice their share.

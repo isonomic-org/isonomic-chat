@@ -70,6 +70,9 @@ fn a_local_model_gets_the_words_that_fit() {
     assert!(preset::tokens(part) <= preset::LOCAL_INSTRUCTIONS);
     assert!(preset::tokens(part) > preset::LOCAL_INSTRUCTIONS - 10);
     assert!(hebrew.starts_with(part) && part.ends_with('ם'));
+    // One space near the start does not cost the rest.
+    let early = format!("简短\n{}", "字".repeat(1_400));
+    assert!(preset::tokens(preset::local_part(&early)) > preset::LOCAL_INSTRUCTIONS - 10);
     let unspaced = "字".repeat(1_500);
     let part = preset::local_part(&unspaced);
     assert_eq!(preset::tokens(part), preset::LOCAL_INSTRUCTIONS);

@@ -27,21 +27,20 @@ pub struct GeneralSettings {
 }
 
 impl GeneralSettings {
-    /// These settings laid over `stored`: each one that is not its default
-    /// replaces the stored one. For a change made before the stored
-    /// settings could be read.
-    pub fn over(self, mut stored: Self) -> Self {
-        let defaults = Self::default();
-        if self.default_model != defaults.default_model {
+    /// What changed here since `before`, laid over `stored`: another window
+    /// may have changed the rest meanwhile. `before` is what the store was
+    /// last known to hold, or the defaults when it was never read.
+    pub fn over(self, before: &Self, mut stored: Self) -> Self {
+        if self.default_model != before.default_model {
             stored.default_model = self.default_model;
         }
-        if self.reasoning != defaults.reasoning {
+        if self.reasoning != before.reasoning {
             stored.reasoning = self.reasoning;
         }
-        if self.share_location != defaults.share_location {
+        if self.share_location != before.share_location {
             stored.share_location = self.share_location;
         }
-        if self.instructions != defaults.instructions {
+        if self.instructions != before.instructions {
             stored.instructions = self.instructions;
         }
         stored
