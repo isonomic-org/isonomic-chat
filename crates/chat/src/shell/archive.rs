@@ -54,11 +54,6 @@ impl ChatShell {
         &self.archive.chats
     }
 
-    /// Whether the chats archived are known.
-    pub(super) fn archive_known(&self) -> bool {
-        self.archive.read && !self.archive.failed
-    }
-
     /// Open the Archived screen, reading the chats again.
     pub fn open_archived(&mut self, cx: &mut Context<Self>) {
         self.rename = None;

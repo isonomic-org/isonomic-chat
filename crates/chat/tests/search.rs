@@ -251,6 +251,11 @@ fn find_opens_in_the_chat_from_the_keyboard(cx: &mut TestAppContext) {
             shell.open_session(garden.clone(), window, cx)
         })
     });
+    // Not behind search.
+    search(&run, cx, "");
+    run.act(cx, |window, cx| window.press(&format!("{MOD}-f"), cx));
+    assert_eq!(run.shows(cx, |id| id == "find-bar").len(), 0);
+    run.act(cx, |window, cx| window.press("escape", cx));
     run.act(cx, |window, cx| window.press(&format!("{MOD}-f"), cx));
     run.act(cx, |window, cx| window.input("basil", cx));
     let says = run.shell.read_with(cx, |shell, cx| {
@@ -260,4 +265,67 @@ fn find_opens_in_the_chat_from_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(says.as_deref(), Some("1 of 1"));
     run.act(cx, |window, cx| window.press("escape", cx));
     assert_eq!(run.shows(cx, |id| id == "find-bar").len(), 0);
+}
+
+/// chat.search-windows
+#[ui::test]
+fn another_window_neither_brings_a_deleted_chat_back_nor_forgets_a_new_one(
+    cx: &mut TestAppContext,
+) {
+    let (one, host, store) = start(cx);
+    let two = Run::start(cx, &host, &store);
+    read(cx);
+    let trip = id_of(&two, cx, "Trip");
+    two.act(cx, |window, cx| {
+        two.shell
+            .update(cx, |shell, cx| shell.delete_session(&trip, window, cx))
+    });
+    chat(&two, cx, "Boat", "What floats?", "A catamaran.");
+    read(cx);
+    // The first window still lists the one, and not the other.
+    chat(&one, cx, "Tea", "Which tea?", "Oolong.");
+    read(cx);
+    let kept = |typed: &str| block_on(store.memory_texts().find(words(typed))).map(|h| h.len());
+    assert_eq!(
+        ["lisbon", "catamaran", "oolong"].map(kept),
+        [Ok(0), Ok(1), Ok(1)]
+    );
+}
+
+/// chat.search-many
+#[ui::test]
+fn many_titles_leave_room_for_what_was_said(cx: &mut TestAppContext) {
+    let (run, ..) = start(cx);
+    for n in 0..22 {
+        chat(&run, cx, &format!("Basil {n}"), "Hello", "Hi.");
+    }
+    read(cx);
+    let garden = id_of(&run, cx, "Garden");
+    search(&run, cx, "basil");
+    run.shell.read_with(cx, |shell, cx| {
+        let ids = shell.found_ids(cx);
+        assert_eq!(ids.len(), 21, "twenty chats, and a new one about it");
+        assert!(ids.contains(&garden));
+    });
+}
+
+/// chat.search-lost
+#[ui::test]
+fn a_chat_that_could_not_be_read_is_read_again_and_said_to_be_on_its_way(cx: &mut TestAppContext) {
+    let (run, host, _) = start(cx);
+    run.quit(cx);
+    let lost = HostError::new("disconnected", "The engine went away");
+    // The newest chat, then the other, then both again.
+    host.refuse_following(vec![lost; 4]);
+    let run = Run::start(cx, &host, &Rc::new(MemoryStore::default()));
+    cx.executor().advance_clock(Duration::from_millis(1_100));
+    cx.run_until_parked();
+    search(&run, cx, "basil");
+    assert_eq!(run.shows(cx, |id| id == "search-reading").len(), 1);
+    run.act(cx, |window, cx| window.press("escape", cx));
+    // Nothing changes in the chats; they are read all the same.
+    read(cx);
+    search(&run, cx, "basil");
+    assert_eq!(rows(&run, cx).len(), 2);
+    assert_eq!(run.shows(cx, |id| id == "search-reading").len(), 0);
 }

@@ -180,4 +180,19 @@ fn a_turn_found_elsewhere_is_shown_and_marked_for_a_moment(cx: &mut TestAppConte
     cx.executor().advance_clock(Duration::from_secs(4));
     cx.run_until_parked();
     assert_eq!((h.says(cx).1, shows(cx, &h)), (None, 5));
+
+    // It is the one marked, also while the bar is open on another.
+    h.open(cx);
+    h.act(cx, |window, cx| window.input("needle", cx));
+    h.press(cx, "enter");
+    let hit = h.says(cx).1;
+    let other = h
+        .view
+        .read_with(cx, |view, _| view.thread().turns()[7].ids[0].0.clone());
+    h.act(cx, |_, cx| {
+        h.view.update(cx, |view, cx| view.go_to_turn(&other, cx))
+    });
+    assert_eq!(h.says(cx).1, Some(7));
+    h.press(cx, "enter");
+    assert_ne!(h.says(cx).1, Some(7), "the next one, from {hit:?}");
 }

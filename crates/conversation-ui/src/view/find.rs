@@ -117,12 +117,11 @@ impl ConversationView {
 
     /// The turn marked now: the one gone to, or the one found.
     pub fn marked_turn(&self) -> Option<usize> {
-        let found = self.finding.bar.as_ref().and_then(|bar| bar.at);
-        found.or_else(|| {
-            let marked = self.finding.marked.as_ref()?;
+        let gone_to = self.finding.marked.as_ref().and_then(|marked| {
             let thread = self.thread.borrow();
             thread.turns().iter().position(|turn| turn.spans(marked))
-        })
+        });
+        gone_to.or_else(|| self.finding.bar.as_ref()?.at)
     }
 
     /// The turn at the top of what shows, for a test.
@@ -191,6 +190,7 @@ impl ConversationView {
     }
 
     fn find_typed(&mut self, cx: &mut Context<Self>) {
+        self.stay();
         let Some(bar) = &mut self.finding.bar else {
             return;
         };
@@ -269,6 +269,7 @@ impl ConversationView {
     /// Go to the next turn that has the words, or the one before; round
     /// again from the other end.
     pub fn find_step(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.stay();
         let Some(bar) = &mut self.finding.bar else {
             return;
         };

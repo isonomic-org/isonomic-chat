@@ -122,6 +122,8 @@ impl ChatShell {
                     Ok(()) => {
                         this.save_error = None;
                         then(this, cx);
+                        // A chat may be gone, or back.
+                        this.read_words(cx);
                     }
                     Err((message, restore)) => {
                         this.save_error = Some(message.into());

@@ -4,19 +4,25 @@
 //! The words of every chat, for search: read into Chat's database a moment
 //! after the lists of chats arrive, and after each reply.
 
-use conversation_host::every_session;
 use conversation_host::found::{Found, Pace, Places, Texts};
+use conversation_host::{HostError, every_session};
 use conversation_model::schema::SessionId;
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
+use ui::component::WindowExt as _;
 use ui::prelude::*;
-use ui::{App, SharedString, Task, Window};
+use ui::{App, AsyncApp, SharedString, Task, WeakEntity, Window};
 
 use super::ChatShell;
+use super::links::has_layers;
 use super::reads::may_pass;
-use crate::{FindInChat, metrics};
+use crate::{Backend, FindInChat, metrics};
+
+/// How often a chat that cannot be read now is tried again.
+const TRIES: u32 = 6;
 
 /// The words, and the reading of them.
 pub(super) struct Words {
@@ -44,16 +50,29 @@ impl Words {
     }
 }
 
-impl ChatShell {
-    /// The first session of every chat on show, the archived ones too;
-    /// none while either list is not known for sure, since what is not
-    /// listed is forgotten.
-    fn found_in(&self) -> Option<Vec<SessionId>> {
-        let known = self.loaded && self.load_error.is_none() && self.archive_known();
-        let chats = self.sessions.iter().chain(self.archived());
-        known.then(|| chats.map(|c| SessionId::new(c.id.to_string())).collect())
-    }
+/// The chats whose words are found: every one that is listed, or that the
+/// person archived. They are asked for each time, since another window may
+/// have changed them; one deleted is archived by the engine alone.
+async fn shown(
+    backend: &Backend,
+    shell: &WeakEntity<ChatShell>,
+    cx: &mut AsyncApp,
+) -> Result<Places, HostError> {
+    let noted: HashSet<String> = backend.store.archived().await?.into_iter().collect();
+    let sessions = every_session(&*backend.host).await?;
+    let deleted = shell.read_with(cx, |shell, _| shell.deleted.clone());
+    let deleted = deleted.unwrap_or_default();
+    let roots = sessions.iter().filter(|entry| {
+        let id = entry.id.as_str();
+        entry.forked_from.is_none()
+            && (!entry.archived || noted.contains(id))
+            && !deleted.contains(id)
+    });
+    let roots: Vec<SessionId> = roots.map(|entry| entry.id.clone()).collect();
+    Ok(Places::new(&roots, &sessions))
+}
 
+impl ChatShell {
     /// Read what was said since the last time, soon.
     pub(super) fn read_words(&mut self, cx: &mut Context<Self>) {
         let (Some(backend), Some(kept)) = (&self.backend, &mut self.kept) else {
@@ -64,7 +83,7 @@ impl ChatShell {
         if std::mem::replace(&mut words.reading, true) {
             return;
         }
-        let (host, texts) = (backend.host.clone(), words.texts.clone());
+        let (backend, texts) = (backend.clone(), words.texts.clone());
         let wait = |time: Duration, cx: &App| {
             let executor = cx.background_executor().clone();
             Rc::new(move || executor.timer(time).boxed_local())
@@ -78,51 +97,54 @@ impl ChatShell {
             let mut tries = 0;
             cx.background_executor().timer(metrics::words_wait()).await;
             loop {
-                let roots = this.update(cx, |this, _| {
-                    let roots = this.found_in();
-                    if let Some(kept) = &mut this.kept {
-                        kept.words.again = false;
-                        // The list that is missing asks again once it is there.
-                        kept.words.reading = roots.is_some();
-                    }
-                    roots
+                let begun = this.update(cx, |this, _| {
+                    let words = this.kept.as_mut().map(|kept| &mut kept.words);
+                    words.map(|words| words.again = false)
                 });
-                let Ok(Some(roots)) = roots else {
+                if !matches!(begun, Ok(Some(()))) {
                     return;
-                };
+                }
                 let read = async {
-                    let sessions = every_session(&*host).await?;
-                    let places = Rc::new(Places::new(&roots, &sessions));
+                    let places = Rc::new(shown(&backend, &this, cx).await?);
                     let _ = this.update(cx, |this, _| {
                         if let Some(kept) = &mut this.kept {
                             kept.words.places = places.clone();
                         }
                     });
-                    texts.catch_up(&places, &pace).await
+                    let left = texts.catch_up(&places, &pace).await?;
+                    // One deleted while it was read, here or in another
+                    // window, was perhaps kept after it was forgotten.
+                    let places = shown(&backend, &this, cx).await?;
+                    texts.forget_others(&places).await.map(|_| left)
                 };
-                let read = read.await;
-                let read_all = read.is_ok();
-                let again = match read {
-                    Err(error) if may_pass(&error) => {
+                let (left, again) = match read.await {
+                    // What was read is found; a chat that cannot be read is
+                    // tried a few times, then waits for a change.
+                    Ok(left) => {
+                        let again = tries < TRIES && left.iter().any(may_pass);
+                        (left, again)
+                    }
+                    Err(error) => {
+                        let again = may_pass(&error);
+                        (vec![error], again)
+                    }
+                };
+                match left.first() {
+                    Some(_) if again => {
                         let wait = metrics::read_again(tries);
                         cx.background_executor().timer(wait).await;
                         tries += 1;
-                        true
                     }
-                    // What was read is found; the rest waits for a change.
-                    Err(error) => {
-                        log::warn!(
-                            target: "isonomic_chat::found",
-                            code = error.code.as_str();
-                            "the words of the chats could not be kept"
-                        );
-                        false
-                    }
-                    Ok(()) => false,
-                };
+                    Some(error) => log::warn!(
+                        target: "isonomic_chat::found",
+                        code = error.code.as_str(), chats = left.len();
+                        "the words of some chats could not be kept"
+                    ),
+                    None => tries = 0,
+                }
                 let more = this.update(cx, |this, _| {
                     let words = &mut this.kept.as_mut()?.words;
-                    words.read |= read_all;
+                    words.read |= !again;
                     words.reading = again || words.again;
                     words.reading.then_some(())
                 });
@@ -174,6 +196,10 @@ impl ChatShell {
 
     /// Find in the chat on screen.
     pub(super) fn on_find(&mut self, _: &FindInChat, window: &mut Window, cx: &mut Context<Self>) {
+        // The keyboard would go behind what is open over the chat.
+        if self.is_searching() || (has_layers(window) && window.has_active_dialog(cx)) {
+            return;
+        }
         if let Some(thread) = self.shown_thread().cloned() {
             thread.update(cx, |view, cx| view.open_find(window, cx));
         }

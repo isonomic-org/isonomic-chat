@@ -33,8 +33,19 @@ pub const FOUND: usize = 20;
 pub const TURN_LIMIT: usize = 128 * 1024;
 
 /// How much is written at once, in bytes, but for one long turn: a request
-/// to the engine has a limit.
-const WRITE_LIMIT: usize = 256 * 1024;
+/// to the engine has a limit, of twice this.
+const WRITE_LIMIT: usize = 512 * 1024;
+
+/// What a turn adds to a request beside its text: the statement, its names.
+const TURN_WEIGHT: usize = 1024;
+
+/// How much a turn adds to a request: its text with what is escaped in it,
+/// its words as they are looked for, and the rest.
+fn weight(turn: &TurnText) -> usize {
+    let escaped = |c: &char| c.is_control() || matches!(c, '"' | '\\');
+    let escapes = turn.body.chars().filter(escaped).count();
+    turn.body.len() + escapes + folded(&turn.body).len() + TURN_WEIGHT
+}
 
 /// One turn's words: what the person sent, the names of its files, and the
 /// reply.
@@ -76,8 +87,8 @@ pub struct Hit {
 pub trait TextStore {
     /// How far each session was read.
     fn marks(&self) -> HostFuture<HashMap<String, Mark>>;
-    /// Keep turns of a session, over what was kept of them, and with the
-    /// last of them how far it was read.
+    /// Keep turns of a session, over what was kept of them, and how far it
+    /// was read.
     fn keep(&self, session: &str, turns: Vec<TurnText>, mark: Option<Mark>) -> HostFuture<()>;
     /// Forget sessions, with every word of them.
     fn forget(&self, sessions: Vec<String>) -> HostFuture<()>;
@@ -184,49 +195,76 @@ impl Texts {
     }
 
     /// Read what is new in `places`, the last changed first and one at a
-    /// time, and forget every other session. One that cannot be read is
-    /// left for the next time.
-    pub async fn catch_up(&self, places: &Places, pace: &Pace) -> Result<(), HostError> {
-        let marks = self.store.marks().await?;
-        let left = marks.keys().filter(|id| !places.0.contains_key(*id));
-        let left: Vec<String> = left.cloned().collect();
-        if !left.is_empty() {
-            self.store.forget(left).await?;
-        }
+    /// time, and forget every other session. One that cannot be read or
+    /// kept is left for the next time, and the answer says why.
+    pub async fn catch_up(
+        &self,
+        places: &Places,
+        pace: &Pace,
+    ) -> Result<Vec<HostError>, HostError> {
+        let marks = self.forget_others(places).await?;
         let mut new: Vec<(&String, &Place)> = places
             .0
             .iter()
             .filter(|(id, place)| marks.get(*id).is_none_or(|m| m.changed != place.changed))
             .collect();
         new.sort_by(|(a, one), (b, other)| other.changed.cmp(&one.changed).then(a.cmp(b)));
+        let mut left = Vec::new();
         for (id, place) in new {
             let from = marks.get(id).map_or(0, |mark| mark.seq);
             let session = SessionId::new(id.clone());
             let read = Box::pin(read_turns(&*self.host, &session, from));
-            if let Either::Left((Ok(read), _)) = select(read, (pace.limit)()).await {
-                let mark = Mark {
-                    seq: read.next,
-                    changed: place.changed,
-                };
-                self.keep(id, read.turns, mark).await?;
-            }
+            let read = match select(read, (pace.limit)()).await {
+                Either::Left((read, _)) => read,
+                Either::Right(_) => Err(HostError::new("timed_out", "The log took too long.")),
+            };
+            let kept = match read {
+                Ok(read) => self.keep(id, read, from, place.changed).await,
+                Err(error) => Err(error),
+            };
+            left.extend(kept.err());
             (pace.rest)().await;
         }
-        Ok(())
+        Ok(left)
+    }
+
+    /// Forget every session that is not in `places`; how far each of the
+    /// others was read.
+    pub async fn forget_others(&self, places: &Places) -> Result<HashMap<String, Mark>, HostError> {
+        let mut marks = self.store.marks().await?;
+        let others = marks.keys().filter(|id| !places.0.contains_key(*id));
+        let others: Vec<String> = others.cloned().collect();
+        if !others.is_empty() {
+            marks.retain(|id, _| places.0.contains_key(id));
+            self.store.forget(others).await?;
+        }
+        Ok(marks)
     }
 
     /// Keep a session's turns, not too much at once.
-    async fn keep(&self, id: &str, turns: Vec<TurnText>, mark: Mark) -> Result<(), HostError> {
+    async fn keep(&self, id: &str, read: Read, from: Seq, changed: u64) -> Result<(), HostError> {
+        // Until all are kept it was read no further than before. The mark
+        // is there from the first of them, or nobody would know to forget
+        // them.
+        let begun = Mark {
+            seq: from,
+            changed: 0,
+        };
         let (mut some, mut size) = (Vec::new(), 0);
-        for turn in turns {
-            if size + turn.body.len() > WRITE_LIMIT && !some.is_empty() {
+        for turn in read.turns {
+            let weight = weight(&turn);
+            if size + weight > WRITE_LIMIT && !some.is_empty() {
                 let some = std::mem::take(&mut some);
-                self.store.keep(id, some, None).await?;
+                self.store.keep(id, some, Some(begun)).await?;
                 size = 0;
             }
-            size += turn.body.len();
+            size += weight;
             some.push(turn);
         }
+        let mark = Mark {
+            seq: read.next,
+            changed,
+        };
         self.store.keep(id, some, Some(mark)).await
     }
 

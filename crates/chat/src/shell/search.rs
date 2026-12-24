@@ -32,6 +32,14 @@ impl ChatShell {
         self.search.is_some()
     }
 
+    /// The rows of the open palette by id, for a test: not all are drawn.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn found_ids(&self, cx: &ui::App) -> Vec<ui::SharedString> {
+        let search = self.search.as_ref();
+        search.map_or_else(Vec::new, |s| s.list.read(cx).delegate().ids())
+    }
+
     /// Open the search palette over the shell, focused.
     pub fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // They may have changed since their screen was open.

@@ -72,6 +72,12 @@ impl Results {
         }
     }
 
+    #[cfg(feature = "test-support")]
+    pub(super) fn ids(&self) -> Vec<SharedString> {
+        let rows = self.groups.iter().flat_map(|(_, rows)| rows);
+        rows.map(|row| row.id.clone()).collect()
+    }
+
     /// Whether anything is looked for.
     pub(super) fn typed(&self) -> bool {
         self.typed
@@ -134,6 +140,7 @@ fn groups(
     let every: Vec<(&SessionSummary, bool)> = shown.chain(away).collect();
     let titled = every.iter().filter(|(one, _)| holds(&one.title, &words));
     let mut chats: Vec<Row> = titled.map(|(one, away)| chat(one, *away)).collect();
+    let titled = chats.len();
     for found in said {
         let at = chats.iter().position(|row| row.id == found.root);
         let at = at.or_else(|| {
@@ -148,6 +155,10 @@ fn groups(
             *turn = Some(found.turn.clone());
         }
     }
+    // Titles leave room for those that only say it.
+    let only_said = chats.split_off(titled);
+    chats.truncate(CHATS - only_said.len().min(CHATS / 2));
+    chats.extend(only_said);
     chats.truncate(CHATS);
     let projects = shell.projects().iter().filter(|p| holds(&p.name, &words));
     let projects = projects.take(OTHERS).map(|project| {

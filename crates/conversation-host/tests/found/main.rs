@@ -5,13 +5,18 @@
 
 mod steps;
 
-use conversation_host::found::{MemoryTexts, Pace, Places, Texts, TurnText, read_turns};
+use conversation_host::found::{
+    Hit, Mark, MemoryTexts, Pace, Places, TextStore, Texts, TurnText, read_turns, words,
+};
 use conversation_host::{
-    ConversationHost, ForkAt, HostError, NewSession, ScriptedHost, ScriptedReply, every_session,
+    ConversationHost, ForkAt, HostError, HostFuture, NewSession, ScriptedHost, ScriptedReply,
+    every_session,
 };
 use conversation_model::schema::{Block, ForkReason, SessionId, TurnId};
 use futures::FutureExt as _;
 use futures::executor::block_on;
+use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 /// found.store
@@ -62,7 +67,8 @@ impl Read {
             rest: Rc::new(|| futures::future::ready(()).boxed_local()),
             limit: Rc::new(|| futures::future::pending().boxed_local()),
         };
-        block_on(self.texts.catch_up(&places, &pace)).map(|()| places)
+        let left = block_on(self.texts.catch_up(&places, &pace))?;
+        left.into_iter().next().map_or(Ok(places), Err)
     }
 
     /// The conversation, turn and line of each that has the words.
@@ -170,4 +176,66 @@ fn a_reply_still_being_written_waits_for_its_end() {
     assert_eq!(turns(&read), ["First\nOne"]);
     read.host.finish();
     assert_eq!(turns(&read), ["First\nOne", "Second\nSlowly written words"]);
+}
+
+/// Fails the writes from the nth on.
+struct Breaks {
+    store: Rc<MemoryTexts>,
+    writes: Cell<usize>,
+}
+
+impl TextStore for Breaks {
+    fn marks(&self) -> HostFuture<HashMap<String, Mark>> {
+        self.store.marks()
+    }
+    fn keep(&self, session: &str, turns: Vec<TurnText>, mark: Option<Mark>) -> HostFuture<()> {
+        let Some(left) = self.writes.get().checked_sub(1) else {
+            let error = HostError::new("too_large", "no more");
+            return futures::future::ready(Err(error)).boxed_local();
+        };
+        self.writes.set(left);
+        self.store.keep(session, turns, mark)
+    }
+    fn forget(&self, sessions: Vec<String>) -> HostFuture<()> {
+        self.store.forget(sessions)
+    }
+    fn find(&self, words: Vec<String>) -> HostFuture<Vec<Hit>> {
+        self.store.find(words)
+    }
+    fn bodies(&self, of: Vec<Hit>) -> HostFuture<Vec<(Hit, String)>> {
+        self.store.bodies(of)
+    }
+}
+
+/// found.part-kept
+#[test]
+fn a_conversation_kept_in_part_is_read_again_or_forgotten_whole() {
+    let mut read = Read::new();
+    let (one, two) = (read.session(), read.session());
+    for _ in 0..8 {
+        read.turn(&two, "Go on", &"\u{d55c}\u{ae00} ".repeat(12_000));
+    }
+    read.turn(&two, "And now?", "The end.");
+    read.turn(&one, "Hello", "Good morning");
+    let broken = Rc::new(Breaks {
+        store: read.store.clone(),
+        writes: Cell::new(2),
+    });
+    read.texts = Texts::new(Rc::new(read.host.clone()), broken.clone());
+    // One is refused; the other is not held up by it.
+    let Err(error) = read.catch_up(&[&one, &two]) else {
+        panic!("not refused");
+    };
+    assert_eq!(error.code, "too_large");
+    let places = read.places(&[&one, &two]);
+    assert_eq!(read.find("morning", &places).len(), 1);
+    assert_eq!(read.find("\u{d55c}\u{ae00}", &places).len(), 1, "a part");
+
+    broken.writes.set(2);
+    read.catch_up(&[&one]).expect("read");
+    let kept = block_on(read.store.find(words("\u{d55c}\u{ae00}")));
+    assert_eq!(kept, Ok(Vec::new()), "forgotten whole");
+    broken.writes.set(99);
+    let places = read.catch_up(&[&one, &two]).expect("read");
+    assert_eq!(read.find("the end", &places).len(), 1);
 }
