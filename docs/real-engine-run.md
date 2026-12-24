@@ -2,6 +2,15 @@
 
 Every end-to-end scenario of `docs/feature-coverage.md`, run through the kit's host and the SDK's client against a real engine: its session host, its database, its model service with every chat model of the catalogue, and tool server connections. The run of 2026-12-07 is below; how to run it again is at the end.
 
+## 2026-12-24: the engine's window socket, and questions nobody answered
+
+On isonomic-capsule `main` at `7cd5c98`, SDK `7f50671`, on Linux x86-64 with the catalogue's 2B model.
+
+- **The socket:** the engine takes the window's token on `run/window.sock` alone, so `ISONOMIC_ENGINE_SOCKET` names that one. On `run/engine.sock` a call without an app's token is refused.
+- **Passed:** the store, Chat's window across a restart, and the feature scenarios. `connectors::every_ready_connection_is_listed_and_read_without_asking` was not run: no tool server was connected.
+- **Fixed in the scenarios:** a model may ask the person one more question, and four scenarios could wait for an answer nobody gave. They skip it now (`Rig::finish`). The chats asked at once each repeat a number of their own, and no reply or question may show another's. With six chats 4 runs of 5 passed, and the one with 24. In the fifth a chat answered with words in place of its number: the small model still does that at times, and it fails the scenario.
+- **A fresh Capsule for the store:** each run leaves 500 artifacts, so after several runs the list goes past its time limit.
+
 ## 2026-12-23: a small run, and Chat's window across a restart
 
 On isonomic-capsule `main` at `f173705` (0.9.0), on Linux x86-64 with no graphics processor, with the catalogue's two smallest chat models. It covers a part of the features, so the tables below stay those of 2026-12-07.
@@ -140,7 +149,7 @@ Each model installed through `models.download`, then asked "Say hello in one wor
 Use a test engine, never a person's: the scenarios create, archive and purge sessions of their own app (`com.isonomic.features`), `servers` adds and removes connections, `install` downloads and removes models, and `store_engine` and `restart_engine` clear Chat's pins and settings.
 
 ```text
-ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock \
+ISONOMIC_ENGINE_SOCKET=/path/to/window.sock \
 ISONOMIC_ENGINE_RESTART='<command that restarts the engine and returns once it is up>' \
 ISONOMIC_FEATURE_MODELS='<id>,<id>' \
 ISONOMIC_FEATURE_SERVERS='Files=<program> <args>;Memory=<program> <args>' \
@@ -148,7 +157,7 @@ ISONOMIC_FEATURE_CONNECTORS='Files:<operation that changes something>,Memory' \
 ISONOMIC_FEATURE_KILL_MODEL='<command that kills the engine's model server>' \
 ISONOMIC_FEATURE_INSTALL=<smallest chat model id> \
 cargo test -p conversation-sdk --all-features --test features -- --test-threads=1 --nocapture
-ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock \
+ISONOMIC_ENGINE_SOCKET=/path/to/window.sock \
 ISONOMIC_ENGINE_RESTART='<the same command>' \
 cargo test -p isonomic-chat --test store_engine --test restart_engine --all-features
 ```
@@ -156,7 +165,7 @@ cargo test -p isonomic-chat --test store_engine --test restart_engine --all-feat
 Every model of the catalogue, one at a time (about 330 GB of downloads; only the largest needs to fit at once):
 
 ```text
-ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock ISONOMIC_FEATURE_INSTALL=all ISONOMIC_FEATURE_WAIT=1800 \
+ISONOMIC_ENGINE_SOCKET=/path/to/window.sock ISONOMIC_FEATURE_INSTALL=all ISONOMIC_FEATURE_WAIT=1800 \
 cargo test -p conversation-sdk --all-features --test features install::every_chat -- --nocapture
 ```
 
