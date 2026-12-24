@@ -3,8 +3,21 @@
 
 //! Everything Chat says on screen, in one place.
 
+/// Words around what the person calls the machine Chat runs on.
+macro_rules! on_this {
+    ($before:literal, $after:literal) => {
+        if cfg!(target_os = "macos") {
+            concat!($before, "Mac", $after)
+        } else {
+            concat!($before, "computer", $after)
+        }
+    };
+}
+
 pub mod archive;
+pub mod artifacts;
 pub mod projects;
+pub mod written;
 
 /// The title of a chat before it has one, and the sidebar's new-chat entry.
 pub const NEW_CHAT: &str = "New chat";
@@ -18,10 +31,16 @@ pub const PINNED: &str = "Pinned";
 pub const RECENTS: &str = "Recents";
 /// The search palette's placeholder.
 pub const SEARCH_PLACEHOLDER: &str = "Search or ask…";
+/// The search palette's note while what was said in the chats is still read
+/// for the first time.
+pub const STILL_READING: &str = "Still reading older chats\u{2026}";
 /// The search palette's footer hints.
 pub const PALETTE_HINTS: [&str; 2] = ["↑↓ Navigate", "↵ Open"];
-/// The search palette when nothing matches.
-pub const NO_MATCHES: &str = "No chats match.";
+
+/// The search palette's action that starts a chat with what was typed.
+pub fn new_chat_about(typed: &str) -> String {
+    format!("New chat about \u{201c}{}\u{201d}", typed.trim())
+}
 /// The palette group of actions.
 pub const ACTIONS: &str = "Actions";
 /// A row's menu button.
@@ -88,12 +107,26 @@ pub const SAVE_FAILED: &str = "A change couldn't be saved.";
 /// When a file could not be written where the person asked.
 pub const FILE_NOT_SAVED: &str = "The file couldn't be saved there.";
 
-pub const NO_MODEL: &str = "Chat needs a model before it can reply: one on this \
-     computer, or a hosted one from a provider you connect in Settings.";
 /// The title of home's empty state when no chat model is installed.
-pub const NO_MODEL_TITLE: &str = "Install a model to start";
+pub const NO_MODEL_TITLE: &str = "Chat needs a model to answer";
+/// What to do about it.
+pub const NO_MODEL: &str = on_this!(
+    "Download one to this ",
+    ", or connect your own provider in Settings."
+);
+/// Under the button that downloads one.
+pub const LOCAL_MODEL: &str = on_this!(
+    "A model on this ",
+    " works without the internet, and no provider gets your messages."
+);
 /// The model picker's header.
 pub const MODEL: &str = "Model";
+/// The picker's group of the models here.
+pub const LOCAL: &str = on_this!("On this ", "");
+/// A model's note in the picker: where one here runs.
+pub const MODEL_LOCAL: &str = on_this!("Runs on this ", "");
+/// The picker's group of the models that run at a provider.
+pub const HOSTED: &str = "Hosted";
 /// A model's note in the picker: the engine recommends it.
 pub const MODEL_RECOMMENDED: &str = "Recommended";
 /// A model's note in the picker: its file is not on this computer.
@@ -111,6 +144,17 @@ pub fn hosted(provider: Option<&str>) -> String {
         None => "Hosted".to_owned(),
     }
 }
+/// Where what the person writes goes, with a model that runs at a provider.
+pub fn sent_to(provider: Option<&str>) -> String {
+    let provider = provider.unwrap_or("its provider");
+    format!("Your message is sent to {provider}")
+}
+
+/// The same, under home's composer and an open chat's.
+pub fn hosted_note(provider: Option<&str>) -> String {
+    format!("Hosted model. {}.", sent_to(provider))
+}
+
 /// The model picker's search field, once the list is long.
 pub const MODEL_SEARCH: &str = "Search models";
 

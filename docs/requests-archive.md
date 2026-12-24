@@ -2,6 +2,13 @@
 
 Requests out of this repository that are done or superseded, moved from `requests.md` on 6 Dec 2026. Newest first. O15 to O20 moved here on 13 Dec 2026, O14 on 23 Dec 2026, I1 to I3 on 24 Dec 2026.
 
+### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
+
+**To:** isonomic-sdk. **Status:** done at isonomic-sdk `743bdb1` (#179, #182, #185), in use. Chat builds one harness, and a decision, an answer, a skip and a component action each go with the person's token, asked of the window as they click. Left:
+
+- **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
+- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), and `user_input` stays open while the events an input set off are delivered, where the real window's gate is shut by then. `chat/tests/answers.rs` brings a gate of its own that behaves as the window's does.
+
 ### O20 · SDK: an app asks the window for a user-action token
 
 **To:** isonomic-sdk #64 (follows #25). **Status:** done in isonomic-sdk #65 (`d756838`); the kit asks inside the click from 28 Nov. Live once the window installs its token source. `approvals.decide` needs a token only the shell can mint (`approvals.user_action`), and no `AppContext` call lets an app ask the window for one when the person presses Allow or Deny in the app's view. Until it lands, Chat's approval card works on the testkit and is refused (`missing_user_action`) in the window. Asked: `AppContext::user_action(session, approval)`, answered only for a focused tab during an input event; the same in the test host, with a refusal to test; a stable refusal code.

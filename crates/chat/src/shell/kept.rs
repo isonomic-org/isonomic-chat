@@ -5,7 +5,8 @@
 //! can use Chat's tools too, and the artifacts those tools make, which open
 //! in the second pane.
 
-use conversation_host::kept::Reach;
+use conversation_host::found::Texts;
+use conversation_host::kept::{Artifacts, Reach};
 use conversation_host::library::PlaceOf;
 use conversation_host::{
     ClientChannel, ConversationHost, HostChannel, SessionEntry, SessionTools, every_session,
@@ -20,8 +21,9 @@ use std::rc::Rc;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task};
 
-use super::ChatShell;
+use super::found::Words;
 use super::projects::files::{READ_PROJECT_FILE, reader};
+use super::{ChatShell, Route};
 use crate::store::projects::ProjectStore;
 use crate::{Backend, copy};
 
@@ -33,11 +35,15 @@ const CATCH_UP_MS: u64 = 86_400_000;
 pub(super) struct Kept {
     desk: SessionTools,
     shelf: Entity<ArtifactShelf>,
+    artifacts: Artifacts,
     rows: ToolRegistry,
+    /// What was said in every chat, for search.
+    pub(super) words: Words,
     /// Whether the calls left open were looked for.
     caught_up: bool,
     _serving: Task<()>,
     _asked: Subscription,
+    _heard: Task<()>,
 }
 
 impl Kept {
@@ -46,12 +52,13 @@ impl Kept {
         let channel: Rc<dyn ClientChannel> = Rc::new(HostChannel(host.clone()));
         let (desk, _serving) = conversation_ui::session_tools(host.clone(), channel, cx);
         let reach = project_reach(host, backend.store.projects());
-        let artifacts = conversation_host::Artifacts::new(backend.store.artifacts(), reach);
+        let artifacts = Artifacts::new(backend.store.artifacts(), reach);
         desk.set_asks(conversation_ui::ask_tool_specs());
         desk.add_tools(artifacts.tools());
         let project_of = project_of(backend.host.clone(), backend.store.projects());
         desk.add_tools([reader(backend.store.projects().files(), project_of)]);
-        let shelf = cx.new(|cx| ArtifactShelf::new(artifacts, ShelfCopy::default(), cx));
+        let _heard = ChatShell::hear_of_artifacts(&artifacts, cx);
+        let shelf = cx.new(|cx| ArtifactShelf::new(artifacts.clone(), ShelfCopy::default(), cx));
         let _asked = cx.subscribe(&shelf, |this, _, event, cx| match event {
             ShelfEvent::Close => this.close_panel(cx),
             ShelfEvent::Save { file_name, text } => {
@@ -60,13 +67,17 @@ impl Kept {
         });
         let rows =
             ToolRegistry::standard().with_reader(READ_PROJECT_FILE, copy::projects::FILE_READ);
+        let words = Words::new(Texts::new(backend.host.clone(), backend.store.texts()));
         Self {
+            words,
             desk,
             rows: ArtifactShelf::rows(&shelf, rows, cx),
             caught_up: false,
             shelf,
+            artifacts,
             _serving,
             _asked,
+            _heard,
         }
     }
 
@@ -94,8 +105,17 @@ impl ChatShell {
         self.kept.as_ref().map(|kept| &kept.shelf)
     }
 
-    /// Close the detail open beside the conversation, and its pane.
+    /// The artifacts themselves, on a backend.
+    pub(super) fn kept_artifacts(&self) -> Option<Artifacts> {
+        self.kept.as_ref().map(|kept| kept.artifacts.clone())
+    }
+
+    /// Close the detail open beside the conversation or the artifacts, and
+    /// its pane.
     fn close_panel(&mut self, cx: &mut Context<Self>) {
+        if self.route == Route::Artifacts {
+            return self.close_artifact(cx);
+        }
         if let Some(thread) = self.shown_thread().cloned() {
             thread.update(cx, |thread, cx| thread.close_detail(cx));
         }
@@ -103,7 +123,12 @@ impl ChatShell {
     }
 
     /// Ask the person where, and write the file there.
-    fn save_file(&mut self, name: SharedString, text: SharedString, cx: &mut Context<Self>) {
+    pub(super) fn save_file(
+        &mut self,
+        name: SharedString,
+        text: SharedString,
+        cx: &mut Context<Self>,
+    ) {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
         let home = home.map(PathBuf::from).unwrap_or_default();
         let asked = cx.prompt_for_new_path(&home, Some(&name));

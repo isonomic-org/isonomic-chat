@@ -171,6 +171,22 @@ pub(crate) fn rename_width() -> Pixels {
     px(300.)
 }
 
+/// How long after something was said its words are read for search: a
+/// screen that opens comes first.
+pub(crate) fn words_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(1)
+}
+
+/// The rest between two chats whose words are read.
+pub(crate) fn words_rest() -> std::time::Duration {
+    std::time::Duration::from_millis(5)
+}
+
+/// How long one chat's words may take to read, before the next is.
+pub(crate) fn words_limit() -> std::time::Duration {
+    std::time::Duration::from_secs(10)
+}
+
 /// How long to wait before reading again what the engine could not answer
 /// yet: a quarter second, doubling with each try, at most eight seconds.
 pub(crate) fn read_again(tries: u32) -> std::time::Duration {
@@ -230,6 +246,16 @@ pub(crate) fn group_padding() -> Edges<Pixels> {
     edges(8., 0., 0., 0.)
 }
 
+/// The most height the search palette's rows take.
+pub(crate) fn palette_height() -> Pixels {
+    px(420.)
+}
+
+/// The height of a search palette row with a line under its name.
+pub(crate) fn palette_tall_row() -> Pixels {
+    px(52.)
+}
+
 /// A search palette row's height.
 pub(crate) fn palette_row() -> Pixels {
     px(36.)
@@ -270,6 +296,17 @@ pub(crate) fn projects_width() -> Pixels {
 /// Width of a project's card: three to a row at full width.
 pub(crate) fn project_card_width() -> Pixels {
     px(309.)
+}
+
+/// How many artifacts are drawn at first, and how many Show more adds.
+pub(crate) const TILES: usize = 48;
+
+/// How many lines of its text an artifact's tile shows.
+pub(crate) const TILE_LINES: usize = 6;
+
+/// Height of those lines.
+pub(crate) fn tile_preview_height() -> Pixels {
+    px(120.)
 }
 
 /// Width a project's composer and chats start from; they take what is

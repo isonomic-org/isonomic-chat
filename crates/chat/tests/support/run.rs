@@ -29,6 +29,10 @@ impl Run {
             store: store.clone(),
             install_model: None,
         };
+        Self::start_on(cx, host, backend)
+    }
+
+    pub fn start_on(cx: &mut TestAppContext, host: &ScriptedHost, backend: Backend) -> Self {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Default::default(),

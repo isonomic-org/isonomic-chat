@@ -131,6 +131,7 @@ impl ConversationView {
             Some(files) => files.update(cx, |files, cx| files.take(text, cx)),
             None => text.into(),
         };
+        self.stay();
         self.send_prompt(prompt, cx);
     }
 
@@ -229,7 +230,7 @@ impl ConversationView {
                     let request = NewSession {
                         preset,
                         title: None,
-                        model,
+                        model: model.clone(),
                         components,
                     };
                     match host.create(request).await {
@@ -242,6 +243,7 @@ impl ConversationView {
                                     if this.loads != loads {
                                         return false;
                                     }
+                                    this.began_on = model;
                                     this.follow(started.clone(), cx);
                                     cx.emit(ConversationEvent::SessionStarted(started));
                                     true

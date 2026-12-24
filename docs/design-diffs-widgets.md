@@ -36,6 +36,8 @@ The rest of `design-diffs.md`, with the same verdicts.
 | K6 | The panel is beside the chat | In a window too narrow for two panes, a sheet over it, 640 wide at most | Recorded (no design for a narrow window) |
 | K7 | Edit in the panel's own row of actions | A button over the panel | Recorded (the panel takes no action of the app's) |
 | K8 | A changed artifact while the person writes | Both texts, one over the other, with two buttons | Recorded (no design yet) |
+| K9 | Artifacts: tabs All, Documents, Pages, Diagrams, Code | Tables in place of Diagrams, and Trash at the end | Recorded (Chat makes no diagrams yet) |
+| K10 | A tile's picture of what is in it | Its first six lines, as text; a table's as commas | Recorded (nothing the model writes is run) |
 
 ## View previews (no design yet)
 

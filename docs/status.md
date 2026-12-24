@@ -2,6 +2,47 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · First run, and what a model means
+
+- **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.
+- **Hosted:** once a hosted model is picked, home says so beside its name, and an open chat under its composer, also when it is opened again. It goes by the model the chat was made with, not the one picked.
+- **No model yet:** home says what is needed, offers the recommended model on this computer, and says what a model here means. A hosted model is never offered to install.
+- **By keyboard:** from the button that installs, the first answer takes writing and Enter. The composer has the keyboard as soon as the model is here.
+- **Scrolled up** in a chat, a round button at the foot goes back to the end, by keyboard too. It is the kit's, and has a test now.
+- **Not yet:** a button that opens the page to connect a provider, and the size of a download (`docs/requests.md` O43). A provider is named as its id has it.
+- **Tests:** chat `first_run.rs`.
+
+## 2026-12-24 · A chat copied or saved as Markdown
+
+- **What:** a chat's menu, in the sidebar and by its title, has Copy as Markdown and Save as Markdown, which asks where. The text has the chat's title, what the person sent with the names of its files, what they were asked and answered, and the replies.
+- **How:** it is read anew from the log, so the chat need not be open. An open chat is written in the version on show. One that cannot be read says so, and leaves the clipboard as it was.
+- **Not in it:** what was thought, the tools that ran, and artifacts, which are saved from their own panel. A reply still being written is there as it stands when the chat is open, else as far as its finished steps go.
+- **Tests:** chat `written.rs`; ui `written.rs`.
+
+## 2026-12-24 · Search finds what was said
+
+- **Search** (Mod-K) has, once something is typed: chats by title and by what was said in them, with the line that has the words; projects; artifacts; and "New chat about" the words, which fills the composer and never sends. An archived chat is marked, and opens the archive. Enter opens a chat at the turn, marked for three seconds.
+- **Words** meet whatever their case, accents and vowel points, from the beginning of each. Every word typed must be in one turn.
+- **Find** (Mod-F) in the open chat counts the turns that have the words and goes from one to the next, round again at the end.
+- **How:** each turn's text is kept in Chat's own database once the turn has ended. Older chats are read one at a time, a second after Chat opens; until all were read once, search says so. Only the version of a chat that shows is found, and a deleted chat's words are deleted.
+- **Speed:** on two real engines, one word among 10,000 turns is found in 5 ms and a thousand turns in 14 ms (the target is 100).
+- **The window's search** gets the titles of the chats.
+- **Fixed on the way:** the Artifacts page could not list more than about 1,400 artifacts, since one answer of the engine has a limit. They are read 200 at a time now.
+- **Not yet:** find goes to the turn, not the line, and does not colour the words. Han and kana are matched letter by letter. Past 128 KB, a turn's text is not found. The window's search does not look into what was said.
+- **Tests:** host `found/`, ui `find.rs`, chat `search.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.
+
+## 2026-12-24 · All the artifacts in one place
+
+- **The screen:** Artifacts, under Projects in the sidebar: All, Documents, Pages, Tables, Code and Trash, a search by title, and a tile for each with its first lines. One opens beside the list in the same panel as in its chat, to read, edit, copy or save.
+- **A tile's menu:** open its chat (greyed when the chat is gone; an archived one is shown in the archive), rename, duplicate, move to trash. In the trash: restore, or delete for good, which asks first and takes every version from the database. The model can neither read nor change one in the trash, and is told so.
+- **New** begins a chat with "Make a document about " in the composer, for the person to end. It never sends.
+- **Links:** `isonomic://chat/a/<artifact>` opens one, also in the trash, and says when it is gone.
+- **Two windows:** words being written stay in sight when the artifact is deleted in another, and a model's write from before it was trashed is refused.
+- **Five hundred:** the database lists them in 25 ms on two real engines (the target is 300); 48 tiles are drawn at a time, with Show more.
+- **Fixed on the way:** Projects, a project's page and Archived did not scroll once they were taller than the window.
+- **Not yet:** nothing empties the trash by itself or all at once. Deleting a chat leaves its artifacts.
+- **Tests:** host `kept/`, chat `artifacts/page.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.
+
 ## 2026-12-24 · Tests on both kinds of Mac
 
 - **What:** `mac.yml` runs every test on an Apple silicon and an Intel Mac after each merge, in place of the nightly tests on Windows. Until now none but the speed test ran on a Mac. `build.yml` also builds for Apple silicon.
@@ -85,46 +126,3 @@ Newest first. Every deviation from the plan is recorded here.
 - **Over the screen:** a link closes an open dialog (which answers it with no) and the search first, and gives the keyboard to no field when the person was in the middle of something, so an Enter on its way never sends the link's words. A late answer leaves alone whoever opened one since.
 - **Not yet:** the caret starts before the link's words, since the kit's composer has no way to put it after them. `/a/<artifact>`: nothing makes such a link until there is a list of artifacts. A link to an earlier version of a chat finds no chat.
 - **Tests:** chat `links.rs`, and `app.rs` through the window's own call.
-
-## 2026-12-24 · On the newest SDK, with the person's token on every answer
-
-- **Pins:** `SDK_REF` to `743bdb1`, and one harness, `beefcda`, where Chat built two. `UI_REF` is unchanged.
-- **Tokens:** the engine now takes an answer, a skip, an ask card's values and a component action only with a token the window gives while the person clicks or presses a key. The cards report an answer through an event, which comes after the window's gate has shut, so the view asks as the input reaches the card and keeps the token until that input is over (`conversation-ui/src/view/input.rs`, `ConversationHost::hold_action`). Asked for outside their input, nothing is sent, the card comes back, Chat says to try again, and a message meant to follow goes back to the composer.
-- **An engine that stops in order** now ends its streams with a reason. A chat that was deleted or that Chat may no longer read closes; any other follows again once the engine is back (`next.rs`, `view/follow.rs`).
-- **Skills:** the manifest asks for none, so nothing changes there yet.
-- **On a real engine that asks for the tokens:** decisions, answers, skips, ask cards, presets, and Chat's window across a stop and a kill. One scenario did not finish (`turns::a_message_sent_while_a_turn_runs…`): the small model asked a question back, which its script does not answer.
-- **Tests:** `chat/tests/answers.rs` (real clicks and keys, against a gate that shuts as the window's does), `refusals.rs`, `confirm.rs`, `conversation-sdk/tests/mint`, `components.rs`, and the suites that answer.
-
-## 2026-12-24 · Projects: chats kept together, with instructions of their own
-
-- **What:** the Projects page lists the person's projects: New project, search, sort, pin, archive, rename and delete. A project's page has a composer that starts a chat in it, its chats, and its instructions. A chat moves in or out from its row's menu and its title's.
-- **Its own instructions:** each project not put away has presets of its own (`isonomic-chat-p-…`), Chat's usual ones with its name, line and instructions after the person's. A chat runs the instructions it began with: moving one says that only new chats get the new project's.
-- **Asked by name:** `PresetDraft::asked_as` is new, so an app can keep several presets beside its usual one. A preset the engine refuses, or one just deleted, falls back to the usual one. The projects are read again before a chat begins in one, since another window may have changed them.
-- **Kept by the app:** in Chat's schema (migration 3): the projects, and which chat is in which. No id of the person's account or computer is in them.
-- **Artifacts:** a chat now reaches what the other chats in its project made, looked up at each call, so not after either is moved out.
-- **Deleting one** keeps its chats, unless the person picks to remove them too; then the chats are put away first, and the project stays if that fails.
-- **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more. Every version of a preset is kept and none is taken away; they are read a page at a time. The projects are read in one answer of at most 1 MiB: several hundred with full instructions.
-- **The workers' dashboard** shows only when an app gives Chat a worker source; until now the Projects entry said projects were not offered.
-- **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O40).
-- **Fixed on the way:** leaving a screen whose field had the keyboard, or deleting a chat from its menu with the keys, left Tab reaching nothing; the keyboard goes back to Chat (`chat/tests/focus.rs`).
-- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 673 pass, 14 ignored. Its screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
-
-## 2026-12-24 · Hebrew and Arabic wrap in reading order
-
-- **What:** `UI_REF` to `f086d9a` (Isonomic UI Kit). A second patch, `gpui-pre`, takes the kit's copy of the framework, which wraps right-to-left paragraphs in reading order, and `bidi-direction` is on. The kit also places carets and clicks by where each character is drawn.
-- **For an app that builds Chat:** its own `Cargo.toml` needs `gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }` under `[patch.crates-io]`, at the same kit commit. Without it the build fails.
-- **Looks that changed with the kit:** tool rows are white cards with a hairline and a plain state glyph; the composer has rounder corners, a paler hint and no grey disc behind an idle Send; the frame around stat cards is thinner.
-- **Faults:** two more colour pairs under isonomic-ui-kit 620 and 621, both the kit's colours on its new surfaces.
-- **Checked:** long Hebrew and Arabic drawn on Linux at two widths.
-- **Not yet:** right-to-left paragraphs stay aligned to the left, with list markers and quote bars on the left. The kit's `gpui-fast` backend and paragraphs holding inline images are not covered. Views and the editor still name older kit commits; both build against `f086d9a` here.
-
-## 2026-12-24 · Breaking Chat on purpose
-
-- **What:** `qa/break-it.yaml` lists 24 ways to break Chat, each with a verdict and the tests that say so; `cargo xtask check` fails on a row without one and on a test that is not there. New stories: `chat/tests/break_it.rs`, `hostile.rs` and `keyboard.rs`. `qa/charters/` has six charters for sessions of looking for more.
-- **Fixed, reaching outside:** drawing a reply loaded every image in it, so the address, with whatever the model wrote there, went to someone else. A link of any kind opened on a click, a file or another app's too. Everything the model writes is now drawn `contained` (`conversation-ui`): no image is loaded, and only web and mail links are links.
-- **Fixed, lost words:** a window made narrower or wider threw away a half-written answer to an ask. The card now stays.
-- **Fixed, a dead keyboard:** after Stop, an answer or a decision, and after Alt-Up or Alt-Down to another chat, nothing had the keyboard, so neither Tab nor Chat's own keys did anything until a click. What is on screen takes it back.
-- **Gap:** no test can compose text in the composer as an input method does (B05).
-- **Not yet:** what needs a real engine, disk, sleep or eight hours is for the desktop app.
-
-Older entries are in `status-archive-7.md`, then `status-history.md`.

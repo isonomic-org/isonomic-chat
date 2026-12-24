@@ -47,7 +47,9 @@ pub struct Backend {
 
 /// The window's model install step, as Chat asks for it.
 pub type InstallModel = Rc<dyn Fn(&str) -> bool>;
-pub use shell::{ChatShell, Facts, Link, Mark, OnWaiting, Place, Route, SettingsPage, Waiting};
+pub use shell::{
+    ArtifactTab, ChatShell, Facts, Link, Mark, OnWaiting, Place, Route, SettingsPage, Waiting,
+};
 
 use ui::{App, KeyBinding};
 
@@ -65,7 +67,9 @@ ui::actions!(
         /// Open the chat above the open one in the sidebar.
         PreviousChat,
         /// Open the chat below the open one in the sidebar.
-        NextChat
+        NextChat,
+        /// Find words in the open chat.
+        FindInChat
     ]
 );
 
@@ -76,10 +80,10 @@ pub const PRESET: &str = "chat";
 pub(crate) const KEY_CONTEXT: &str = "ChatShell";
 
 /// Keystrokes for new chat, toggle sidebar, search, the chat above and below
-/// (design 0.2 keyboard shortcuts), a second toggle for the sidebar, and
-/// the second pane's toggle.
+/// (design 0.2 keyboard shortcuts), a second toggle for the sidebar, the
+/// second pane's toggle and find in the open chat.
 #[cfg(target_os = "macos")]
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "cmd-shift-o",
     "cmd-.",
     "cmd-k",
@@ -87,9 +91,10 @@ const KEYS: [&str; 7] = [
     "alt-down",
     "cmd-b",
     "cmd-\\",
+    "cmd-f",
 ];
 #[cfg(not(target_os = "macos"))]
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 8] = [
     "ctrl-shift-o",
     "ctrl-.",
     "ctrl-k",
@@ -97,6 +102,7 @@ const KEYS: [&str; 7] = [
     "alt-down",
     "ctrl-b",
     "ctrl-\\",
+    "ctrl-f",
 ];
 
 /// The new-chat keystroke, as the search palette shows it.
@@ -113,6 +119,7 @@ pub fn init(cx: &mut App) {
         next,
         sidebar_too,
         second_pane,
+        find,
     ] = KEYS;
     cx.bind_keys([
         KeyBinding::new(new_chat, NewChat, Some(KEY_CONTEXT)),
@@ -124,5 +131,6 @@ pub fn init(cx: &mut App) {
         KeyBinding::new(previous, PreviousChat, Some(KEY_CONTEXT)),
         KeyBinding::new(next, NextChat, Some(KEY_CONTEXT)),
         KeyBinding::new(second_pane, ToggleSecondPane, Some(KEY_CONTEXT)),
+        KeyBinding::new(find, FindInChat, Some(KEY_CONTEXT)),
     ]);
 }

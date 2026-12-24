@@ -140,7 +140,7 @@ impl ChatShell {
             }
             Err(error) => {
                 if !may_pass(&error) {
-                    self.link_refused(false);
+                    self.link_refused(super::links::Listing::Chats);
                 }
                 self.load_error = Some(error.message.into());
             }
@@ -148,6 +148,7 @@ impl ChatShell {
         self.loaded = true;
         self.reloading = false;
         self.loads += 1;
+        self.read_words(cx);
         self.marks_changed(cx);
         cx.notify();
     }

@@ -9,8 +9,8 @@ use conversation_model::schema::SessionId;
 use ui::SharedString;
 use ui::prelude::*;
 
-use super::ChatShell;
 use super::archive::forget;
+use super::{ChatShell, Route};
 
 impl ChatShell {
     /// Drop a deleted chat's conversation. `false` for a chat still under
@@ -18,6 +18,7 @@ impl ChatShell {
     /// tell the host yet. Its conversation is kept, out of sight, until
     /// the host names its session ([`Self::archive_left`]) or refuses it.
     pub(super) fn drop_thread(&mut self, id: &SharedString, cx: &mut Context<Self>) -> bool {
+        self.read_words(cx);
         let thread = self.threads.remove(id);
         if let Some(thread) = &thread {
             thread.update(cx, |thread, cx| thread.stop_keeping(cx));
@@ -121,6 +122,8 @@ impl ChatShell {
                     Ok(()) => {
                         this.save_error = None;
                         then(this, cx);
+                        // A chat may be gone, or back.
+                        this.read_words(cx);
                     }
                     Err((message, restore)) => {
                         this.save_error = Some(message.into());
@@ -128,6 +131,9 @@ impl ChatShell {
                             this.is_back(id);
                         }
                         this.reload(cx);
+                        if this.route == Route::Artifacts {
+                            this.load_artifacts(cx);
+                        }
                     }
                 }
                 cx.notify();

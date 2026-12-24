@@ -81,8 +81,28 @@ pub(crate) fn composer_footer(
         .max_w(metrics::content_max_width())
         .h(metrics::footer_height())
         .px_2()
+        .gap_3()
         .justify_end()
+        .children(hosted_note(shell, cx))
         .children(footer(shell, cx))
+}
+
+/// That the model picked runs at a provider, and which.
+fn hosted_note(shell: &ChatShell, cx: &App) -> Option<impl IntoElement + use<>> {
+    let model = shell.model_for_new_chat()?;
+    let note = shell.hosted_note(&model)?;
+    Some(
+        div()
+            .id("hosted-note")
+            .role(Role::Label)
+            .aria_label(note.clone())
+            .test_support()
+            .min_w_0()
+            .truncate()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(note),
+    )
 }
 
 /// The footer's control: the picker once there are models, or a way to list
@@ -109,8 +129,8 @@ fn footer(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> 
     Some(picker(catalog, shell.model_for_new_chat(), cx))
 }
 
-/// The model picker in the footer: the catalog's models, each noted as
-/// recommended, hosted, not installed or downloading. Picking one that is not
+/// The model picker in the footer: the models on this computer, then the
+/// hosted ones, each with one line on what it means to pick it. Picking one that is not
 /// installed asks the window to install it.
 fn picker(
     catalog: &ModelCatalog,
@@ -136,7 +156,9 @@ fn picker(
     if catalog.options().len() > metrics::PICKER_SEARCH_FROM {
         picker = picker.searchable(copy::MODEL_SEARCH);
     }
-    for option in catalog.options() {
+    // The menu starts a group wherever the name of the group changes.
+    let (away, here): (Vec<_>, Vec<_>) = catalog.options().iter().partition(|o| o.remote);
+    for option in here.into_iter().chain(away) {
         let note = match option.availability {
             Availability::NotInstalled => Some(copy::MODEL_NOT_INSTALLED),
             Availability::Downloading => Some(copy::MODEL_DOWNLOADING),
@@ -146,16 +168,18 @@ fn picker(
             }
             _ => None,
         };
-        let note = note.map(SharedString::from).or_else(|| {
-            option
-                .remote
-                .then(|| copy::hosted(option.provider()).into())
-        });
-        let mut entry = PickerOption::new(option.id.clone(), option.name.clone());
-        if let Some(note) = note {
-            entry = entry.tagline(note);
-        }
-        picker = picker.model(entry);
+        let (group, means) = match option.remote {
+            true => (copy::HOSTED, copy::sent_to(option.provider()).into()),
+            false => (copy::LOCAL, SharedString::from(copy::MODEL_LOCAL)),
+        };
+        // Where the message goes is said whatever else there is to say.
+        let line = match note {
+            Some(note) if option.remote => format!("{note} \u{b7} {means}").into(),
+            Some(note) => note.into(),
+            None => means,
+        };
+        let entry = PickerOption::new(option.id.clone(), option.name.clone());
+        picker = picker.model(entry.provider(group).tagline(line));
     }
     if let Some(selected) = selected {
         picker = picker.value(selected);
@@ -220,16 +244,25 @@ pub(crate) fn install_card(
                 .description(EmptyDescription::new().child(copy::NO_MODEL)),
         )
         .content(
-            EmptyContent::new().child(
-                Button::new("install-model")
-                    .primary()
-                    .icon(icons::install())
-                    .label(label)
-                    .disabled(downloading)
-                    .on_click(cx.listener(move |shell, _, _, cx| {
-                        shell.install_model(&id, cx);
-                        cx.notify();
-                    })),
-            ),
+            EmptyContent::new()
+                .gap_3()
+                .child(
+                    Button::new("install-model")
+                        .primary()
+                        .icon(icons::install())
+                        .label(label)
+                        .disabled(downloading)
+                        .on_click(cx.listener(move |shell, _, _, cx| {
+                            shell.install_model(&id, cx);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_center()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(copy::LOCAL_MODEL),
+                ),
         )
 }

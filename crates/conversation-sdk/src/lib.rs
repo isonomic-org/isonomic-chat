@@ -39,6 +39,7 @@ mod channel;
 mod context;
 mod errors;
 mod files;
+pub mod found;
 mod next;
 mod presets;
 pub mod unsent;

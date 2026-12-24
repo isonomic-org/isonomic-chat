@@ -2,6 +2,22 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Finding what was said
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `found`: `Texts`, `Places`, `TextStore`, `MemoryTexts`, `folded`, `words`, `holds`, `line` | `crates/conversation-host` `found.rs`, `found/` | Kit | Any app with conversations looks through what was said, by the same words |
+| `SqlTexts` and its tables | `crates/conversation-sdk` `found.rs` | Kit | The same in any app's database; the app runs the migration |
+| `ConversationView::{open_find, find_step, close_find, go_to_turn}`, `FindCopy` | `crates/conversation-ui` `view/find.rs` | Kit | A conversation is searched the same wherever it is shown |
+| The search window, its groups, and when what was said is read | `crates/chat` `shell/search/`, `shell/found.rs` | Chat | What there is to find is Chat's own; it is drawn with Isonomic UI's `List` |
+
+## 2026-12-24 · All the artifacts
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `Artifacts::{all, rename, duplicate, trash, delete}`, `ListedArtifact`; `ArtifactShelf::{panel, drop_deleted}` | `crates/conversation-host` `kept/all.rs`, `crates/conversation-ui` `shelf.rs` | Kit | Any app that keeps artifacts lists and deletes them by the same rules, and opens the same panel beside its list |
+| The Artifacts screen, its tabs, tiles and words | `crates/chat` `shell/artifacts/` | Chat only | A screen |
+
 ## 2026-12-24 · Artifacts changed by hand
 
 | Piece | Where | Verdict | Why |
@@ -121,21 +137,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
 | The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
 
-## 2026-12-05 · The coordinator's thread
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `Workspace::thread`, `WorkersEvent::OpenThread`, `WorkersView::open_thread`, `WorkersCopy::thread` | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers.rs`, `workers/render.rs` | Kit | Any app that hands out work (Agents, the Activity tab) talks to whoever hands it out; the thread is a plain session on the source's host, drawn by the conversation view |
-| `ScriptedHost::standing_reply`, `ScriptedHost::play_sends_through` | `crates/conversation-host` `scripted/ask.rs`, `scripted/host.rs` | Kit | Demo and test hosts only |
-| The thread's route, header title and composer words | `crates/chat` `shell/screens.rs`, `copy.rs` | Chat | Chat's screens and words |
-
-## 2026-12-05 · The assistant panel
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
-| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. The last two moved to `conversation-host` on 23 December |
-
 ## Inventory of existing Chat code in isonomic-desktop
 
 Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, draft) and #5 (CI).
@@ -169,3 +170,4 @@ Read at `main` `c3c745b` (15 Nov 2026), plus the open pull requests #4 (xtask, d
 | The ask tools the kit draws (`ASK_TOOLS_DRAWN`, `ask_tool_specs`, `ConversationView::set_ask_tools`) | `crates/conversation-ui` | Any app that mounts the kit draws the same cards, so it offers the same tools, from the engine's own specs. Chat only calls `set_ask_tools` |
 | Skill rows (`skill_view`, `skill_search`, `skill_save`) | `crates/conversation-ui` `bindings/skills.rs`, in `ToolRegistry::standard()` | Skills are the engine's, offered to any app's sessions |
 | The selection eval (prompts, loop, scores, marks) | `crates/selection-eval`, beside the kit | It tests the kit's catalog text, not Chat's screens; no app builds against it, so it is a tool and not a kit crate |
+| A conversation as Markdown (`written`), read whole from its logs (`read_conversation`) | `conversation-ui`, `conversation-host` | Any app with conversations can let the person take one out; the app passes the two names and picks where it goes |

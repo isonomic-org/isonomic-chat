@@ -9,6 +9,8 @@ use ui::SharedString;
 /// Every string the conversation view shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConversationCopy {
+    /// Finding words in the conversation.
+    pub find: crate::FindCopy,
     /// The empty composer's placeholder.
     pub placeholder: SharedString,
     /// The status while the host works before the first words.
@@ -275,6 +277,7 @@ impl Default for ConversationCopy {
             tool_denied: "Denied".into(),
             tool_stopped: "Stopped before it ran".into(),
             tool_timed_out: "Timed out".into(),
+            find: Default::default(),
             tool_no_result: "No result came back".into(),
             waiting_approval: "Waiting for your approval".into(),
             show_approval: "Show".into(),

@@ -7,7 +7,8 @@
 
 use crate::host_error;
 use conversation_host::kept::{
-    ArtifactKind, ArtifactStore, ArtifactWrite, Author, KeptArtifact, KeptVersion,
+    ArtifactKind, ArtifactStore, ArtifactWrite, Author, KeptArtifact, KeptVersion, ListedArtifact,
+    PREVIEW,
 };
 use conversation_host::{HostError, HostFuture};
 use conversation_model::schema::SessionId;
@@ -16,6 +17,7 @@ use isonomic_client::Sql;
 use isonomic_proto::sql::Statement;
 use isonomic_proto::{Rows, SqlValue};
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 /// The statements that make the tables, for one migration of the app's.
@@ -26,12 +28,16 @@ pub const TABLES: &[&str] = &[
     "create table artifact_writes (artifact text not null references artifacts(id) on delete cascade, write bigint not null, version bigint not null, call text unique, primary key (artifact, write))",
 ];
 
+/// How many artifacts are listed at once: an answer of the engine has a
+/// limit, and each begins with some of its text.
+const PAGE: usize = 200;
+
 /// The statements the store sends.
 pub mod sql {
     /// One artifact.
-    pub const GET: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, (select max(w.write) from artifact_writes w where w.artifact = a.id) as writes from artifacts a where a.id = $1";
+    pub const GET: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, a.trashed_at is not null as trashed, (select max(w.write) from artifact_writes w where w.artifact = a.id) as writes from artifacts a where a.id = $1";
     /// The artifact and version a call wrote.
-    pub const WRITTEN: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, (select max(w.write) from artifact_writes w where w.artifact = a.id) as writes, c.version as wrote from artifact_writes c join artifacts a on a.id = c.artifact where c.call = $1";
+    pub const WRITTEN: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, a.trashed_at is not null as trashed, (select max(w.write) from artifact_writes w where w.artifact = a.id) as writes, c.version as wrote from artifact_writes c join artifacts a on a.id = c.artifact where c.call = $1";
     /// One version with its text.
     pub const READ: &str = "select version, made_by, session, turn, note, (extract(epoch from created_at) * 1000)::bigint as made_at, body from artifact_versions where artifact = $1 and version = $2";
     /// Every version without its text.
@@ -47,6 +53,20 @@ pub mod sql {
     pub const OVER: &str = "update artifact_versions set body = $3, created_at = now() where artifact = $1 and version = $2";
     /// The newest version.
     pub const LATEST: &str = "update artifacts set latest = $2, updated_at = now() where id = $1";
+    /// A page of the artifacts, each with how its newest text begins, last
+    /// changed first.
+    pub const ALL: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, a.trashed_at is not null as trashed, w.writes, (extract(epoch from a.updated_at) * 1000)::bigint as changed_at, left(v.body, $1::int) as preview from artifacts a join artifact_versions v on v.artifact = a.id and v.version = a.latest join (select artifact, max(write) as writes from artifact_writes group by artifact) w on w.artifact = a.id order by a.updated_at desc, a.id limit $2::bigint offset $3::bigint";
+    /// Another title.
+    pub const RENAME: &str = "update artifacts set title = $2, updated_at = now() where id = $1";
+    /// The number of a write that writes nothing, so that one on its way
+    /// from an older reading is refused.
+    pub const TURN: &str = "insert into artifact_writes (artifact, write, version) select a.id, (select max(w.write) + 1 from artifact_writes w where w.artifact = a.id), a.latest from artifacts a where a.id = $1";
+    /// Into the trash.
+    pub const TRASH: &str = "update artifacts set trashed_at = now() where id = $1";
+    /// Out of it.
+    pub const UNTRASH: &str = "update artifacts set trashed_at = null where id = $1";
+    /// Gone for good, with its versions and writes.
+    pub const DELETE: &str = "delete from artifacts where id = $1 and trashed_at is not null";
 }
 
 /// Makes the app's tables, if they are not made yet.
@@ -94,6 +114,13 @@ impl SqlArtifacts {
         .boxed_local()
     }
 
+    fn one(&self, statement: &str, params: Vec<SqlValue>) -> HostFuture<()> {
+        self.batch(vec![Statement {
+            sql: statement.to_owned(),
+            params,
+        }])
+    }
+
     fn batch(&self, statements: Vec<Statement>) -> HostFuture<()> {
         let store = self.clone();
         async move {
@@ -107,7 +134,7 @@ impl SqlArtifacts {
 
 impl ArtifactStore for SqlArtifacts {
     fn get(&self, id: &str) -> HostFuture<Option<KeptArtifact>> {
-        self.query(sql::GET, vec![text(id)], artifact)
+        self.query(sql::GET, vec![text(id)], |rows| artifact(rows, 0))
     }
 
     fn read(&self, id: &str, at: u32) -> HostFuture<Option<(KeptVersion, String)>> {
@@ -125,7 +152,7 @@ impl ArtifactStore for SqlArtifacts {
 
     fn written(&self, call: &str) -> HostFuture<Option<(KeptArtifact, u32)>> {
         self.query(sql::WRITTEN, vec![text(call)], |rows| {
-            Some((artifact(rows)?, number(rows, 0, "wrote")?))
+            Some((artifact(rows, 0)?, number(rows, 0, "wrote")?))
         })
     }
 
@@ -149,6 +176,62 @@ impl ArtifactStore for SqlArtifacts {
     fn write(&self, write: ArtifactWrite) -> HostFuture<()> {
         self.batch(writing(write))
     }
+
+    fn all(&self) -> HostFuture<Vec<ListedArtifact>> {
+        let store = self.clone();
+        async move {
+            let (mut all, mut seen) = (Vec::new(), HashSet::new());
+            for from in (0_u32..).step_by(PAGE) {
+                let preview = i64::try_from(PREVIEW).unwrap_or(i64::MAX);
+                let params = [
+                    preview,
+                    i64::try_from(PAGE).unwrap_or(i64::MAX),
+                    from.into(),
+                ]
+                .map(SqlValue::Int);
+                let (read, listed) = store.query(sql::ALL, params.into(), page).await?;
+                // One changed since the last page can be on both.
+                let new = listed
+                    .into_iter()
+                    .filter(|l| seen.insert(l.artifact.id.clone()));
+                all.extend(new.collect::<Vec<_>>());
+                if read < PAGE {
+                    break;
+                }
+            }
+            Ok(all)
+        }
+        .boxed_local()
+    }
+
+    fn rename(&self, id: &str, title: &str) -> HostFuture<()> {
+        self.one(sql::RENAME, vec![text(id), text(title)])
+    }
+
+    fn trash(&self, id: &str, trashed: bool) -> HostFuture<()> {
+        let to = if trashed { sql::TRASH } else { sql::UNTRASH };
+        let statements = [sql::TURN, to].map(|sql| Statement {
+            sql: sql.to_owned(),
+            params: vec![text(id)],
+        });
+        self.batch(statements.into())
+    }
+
+    fn delete(&self, id: &str) -> HostFuture<()> {
+        self.one(sql::DELETE, vec![text(id)])
+    }
+}
+
+/// How many rows of a page there were, and what they list.
+fn page(rows: &Rows) -> (usize, Vec<ListedArtifact>) {
+    let listed = (0..rows.rows.len()).filter_map(|row| {
+        Some(ListedArtifact {
+            artifact: artifact(rows, row)?,
+            preview: string(rows, row, "preview")?,
+            changed_at: moment(rows, row, "changed_at"),
+        })
+    });
+    (rows.rows.len(), listed.collect())
 }
 
 /// A write's statements, its number first: a second one of that number
@@ -185,15 +268,16 @@ fn writing(write: ArtifactWrite) -> Vec<Statement> {
 const MODEL: &str = "model";
 const PERSON: &str = "person";
 
-fn artifact(rows: &Rows) -> Option<KeptArtifact> {
+fn artifact(rows: &Rows, row: usize) -> Option<KeptArtifact> {
     Some(KeptArtifact {
-        id: string(rows, 0, "id")?,
-        session: string(rows, 0, "session").map(SessionId::new),
-        kind: ArtifactKind::from_id(&string(rows, 0, "kind")?)?,
-        title: string(rows, 0, "title")?,
-        language: string(rows, 0, "language"),
-        latest: number(rows, 0, "latest")?,
-        writes: number(rows, 0, "writes")?,
+        id: string(rows, row, "id")?,
+        session: string(rows, row, "session").map(SessionId::new),
+        kind: ArtifactKind::from_id(&string(rows, row, "kind")?)?,
+        title: string(rows, row, "title")?,
+        language: string(rows, row, "language"),
+        latest: number(rows, row, "latest")?,
+        writes: number(rows, row, "writes")?,
+        trashed: matches!(rows.get(row, "trashed"), Some(SqlValue::Bool(true))),
     })
 }
 
@@ -207,11 +291,15 @@ fn version(rows: &Rows, row: usize) -> Option<KeptVersion> {
         session: string(rows, row, "session").map(SessionId::new),
         turn: string(rows, row, "turn"),
         note: string(rows, row, "note"),
-        made_at: match rows.get(row, "made_at") {
-            Some(SqlValue::Int(at)) => u64::try_from(*at).unwrap_or_default(),
-            _ => 0,
-        },
+        made_at: moment(rows, row, "made_at"),
     })
+}
+
+fn moment(rows: &Rows, row: usize, column: &str) -> u64 {
+    match rows.get(row, column) {
+        Some(SqlValue::Int(at)) => u64::try_from(*at).unwrap_or_default(),
+        _ => 0,
+    }
 }
 
 fn string(rows: &Rows, row: usize, column: &str) -> Option<String> {

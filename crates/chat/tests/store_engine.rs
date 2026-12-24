@@ -10,6 +10,8 @@
 //! instead: pins and settings written, read back, changed and cleared.
 //! Use a test engine, never a person's: it clears Chat's pins there.
 
+#[path = "../../conversation-host/tests/found/steps.rs"]
+mod found;
 #[path = "../../conversation-host/tests/kept/steps.rs"]
 mod kept;
 
@@ -210,11 +212,20 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
     runtime.block_on(files_of_a_project(&store, &again));
     runtime.block_on(archived_chats(&store, &again));
     runtime.block_on(what_was_not_sent(&store, &again));
+    let id = new_id();
+    runtime.block_on(found::keeps_and_finds(store.texts(), again.texts(), &id));
+    let slowest = runtime.block_on(found::finds_among_ten_thousand(store.texts(), &id));
+    assert!(slowest < 100, "found in {slowest} ms");
     runtime.block_on(kept::keeps_every_version(
         store.artifacts(),
         again.artifacts(),
     ));
     runtime.block_on(kept::refuses_a_second_write(store.artifacts()));
+    runtime.block_on(kept::lists_and_deletes(
+        store.artifacts(),
+        again.artifacts(),
+    ));
+    runtime.block_on(kept::lists_five_hundred(store.artifacts()));
 }
 
 /// store.presets: on a real database, a version is kept once and never

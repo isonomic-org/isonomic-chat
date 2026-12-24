@@ -4,6 +4,7 @@
 //! The icons Chat draws, all from Isonomic UI's catalog. The window must
 //! register an asset source that contains them (see `ALL`).
 
+use conversation_host::kept::ArtifactKind;
 use ui::assets::IconName;
 
 /// Open or close the sidebar.
@@ -98,6 +99,31 @@ pub fn project() -> IconName {
     IconName::Folder
 }
 
+/// All the artifacts.
+pub fn artifacts() -> IconName {
+    IconName::DocumentMultiple01
+}
+
+/// An artifact of one kind.
+pub fn artifact(kind: ArtifactKind) -> IconName {
+    match kind {
+        ArtifactKind::Document => IconName::Document,
+        ArtifactKind::Code => IconName::Code,
+        ArtifactKind::Table => IconName::DataTable,
+        ArtifactKind::Page => IconName::Html,
+    }
+}
+
+/// Save one to a file.
+pub fn save() -> IconName {
+    IconName::Download
+}
+
+/// Make a copy of one.
+pub fn duplicate() -> IconName {
+    IconName::Copy
+}
+
 /// Put a project away.
 pub fn archive() -> IconName {
     IconName::Archive
@@ -169,4 +195,10 @@ pub const ALL: &[IconName] = &[
     IconName::Pause,
     IconName::Play,
     IconName::Undo2,
+    // The artifacts, and one of each kind.
+    IconName::DocumentMultiple01,
+    IconName::Document,
+    IconName::Code,
+    IconName::DataTable,
+    IconName::Html,
 ];

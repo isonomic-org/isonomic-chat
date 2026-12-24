@@ -5,7 +5,9 @@
 //! database over a connection does.
 
 use crate::steps::input;
-use conversation_host::kept::{ArtifactStore, ArtifactWrite, Artifacts, KeptArtifact, KeptVersion};
+use conversation_host::kept::{
+    ArtifactStore, ArtifactWrite, Artifacts, KeptArtifact, KeptVersion, ListedArtifact,
+};
 use conversation_host::{
     ConversationHost, HostChannel, HostError, HostFuture, MemoryArtifacts, NewSession,
     ScriptedHost, ScriptedReply, ScriptedTool, SessionTools,
@@ -64,6 +66,18 @@ impl Lossy {
 }
 
 impl ArtifactStore for Lossy {
+    fn all(&self) -> HostFuture<Vec<ListedArtifact>> {
+        self.kept.all()
+    }
+    fn rename(&self, id: &str, title: &str) -> HostFuture<()> {
+        self.kept.rename(id, title)
+    }
+    fn trash(&self, id: &str, trashed: bool) -> HostFuture<()> {
+        self.kept.trash(id, trashed)
+    }
+    fn delete(&self, id: &str) -> HostFuture<()> {
+        self.kept.delete(id)
+    }
     fn get(&self, id: &str) -> HostFuture<Option<KeptArtifact>> {
         self.later(self.kept.get(id))
     }

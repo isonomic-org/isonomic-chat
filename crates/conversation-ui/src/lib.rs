@@ -42,6 +42,7 @@ mod turn;
 mod view;
 mod widgets;
 mod workers;
+mod written;
 
 pub use asks::{AnswerHandler, AskBinding, AskCard, AskContext, AskRegistry, DrawCard};
 pub use assistant::{
@@ -63,12 +64,12 @@ pub use inference::{
 pub use permission::permission_prompt_id;
 pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;
-pub use shelf::{ArtifactShelf, EditState, ShelfCopy, ShelfEvent, read_csv};
+pub use shelf::{ArtifactShelf, EditState, ShelfCopy, ShelfEvent, file_name, read_csv};
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{DecideHandler, approval_card_id, detail_button_id, tool_row_id};
 pub use view::{
-    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, Opening, ask_tool_specs,
-    gate_frame_id, preview_id, session_tools, show_preview_id,
+    ASK_TOOLS_DRAWN, ASKS_DRAWN, ConversationEvent, ConversationView, FindCopy, Opening,
+    ask_tool_specs, gate_frame_id, preview_id, session_tools, show_preview_id,
 };
 pub use widgets::{
     BindError, Shown, SortHandler, WidgetBinding, WidgetContext, WidgetProps, WidgetRegistry,
@@ -78,3 +79,4 @@ pub use workers::{
     Clock, StartField, WORKERS_ID, WorkerStatus, WorkersCopy, WorkersEvent, WorkersView,
     worker_part_id,
 };
+pub use written::{WrittenCopy, written};

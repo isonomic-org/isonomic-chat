@@ -8,7 +8,9 @@
 extern crate ui as gpui;
 
 mod edits;
+mod elsewhere;
 mod faults;
+mod page;
 
 use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::ToolUse;

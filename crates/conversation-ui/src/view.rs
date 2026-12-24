@@ -20,6 +20,7 @@ mod approvals;
 mod ask_tools;
 mod asks;
 mod edit;
+mod find;
 mod follow;
 mod input;
 mod keyboard;
@@ -43,6 +44,7 @@ pub(crate) use agentic::TypedDialogs;
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs, session_tools};
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
+pub use find::FindCopy;
 pub(crate) use input::{HoldHandler, answers_with};
 pub use pointer::gate_frame_id;
 pub use previews::{preview_id, show_preview_id};
@@ -85,6 +87,8 @@ pub struct ConversationView {
     catalog_loaded: bool,
     model_menu: bool,
     wanted: Option<String>,
+    /// The model the session was made with, if this view made it with one.
+    began_on: Option<String>,
     _models: Option<Task<()>>,
     reconnecting: bool,
     reconnects: u32,
@@ -96,6 +100,8 @@ pub struct ConversationView {
     /// How many loads have started, so a late answer to a request made
     /// before the last one is not shown on what it loaded.
     loads: u64,
+    /// Whether the last of them has ended well, if there was one.
+    loaded: bool,
     _load: Option<Task<()>>,
     /// The message the host has not been given yet, while it is on its way
     /// there: set once the person stops it.
@@ -157,6 +163,8 @@ pub struct ConversationView {
     /// Read-only, whether the model's questions are still the person's.
     answers_questions: bool,
     reasoning: crate::ReasoningDisplay,
+    /// What is looked for in the conversation.
+    finding: find::Finding,
     _events: [ui::Subscription; 2],
 }
 
@@ -217,6 +225,7 @@ impl ConversationView {
             catalog_loaded: false,
             model_menu: true,
             wanted: None,
+            began_on: None,
             _models: None,
             reconnecting: false,
             reconnects: 0,
@@ -225,6 +234,7 @@ impl ConversationView {
             requests: Requests::default(),
             loads: 0,
             stopped_early: std::rc::Weak::new(),
+            loaded: true,
             _load: None,
             slots: Vec::new(),
             owners: Vec::new(),
@@ -256,6 +266,7 @@ impl ConversationView {
             read_only: false,
             answers_questions: false,
             reasoning: Default::default(),
+            finding: Default::default(),
             _events: events,
         };
         view.load_models(cx);
@@ -326,6 +337,7 @@ impl ConversationView {
             composer.set_busy(busy, cx);
             composer.set_disabled(closed, cx);
         });
+        self.turns_changed(cx);
         cx.notify();
     }
 }

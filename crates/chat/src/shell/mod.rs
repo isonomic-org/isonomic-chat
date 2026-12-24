@@ -6,10 +6,12 @@
 //! second pane opens beside it. The frame is drawn in `panes`.
 
 mod archive;
+mod artifacts;
 mod bar;
 mod confirm;
 mod facts;
 mod files;
+mod found;
 mod general;
 mod instructions;
 mod kept;
@@ -28,8 +30,10 @@ mod search;
 mod sessions;
 mod sidebar;
 mod writes;
+mod written;
 mod zones;
 
+pub use artifacts::ArtifactTab;
 pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
 pub use links::Place;
@@ -39,7 +43,8 @@ use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::{ActiveTheme as _, v_flex};
 use ui::prelude::*;
 use ui::{
-    AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription, Window, div,
+    AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription,
+    TestSupportExt as _, Window, div,
 };
 
 use conversation_model::Prompt;
@@ -65,6 +70,8 @@ pub enum Route {
     Projects,
     /// One project, by id.
     Project(SharedString),
+    /// All the artifacts.
+    Artifacts,
     /// The archived chats.
     Archived,
     /// A worker's transcript, by its session id.
@@ -135,6 +142,7 @@ pub struct ChatShell {
     files: Option<Rc<dyn conversation_host::FileStore>>,
     screens: screens::Screens,
     projects: projects::Projects,
+    artifacts: artifacts::Page,
     archive: archive::Archive,
     marks: marks::Marks,
     /// How many recent chats the sidebar shows.
@@ -211,6 +219,7 @@ impl ChatShell {
             files: None,
             screens,
             projects: projects::Projects::default(),
+            artifacts: artifacts::Page::default(),
             archive: archive::Archive::default(),
             marks: marks::Marks::default(),
             rows: metrics::ROWS,
@@ -293,7 +302,7 @@ impl ChatShell {
     /// Goes home and focuses the composer.
     pub fn new_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Home;
+        self.go(Route::Home, cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_HOME, window, cx);
             composer.focus(window, cx);
@@ -309,7 +318,7 @@ impl ChatShell {
         self.rename = None;
         self.ensure_thread(&id, window, cx);
         self.mark_seen(&id);
-        self.route = Route::Session(id);
+        self.go(Route::Session(id), cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
         });
@@ -483,6 +492,7 @@ impl ChatShell {
             Route::Settings
             | Route::Projects
             | Route::Project(_)
+            | Route::Artifacts
             | Route::Archived
             | Route::Transcript(_)
             | Route::Thread(_) => div().into_any_element(),
@@ -496,6 +506,12 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
+        let model = self.current().and_then(|chat| chat.model.as_deref());
+        let hosted = model.and_then(|model| self.hosted_note(model));
+        let under = match hosted {
+            Some(hosted) => format!("{hosted} {}", copy::DISCLAIMER).into(),
+            None => SharedString::from(copy::DISCLAIMER),
+        };
         v_flex()
             .id("thread")
             .size_full()
@@ -507,7 +523,11 @@ impl ChatShell {
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(copy::DISCLAIMER),
+                    .id("disclaimer")
+                    .role(ui::Role::Label)
+                    .aria_label(under.clone())
+                    .test_support()
+                    .child(under),
             )
             .into_any_element()
     }

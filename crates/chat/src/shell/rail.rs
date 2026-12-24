@@ -62,6 +62,13 @@ pub(super) fn render(
             button("rail-projects", icons::projects(), copy::PROJECTS)
                 .selected(shell.in_projects())
                 .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+            button(
+                "rail-artifacts",
+                icons::artifacts(),
+                copy::artifacts::ARTIFACTS,
+            )
+            .selected(shell.route() == &Route::Artifacts)
+            .on_click(cx.listener(|shell, _, _, cx| shell.open_artifacts(cx))),
         ]
     });
     v_flex()

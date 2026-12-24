@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O43 · SDK and Desktop: connect a provider, and a model's size
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Home without a model offers to install one, and can only say that a provider is connected in Settings. Asked: a `WindowRequest` that opens the window's page for providers, the size of a model's file in `ModelInfo`, and a provider's name as a person writes it.
+
 ### O42 · Isonomic UI Kit: a Markdown text that stops the app
 
 **To:** isonomic-ui-kit. **Status:** to file, first of all. `TextView::markdown` panics on "- ```sh" with "1. next" on the line after it, in the parser; a reply can hold that. Asked: a newer parser or a guard, and `ArtifactPanel` with a place for an action.
@@ -34,14 +38,7 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O35 · Isonomic UI Kit: a long model picker
 
-**To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move. Until then Chat turns on `searchable` past 10 models.
-
-### O33 · SDK: the harness at beefcda, and the tokens on answers and actions
-
-**To:** isonomic-sdk. **Status:** done at isonomic-sdk `743bdb1` (#179, #182, #185), in use. Chat builds one harness, and a decision, an answer, a skip and a component action each go with the person's token, asked of the window as they click. Left:
-
-- **Chat:** `conversation_sdk::cross` still passes values by their wire form, though both sides are one type now. It goes in a change of its own.
-- **SDK, to file:** the test window (`isonomic_app::testing::TestHost`) mints no token for an ask card's answer or a component action (`call_action` answers `Unavailable`), and `user_input` stays open while the events an input set off are delivered, where the real window's gate is shut by then. `chat/tests/answers.rs` brings a gate of its own that behaves as the window's does.
+**To:** isonomic-ui-kit, #614. **Status:** open. A hosted provider can list hundreds of models and `ModelPicker`'s menu grows with them, past the window's edge. Asked: a greatest height with the rows scrolling inside it, the lit row kept in view as the arrows move; and a group's name that is read as it stands (a row says "from On this computer"). Until then Chat turns on `searchable` past 10 models.
 
 ### O34 · Isonomic UI Kit: the widget tier's cards
 

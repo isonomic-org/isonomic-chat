@@ -4,7 +4,9 @@
 //! A store whose answers come late or never, though what it was given is
 //! written.
 
-use conversation_host::kept::{ArtifactStore, ArtifactWrite, KeptArtifact, KeptVersion};
+use conversation_host::kept::{
+    ArtifactStore, ArtifactWrite, KeptArtifact, KeptVersion, ListedArtifact,
+};
 use conversation_host::unsent::UnsentStore;
 use conversation_host::{HostError, HostFuture};
 use futures::FutureExt as _;
@@ -46,6 +48,18 @@ impl Faulty {
 struct Artifacts(Rc<dyn ArtifactStore>, Rc<Faults>);
 
 impl ArtifactStore for Artifacts {
+    fn all(&self) -> HostFuture<Vec<ListedArtifact>> {
+        self.0.all()
+    }
+    fn rename(&self, id: &str, title: &str) -> HostFuture<()> {
+        self.0.rename(id, title)
+    }
+    fn trash(&self, id: &str, trashed: bool) -> HostFuture<()> {
+        self.0.trash(id, trashed)
+    }
+    fn delete(&self, id: &str) -> HostFuture<()> {
+        self.0.delete(id)
+    }
     fn get(&self, id: &str) -> HostFuture<Option<KeptArtifact>> {
         self.0.get(id)
     }
@@ -80,6 +94,10 @@ impl ArtifactStore for Artifacts {
 }
 
 impl Store for Faulty {
+    fn texts(&self) -> Rc<dyn conversation_host::found::TextStore> {
+        self.kept.texts()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         self.kept.pins()
     }

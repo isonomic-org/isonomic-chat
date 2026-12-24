@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Links that open a place in Chat: a chat, a project, or a new chat with
-//! words in its composer. A link names a place and does nothing: it never
+//! Links that open a place in Chat: a chat, a project, an artifact, or a new
+//! chat with words in its composer. A link names a place and does nothing: it never
 //! sends. A place not known yet is asked for once, and opens when the
 //! answer comes, unless the person went somewhere else meanwhile.
 
@@ -24,6 +24,8 @@ pub enum Place {
     Chat(SharedString),
     /// `p/<project>`: a project's page.
     Project(SharedString),
+    /// `a/<artifact>`: an artifact, beside the others.
+    Artifact(SharedString),
     /// `new?text=<text>`: home, with the text in the composer.
     New(String),
 }
@@ -53,22 +55,41 @@ impl Place {
         match kind {
             "s" => Some(Self::Chat(id)),
             "p" => Some(Self::Project(id)),
+            "a" => Some(Self::Artifact(id)),
             _ => None,
+        }
+    }
+
+    /// The list it is in.
+    fn listing(&self) -> Listing {
+        match self {
+            Self::Project(_) => Listing::Projects,
+            Self::Artifact(_) => Listing::Artifacts,
+            _ => Listing::Chats,
         }
     }
 }
 
+/// A list a place may be in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Listing {
+    Chats,
+    Projects,
+    Artifacts,
+}
+
 fn say_gone(place: &Place, window: &mut Window, cx: &mut Context<ChatShell>) {
-    let gone = match place {
-        Place::Project(_) => copy::projects::GONE,
-        _ => copy::CHAT_GONE,
+    let gone = match place.listing() {
+        Listing::Projects => copy::projects::GONE,
+        Listing::Artifacts => copy::artifacts::GONE,
+        Listing::Chats => copy::CHAT_GONE,
     };
     window.push_notification(Notification::info(gone), cx);
 }
 
 /// Whether the window can hold dialogs and fields of Isonomic UI's. One a
 /// host opens only to test an app in cannot.
-fn has_layers(window: &Window) -> bool {
+pub(super) fn has_layers(window: &Window) -> bool {
     window.root::<Root>().flatten().is_some()
 }
 
@@ -123,9 +144,10 @@ impl ChatShell {
         }
         // It may have been made elsewhere since the last answer, and since
         // the one on its way was written.
-        match &place {
-            Place::Project(_) => self.load_projects(cx),
-            _ => self.reload(cx),
+        match place.listing() {
+            Listing::Projects => self.load_projects(cx),
+            Listing::Artifacts => self.load_artifacts(cx),
+            Listing::Chats => self.reload(cx),
         }
         self.awaited = Some(Awaited {
             answers: self.answers(&place),
@@ -225,9 +247,8 @@ impl ChatShell {
 
     /// The list a link waits for was refused for good: whoever asks again
     /// later is not taken to an old link.
-    pub(super) fn link_refused(&mut self, for_project: bool) {
-        let of = |awaited: &Awaited| matches!(awaited.place, Place::Project(_));
-        if (self.awaited.as_ref()).is_some_and(|awaited| of(awaited) == for_project) {
+    pub(super) fn link_refused(&mut self, listing: Listing) {
+        if (self.awaited.as_ref()).is_some_and(|awaited| awaited.place.listing() == listing) {
             self.awaited = None;
         }
     }
@@ -251,7 +272,12 @@ impl ChatShell {
     }
 
     /// Go to a place that is known, ready to type there.
-    fn go_to(&mut self, place: &Place, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn go_to(
+        &mut self,
+        place: &Place,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         match place {
             Place::Chat(id) => {
                 if self.archived().iter().any(|chat| chat.id == *id) {
@@ -273,6 +299,7 @@ impl ChatShell {
                 }
                 self.open_project(id, cx);
             }
+            Place::Artifact(id) => return self.go_to_artifact(id, cx),
             Place::New(text) => {
                 self.new_chat(window, cx);
                 // What the person typed there stays.
@@ -295,7 +322,7 @@ impl ChatShell {
     /// Whether nothing of the list a place is in is still to come.
     fn answered(&self, place: &Place) -> bool {
         match place {
-            Place::Project(_) => true,
+            Place::Project(_) | Place::Artifact(_) => true,
             // One that is not listed may be archived.
             Place::Chat(id) if !self.archive_read() && !self.is_listed(id) => false,
             _ => self.loaded && !self.reloading && self.load_error.is_none(),
@@ -304,9 +331,10 @@ impl ChatShell {
 
     /// How often the list a place is in has come.
     fn answers(&self, place: &Place) -> u64 {
-        match place {
-            Place::Project(_) => self.projects.answers(),
-            _ => self.loads,
+        match place.listing() {
+            Listing::Projects => self.projects.answers(),
+            Listing::Artifacts => self.artifacts.answers(),
+            Listing::Chats => self.loads,
         }
     }
 }

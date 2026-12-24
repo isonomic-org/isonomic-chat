@@ -234,6 +234,16 @@ fn the_window_routes_chat_links_to_chat(cx: &mut TestAppContext) {
     chat.update(cx, |_, cx| cx.notify());
     let there = Route::Session(made.0.clone().into());
     wait_until(cx, &shell, |shell| *shell.route() == there);
+
+    // The window's own search finds it by its title, with that link.
+    let mut search = |words: &str| {
+        let found = tab.update(cx, |tab, cx| tab.app().search(words, cx));
+        found.into_iter().map(|hit| (hit.title, hit.link)).collect()
+    };
+    let found: Vec<_> = search("LISBON tr");
+    assert_eq!(found, [("Trip to Lisbon".to_owned(), link)]);
+    assert_eq!(search("madrid"), Vec::new());
+    assert_eq!(search(" "), Vec::new());
 }
 
 #[ui::test]
