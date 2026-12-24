@@ -45,9 +45,13 @@ impl AskContext {
 /// A function that draws an open ask's card on each render.
 pub type DrawCard = Box<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
+/// Let the person answer again on the same card; whether it now does.
+type Reopen = Box<dyn Fn(&mut App) -> bool>;
+
 /// An open ask's card: how it draws, and what it holds on to while open.
 pub struct AskCard {
     draw: DrawCard,
+    reopen: Option<Reopen>,
     _keep: Vec<Subscription>,
 }
 
@@ -56,6 +60,7 @@ impl AskCard {
     pub fn new(draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) -> Self {
         Self {
             draw: Box::new(draw),
+            reopen: None,
             _keep: Vec::new(),
         }
     }
@@ -64,6 +69,19 @@ impl AskCard {
     pub fn keep(mut self, subscription: Subscription) -> Self {
         self._keep.push(subscription);
         self
+    }
+
+    /// After an answer that was refused, keep this card, with what the
+    /// person put in it, if `reopen` says it takes an answer again. Without
+    /// this, or when it says no, a new card is made.
+    pub fn reopens(mut self, reopen: impl Fn(&mut App) -> bool + 'static) -> Self {
+        self.reopen = Some(Box::new(reopen));
+        self
+    }
+
+    /// Whether the card takes an answer again, after one was refused.
+    pub(crate) fn reopen(&self, cx: &mut App) -> bool {
+        self.reopen.as_ref().is_some_and(|reopen| reopen(cx))
     }
 
     /// Draw it.

@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O46 · Isonomic UI Kit: give words back after a refused answer
+
+**To:** isonomic-ui-kit. **Status:** to file. `QuestionCard` clears its field as it reports an answer, and takes no text from outside. Asked: a way to put the words back, so they can be edited. Until then Chat offers them as an option. `FormCard`: a way to open a skipped form again; Chat makes a new, empty one.
+
 ### O45 · Harness: refuse a form that asks for a secret
 
 **To:** isonomic-harness. **Status:** to file. A small model still builds a password form when told to, and the answer stays in the log. Asked: `ask::cross` refuses an `ask_form` field or `ask_user` prompt for a password, card or ID number, by `never_store`'s words.
@@ -88,10 +92,6 @@ What this repository needs from others, and what others asked of it. Newest firs
 - `SidebarGroup`: the label's text size settable (13 / 19). Until then: the component's 12 / 16.
 - `PromptComposer`: a tray under the card for context controls. Until then: no tray.
 - A second pane's content (a page view, a drawer with tabs): nothing yet; Chat shows a labelled placeholder (`Empty`).
-
-### O27 · SDK: move UI_REF to isonomic-ui 07898bc
-
-**To:** isonomic-sdk. **Status:** not filed yet. The SDK's `UI_REF` is still `cf92803`; Isonomic UI's main is 68 commits on (`07898bc`). Chat now carries its own `UI_REF` at `07898bc`, which the shared workflow reads before the SDK's; the SDK at `7206373` builds against it unchanged, and `Cargo.lock` needs no change. Asked: move the SDK's `UI_REF` to `07898bc` or later. Chat then moves `SDK_REF` and deletes its own `UI_REF`, so the window and Chat link one copy of Isonomic UI again (O4).
 
 ### O26 · Isonomic UI: Settings as the design draws it
 

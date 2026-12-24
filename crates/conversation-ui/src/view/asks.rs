@@ -9,14 +9,24 @@ use super::ConversationView;
 use conversation_model::schema::QuestionId;
 use conversation_model::{Ask, Reply};
 use std::rc::Rc;
+use ui::component::alert::Alert;
+use ui::component::v_flex;
 use ui::extra::question_card::{QuestionCard, QuestionCardEvent};
 use ui::prelude::*;
-use ui::{AnyElement, Entity, Subscription, Window};
+use ui::test::TestSupportExt as _;
+use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
+
+/// Element id of the line above an ask's card that says why its last answer
+/// did not go.
+pub const ASK_REFUSED_ID: &str = "ask-refused";
 
 /// The card showing an open ask.
 pub(super) struct AskCard {
     pub(super) id: QuestionId,
     pub(super) card: Card,
+    /// The words last entered in a question card's field, which it lets go
+    /// of as it reports them.
+    words: Option<SharedString>,
     _events: Option<Subscription>,
 }
 
@@ -71,6 +81,7 @@ impl ConversationView {
             (None, _, _) => self.host.answer(&session, &ask.id, reply),
         };
         let request = self.desk.first(&session, request);
+        self.answer_refused = None;
         self.answering.push(ask.id.clone());
         self.rows_changed(cx);
         let id = ask.id.clone();
@@ -79,18 +90,23 @@ impl ConversationView {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
                 this.answering.retain(|a| a != &id);
-                // The card comes back to be answered again, unless another
+                // The card comes back to be answered again, with what the
+                // person put in it and why it did not go, unless another
                 // load put up other turns since.
                 if let Err(error) = result
                     && this.loads == loads
                 {
-                    this.ask_card = None;
+                    this.reopen_ask_card(cx);
+                    let reason =
+                        crate::inference::fill(&this.copy.answer_refused, "reason", &error.message);
+                    this.answer_refused = Some((id, reason));
                     // A message held to follow, whichever reply was refused,
                     // is not sent later, unasked: back to the composer.
                     if !this.input_state().can_send()
                         && let Some(text) = this.queued.take()
                     {
                         this.return_unsent(text, cx);
+                        this.notice = Some(this.copy.not_waiting.clone());
                     }
                     this.refused(error, cx);
                 }
@@ -136,13 +152,16 @@ impl ConversationView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let ask = self
-            .open_ask()
-            .filter(|ask| self.may_answer() && !self.answering.contains(&ask.id));
-        let Some(ask) = ask else {
+        let Some(ask) = self.open_ask().filter(|_| self.may_answer()) else {
             self.ask_card = None;
+            self.answer_refused = None;
             return None;
         };
+        // Out of sight while the answer is on its way, and kept in case it
+        // is refused.
+        if self.answering.contains(&ask.id) {
+            return None;
+        }
         if self.ask_card.as_ref().is_none_or(|card| card.id != ask.id) {
             self.ask_card = Some(match self.bound(&ask) {
                 Some(binding) => {
@@ -156,16 +175,55 @@ impl ConversationView {
                     AskCard {
                         id: ask.id.clone(),
                         card: Card::Bound(binding.open(&ask, &context, window, cx)),
+                        words: None,
                         _events: None,
                     }
                 }
                 None => self.question_card(&ask, window, cx),
             });
         }
-        Some(match &self.ask_card.as_ref()?.card {
+        let card = match &self.ask_card.as_ref()?.card {
             Card::Question(card) => card.clone().into_any_element(),
             Card::Bound(card) => card.draw(window, cx),
+        };
+        let refused = self.answer_refused.as_ref().filter(|(id, _)| *id == ask.id);
+        Some(match refused {
+            Some((_, reason)) => v_flex()
+                .w_full()
+                .gap_2()
+                .child(
+                    div()
+                        .id(ASK_REFUSED_ID)
+                        .child(Alert::error("reason", reason.clone()))
+                        .test_support(),
+                )
+                .child(card)
+                .into_any_element(),
+            None => card,
         })
+    }
+
+    /// Why the last answer to the open ask did not go, if it was refused.
+    pub fn answer_refused(&self) -> Option<&SharedString> {
+        self.answer_refused.as_ref().map(|(_, reason)| reason)
+    }
+
+    /// Let the open ask's card take an answer again, with what the person
+    /// put in it. One that cannot is made anew.
+    fn reopen_ask_card(&mut self, cx: &mut Context<Self>) {
+        let Some(shown) = self.ask_card.take() else {
+            return;
+        };
+        let stays = match &shown.card {
+            Card::Bound(card) => card.reopen(cx),
+            Card::Question(card) => self.open_ask().is_some_and(|ask| {
+                let question = super::plain::question(&ask, shown.words.as_ref(), &self.copy);
+                card.update(cx, |card, cx| card.update(question, cx));
+                ask.id == shown.id
+            }),
+        };
+        self.ask_card = stays.then_some(shown);
+        cx.notify();
     }
 
     /// The binding that draws an ask in the dock, if one can. A binding
@@ -188,21 +246,20 @@ impl ConversationView {
     }
 
     fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {
-        let question = super::plain::question(ask, &self.copy);
+        let question = super::plain::question(ask, None, &self.copy);
         let card = cx.new(|cx| QuestionCard::new(window, cx).questions([question]));
         let events = cx.subscribe_in(&card, window, move |this, _, event, _, cx| {
             if let QuestionCardEvent::Answered { answer, .. } = event {
+                let kept = this.ask_card.as_mut().map(|card| &mut card.words);
+                let answer = super::plain::said(answer, kept);
                 match this
                     .open_ask()
-                    .and_then(|ask| super::plain::reply_for(&ask, answer))
+                    .and_then(|ask| super::plain::reply_for(&ask, &answer))
                 {
                     Some(reply) => this.answer(reply, cx),
                     // Not a clear answer: nothing is sent, and the card
                     // asks again.
-                    None => {
-                        this.ask_card = None;
-                        cx.notify();
-                    }
+                    None => this.reopen_ask_card(cx),
                 }
             }
             // "Not now" folds the card and sends nothing.
@@ -210,6 +267,7 @@ impl ConversationView {
         AskCard {
             id: ask.id.clone(),
             card: Card::Question(card),
+            words: None,
             _events: Some(events),
         }
     }

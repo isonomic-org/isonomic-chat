@@ -42,7 +42,7 @@ mod zones;
 
 pub(crate) use agentic::TypedDialogs;
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs, session_tools};
-pub use asks::ASKS_DRAWN;
+pub use asks::{ASK_REFUSED_ID, ASKS_DRAWN};
 use edit::Editing;
 pub use find::FindCopy;
 pub(crate) use input::{HoldHandler, answers_with};
@@ -122,6 +122,8 @@ pub struct ConversationView {
     agentic: agentic::Agentic,
     /// The card of the open question, and replies on their way.
     ask_card: Option<asks::AskCard>,
+    /// Why the last answer to the open ask did not go.
+    answer_refused: Option<(conversation_model::schema::QuestionId, SharedString)>,
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<Prompt>,
@@ -244,6 +246,7 @@ impl ConversationView {
             deciding: Vec::new(),
             agentic: Default::default(),
             ask_card: None,
+            answer_refused: None,
             answering: Vec::new(),
             queued: None,
             unsent_kept: None,

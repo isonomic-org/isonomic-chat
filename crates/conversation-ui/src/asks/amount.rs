@@ -109,6 +109,7 @@ impl AskBinding for Amount {
                 .into_any_element()
         })
         .keep(events)
+        .reopens(|_| true)
     }
 }
 

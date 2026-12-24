@@ -18,6 +18,13 @@ impl ScriptedHost {
     pub fn refuse_next_send(&self, error: HostError) {
         self.inner.borrow_mut().refuse_send = Some(error);
     }
+
+    /// The next answer to a question or an ask tool's call fails with
+    /// `error`, as one the window gives no token for; the one after goes
+    /// through.
+    pub fn refuse_next_answer(&self, error: HostError) {
+        self.inner.borrow_mut().refuse_answer = Some(error);
+    }
 }
 
 impl ScriptedHost {

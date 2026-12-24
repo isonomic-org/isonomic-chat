@@ -23,6 +23,10 @@ fn main() {
 mod files;
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "screenshots/asks.rs"]
+mod asks;
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[allow(dead_code)]
 #[path = "screenshots/scene.rs"]
 mod scene;
@@ -39,6 +43,7 @@ mod screenshots {
 
     use std::rc::Rc;
 
+    use crate::asks;
     use crate::files;
     use crate::scene::Scene;
     use crate::scenes::*;
@@ -232,6 +237,13 @@ mod screenshots {
             live: true,
             before: nothing,
             setup: failed,
+        },
+        State {
+            name: "thread-answer-refused",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: asks::refused,
         },
         State {
             name: "thread-narrow",

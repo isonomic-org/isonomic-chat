@@ -10,6 +10,7 @@ use crate::ConversationCopy;
 use conversation_model::schema::Value;
 use conversation_model::schema::ask::validate_answer;
 use conversation_model::{Ask, Reply};
+use ui::SharedString;
 use ui::extra::question_card::{Question, QuestionAnswer, QuestionOption};
 
 /// `ask_review`'s decisions, as its answer schema names them.
@@ -26,10 +27,45 @@ fn is_review(ask: &Ask) -> bool {
     ask.tool.as_deref() == Some("ask_review")
 }
 
-/// The question the plain card asks for `ask`. A review shows its draft
+/// The option that answers with the person's own words once more.
+const AGAIN: &str = "own-words-again";
+
+/// What the person said on the card, their own words kept in `kept` for as
+/// long as the ask is open: the card's field lets go of them, and takes
+/// none back, so after a refusal they are offered as an option.
+pub(super) fn said(
+    answer: &QuestionAnswer,
+    kept: Option<&mut Option<SharedString>>,
+) -> QuestionAnswer {
+    match (answer, kept) {
+        (QuestionAnswer::Text(text), Some(kept)) => *kept = Some(text.clone()),
+        (QuestionAnswer::Option(id), Some(Some(words))) if id.as_ref() == AGAIN => {
+            return QuestionAnswer::Text(words.clone());
+        }
+        _ => {}
+    }
+    answer.clone()
+}
+
+/// The question the plain card asks for `ask`, with the person's `words`
+/// offered again when an answer with them was refused. A review shows its draft
 /// with Approve and Reject; without a draft to read, nothing can be
 /// approved.
-pub(super) fn question(ask: &Ask, copy: &ConversationCopy) -> Question {
+pub(super) fn question(
+    ask: &Ask,
+    words: Option<&SharedString>,
+    copy: &ConversationCopy,
+) -> Question {
+    let question = asked(ask, copy);
+    // Last, so the choices keep their numbers.
+    match words {
+        Some(words) => question
+            .option(QuestionOption::new(AGAIN, words.clone()).summary(copy.answer_again.clone())),
+        None => question,
+    }
+}
+
+fn asked(ask: &Ask, copy: &ConversationCopy) -> Question {
     let mut question = Question::new(ask.id.as_str().to_owned(), ask.prompt.clone());
     if is_review(ask) {
         if let Some(draft) = draft(ask) {
