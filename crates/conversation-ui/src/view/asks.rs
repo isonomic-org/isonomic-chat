@@ -101,9 +101,13 @@ impl ConversationView {
     }
 
     /// A message sent while a question is open: the question goes back as
-    /// moved on, and the message is sent once the turn has ended.
+    /// moved on, and the message is sent once the turn has ended. Another
+    /// one sent before that goes with it.
     pub(super) fn move_on(&mut self, prompt: conversation_model::Prompt, cx: &mut Context<Self>) {
-        self.queued = Some(prompt);
+        self.queued = Some(match self.queued.take() {
+            Some(earlier) => earlier.and(prompt),
+            None => prompt,
+        });
         self.answer(Reply::MovedOn, cx);
     }
 

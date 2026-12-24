@@ -15,11 +15,7 @@ impl ConversationView {
     /// Give a message back to the person, unsent, and say why.
     pub(super) fn return_unsent(&mut self, prompt: Prompt, cx: &mut Context<Self>) {
         self.returned = Some(match self.returned.take() {
-            Some(mut earlier) => {
-                earlier.text = joined(earlier.text, &prompt.text);
-                earlier.files.extend(prompt.files);
-                earlier
-            }
+            Some(earlier) => earlier.and(prompt),
             None => prompt,
         });
         self.notice = Some(self.returned_notice());
@@ -56,8 +52,8 @@ impl ConversationView {
             on.update(cx, |on, cx| on.put_back(files, cx));
         }
         self.composer.update(cx, |composer, cx| {
-            let typed = composer.text(cx);
-            composer.set_text(joined(text, &typed), window, cx);
+            let typed = Prompt::from(composer.text(cx).to_string());
+            composer.set_text(Prompt::from(text).and(typed).text, window, cx);
         });
     }
 
@@ -75,14 +71,5 @@ impl ConversationView {
     pub fn composer_is_focused(&self, window: &Window, cx: &App) -> bool {
         let handle = self.composer.read(cx).focus_handle(cx);
         handle.contains_focused(window, cx)
-    }
-}
-
-/// Two messages in one, the earlier first, without a line for an empty one.
-fn joined(earlier: String, later: &str) -> String {
-    match (earlier.trim().is_empty(), later.trim().is_empty()) {
-        (true, _) => later.to_owned(),
-        (_, true) => earlier,
-        _ => format!("{earlier}\n{later}"),
     }
 }

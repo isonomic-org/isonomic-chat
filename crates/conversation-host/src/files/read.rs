@@ -31,6 +31,8 @@ pub enum Refusal {
     Folder,
     /// No text in it.
     Empty,
+    /// One more than a message takes.
+    TooMany,
     /// Nothing that is text, or a damaged document.
     Unreadable,
 }
@@ -72,6 +74,29 @@ pub fn read_file(name: &str, bytes: &[u8]) -> Result<ReadFile, Refusal> {
     })
 }
 
+/// What the bytes from 0x80 to 0x9F are in the old Western encoding.
+const WESTERN: [char; 32] = [
+    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}',
+    '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+];
+
+fn western(byte: u8) -> char {
+    match byte {
+        0x80..=0x9f => WESTERN[usize::from(byte - 0x80)],
+        _ => char::from(byte),
+    }
+}
+
+/// Whether bytes that are not all UTF-8 mostly are: a few were damaged.
+fn is_damaged_utf8(bytes: &[u8]) -> bool {
+    let (mut good, mut bad) = (0usize, 0usize);
+    for chunk in bytes.utf8_chunks() {
+        good += chunk.valid().chars().filter(|c| !c.is_ascii()).count();
+        bad += usize::from(!chunk.invalid().is_empty());
+    }
+    good > bad
+}
+
 /// Text in UTF-8, or in UTF-16 with its mark. Text of another alphabet's
 /// old encoding is read as Western, since nothing in it says which.
 fn plain(bytes: &[u8]) -> Result<String, Refusal> {
@@ -98,7 +123,8 @@ fn plain(bytes: &[u8]) -> Result<String, Refusal> {
             Err(_) if bytes.iter().any(|b| matches!(b, 1..=8 | 14..=26 | 28..=31)) => {
                 return Err(Refusal::Unreadable);
             }
-            Err(_) => bytes.iter().map(|&b| char::from(b)).collect(),
+            Err(_) if is_damaged_utf8(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+            Err(_) => bytes.iter().map(|&b| western(b)).collect(),
         }
     };
     Ok(text
@@ -124,6 +150,10 @@ mod tests {
         );
         assert_eq!(text_of("Makefile", "\u{feff}שלום".as_bytes()), "שלום");
         assert_eq!(text_of("old.txt", b"caf\xe9"), "café");
+        assert_eq!(text_of("old.txt", b"it\x92s \x80 5"), "it’s € 5");
+        let mut damaged = "שלום עולם".as_bytes().to_vec();
+        damaged.push(0xd7);
+        assert_eq!(text_of("a.txt", &damaged), "שלום עולם\u{fffd}");
         assert_eq!(text_of("wide.txt", b"\xff\xfeh\0i\0"), "hi");
         assert_eq!(text_of("page.html", b"<b>x</b>"), "<b>x</b>");
     }

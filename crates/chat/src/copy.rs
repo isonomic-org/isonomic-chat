@@ -53,7 +53,7 @@ pub const CANCEL: &str = "Cancel";
 pub fn delete_body(title: &str) -> String {
     format!(
         "\u{201c}{title}\u{201d} will be removed from Chat, and you can\u{2019}t bring it back. \
-         Its messages stay stored on this computer."
+         Its messages and files stay stored on this computer."
     )
 }
 /// The Settings page for the chats themselves.
@@ -62,7 +62,7 @@ pub const CHATS_PAGE: &str = "Chats";
 pub const DELETE_ALL_ITEM: &str = "Delete all chats";
 /// Under the Settings item.
 pub const DELETE_ALL_HINT: &str = "Remove every chat from the sidebar, pinned ones too. Their messages \
-     stay stored on this computer.";
+     and files stay stored on this computer.";
 /// The Settings button that asks before every chat is deleted.
 pub const DELETE_ALL: &str = "Delete all";
 /// The title of the dialog that asks before every chat is deleted.
@@ -76,7 +76,7 @@ pub fn delete_all_body(count: usize) -> String {
     };
     format!(
         "{which} will be removed from Chat, and you can\u{2019}t bring {them} back. \
-         {their} messages stay stored on this computer."
+         {their} messages and files stay stored on this computer."
     )
 }
 /// Shown where the conversation view will be.

@@ -64,7 +64,7 @@ fn the_files_of_a_message_given_back_go_back_with_it(cx: &mut TestAppContext) {
     let files = cx
         .update(|cx| fresh.read(cx).files().cloned())
         .expect("files");
-    let cut = conversation_host::files::Cut { lines: 1, of: 900 };
+    let cut = conversation_host::files::Cut::Lines { kept: 1, of: 900 };
     cx.update(|cx| {
         assert_eq!(fresh.read(cx).composer_text(cx).as_ref(), "Hello?");
         // Still said to be cut, and as it was sent.

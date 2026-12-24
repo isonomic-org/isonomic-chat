@@ -8,14 +8,34 @@ use super::{ConversationEvent, ConversationView};
 use conversation_host::{FileStore, HostError, NewSession};
 use conversation_model::Prompt;
 use std::rc::Rc;
-use ui::Entity;
 use ui::prelude::*;
+use ui::{App, Entity};
 
 impl ConversationView {
     /// Let messages carry files, kept in `store`.
     pub fn set_files(&mut self, store: Rc<dyn FileStore>, cx: &mut Context<Self>) {
         let words = self.copy.files.clone();
+        if self.files.is_none() {
+            cx.on_release(Self::let_unsent_go).detach();
+        }
         self.files = Some(crate::Attachments::new(store, words, &self.composer, cx));
+    }
+
+    /// The view goes, and with it the messages it alone held: their files
+    /// are kept by nobody. The composer lets its own go.
+    fn let_unsent_go(&mut self, cx: &mut App) {
+        let Some(files) = self.files.clone() else {
+            return;
+        };
+        let held = self.queued.take().into_iter().chain(self.returned.take());
+        let mut unsent: Vec<_> = held.flat_map(|prompt| prompt.files).collect();
+        if self.surely_unsent {
+            let thread = self.thread.borrow();
+            let refused = thread.turns().last().filter(|turn| turn.was_never_opened());
+            unsent.extend(refused.into_iter().flat_map(|turn| turn.files.clone()));
+        }
+        let blobs: Vec<_> = unsent.into_iter().map(|file| file.blob).collect();
+        files.update(cx, |files, cx| files.let_go(blobs, cx));
     }
 
     /// The files of the message being written, once the app keeps files.
@@ -194,6 +214,10 @@ impl ConversationView {
             _ => error.message.clone(),
         };
         if pending {
+            // One that got no answer may have been taken.
+            let unclear = ["disconnected", "timed_out", "internal"];
+            self.surely_unsent =
+                self.session().is_none() || !unclear.contains(&error.code.as_str());
             self.thread.borrow_mut().fail_send(message.clone());
             self.rows_changed(cx);
         }

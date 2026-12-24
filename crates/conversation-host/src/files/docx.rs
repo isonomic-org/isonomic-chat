@@ -26,21 +26,29 @@ pub(super) fn text(bytes: &[u8]) -> Result<String, Refusal> {
 
 fn paragraphs(xml: impl std::io::BufRead) -> Result<String, Refusal> {
     let mut reader = Reader::from_reader(xml);
+    reader.config_mut().expand_empty_elements = true;
     let mut text = String::new();
     let mut buffer = Vec::new();
     let (mut in_text, mut cells) = (false, 0u32);
+    // Inside a run, a tab is one; elsewhere it is where tabs stop. A second
+    // copy of a drawing's words, for older readers, is passed over.
+    let (mut runs, mut copies) = (0u32, 0u32);
     loop {
         let event = reader.read_event_into(&mut buffer);
         match event.map_err(|_| Refusal::Unreadable)? {
+            Event::Start(tag) if tag.local_name().as_ref() == b"Fallback" => copies += 1,
+            Event::End(tag) if tag.local_name().as_ref() == b"Fallback" => {
+                copies = copies.saturating_sub(1);
+            }
+            Event::Eof => return Ok(text),
+            _ if copies > 0 => {}
             Event::Start(tag) => match tag.local_name().as_ref() {
                 b"t" => in_text = true,
+                b"r" => runs += 1,
                 b"tc" => cells += 1,
-                _ => {}
-            },
-            Event::Empty(tag) => match tag.local_name().as_ref() {
-                b"tab" => text.push('\t'),
+                b"tab" if runs > 0 => text.push('\t'),
                 b"br" | b"cr" => text.push('\n'),
-                b"p" if cells == 0 => text.push('\n'),
+                b"noBreakHyphen" => text.push('-'),
                 _ => {}
             },
             Event::Text(words) if in_text => {
@@ -55,6 +63,7 @@ fn paragraphs(xml: impl std::io::BufRead) -> Result<String, Refusal> {
             }
             Event::End(tag) => match tag.local_name().as_ref() {
                 b"t" => in_text = false,
+                b"r" => runs = runs.saturating_sub(1),
                 b"p" if cells == 0 => text.push('\n'),
                 // A cell's own paragraphs stay on its row's line.
                 b"p" => text.push(' '),
@@ -69,7 +78,6 @@ fn paragraphs(xml: impl std::io::BufRead) -> Result<String, Refusal> {
                 }
                 _ => {}
             },
-            Event::Eof => return Ok(text),
             _ => {}
         }
         buffer.clear();
@@ -98,6 +106,16 @@ mod tests {
             <w:p><w:r><w:t>End</w:t><w:br/><w:t>.</w:t></w:r></w:p></w:body></w:document>"#;
         let text = text(&packed(BODY, body.as_bytes())).expect("read");
         assert_eq!(text, "Fish & chips\t ש\na\tb\nEnd\n.\n");
+    }
+
+    #[test]
+    fn tab_stops_and_second_copies_are_no_text() {
+        let body = r#"<w:document xmlns:w="w" xmlns:mc="mc"><w:p><w:pPr><w:tabs><w:tab w:val="left"/><w:tab/></w:tabs></w:pPr>
+            <w:r><w:t>co</w:t><w:noBreakHyphen/><w:t>op</w:t></w:r><mc:AlternateContent>
+            <mc:Choice><w:r><w:t> box</w:t></w:r></mc:Choice><mc:Fallback><w:r><w:t> box</w:t></w:r></mc:Fallback>
+            </mc:AlternateContent></w:p><w:p/></w:document>"#;
+        let text = text(&packed(BODY, body.as_bytes())).expect("read");
+        assert_eq!(text, "co-op box\n\n");
     }
 
     #[test]

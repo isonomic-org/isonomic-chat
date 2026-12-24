@@ -25,8 +25,13 @@ pub struct FilesCopy {
     pub failed: SharedString,
     /// What a pasted picture is called.
     pub pasted: SharedString,
+    /// One file more than a message takes.
+    pub too_many: SharedString,
     /// How much of a file goes; `{n}` lines of `{of}`.
     pub cut: SharedString,
+    /// The same of a file cut inside a long line; `{n}` characters of
+    /// `{of}`.
+    pub cut_inside: SharedString,
 }
 
 impl Default for FilesCopy {
@@ -40,7 +45,9 @@ impl Default for FilesCopy {
             unreadable: "This type can't be read".into(),
             failed: "Couldn't read this file".into(),
             pasted: "Pasted picture".into(),
+            too_many: "Too many files, over 50".into(),
             cut: "First {n} of {of} lines".into(),
+            cut_inside: "First {n} of {of} characters".into(),
         }
     }
 }
@@ -53,6 +60,7 @@ impl FilesCopy {
             Refusal::TooLarge => &self.too_large,
             Refusal::Folder => &self.folder,
             Refusal::Empty => &self.empty,
+            Refusal::TooMany => &self.too_many,
             Refusal::Unreadable => &self.unreadable,
         };
         words.clone()
@@ -60,7 +68,11 @@ impl FilesCopy {
 
     /// How much of a file goes with the message, when not all of it does.
     pub(crate) fn cut(&self, cut: Cut) -> SharedString {
-        let words = self.cut.replace("{n}", &cut.lines.to_string());
-        words.replace("{of}", &cut.of.to_string()).into()
+        let (words, kept, of) = match cut {
+            Cut::Lines { kept, of } => (&self.cut, kept, of),
+            Cut::Characters { kept, of } => (&self.cut_inside, kept, of),
+        };
+        let words = words.replace("{n}", &kept.to_string());
+        words.replace("{of}", &of.to_string()).into()
     }
 }
