@@ -7,7 +7,7 @@ Newest first. Updated with each change, so the work can be picked up from this r
 | Task | Where | State |
 | --- | --- | --- |
 | Every screen and state listed, each with a story played at seven sizes | `docs/screen-stories.md`, `qa/inventory` | done; two sizes on every pull request |
-| Every test on Apple silicon and Intel Macs after each merge; small windows and stress every night; four more sizes and speed on macOS every week | `mac.yml`, `nightly.yml`, `weekly.yml` | done; the kept speed numbers come from the first run |
+| Every test, small windows and stress on Macs after each merge; four more sizes and speed on macOS every week | `mac.yml`, `slow.yml`, `weekly.yml` | done; the kept speed numbers come from the first run |
 | An issue beside every known gap of the component stories, held by a test | `docs/component-stories.md` | done |
 | What the screens showed in the kit | isonomic-ui-kit #616 to #623 | filed |
 | Chat's half of the first flows inside Desktop | Desktop's stories | next |
