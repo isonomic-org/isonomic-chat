@@ -11,6 +11,7 @@
 //! view, text field and buttons until it does.
 
 use super::{AskBinding, AskCard, AskContext, parse, send};
+use crate::contained::Contained as _;
 use conversation_model::schema::Value;
 use conversation_model::{Ask, Reply};
 use serde::Deserialize;
@@ -100,6 +101,7 @@ impl AskBinding for Review {
             let body = match open {
                 true => Textarea::new(&field).into_any_element(),
                 false => TextView::markdown(draft_id, draft.clone())
+                    .contained()
                     .selectable(true)
                     .into_any_element(),
             };

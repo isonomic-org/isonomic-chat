@@ -32,6 +32,7 @@ futures = { workspace = true, features = ["executor"] }
 harness-host.workspace = true
 harness-log.workspace = true
 harness-testkit.workspace = true
+log.workspace = true
 image = { version = "0.25", default-features = false }
 isonomic-app = { workspace = true, features = ["test-support"] }
 isonomic-testkit.workspace = true

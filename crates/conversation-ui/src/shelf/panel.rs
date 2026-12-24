@@ -6,19 +6,16 @@
 
 use conversation_host::kept::{ArtifactKind, KeptArtifact, KeptVersion, Made};
 use std::rc::Rc;
-use std::sync::Arc;
 use ui::component::button::Button;
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::text::TextView;
 use ui::extra::artifact_panel::{ArtifactPanel, ArtifactVersion};
 use ui::extra::code_block::CodeBlock;
 use ui::prelude::*;
-use ui::{
-    AnyElement, App, ElementId, Entity, ImageCacheError, ImageSource, SharedString,
-    TestSupportExt as _, Window, div,
-};
+use ui::{AnyElement, App, ElementId, Entity, SharedString, TestSupportExt as _, Window, div};
 
 use super::{ArtifactShelf, ShelfCopy, ShelfEvent, Text};
+use crate::contained::Contained as _;
 use crate::metrics;
 
 /// What a call made, drawn from the shelf, which reads it when it is first
@@ -149,7 +146,7 @@ fn face(
         let drawn = match kind {
             ArtifactKind::Document => TextView::markdown(id.clone(), body.clone())
                 .selectable(true)
-                .image_source(|_| no_image())
+                .contained()
                 .into_any_element(),
             ArtifactKind::Table => match &sheet {
                 Some(sheet) => {
@@ -170,13 +167,6 @@ fn face(
             .child(drawn)
             .into_any_element()
     })
-}
-
-/// Nothing in the place of a document's image: loading one would tell its
-/// address, with whatever the model wrote in it, to someone else.
-fn no_image() -> ImageSource {
-    let none = |_: &mut Window, _: &mut App| Some(Err(ImageCacheError::Asset("not loaded".into())));
-    ImageSource::Custom(Arc::new(none))
 }
 
 fn code(id: ElementId, body: &SharedString, language: Option<&str>) -> AnyElement {

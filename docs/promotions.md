@@ -2,6 +2,14 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Breaking Chat on purpose
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Contained` (no image loaded, only web and mail links) | `crates/conversation-ui` `contained.rs`, private | Kit | Every app that draws a model's words needs it |
+| The keyboard goes back to the composer | `crates/conversation-ui` `view/keyboard.rs` | Kit | It is the conversation's own buttons and cards that go |
+| The keyboard goes to the chat on screen | `crates/chat` `shell/keyboard.rs` | Chat | Only the shell knows which chat that is |
+
 ## 2026-12-24 · What Chat says to a UI test
 
 | Piece | Where | Verdict | Why |
