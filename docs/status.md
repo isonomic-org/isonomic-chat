@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Install a model, again after Not now
+
+- **The fault:** the button on "Install a model to start" said Downloading and stood still for a minute after it was pressed, whether or not anything was downloading. Whoever chose Not now had to wait. A story in the window's own suite found it.
+- **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
+- **Tests:** `chat/tests/shell.rs`.
+
 ## 2026-12-24 · Files in a message
 
 - **What:** files picked with the plus, dropped or pasted go with a message, from home, a project's page or a chat, with words or alone. Text, Markdown, code, CSV, JSON, HTML and `.docx` files are read; a PDF, a picture, a folder or an empty file says why it can't go.
