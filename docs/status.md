@@ -11,6 +11,15 @@ Newest first. Every deviation from the plan is recorded here.
 - **On a real engine that asks for the tokens:** decisions, answers, skips, ask cards, presets, and Chat's window across a stop and a kill. One scenario did not finish (`turns::a_message_sent_while_a_turn_runs…`): the small model asked a question back, which its script does not answer.
 - **Tests:** `chat/tests/answers.rs` (real clicks and keys, against a gate that shuts as the window's does), `refusals.rs`, `confirm.rs`, `conversation-sdk/tests/mint`, `components.rs`, and the suites that answer.
 
+## 2026-12-24 · Breaking Chat on purpose
+
+- **What:** `qa/break-it.yaml` lists 24 ways to break Chat, each with a verdict and the tests that say so; `cargo xtask check` fails on a row without one and on a test that is not there. New stories: `chat/tests/break_it.rs`, `hostile.rs` and `keyboard.rs`. `qa/charters/` has six charters for sessions of looking for more.
+- **Fixed, reaching outside:** drawing a reply loaded every image in it, so the address, with whatever the model wrote there, went to someone else. A link of any kind opened on a click, a file or another app's too. Everything the model writes is now drawn `contained` (`conversation-ui`): no image is loaded, and only web and mail links are links.
+- **Fixed, lost words:** a window made narrower or wider threw away a half-written answer to an ask. The card now stays.
+- **Fixed, a dead keyboard:** after Stop, an answer or a decision, and after Alt-Up or Alt-Down to another chat, nothing had the keyboard, so neither Tab nor Chat's own keys did anything until a click. What is on screen takes it back.
+- **Gap:** no test can compose text in the composer as an input method does (B05).
+- **Not yet:** what needs a real engine, disk, sleep or eight hours is for the desktop app.
+
 ## 2026-12-24 · Ready to be tested inside the real app
 
 - **What:** `ChatShell::facts` says which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and nothing a person wrote. `chat/tests/flow.rs` goes the whole way with ids and keys only: ask, answer, deny, stop, quit, start, find the chat; quit mid-reply; a connection dropped mid-reply. The screen stories now ask an id of every control and a role of what can be clicked.

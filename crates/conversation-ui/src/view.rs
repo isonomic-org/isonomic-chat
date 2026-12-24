@@ -22,6 +22,7 @@ mod asks;
 mod edit;
 mod follow;
 mod input;
+mod keyboard;
 mod notice;
 mod plain;
 pub(crate) mod pointer;
@@ -138,7 +139,7 @@ pub struct ConversationView {
     /// Read-only, whether the model's questions are still the person's.
     answers_questions: bool,
     reasoning: crate::ReasoningDisplay,
-    _composer_events: ui::Subscription,
+    _events: [ui::Subscription; 2],
 }
 
 impl EventEmitter<ConversationEvent> for ConversationView {}
@@ -178,6 +179,8 @@ impl ConversationView {
             });
         let channel = Rc::new(HostChannel(host.clone()));
         let (desk, serving) = crate::session_tools(host.clone(), channel, cx);
+        let focus = cx.focus_handle();
+        let events = [composer_events, keyboard::keep(&focus, window, cx)];
         let mut view = Self {
             host,
             preset: preset.into(),
@@ -186,7 +189,7 @@ impl ConversationView {
             scroller: cx.new(|cx| MessageScrollerState::new(0, cx)),
             replies: Replies::default(),
             composer,
-            focus: cx.focus_handle(),
+            focus,
             title: None,
             catalog: ModelCatalog::default(),
             catalog_loaded: false,
@@ -225,7 +228,7 @@ impl ConversationView {
             read_only: false,
             answers_questions: false,
             reasoning: Default::default(),
-            _composer_events: composer_events,
+            _events: events,
         };
         view.load_models(cx);
         view

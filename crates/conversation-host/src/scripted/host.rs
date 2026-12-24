@@ -73,6 +73,9 @@ impl ConversationHost for ScriptedHost {
             if inner.session(session)?.open.is_some() {
                 return Err(HostError::new("busy", "A reply is still being written."));
             }
+            if let Some(error) = inner.refuse_send.take() {
+                return Err(error);
+            }
             let Some(reply) = inner.script.pop_front().or_else(|| inner.standing.clone()) else {
                 return Err(HostError::new("no_script", "Nothing is scripted to reply."));
             };
