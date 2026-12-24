@@ -11,6 +11,7 @@
 //! ([`report`]).
 
 mod answers;
+pub mod budget;
 pub mod data;
 pub mod fits;
 pub mod play;

@@ -14,6 +14,7 @@ Older entries of `status.md`, newest first. Earlier ones are in `status-archive-
 
 - **The eval:** `crates/selection-eval` puts 269 prompts through the engine's own loop, with the catalog text a session gets, and scores what the model called from the log. `docs/selection-eval.md` has the groups, the marks and what was decided in scoring.
 - **Every night:** `.github/workflows/selection-eval.yml` plays them on free machines with the small model a new user is offered. No hosted model, no key, not a required check. The first scores come with its first run.
+- **A hosted model:** `selection-eval-hosted.yml` asks one the 79 sample prompts, by hand only and never past $2.50 (`budget.rs`). Not run yet.
 
 ## 2026-12-23 · The delete dialogs say what a delete does
 
