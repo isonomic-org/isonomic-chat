@@ -13,6 +13,7 @@ mod list;
 mod page;
 mod place;
 
+pub(super) use ask::{footer, kept, over};
 pub(super) use place::Places;
 
 use conversation_host::kept::new_id;
@@ -154,7 +155,7 @@ impl ChatShell {
                     }
                     Err(error) if reads::may_pass(&error) => false,
                     Err(error) => {
-                        this.link_refused(true);
+                        this.link_refused(super::links::Listing::Projects);
                         this.projects.error = Some(error.message.into());
                         cx.notify();
                         true

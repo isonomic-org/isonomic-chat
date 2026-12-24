@@ -72,6 +72,7 @@ Where the kit's registries put a component, and what stands in until Isonomic UI
 | A call's detail on a narrow window | `component::drawer::Drawer` | Chat `shell::zones` | on main |
 | An artifact's card, its panel, a table's rows | `component::attachment::Attachment`; `extra::artifact_panel::ArtifactPanel`; `extra::sortable_table::SortableTable`, `extra::code_block::CodeBlock` | the kit's `ArtifactShelf` (`shelf.rs`) | on main; the panel has no full screen, no version times and no place for Edit |
 | An artifact in the editor | the block editor (`isonomic-editor`) for a document, `component::input::Editor` for the rest | the kit's `shelf/editing.rs` | on main |
+| All the artifacts | `extra::card::Card`, `component::tab::TabBar`, `component::empty::Empty` | `crates/chat` `shell/artifacts/` | on main |
 | Open and Close under a call's row | `component::button::Button` (ghost, small) | `tools.rs` | on main |
 
 ## Pieces Chat does not build

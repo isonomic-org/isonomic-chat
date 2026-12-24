@@ -2,6 +2,17 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · All the artifacts in one place
+
+- **The screen:** Artifacts, under Projects in the sidebar: All, Documents, Pages, Tables, Code and Trash, a search by title, and a tile for each with its first lines. One opens beside the list in the same panel as in its chat, to read, edit, copy or save.
+- **A tile's menu:** open its chat (greyed when the chat is gone; an archived one is shown in the archive), rename, duplicate, move to trash. In the trash: restore, or delete for good, which asks first and takes every version from the database. The model can neither read nor change one in the trash, and is told so.
+- **New** begins a chat with "Make a document about " in the composer, for the person to end. It never sends.
+- **Links:** `isonomic://chat/a/<artifact>` opens one, also in the trash, and says when it is gone.
+- **Five hundred:** listed in 25 ms on two real engines (the target is 300); 48 tiles are drawn at a time, with Show more.
+- **Fixed on the way:** Projects, a project's page and Archived did not scroll once they were taller than the window.
+- **Not yet:** nothing empties the trash by itself or all at once. Deleting a chat leaves its artifacts.
+- **Tests:** host `kept/`, chat `artifacts/page.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.
+
 ## 2026-12-24 · Tests on both kinds of Mac
 
 - **What:** `mac.yml` runs every test on an Apple silicon and an Intel Mac after each merge, in place of the nightly tests on Windows. Until now none but the speed test ran on a Mac. `build.yml` also builds for Apple silicon.
@@ -107,23 +118,5 @@ Newest first. Every deviation from the plan is recorded here.
 - **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O40).
 - **Fixed on the way:** leaving a screen whose field had the keyboard, or deleting a chat from its menu with the keys, left Tab reaching nothing; the keyboard goes back to Chat (`chat/tests/focus.rs`).
 - **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 673 pass, 14 ignored. Its screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
-
-## 2026-12-24 · Hebrew and Arabic wrap in reading order
-
-- **What:** `UI_REF` to `f086d9a` (Isonomic UI Kit). A second patch, `gpui-pre`, takes the kit's copy of the framework, which wraps right-to-left paragraphs in reading order, and `bidi-direction` is on. The kit also places carets and clicks by where each character is drawn.
-- **For an app that builds Chat:** its own `Cargo.toml` needs `gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }` under `[patch.crates-io]`, at the same kit commit. Without it the build fails.
-- **Looks that changed with the kit:** tool rows are white cards with a hairline and a plain state glyph; the composer has rounder corners, a paler hint and no grey disc behind an idle Send; the frame around stat cards is thinner.
-- **Faults:** two more colour pairs under isonomic-ui-kit 620 and 621, both the kit's colours on its new surfaces.
-- **Checked:** long Hebrew and Arabic drawn on Linux at two widths.
-- **Not yet:** right-to-left paragraphs stay aligned to the left, with list markers and quote bars on the left. The kit's `gpui-fast` backend and paragraphs holding inline images are not covered. Views and the editor still name older kit commits; both build against `f086d9a` here.
-
-## 2026-12-24 · Breaking Chat on purpose
-
-- **What:** `qa/break-it.yaml` lists 24 ways to break Chat, each with a verdict and the tests that say so; `cargo xtask check` fails on a row without one and on a test that is not there. New stories: `chat/tests/break_it.rs`, `hostile.rs` and `keyboard.rs`. `qa/charters/` has six charters for sessions of looking for more.
-- **Fixed, reaching outside:** drawing a reply loaded every image in it, so the address, with whatever the model wrote there, went to someone else. A link of any kind opened on a click, a file or another app's too. Everything the model writes is now drawn `contained` (`conversation-ui`): no image is loaded, and only web and mail links are links.
-- **Fixed, lost words:** a window made narrower or wider threw away a half-written answer to an ask. The card now stays.
-- **Fixed, a dead keyboard:** after Stop, an answer or a decision, and after Alt-Up or Alt-Down to another chat, nothing had the keyboard, so neither Tab nor Chat's own keys did anything until a click. What is on screen takes it back.
-- **Gap:** no test can compose text in the composer as an input method does (B05).
-- **Not yet:** what needs a real engine, disk, sleep or eight hours is for the desktop app.
 
 Older entries are in `status-archive-7.md`, then `status-history.md`.

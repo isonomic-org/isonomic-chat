@@ -261,6 +261,7 @@ impl ChatShell {
                 let id = id.clone();
                 Some(page(self.render_project(&id, window, cx)))
             }
+            Route::Artifacts => Some(page(self.render_artifacts(window, cx))),
             Route::Archived => Some(page(self.render_archived(cx))),
             Route::Transcript(id) => {
                 Some(self.render_opened("transcript", &self.screens.transcript, id, cx))
@@ -371,6 +372,7 @@ fn page(content: AnyElement) -> AnyElement {
         .overflow_y_scroll()
         .flex()
         .justify_center()
+        .items_start()
         .px_6()
         .py_4()
         .child(content)

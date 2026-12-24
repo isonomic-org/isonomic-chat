@@ -183,6 +183,7 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
     let screen = match shell.route() {
         Route::Settings => Some(copy::SETTINGS),
         Route::Projects | Route::Project(_) => Some(copy::PROJECTS),
+        Route::Artifacts => Some(copy::artifacts::ARTIFACTS),
         Route::Archived => Some(copy::archive::ARCHIVED),
         Route::Transcript(_) => Some(copy::TRANSCRIPT),
         Route::Thread(_) => Some(copy::THREAD),

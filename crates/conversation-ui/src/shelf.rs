@@ -148,6 +148,51 @@ impl ArtifactShelf {
             })
     }
 
+    /// The panel of an artifact, for a place beside a list of them: the
+    /// same one a call opens.
+    pub fn panel(shelf: &Entity<Self>, artifact: &KeptArtifact) -> AnyElement {
+        panel::Panel {
+            id: SharedString::from(format!("artifact-{}", artifact.id)).into(),
+            made: Made {
+                id: artifact.id.clone(),
+                version: artifact.latest,
+                title: artifact.title.clone(),
+                kind: artifact.kind,
+            },
+            shelf: shelf.clone(),
+        }
+        .into_any_element()
+    }
+
+    /// Let go of one that is deleted, with what is being written in it.
+    pub fn drop_deleted(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.opened.remove(id);
+        cx.notify();
+    }
+
+    /// Take one out of the trash.
+    fn untrash(&mut self, id: &str, cx: &mut Context<Self>) {
+        let (artifacts, id) = (self.artifacts.clone(), id.to_owned());
+        cx.spawn(async move |this, cx| {
+            // When it is out, the change it tells of reads it again.
+            let Err(error) = artifacts.trash(&id, false).await else {
+                return;
+            };
+            log::warn!(
+                target: "conversation_ui::shelf",
+                code = error.code.as_str();
+                "an artifact could not be taken out of the trash"
+            );
+            let _ = this.update(cx, |this, cx| {
+                if let Some(opened) = this.opened.get_mut(&id) {
+                    opened.failed = true;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// The version of an artifact the panel shows, and its text once read.
     pub fn shown(&self, id: &str) -> Option<(u32, Option<SharedString>)> {
         let opened = self.opened.get(id)?;

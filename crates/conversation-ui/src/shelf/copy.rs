@@ -35,6 +35,10 @@ pub struct ShelfCopy {
     pub try_again: SharedString,
     /// When it is not there any more.
     pub gone: SharedString,
+    /// When it is in the trash.
+    pub trashed: SharedString,
+    /// Takes it out.
+    pub untrash: SharedString,
     /// Opens the editor.
     pub edit: SharedString,
     /// The editor of an artifact; `{title}` is its title.
@@ -75,6 +79,8 @@ impl Default for ShelfCopy {
             failed: "That didn't work.".into(),
             try_again: "Try again".into(),
             gone: "This isn't here any more.".into(),
+            trashed: "This is in the trash.".into(),
+            untrash: "Restore".into(),
             edit: "Edit".into(),
             edit_label: "Edit {title}".into(),
             done: "Done".into(),

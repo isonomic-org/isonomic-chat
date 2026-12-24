@@ -449,6 +449,27 @@ mod screenshots {
             setup: artifact_changed,
         },
         State {
+            name: "artifacts",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifacts,
+        },
+        State {
+            name: "artifacts-open",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifacts_open,
+        },
+        State {
+            name: "artifacts-trash",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifacts_trash,
+        },
+        State {
             name: "home-install-model",
             width: WIDE,
             live: true,

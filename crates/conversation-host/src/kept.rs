@@ -17,11 +17,13 @@
 //! ([`ArtifactRef`](conversation_model::ArtifactRef)), which live in a
 //! session's log.
 
+mod all;
 mod edit;
 mod memory;
 mod person;
 mod tools;
 
+pub use all::{ListedArtifact, PREVIEW};
 pub use edit::Edit;
 pub use memory::MemoryArtifacts;
 pub use person::CHANGED;
@@ -103,6 +105,8 @@ pub struct KeptArtifact {
     pub latest: u32,
     /// How many writes it has had.
     pub writes: u32,
+    /// Whether the person put it in the trash.
+    pub trashed: bool,
 }
 
 /// Who made a version.
@@ -163,6 +167,15 @@ pub trait ArtifactStore {
     /// Keep a write. Refused when the artifact has a write of that number
     /// already, or any artifact one of that call.
     fn write(&self, write: ArtifactWrite) -> HostFuture<()>;
+    /// All of them, those in the trash too, the last changed first.
+    fn all(&self) -> HostFuture<Vec<ListedArtifact>>;
+    /// Give one another title.
+    fn rename(&self, id: &str, title: &str) -> HostFuture<()>;
+    /// Put one in the trash, or take it out. That does not change it.
+    fn trash(&self, id: &str, trashed: bool) -> HostFuture<()>;
+    /// Delete one that is in the trash, with all it has. One that is not
+    /// there stays.
+    fn delete(&self, id: &str) -> HostFuture<()>;
 }
 
 /// Whether a session (the first) may read and change what another made.
@@ -308,10 +321,13 @@ impl Artifacts {
             return Err(missing());
         };
         let made_in = artifact.session.clone().ok_or_else(missing)?;
-        if made_in == *session || (self.0.reach)(session.clone(), made_in).await? {
-            return Ok(artifact);
+        if made_in != *session && !(self.0.reach)(session.clone(), made_in).await? {
+            return Err(missing());
         }
-        Err(missing())
+        if artifact.trashed {
+            return Err(HostError::new(NOT_FOUND, all::TRASHED));
+        }
+        Ok(artifact)
     }
 
     /// What a call wrote, if it did: it runs again after a restart, in
@@ -343,6 +359,7 @@ impl Artifacts {
             language: draft.language.filter(|l| !l.trim().is_empty()),
             latest: 1,
             writes: 1,
+            trashed: false,
         };
         let write = by.write(&artifact, 1, 1, false, draft.body);
         if let Err(error) = self.0.store.make(artifact.clone(), write).await {
