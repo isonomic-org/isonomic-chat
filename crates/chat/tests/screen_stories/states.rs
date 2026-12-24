@@ -5,7 +5,7 @@
 //! before Chat opens, and what the person did to get there.
 
 use conversation_host::{
-    ConversationHost as _, HostError, NewSession, ScriptedHost, ScriptedReply,
+    ConversationHost as _, HostError, NewSession, ScriptedHost, ScriptedReply, ScriptedTool,
 };
 use conversation_model::schema::SessionEvent;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
@@ -118,6 +118,24 @@ fn rail() -> Vec<State> {
         state("rail.one", Live(|host| chats(host, 1)), open_rail),
         state("rail.pinned", Demo, open_rail),
         state("rail.thousand", Live(|host| chats(host, 1_000)), open_rail).long(),
+        state("rail.marks", Live(|host| asks(host)), |scene| {
+            // The first waits for the person, the second has a new reply.
+            for at in [0, 1, 2] {
+                open_chat(scene, at);
+            }
+            open_rail(scene);
+        }),
+        state("rail.archived", Live(|host| chats(host, 3)), |scene| {
+            archive(scene, 1);
+            open_rail(scene);
+        }),
+        state("archived.list", Live(|host| chats(host, 60)), |scene| {
+            archive(scene, 55);
+            scene.shell(|shell, _, cx| shell.open_archived(cx));
+        }),
+        state("archived.empty", Live(nothing), |scene| {
+            scene.shell(|shell, _, cx| shell.open_archived(cx))
+        }),
         state("rail.row_menu", Demo, |scene| {
             open_rail(scene);
             click(scene, SharedString::from("chat-row-menu-s2"));
@@ -333,6 +351,39 @@ fn draft(scene: &mut Scene, text: &str) {
 fn open_rail(scene: &mut Scene) {
     scene.shell(|shell, _, cx| shell.set_sidebar_open(true, cx));
     scene.frame();
+}
+
+/// Archive the first of the chats, this many.
+fn archive(scene: &mut Scene, count: usize) {
+    scene.settle();
+    for _ in 0..count {
+        scene.shell(|shell, window, cx| {
+            let id = shell.sessions()[0].id.clone();
+            shell.archive_session(&id, window, cx);
+        });
+    }
+    scene.settle();
+}
+
+/// Three chats, and replies for the first two opened: a question, and words.
+fn asks(host: &ScriptedHost) {
+    chats(host, 3);
+    let ask = ScriptedTool::question("Which month?", &[("may", "May"), ("june", "June")]);
+    host.script(ScriptedReply::text("").with_tool(ask));
+    host.script(ScriptedReply::text("It is all in the plan."));
+}
+
+/// Open a chat, and send in it unless it is the last.
+fn open_chat(scene: &mut Scene, at: usize) {
+    scene.settle();
+    scene.shell(|shell, window, cx| {
+        let id = SharedString::from(shell.sessions()[at].id.clone());
+        shell.open_session(id.clone(), window, cx);
+        if at < 2 {
+            let thread = shell.thread(&id).expect("it is open").clone();
+            thread.update(cx, |thread, cx| thread.send("When is it?".into(), cx));
+        }
+    });
 }
 
 /// Press what has this id, when the screen has it at this size.

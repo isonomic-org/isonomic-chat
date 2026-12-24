@@ -3,6 +3,7 @@
 
 //! Everything Chat says on screen, in one place.
 
+pub mod archive;
 pub mod projects;
 
 /// The title of a chat before it has one, and the sidebar's new-chat entry.

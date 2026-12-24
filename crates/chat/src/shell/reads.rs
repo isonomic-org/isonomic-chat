@@ -114,6 +114,7 @@ impl ChatShell {
                 if let Some(kept) = &mut self.kept {
                     kept.catch_up(&entries);
                 }
+                self.find_open_turns(&entries, cx);
                 self.show(entries, &pins);
                 self.load_error = None;
             }

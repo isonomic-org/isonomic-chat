@@ -23,7 +23,11 @@
 - {"id": "rail.one", "design": "sidebar"}
 - {"id": "rail.pinned", "design": "sidebar"}
 - {"id": "rail.thousand", "design": "sidebar"}
+- {"id": "rail.marks", "design": "sidebar"}
+- {"id": "rail.archived", "design": "sidebar"}
 - {"id": "rail.row_menu", "design": "sidebar"}
+- {"id": "archived.list", "design": "sidebar"}
+- {"id": "archived.empty", "design": "sidebar"}
 - {"id": "rail.folders", "design": "sidebar", "not_here": "Not built. A folder is linked in the window's settings, not in Chat."}
 - {"id": "rail.account", "design": "sidebar", "not_here": "The window's, not Chat's."}
 

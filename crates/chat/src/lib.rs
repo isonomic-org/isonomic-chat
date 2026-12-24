@@ -47,7 +47,7 @@ pub struct Backend {
 
 /// The window's model install step, as Chat asks for it.
 pub type InstallModel = Rc<dyn Fn(&str) -> bool>;
-pub use shell::{ChatShell, Facts, Link, Place, Route, SettingsPage, Waiting};
+pub use shell::{ChatShell, Facts, Link, Mark, OnWaiting, Place, Route, SettingsPage, Waiting};
 
 use ui::{App, KeyBinding};
 

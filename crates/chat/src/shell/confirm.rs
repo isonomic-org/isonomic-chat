@@ -169,6 +169,7 @@ impl ChatShell {
         if matches!(self.route, Route::Session(_)) {
             self.new_chat(window, cx);
         }
+        self.marks_changed(cx);
         cx.notify();
     }
 

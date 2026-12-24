@@ -182,6 +182,7 @@ impl ChatShell {
             self.load_error = None;
             self.load(backend, cx);
             self.load_projects(cx);
+            self.load_archived(cx);
             cx.notify();
         }
     }
@@ -273,6 +274,7 @@ impl ChatShell {
             thread.update(cx, |view, cx| kept.equip(view, cx));
         }
         let local = Rc::new(std::cell::RefCell::new(id));
+        self.mark_from(local.clone(), thread, cx);
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();
             match event {

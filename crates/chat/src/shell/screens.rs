@@ -261,6 +261,7 @@ impl ChatShell {
                 let id = id.clone();
                 Some(page(self.render_project(&id, window, cx)))
             }
+            Route::Archived => Some(page(self.render_archived(cx))),
             Route::Transcript(id) => {
                 Some(self.render_opened("transcript", &self.screens.transcript, id, cx))
             }
