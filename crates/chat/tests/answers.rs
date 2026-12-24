@@ -11,7 +11,7 @@ extern crate ui as gpui;
 
 mod support;
 
-use conversation_model::TurnState;
+use conversation_model::{Reply, TurnState};
 use conversation_ui::{ConversationEvent, ConversationView};
 use isonomic_app::testing::{TestHost, wait_until};
 use isonomic_app::{App as _, ShellUserActions};
@@ -258,5 +258,22 @@ fn without_the_persons_input_nothing_is_sent(cx: &mut TestAppContext) {
         assert!(view.open_ask().is_some());
         assert_eq!(view.composer_text(cx), "Tell me about Porto");
         assert_eq!(view.thread().turns().len(), 1);
+    });
+}
+
+/// The same for a message sent while an answer that is then refused is on
+/// its way.
+#[ui::test]
+fn a_message_behind_a_refused_answer_goes_back_to_the_composer(cx: &mut TestAppContext) {
+    let chat = Asked::new(cx, WORDS, "Unused.");
+    chat.view.update(cx, |view, cx| {
+        view.answer(Reply::Skipped, cx);
+        view.send("Tell me about Porto".into(), cx);
+    });
+    wait_until(cx, &chat.view, |view| view.pending_requests() == 0);
+    chat.act(cx, |_, _| {});
+    chat.view.read_with(cx, |view, cx| {
+        assert!(view.open_ask().is_some());
+        assert_eq!(view.composer_text(cx), "Tell me about Porto");
     });
 }

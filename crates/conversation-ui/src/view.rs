@@ -83,6 +83,8 @@ pub struct ConversationView {
     _models: Option<Task<()>>,
     reconnecting: bool,
     reconnects: u32,
+    /// Times in a row the engine said it could not serve the session now.
+    faults: u32,
     _follow: Option<Task<()>>,
     /// Sends, stops, continues, forks and replies, each in its own task.
     requests: Requests,
@@ -193,6 +195,7 @@ impl ConversationView {
             _models: None,
             reconnecting: false,
             reconnects: 0,
+            faults: 0,
             _follow: None,
             requests: Requests::default(),
             loads: 0,

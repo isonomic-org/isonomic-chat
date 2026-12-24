@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O39 · Harness and SDK: a reply joined in its middle
+
+**To:** isonomic-harness and isonomic-sdk. **Status:** to file. An app that follows a session while a reply is being written gets only the live pieces from then on: Chat opened again mid-reply shows it without its beginning until it ends. Asked: following starts with what the open step has written so far. `chat/tests/flow.rs` holds what happens now, and fails once this lands.
+
 ### O38 · Harness: fewer tokens for a local model's tools
 
 **To:** isonomic-harness. **Status:** to file. The `chat` preset's own tools take about 1,900 of a local model's 8,192 tokens before an app adds any; Chat's three add 280. Asked: a shorter set, or shorter descriptions, for `local:default`, so the tools together stay near 1,000.

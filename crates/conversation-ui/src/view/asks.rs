@@ -63,7 +63,6 @@ impl ConversationView {
         if self.answering.contains(&ask.id) {
             return;
         }
-        let moved_on = reply == Reply::MovedOn;
         // An ask tool's answer is its call's result; a question's goes
         // through `questions.answer`.
         let request = match (&ask.tool, &ask.call, reply.envelope()) {
@@ -86,10 +85,9 @@ impl ConversationView {
                     && this.loads == loads
                 {
                     this.ask_card = None;
-                    // The message that would have followed is not sent
-                    // later, unasked: it goes back to the composer.
-                    if moved_on
-                        && !this.input_state().can_send()
+                    // A message held to follow, whichever reply was refused,
+                    // is not sent later, unasked: back to the composer.
+                    if !this.input_state().can_send()
                         && let Some(text) = this.queued.take()
                     {
                         this.return_unsent(text, cx);

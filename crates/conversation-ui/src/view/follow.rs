@@ -5,6 +5,7 @@
 //! and followed again when the stream ends.
 
 use super::{ConversationEvent, ConversationView};
+use conversation_host::HostError;
 use conversation_model::schema::SessionId;
 use conversation_model::{InputState, Update};
 use futures::StreamExt as _;
@@ -34,23 +35,24 @@ impl ConversationView {
                         }
                     }
                 }
-                // A dropped connection, a call that went unanswered or an
-                // engine that is stopping (`internal`) is tried again; any
-                // other refusal is final.
-                Err(error)
-                    if !matches!(
-                        error.code.as_str(),
-                        "disconnected" | "timed_out" | "internal"
-                    ) =>
-                {
-                    let _ = this.update(cx, |this, cx| {
-                        this.reconnecting = false;
-                        this.refused(error, cx);
-                        cx.notify();
+                // A dropped connection or a call that went unanswered is
+                // tried again, and `internal` a few times: an engine that
+                // is stopping says it, and so does one that cannot read the
+                // session. Any other refusal is final.
+                Err(error) => {
+                    let ended = this.update(cx, |this, cx| {
+                        let again = this.tries_again(&error);
+                        if !again {
+                            this.reconnecting = false;
+                            this.refused(error, cx);
+                            cx.notify();
+                        }
+                        !again
                     });
-                    return;
+                    if ended.unwrap_or(true) {
+                        return;
+                    }
                 }
-                Err(_) => {}
             }
             let again = this.update(cx, |this, cx| this.lost(cx)).unwrap_or(false);
             if !again {
@@ -61,7 +63,23 @@ impl ConversationView {
         }));
     }
 
+    /// Whether to follow again after this refusal.
+    fn tries_again(&mut self, error: &HostError) -> bool {
+        match error.code.as_str() {
+            "disconnected" | "timed_out" => {
+                self.faults = 0;
+                true
+            }
+            "internal" => {
+                self.faults += 1;
+                self.faults <= crate::metrics::FAULTS_IN_A_ROW
+            }
+            _ => false,
+        }
+    }
+
     fn connected(&mut self, cx: &mut Context<Self>) {
+        self.faults = 0;
         if self.reconnecting {
             self.reconnecting = false;
             self.reconnects = 0;

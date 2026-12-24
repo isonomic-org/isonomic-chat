@@ -169,6 +169,25 @@ fn a_chat_follows_again_after_an_engine_that_was_stopping(cx: &mut TestAppContex
     say(cx, &host, &view, "Still there?", "Yes.");
 }
 
+/// An engine that never can read the session says so too, with the same
+/// code: after a while the person is told.
+#[ui::test]
+fn a_session_the_engine_cannot_read_is_told_in_the_end(cx: &mut TestAppContext) {
+    let (host, view, _window, events) = open(cx);
+    say(cx, &host, &view, "Hello", "Hi.");
+    host.refuse_following((0..50).map(|_| HostError::new("internal", "session store: broken")));
+    host.disconnect();
+    for _ in 0..20 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(10));
+        cx.run_until_parked();
+    }
+    assert!(!cx.update(|cx| view.read(cx).is_reconnecting()));
+    let events = events.borrow();
+    let told = |e: &&ConversationEvent| matches!(e, ConversationEvent::HostError(m) if m.contains("broken"));
+    assert_eq!(events.iter().filter(told).count(), 1);
+}
+
 /// A chat that may not be read any more says so, and does not go on saying
 /// that it reconnects.
 #[ui::test]

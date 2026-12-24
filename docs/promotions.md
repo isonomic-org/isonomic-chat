@@ -2,6 +2,12 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · What Chat says to a UI test
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Facts`, `Link`, `Waiting`, `ChatShell::facts` | `crates/chat` `shell/facts.rs` | Chat | They are about its own route, list and model; the kit already says what a conversation is doing |
+
 ## 2026-12-24 · Artifacts
 
 | Piece | Where | Verdict | Why |
