@@ -63,10 +63,7 @@ impl SdkHost {
     /// A host over the agents interface of the app's scoped client.
     pub fn new(agents: Agents) -> Self {
         Self {
-            agents: Ready {
-                agents,
-                presets: None,
-            },
+            agents: Ready::new(agents),
             models: None,
             user_actions: None,
             context: None,
@@ -173,7 +170,7 @@ impl ConversationHost for SdkHost {
     }
 
     fn send(&self, session: &SessionId, content: Vec<Block>) -> HostFuture<()> {
-        let (agents, session) = (self.agents.get(), session.clone());
+        let (agents, session) = (self.agents.before_stop(session), session.clone());
         // TODO(isonomic-sdk, requests O25): `sessions.send` has no field for
         // the turn's date or language; the engine adds its own date
         // and language from the person's locale. Send `self.turn_context()`
@@ -190,7 +187,7 @@ impl ConversationHost for SdkHost {
     }
 
     fn resume(&self, session: &SessionId) -> HostFuture<()> {
-        let (agents, session) = (self.agents.get(), session.clone());
+        let (agents, session) = (self.agents.before_stop(session), session.clone());
         async move {
             agents
                 .await?
@@ -202,7 +199,7 @@ impl ConversationHost for SdkHost {
     }
 
     fn cancel(&self, session: &SessionId) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone().behind(), session.clone());
+        let (agents, session) = (self.agents.stop(session), session.clone());
         async move {
             let agents = agents.await;
             agents.cancel(&cross(&session)?).await.map_err(host_error)
@@ -223,7 +220,7 @@ impl ConversationHost for SdkHost {
     }
 
     fn list(&self, query: SessionQuery) -> HostFuture<Vec<SessionEntry>> {
-        let agents = self.agents.agents.clone();
+        let agents = self.agents.now();
         async move {
             // Page through until the list is complete, or `limit` is reached:
             // the engine sends at most a page at a time.

@@ -23,10 +23,7 @@ pub struct SdkChannel {
 impl SdkChannel {
     /// A channel for the app whose client this is.
     pub fn new(agents: Agents) -> Self {
-        Self::over(Ready {
-            agents,
-            presets: None,
-        })
+        Self::over(Ready::new(agents))
     }
 
     pub(crate) fn over(agents: Ready) -> Self {

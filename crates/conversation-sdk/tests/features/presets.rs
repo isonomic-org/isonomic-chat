@@ -396,7 +396,8 @@ fn presets_lost_with_the_store_out_of_reach_are_not_asked_for() {
 }
 
 /// presets.stop: a stop stays behind the message it stops while that
-/// waits for the presets.
+/// waits for the presets, also when they change meanwhile, and one in
+/// another session waits for nothing.
 #[test]
 fn a_stop_made_while_a_message_waits_for_the_presets_comes_after_it() {
     let mut rig = Rig::new();
@@ -404,16 +405,26 @@ fn a_stop_made_while_a_message_waits_for_the_presets_comes_after_it() {
     let presets = app.presets(&rig);
     rig.sdk = rig.sdk.clone().with_presets(presets.clone());
     rig.run(async {
-        let begun = begin(&rig).await;
+        let (begun, other) = (begin(&rig).await, begin(&rig).await);
         presets.refresh();
         let sent = rig.sdk.send(&begun.0, text("Write a long story."));
-        let (sent, stopped) = futures::join!(sent, rig.sdk.cancel(&begun.0));
-        assert_eq!((sent, stopped), (Ok(()), Ok(())));
+        let changes = async {
+            tokio::task::yield_now().await;
+            *app.word.borrow_mut() = "BANANA".to_owned();
+            presets.refresh();
+        };
+        let stop = rig.sdk.cancel(&begun.0);
+        let (sent, stopped, elsewhere, ()) =
+            futures::join!(sent, stop, rig.sdk.cancel(&other.0), changes);
+        assert_eq!((sent, stopped, elsewhere), (Ok(()), Ok(()), Ok(())));
     });
     let Some(host) = rig.memory() else { return };
     let calls = host.engine().calls().into_iter().map(|call| call.method);
     let turn: Vec<_> = calls
         .filter(|m| m == "sessions.send" || m == "sessions.cancel")
         .collect();
-    assert_eq!(turn, ["sessions.send", "sessions.cancel"]);
+    assert_eq!(
+        turn,
+        ["sessions.cancel", "sessions.send", "sessions.cancel"]
+    );
 }
