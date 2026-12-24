@@ -19,6 +19,7 @@ pub const SOON: Duration = Duration::from_secs(60);
 /// How long a small model may take over a reply on a machine without a
 /// graphics processor, loading it included.
 pub const REPLY: Duration = Duration::from_secs(420);
+const PRESS_AGAIN: Duration = Duration::from_secs(5);
 const LOOK_AGAIN: Duration = Duration::from_millis(200);
 
 /// The message box, by what it is and is called.
@@ -63,11 +64,24 @@ impl Computer {
         println!("the app after {:.1} s", chat.app.started_in.as_secs_f64());
         // A hosted machine's screen is small: the window would open cut off.
         chat.call(json!({"call": "window", "size": [1280, 800]}))?;
-        chat.shows(json!("rail-com.isonomic.chat"), SOON)?;
-        chat.click(json!("rail-com.isonomic.chat"))?;
-        chat.shows(message_box(), SOON)?;
-        // No model, no sending.
-        chat.shows(json!("model-picker-trigger"), SOON)?;
+        self.within(&mut chat, |chat| {
+            chat.shows(json!("rail-com.isonomic.chat"), SOON)?;
+            // A press while the window still settles may not be taken: a
+            // person presses again.
+            let (mut presses, mut last) = (0, None::<Instant>);
+            until("Chat's message box", SOON, || {
+                if last.is_none_or(|at| at.elapsed() > PRESS_AGAIN) {
+                    chat.click(json!("rail-com.isonomic.chat"))?;
+                    (presses, last) = (presses + 1, Some(Instant::now()));
+                }
+                chat.has(message_box())
+            })?;
+            if presses > 1 {
+                println!("Chat opened only at press {presses}");
+            }
+            // No model, no sending.
+            chat.shows(json!("model-picker-trigger"), SOON)
+        })?;
         Ok(chat)
     }
 
@@ -118,6 +132,12 @@ impl Computer {
             for file in [self.home.output(), engine] {
                 println!("the end of {}:\n{}", file.display(), last_lines(&file));
             }
+            // The services' own, by name, for how busy each was.
+            let logs = std::fs::read_dir(self.home.capsule().join("logs"));
+            for log in logs.into_iter().flatten().flatten() {
+                let size = log.metadata().map(|m| m.len()).unwrap_or_default();
+                println!("{}: {size} bytes", log.file_name().display());
+            }
             panic!("{why}\nWhat it left is in {}", self.left.display());
         }
     }
@@ -136,6 +156,15 @@ impl Computer {
                 let seen = texts.filter(|text| text["visible"] == true);
                 let words: Vec<_> = seen.filter_map(|text| text["text"].as_str()).collect();
                 println!("the window read: {}", words.join(" | "));
+                let mut named = Vec::new();
+                every(&tree["nodes"], &mut |node| {
+                    if let (Some(name), true) =
+                        (node["name"].as_str(), node["state"]["visible"] == true)
+                    {
+                        named.push(format!("{} {name:?}", node["role"].as_str().unwrap_or("?")));
+                    }
+                });
+                println!("and showed: {}", named.join(", "));
                 let _ = std::fs::write(self.left.join("tree.json"), format!("{tree:#}"));
             }
             Err(e) => println!("no tree of the window: {e}"),
@@ -247,9 +276,11 @@ impl Chat {
 
     /// Wait for the whole reply of the turn at `index`, and read it.
     pub fn answered(&mut self, index: usize) -> Outcome<String> {
+        let asked = Instant::now();
         until("a whole reply", REPLY, || {
             Ok(!self.replying()? && !self.reply(index)?.is_empty())
         })?;
+        println!("a whole reply after {:.1} s", asked.elapsed().as_secs_f64());
         self.reply(index)
     }
 

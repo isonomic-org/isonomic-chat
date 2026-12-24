@@ -89,7 +89,19 @@ jobs:
           echo "ISONOMIC_APP_MODEL=$model" >> "$GITHUB_ENV"
       - name: Play the runs
         working-directory: runs/isonomic-chat/qa/in-app
-        run: cargo test --locked -- --ignored --nocapture --test-threads=1
+        env:
+          # A change to the runs is played three times: they work a real
+          # window at a real machine's pace, and one pass proves little.
+          TIMES: ${{ github.event_name == 'pull_request' && 3 || 1 }}
+        run: |
+          cargo test --locked --no-run
+          failed=0
+          for time in $(seq "$TIMES"); do
+            echo "== time $time of $TIMES"
+            cargo test --locked --test chat_in_the_app -- --ignored --nocapture --test-threads=1 || failed=$((failed + 1))
+          done
+          echo "$failed of $TIMES failed" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$failed" = 0 ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
