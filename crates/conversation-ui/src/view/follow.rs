@@ -44,6 +44,7 @@ impl ConversationView {
                         let again = this.tries_again(&error);
                         if !again {
                             this.reconnecting = false;
+                            (this.reconnects, this.faults) = (0, 0);
                             this.refused(error, cx);
                             cx.notify();
                         }
