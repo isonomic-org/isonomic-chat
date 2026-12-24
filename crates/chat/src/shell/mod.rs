@@ -130,7 +130,8 @@ pub struct ChatShell {
     files: Option<Rc<dyn conversation_host::FileStore>>,
     screens: screens::Screens,
     projects: projects::Projects,
-    day_part: DayPart,
+    /// The greeting's part of the day, where a picture needs one.
+    day_part: Option<DayPart>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -153,7 +154,7 @@ impl ChatShell {
         let screens = screens::Screens::new(backend.is_none(), window, cx);
         let sessions = match backend {
             Some(_) => Vec::new(),
-            None => demo::sessions(),
+            None => demo::sessions(crate::clock::shown_ms(cx)),
         };
         let focus_handle = cx.focus_handle();
         let [lost, out] = keyboard::keep(&focus_handle, window, cx);
@@ -201,7 +202,7 @@ impl ChatShell {
             files: None,
             screens,
             projects: projects::Projects::default(),
-            day_part: DayPart::from_hour(local_hour()),
+            day_part: None,
             _subscriptions: vec![subscription, lost, out, taken],
         };
         if let Some(backend) = backend {
@@ -230,8 +231,13 @@ impl ChatShell {
 
     /// Fixes the greeting's part of the day (for screenshots and tests).
     pub fn set_day_part(&mut self, part: DayPart, cx: &mut Context<Self>) {
-        self.day_part = part;
+        self.day_part = Some(part);
         cx.notify();
+    }
+
+    fn part_of_day(&self, cx: &App) -> DayPart {
+        self.day_part
+            .unwrap_or_else(|| DayPart::from_hour(crate::clock::hour(cx)))
     }
 
     /// Puts text in the composer, as if typed or picked from a starter.
@@ -325,7 +331,7 @@ impl ChatShell {
         self.sessions.insert(
             at,
             SessionSummary::new(id.clone(), title, false)
-                .active_at(crate::clock::now_ms())
+                .active_at(crate::clock::shown_ms(cx))
                 .on_model(self.model_for_new_chat()),
         );
         let Some(backend) = self.backend.clone() else {
@@ -443,7 +449,13 @@ impl ChatShell {
                         .is_some_and(|asked| asked.as_ref() == model.id);
                     home::render_install(&model, asked, cx)
                 }
-                None => home::render(self, self.day_part, &self.composer.clone(), window, cx),
+                None => home::render(
+                    self,
+                    self.part_of_day(cx),
+                    &self.composer.clone(),
+                    window,
+                    cx,
+                ),
             },
             Route::Session(ref id) => match self.threads.get(id) {
                 Some(thread) => self.render_conversation(thread.clone(), cx),
@@ -526,10 +538,4 @@ impl Focusable for ChatShell {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
     }
-}
-
-/// The local hour, for the greeting.
-fn local_hour() -> u32 {
-    use chrono::Timelike as _;
-    chrono::Local::now().hour()
 }
