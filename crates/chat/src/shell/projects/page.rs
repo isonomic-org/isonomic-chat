@@ -159,10 +159,7 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if let Some(model) = self.missing_model().cloned() {
-            let asked = self
-                .install_asked()
-                .is_some_and(|id| id.as_ref() == model.id);
-            return home::install_card(&model, asked, cx).into_any_element();
+            return home::install_card(&model, cx).into_any_element();
         }
         let composer = self.page_composer(project, window, cx);
         v_flex()

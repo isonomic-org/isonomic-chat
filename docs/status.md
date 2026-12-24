@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Install a model, again after Not now
+
+- **The fault:** the button on "Install a model to start" said Downloading and stood still for a minute after it was pressed, whether or not anything was downloading. Whoever chose Not now had to wait. A story in the window's own suite found it.
+- **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
+- **Tests:** `chat/tests/shell.rs`.
+
 ## 2026-12-24 · Archived chats, and what each chat waits for
 
 - **Archive** is in a chat's menus, beside Delete: the chat leaves the sidebar with everything in it, and a notice offers Undo. "Archived" at the end of the sidebar opens the archived ones, each with Restore. What the chat was doing goes on.
