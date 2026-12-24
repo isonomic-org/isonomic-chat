@@ -1,8 +1,8 @@
 name: weekly
 
 # Once a week, on free machines: the screens at the four sizes no other run
-# plays, and the speed of a long thread on macOS, held to its budgets and to
-# the numbers kept in `qa/perf`. Not required checks.
+# plays, and the speed of a long thread on macOS, held to the numbers kept in
+# `qa/perf`. Not required checks.
 # `docs/screen-stories.md` lists the sizes and says how numbers are kept.
 
 on:

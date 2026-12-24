@@ -17,9 +17,11 @@
 //! budget fails the run; without it the run only reports.
 //!
 //! `target/qa/perf.tsv` gets the same numbers beside the kept ones of
-//! `PERF_KEPT`, a file of the same form. With `PERF_GATE=1` a measure a fifth
-//! slower than its kept number fails too. Kept numbers hold only for the kind
-//! of machine they were measured on; `docs/screen-stories.md` says how the
+//! `PERF_KEPT`, a file of the same form. The budgets are the reference Mac's,
+//! so on a machine with kept numbers those are the gate instead: with
+//! `PERF_GATE=1` a measure a fifth slower than its kept number fails, and one
+//! over its budget is only said. Kept numbers hold only for the kind of
+//! machine they were measured on; `docs/screen-stories.md` says how the
 //! weekly run keeps them. `PERF_RUNS` measures that often, each
 //! time in a program of its own, and takes the middle, for a machine that
 //! others share.
@@ -124,11 +126,12 @@ mod perf {
             let state = if took <= budget { "within" } else { "OVER" };
             let budget_ms = budget.as_secs_f64() * 1e3;
             println!("perf: {name}: {ms:.1} ms ({state} {budget_ms:.1} ms)");
-            if took > budget {
+            // A measure with no kept number yet has no ratio, and its budget
+            // is its gate.
+            let ratio = kept.get(name).map(|kept| ms / kept);
+            if ratio.is_none() && took > budget {
                 over.push(format!("{name} is over its budget"));
             }
-            // A measure with no kept number yet has no ratio.
-            let ratio = kept.get(name).map(|kept| ms / kept);
             if let Some(ratio) = ratio.filter(|ratio| *ratio > SLOWER) {
                 over.push(format!("{name} takes {ratio:.2} times its kept number"));
             }
