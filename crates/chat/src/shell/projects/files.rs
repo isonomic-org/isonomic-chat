@@ -244,11 +244,14 @@ impl ChatShell {
         let Some(thread) = self.threads.get(chat).cloned() else {
             return;
         };
-        let waits = thread.update(cx, |thread, _| {
-            thread.opening_mut().map(Option::take).is_some()
-        });
-        if let Some(project) = project.filter(|_| waits) {
-            self.give_project_files(&thread, project, &Prompt::default(), cx);
+        let Some(prompt) = thread.read(cx).first_unsent() else {
+            return;
+        };
+        thread.update(cx, |thread, _| thread.set_opening(None));
+        if let Some(project) = project {
+            let open = self.sessions.iter().find(|session| session.id == chat);
+            let model = open.and_then(|session| session.model.clone());
+            self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
         }
     }
 
@@ -258,6 +261,7 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         project: &str,
         prompt: &Prompt,
+        model: Option<&str>,
         cx: &mut Context<Self>,
     ) {
         let (Some(backend), Some(blobs)) = (&self.backend, &self.files) else {
@@ -265,7 +269,7 @@ impl ChatShell {
         };
         let texts = prompt.files.iter().filter_map(|file| file.text.as_ref());
         let taken = prompt.text.len() + texts.map(String::len).sum::<usize>();
-        let room = match self.is_hosted(self.model_for_new_chat().as_deref()) {
+        let room = match self.is_hosted(model) {
             true => HOSTED_OPENING.min(MESSAGE.saturating_sub(taken)),
             false => 0,
         };
@@ -293,7 +297,7 @@ impl ChatShell {
             }
             .boxed_local()
         };
-        thread.update(cx, |thread, _| thread.set_opening(Rc::new(asked)));
+        thread.update(cx, |thread, _| thread.set_opening(Some(Rc::new(asked))));
     }
 
     /// The page's list of files, with a way to add one.

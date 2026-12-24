@@ -15,7 +15,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **On a hosted model** it also carries the texts, in their order, each that still fits in 400,000 bytes (about 100,000 tokens). The page marks the others "Read when needed", and says that files are sent.
 - **Never silent:** when the files can't be had, the message is not sent and says why; the next try carries them.
 - **Kept by the app:** `project_files` (migration 5) and Chat's blobs. Taking a file out, or deleting the project, deletes the bytes; a chat that began with it keeps its own copy.
-- **Not yet:** a chat moved into a project is not told of its files, though its model can list them; no preview; PDFs and pictures can't be read; no search over many files.
+- **Not yet:** a chat moved into a project after it began is not told of its files, though its model can list them; nor is one whose first message was refused before Chat quit; no preview; PDFs and pictures can't be read; no search over many files.
 - **Tests:** chat `project_files.rs`, `store_engine.rs` (passed on the pinned engine and on its newer `main`), host `library`, and one new screen at every size.
 
 ## 2026-12-24 · Archived chats, and what each chat waits for

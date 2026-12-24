@@ -9,8 +9,8 @@ extern crate ui as gpui;
 use conversation_host::{
     ConversationHost, HostError, MemoryFiles, ScriptedHost, ScriptedReply, ScriptedTool,
 };
-use conversation_model::schema::Value;
-use conversation_model::{Availability, ModelCatalog, ModelOption, Turn, TurnState};
+use conversation_model::schema::{Attachment, BlobId, SessionId, Value};
+use conversation_model::{Availability, ModelCatalog, ModelOption, Prompt, Turn, TurnState};
 use isonomic_chat::store::MemoryStore;
 use isonomic_chat::store::projects::ProjectChange;
 use isonomic_chat::{ChatShell, Route};
@@ -347,20 +347,102 @@ fn one_name_kept_by_two_windows_is_two_files(cx: &mut TestAppContext) {
     );
 }
 
-#[ui::test]
-fn a_chat_moved_before_it_began_takes_no_files_along(cx: &mut TestAppContext) {
-    let h = Opened::new(cx, &ScriptedHost::new());
-    let project = h.project(cx);
-    h.add(cx, &project, folder("moved", &[("secret.txt", "a")]));
-    h.host.refuse_next_send(HostError::new("busy", "Busy."));
-    h.begin(cx, &project);
-    let id = h.act(cx, |shell, _, _| shell.sessions()[0].id.clone());
-    h.act(cx, |shell, window, cx| {
-        shell.move_chat(&id, None, window, cx)
-    });
+/// Try the first message of the only chat again.
+fn retry(h: &Opened, cx: &mut TestAppContext) -> Turn {
     h.act(cx, |shell, _, cx| {
+        let id = shell.sessions()[0].id.clone();
         let thread = shell.thread(&id).cloned().expect("the open chat");
         thread.update(cx, |thread, cx| thread.retry(cx));
     });
-    assert!(h.turns(cx)[0].files.is_empty());
+    h.turns(cx).remove(0)
+}
+
+fn move_to(h: &Opened, cx: &mut TestAppContext, project: Option<&str>) {
+    h.act(cx, |shell, window, cx| {
+        let id = shell.sessions()[0].id.clone();
+        shell.move_chat(&id, project, window, cx)
+    });
+}
+
+#[ui::test]
+fn a_chat_moved_before_it_began_carries_what_its_project_keeps(cx: &mut TestAppContext) {
+    for back in [false, true] {
+        let host = ScriptedHost::new();
+        models(&host);
+        let h = Opened::new(cx, &host);
+        let project = h.project(cx);
+        h.add(cx, &project, folder("moved", &[("secret.txt", "SECRET")]));
+        h.host.refuse_next_send(HostError::new("busy", "Busy."));
+        h.begin(cx, &project);
+        // Another model for new chats is not this one's.
+        h.act(cx, |shell, _, cx| shell.pick_model("far".into(), cx));
+        move_to(&h, cx, None);
+        if back {
+            move_to(&h, cx, Some(&project));
+        }
+        let turn = retry(&h, cx);
+        assert_eq!(turn.files.len(), usize::from(back));
+        for file in &turn.files {
+            let text = file.text.as_deref().unwrap_or_default();
+            assert!(!text.contains("SECRET"), "only names: {text}");
+        }
+    }
+}
+
+#[ui::test]
+fn a_chat_moved_while_it_begins_takes_no_files_along(cx: &mut TestAppContext) {
+    let h = Opened::new(cx, &ScriptedHost::new());
+    let project = h.project(cx);
+    h.add(cx, &project, folder("moving", &[("secret.txt", "a")]));
+    h.blobs.hold();
+    h.begin(cx, &project);
+    move_to(&h, cx, None);
+    h.blobs.release();
+    h.settle(cx);
+    let turn = h.turns(cx).remove(0);
+    assert_eq!((&turn.state, turn.files.len()), (&TurnState::Done, 0));
+    // What was made for the project it left is let go.
+    assert_eq!(h.blobs.kept().len(), 1);
+}
+
+#[ui::test]
+fn an_edited_first_message_carries_the_files_once(cx: &mut TestAppContext) {
+    let h = Opened::new(cx, &ScriptedHost::new());
+    let project = h.project(cx);
+    h.add(cx, &project, folder("edited", &[("a.txt", "a")]));
+    // The host has the message, and its answer came too late.
+    h.host
+        .refuse_next_send(HostError::new("timed_out", "Late."));
+    h.begin(cx, &project);
+    let last = |cx: &mut TestAppContext| h.turns(cx).pop().expect("a turn");
+    let id = h.act(cx, |shell, _, _| shell.sessions()[0].id.clone());
+    let carried = Prompt {
+        text: "What is in them?".to_owned(),
+        files: vec![Attachment {
+            blob: BlobId::new("taken"),
+            name: "Files in Acme".to_owned(),
+            media_type: "text/plain".to_owned(),
+            bytes: 1,
+            text: Some("a".to_owned()),
+        }],
+    };
+    let taken = h
+        .host
+        .send(&SessionId::new(id.to_string()), carried.blocks());
+    futures::executor::block_on(taken).expect("the host takes it");
+    h.settle(cx);
+    assert_eq!(last(cx).files.len(), 1);
+    h.host.script(ScriptedReply::text("More."));
+    h.act(cx, |shell, window, cx| {
+        let thread = shell.thread(&id).cloned().expect("the open chat");
+        thread.update(cx, |thread, cx| {
+            thread.begin_edit(1, window, cx);
+            let field = thread.edit_field().expect("the edit field is open");
+            field.update(cx, |field, cx| field.set_value("Say more.", window, cx));
+            thread.save_edit(window, cx);
+        });
+    });
+    let edited = last(cx);
+    let state = (&*edited.prompt, &edited.state, edited.files.len());
+    assert_eq!(state, ("Say more.", &TurnState::Done, 1));
 }

@@ -34,25 +34,41 @@ const NOT_TAKEN: &[&str] = &[
 /// goes, and again when it did not go.
 pub type Opening = Rc<dyn Fn() -> HostFuture<Option<Attachment>>>;
 
+async fn asked(opening: &Option<Opening>) -> Result<Option<Attachment>, HostError> {
+    match opening {
+        Some(opening) => opening().await,
+        None => Ok(None),
+    }
+}
+
+fn same(one: &Option<Opening>, other: &Option<Opening>) -> bool {
+    match (one, other) {
+        (Some(one), Some(other)) => Rc::ptr_eq(one, other),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
 impl ConversationView {
     /// Let the first message of this new conversation carry one more file.
     /// The message fails as one the host refused when it can't be had.
-    pub fn set_opening(&mut self, opening: Opening) {
-        self.opening = Some(opening);
+    /// One set while the message is on its way is the one it carries.
+    pub fn set_opening(&mut self, opening: Option<Opening>) {
+        self.opening = opening;
     }
 
-    /// Whether the first message is still to go, with what was set to go
-    /// with it. An app may set something else, or nothing.
-    pub fn opening_mut(&mut self) -> Option<&mut Option<Opening>> {
-        let waits = self.opening.is_some() && !self.has_begun();
-        waits.then_some(&mut self.opening)
+    /// The first message, while the host has none of this conversation.
+    pub fn first_unsent(&self) -> Option<Prompt> {
+        let thread = self.thread.borrow();
+        let first = thread.turns().first().filter(|_| !self.has_begun());
+        first.map(|turn| turn.sent())
     }
 
     /// Whether the host has a message of this conversation, also one it
-    /// took without saying so in time.
+    /// took without saying so in time, or one written anew since.
     fn has_begun(&self) -> bool {
         let thread = self.thread.borrow();
-        thread.turns().iter().any(|turn| !turn.ids.is_empty())
+        !self.slots.is_empty() || thread.turns().iter().any(|turn| !turn.ids.is_empty())
     }
 
     /// Let messages carry files, kept in `store`.
@@ -157,11 +173,7 @@ impl ConversationView {
         }
         let opening = self.opening.clone();
         self.spawn_request(cx, async move |this, cx| {
-            let first = match opening {
-                Some(opening) => opening().await,
-                None => Ok(None),
-            };
-            let first = match first {
+            let first = match asked(&opening).await {
                 Ok(first) => first,
                 Err(error) => {
                     let _ = this.update(cx, |this, cx| {
@@ -171,7 +183,7 @@ impl ConversationView {
                     return;
                 }
             };
-            let opened = first.as_ref().map(|file| file.blob.clone());
+            let mut opened = first.as_ref().map(|file| file.blob.clone());
             let session = match session {
                 Some(session) => session,
                 None => {
@@ -220,6 +232,32 @@ impl ConversationView {
                     }
                 }
             };
+            // The app may have set another while this one was asked for.
+            let (mut opening, mut first) = (opening, first);
+            loop {
+                let changed = this.update(cx, |this, cx| {
+                    if this.loads != loads || same(&this.opening, &opening) {
+                        return None;
+                    }
+                    this.let_opening_go(opened.take(), cx);
+                    Some(this.opening.clone())
+                });
+                let Ok(Some(now)) = changed else {
+                    break;
+                };
+                opening = now;
+                first = match asked(&opening).await {
+                    Ok(first) => first,
+                    Err(error) => {
+                        let _ = this.update(cx, |this, cx| {
+                            this.take_back(handed);
+                            this.refused_during(loads, error, cx);
+                        });
+                        return;
+                    }
+                };
+                opened = first.as_ref().map(|file| file.blob.clone());
+            }
             let mut prompt = prompt;
             prompt.files.splice(0..0, first);
             let send = host.send(&session, prompt.blocks());
