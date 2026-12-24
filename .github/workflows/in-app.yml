@@ -63,28 +63,12 @@ jobs:
           # Its build number is the commit count.
           fetch-depth: 0
           persist-credentials: false
-      - name: This commit of Chat in the app
+      - name: The app beside this repository
         working-directory: app/isonomic-desktop
         run: |
-          chat=../../runs/isonomic-chat
           ln -s "$PWD" ../../runs/isonomic-desktop
-          same() { [ "$(tr -d '[:space:]' < "$1")" = "$(tr -d '[:space:]' < "$chat/$1")" ]; }
-          if same SDK_REF && same UI_REF; then
-            git -C "$chat" rev-parse HEAD > CHAT_REF
-            # Two editors in one window register the same actions, and the
-            # app ends as it starts: it takes the one Chat names.
-            editor=$(grep '^isonomic-editor = ' "$chat/Cargo.toml")
-            if ! grep -qxF "$editor" Cargo.toml; then
-              grep -vE '^isonomic-editor = ' Cargo.toml | awk -v line="$editor" \
-                '{ print } /^\[workspace.dependencies\]$/ { print line }' > Cargo.toml.new
-              mv Cargo.toml.new Cargo.toml
-              echo "The app pins another editor than Chat, and would not start with both: played with Chat's." >> "$GITHUB_STEP_SUMMARY"
-            fi
-            echo "Played with Chat at \`$(cat CHAT_REF)\`." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "The app pins another SDK or Isonomic UI: played with the Chat it pins, \`$(cat CHAT_REF)\`." >> "$GITHUB_STEP_SUMMARY"
-          fi
           echo "CARGO_TARGET_DIR=$PWD/target" >> "$GITHUB_ENV"
+          # The build cache reads the manifests of every sibling.
           packaging/ci/prepare.sh --engine
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 15 Nov 2026
         with:
@@ -96,7 +80,7 @@ jobs:
       - name: The app's check build
         working-directory: app/isonomic-desktop
         run: |
-          app=$(qa/app/build.sh | tail -1)
+          app=$(../../runs/isonomic-chat/qa/in-app/app.sh ../../runs/isonomic-chat)
           echo "ISONOMIC_APP=$app" >> "$GITHUB_ENV"
       - name: A small model
         run: |
