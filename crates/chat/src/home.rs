@@ -5,6 +5,7 @@
 //! under it, the footer with the model picker. A 720 column, centred, lifted
 //! above true centre. No suggestion chips.
 
+use ui::Role;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::empty::{
     Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
@@ -21,8 +22,11 @@ use conversation_model::{Availability, ModelCatalog};
 
 /// The greeting row: the sparkle and a time-of-day greeting.
 pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElement {
+    let words = copy::greeting(part, examples.then_some(demo::FIRST_NAME));
     h_flex()
         .id("greeting")
+        .role(Role::Heading)
+        .aria_label(words.clone())
         .test_support()
         .gap_3p5()
         .items_center()
@@ -34,7 +38,7 @@ pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElem
                 .text_size(metrics::greeting_size())
                 .line_height(metrics::greeting_line())
                 .text_color(cx.theme().foreground)
-                .child(copy::greeting(part, examples.then_some(demo::FIRST_NAME))),
+                .child(words),
         )
 }
 

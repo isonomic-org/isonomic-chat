@@ -184,7 +184,7 @@ impl ChatShell {
                         div()
                             .text_sm()
                             .text_color(cx.theme().muted_foreground)
-                            .child(copy::card_foot(chats, clock::days_since(at))),
+                            .child(copy::card_foot(chats, clock::days_since(at, cx))),
                     ),
                 )
                 .accessibility_label(project.name.clone())

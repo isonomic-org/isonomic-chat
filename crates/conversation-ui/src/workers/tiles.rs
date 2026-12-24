@@ -76,7 +76,7 @@ impl WorkersView {
     /// A worker as the dashboard draws it. Its line says whether it is
     /// queued, its repository, where it runs, what went wrong and what it
     /// asks.
-    pub(super) fn tile(&self, worker: &Worker) -> FleetAgent {
+    pub(super) fn tile(&self, worker: &Worker, cx: &ui::App) -> FleetAgent {
         let status = WorkerStatus::of(worker);
         let mut line = Vec::new();
         if status == WorkerStatus::Queued {
@@ -96,7 +96,7 @@ impl WorkersView {
             .usage(
                 worker.steps,
                 worker.spent_cents,
-                self.ago(worker.reported_at),
+                self.ago(worker.reported_at, cx),
             );
         match worker.progress {
             Some(progress) => tile.progress(progress),
