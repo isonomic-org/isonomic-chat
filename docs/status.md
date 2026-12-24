@@ -13,7 +13,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more.
 - **The workers' dashboard** shows only when an app gives Chat a worker source; until now the Projects entry said projects were not offered.
 - **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O39).
-- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model opposite things. Not compared with a design or drawn to a picture yet.
+- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 658 pass, 14 ignored. Not compared with a design or drawn to a picture yet.
 
 ## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
 
