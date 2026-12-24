@@ -24,6 +24,7 @@ isonomic-app.workspace = true
 isonomic-client.workspace = true
 isonomic-editor.workspace = true
 isonomic-proto.workspace = true
+log.workspace = true
 toml_edit.workspace = true
 form_urlencoded.workspace = true
 ui.workspace = true
@@ -33,7 +34,6 @@ futures = { workspace = true, features = ["executor"] }
 harness-host.workspace = true
 harness-log.workspace = true
 harness-testkit.workspace = true
-log.workspace = true
 image = { version = "0.25", default-features = false }
 isonomic-app = { workspace = true, features = ["test-support"] }
 isonomic-testkit.workspace = true

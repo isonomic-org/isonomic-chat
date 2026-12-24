@@ -301,6 +301,7 @@ impl ChatShell {
                         this.marks_changed(cx);
                     }
                     this.archive.read |= !again;
+                    this.read_words(cx);
                     cx.notify();
                     !again
                 });

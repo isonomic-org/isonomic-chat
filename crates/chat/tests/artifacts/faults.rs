@@ -94,6 +94,10 @@ impl ArtifactStore for Artifacts {
 }
 
 impl Store for Faulty {
+    fn texts(&self) -> Rc<dyn conversation_host::found::TextStore> {
+        self.kept.texts()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         self.kept.pins()
     }

@@ -78,6 +78,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `pane.second` | A second pane beside the conversation | view | chat `panes.rs`, `frame.rs` |
 | `layout.narrow` | The sidebar closes in a narrow window and comes back | view | chat `shell.rs`, `frame.rs` |
 | `rail` | The rail: the window's header, app switcher and Settings | view | chat `rail.rs`, `frame.rs`, `app.rs` |
+| `app.search` | The window's own search gets the chats whose titles have the words, with their links | view | chat `app.rs` |
 | `keys` | New chat, sidebar, search, second pane, rename and dialog keys | view | chat `shell.rs`, `keys.rs`, `frame.rs`, `panes.rs`, `confirm.rs` |
 | `keys.focus` | Every row and tool call can be reached by keyboard | view | ui `bindings.rs` |
 | `app.manifest` | Chat asks for agents, local models and its own schema | view | chat `app.rs` |

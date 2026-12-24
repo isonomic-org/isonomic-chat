@@ -17,6 +17,7 @@ use isonomic_client::Sql;
 use isonomic_proto::sql::Statement;
 use isonomic_proto::{Rows, SqlValue};
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 /// The statements that make the tables, for one migration of the app's.
@@ -26,6 +27,10 @@ pub const TABLES: &[&str] = &[
     "create table artifact_versions (artifact text not null references artifacts(id) on delete cascade, version bigint not null, body text not null, made_by text not null, session text, turn text, note text, created_at timestamptz not null default now(), primary key (artifact, version))",
     "create table artifact_writes (artifact text not null references artifacts(id) on delete cascade, write bigint not null, version bigint not null, call text unique, primary key (artifact, write))",
 ];
+
+/// How many artifacts are listed at once: an answer of the engine has a
+/// limit, and each begins with some of its text.
+const PAGE: usize = 200;
 
 /// The statements the store sends.
 pub mod sql {
@@ -48,8 +53,9 @@ pub mod sql {
     pub const OVER: &str = "update artifact_versions set body = $3, created_at = now() where artifact = $1 and version = $2";
     /// The newest version.
     pub const LATEST: &str = "update artifacts set latest = $2, updated_at = now() where id = $1";
-    /// Every artifact with how its newest text begins, last changed first.
-    pub const ALL: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, a.trashed_at is not null as trashed, w.writes, (extract(epoch from a.updated_at) * 1000)::bigint as changed_at, left(v.body, $1::int) as preview from artifacts a join artifact_versions v on v.artifact = a.id and v.version = a.latest join (select artifact, max(write) as writes from artifact_writes group by artifact) w on w.artifact = a.id order by a.updated_at desc, a.id";
+    /// A page of the artifacts, each with how its newest text begins, last
+    /// changed first.
+    pub const ALL: &str = "select a.id, a.session, a.kind, a.title, a.language, a.latest, a.trashed_at is not null as trashed, w.writes, (extract(epoch from a.updated_at) * 1000)::bigint as changed_at, left(v.body, $1::int) as preview from artifacts a join artifact_versions v on v.artifact = a.id and v.version = a.latest join (select artifact, max(write) as writes from artifact_writes group by artifact) w on w.artifact = a.id order by a.updated_at desc, a.id limit $2::bigint offset $3::bigint";
     /// Another title.
     pub const RENAME: &str = "update artifacts set title = $2, updated_at = now() where id = $1";
     /// The number of a write that writes nothing, so that one on its way
@@ -172,17 +178,30 @@ impl ArtifactStore for SqlArtifacts {
     }
 
     fn all(&self) -> HostFuture<Vec<ListedArtifact>> {
-        let preview = SqlValue::Int(i64::try_from(PREVIEW).unwrap_or(i64::MAX));
-        self.query(sql::ALL, vec![preview], |rows| {
-            let listed = (0..rows.rows.len()).filter_map(|row| {
-                Some(ListedArtifact {
-                    artifact: artifact(rows, row)?,
-                    preview: string(rows, row, "preview")?,
-                    changed_at: moment(rows, row, "changed_at"),
-                })
-            });
-            listed.collect()
-        })
+        let store = self.clone();
+        async move {
+            let (mut all, mut seen) = (Vec::new(), HashSet::new());
+            for from in (0_u32..).step_by(PAGE) {
+                let preview = i64::try_from(PREVIEW).unwrap_or(i64::MAX);
+                let params = [
+                    preview,
+                    i64::try_from(PAGE).unwrap_or(i64::MAX),
+                    from.into(),
+                ]
+                .map(SqlValue::Int);
+                let (read, listed) = store.query(sql::ALL, params.into(), page).await?;
+                // One changed since the last page can be on both.
+                let new = listed
+                    .into_iter()
+                    .filter(|l| seen.insert(l.artifact.id.clone()));
+                all.extend(new.collect::<Vec<_>>());
+                if read < PAGE {
+                    break;
+                }
+            }
+            Ok(all)
+        }
+        .boxed_local()
     }
 
     fn rename(&self, id: &str, title: &str) -> HostFuture<()> {
@@ -201,6 +220,18 @@ impl ArtifactStore for SqlArtifacts {
     fn delete(&self, id: &str) -> HostFuture<()> {
         self.one(sql::DELETE, vec![text(id)])
     }
+}
+
+/// How many rows of a page there were, and what they list.
+fn page(rows: &Rows) -> (usize, Vec<ListedArtifact>) {
+    let listed = (0..rows.rows.len()).filter_map(|row| {
+        Some(ListedArtifact {
+            artifact: artifact(rows, row)?,
+            preview: string(rows, row, "preview")?,
+            changed_at: moment(rows, row, "changed_at"),
+        })
+    });
+    (rows.rows.len(), listed.collect())
 }
 
 /// A write's statements, its number first: a second one of that number

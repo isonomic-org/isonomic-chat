@@ -125,6 +125,12 @@ impl Scene<'_> {
         self.host.as_ref().expect("a live state")
     }
 
+    /// Let time pass.
+    pub(crate) fn pass(&mut self, time: std::time::Duration) {
+        self.cx.advance_clock(time);
+        self.cx.run_until_parked();
+    }
+
     pub(crate) fn settle(&mut self) {
         self.cx.run_until_parked();
     }

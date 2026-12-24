@@ -93,8 +93,10 @@ fn home_leaves_downloading_the_moment_the_model_is_ready(cx: &mut TestAppContext
     });
 
     // Nothing is pending, so the watch has stopped asking.
-    let asked = host.engine().calls().len();
+    let models = |call: &isonomic_testkit::CallRecord| call.method.starts_with("models.");
+    let asked = || host.engine().calls().iter().filter(|c| models(c)).count();
+    let before = asked();
     poll(cx);
     poll(cx);
-    assert_eq!(host.engine().calls().len(), asked);
+    assert_eq!(asked(), before);
 }

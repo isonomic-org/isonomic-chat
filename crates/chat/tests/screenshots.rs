@@ -470,6 +470,27 @@ mod screenshots {
             setup: artifacts_trash,
         },
         State {
+            name: "search-words",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: search::words,
+        },
+        State {
+            name: "search-reading",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: search::reading,
+        },
+        State {
+            name: "find",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: search::find,
+        },
+        State {
             name: "home-install-model",
             width: WIDE,
             live: true,

@@ -105,6 +105,9 @@ impl ChatShell {
                 return;
             }
             let ended = matches!(was, Some(Mark::Working | Mark::NeedsYou)) && now.is_none();
+            if ended {
+                this.read_words(cx);
+            }
             if ended && this.route != Route::Session(id.clone()) {
                 before = Some(Mark::Unread);
                 this.marks.unread.insert(id);

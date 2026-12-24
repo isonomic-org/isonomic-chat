@@ -70,6 +70,10 @@
 - {"id": "search.recent", "design": "search-and-menus"}
 - {"id": "search.results", "design": "search-and-menus"}
 - {"id": "search.no_match", "design": "search-and-menus"}
+- {"id": "search.words", "design": "search-and-menus"}
+- {"id": "search.reading", "design": "search-and-menus"}
+- {"id": "find.results", "design": "search-and-menus"}
+- {"id": "find.none", "design": "search-and-menus"}
 - {"id": "confirm.delete_chat", "design": "search-and-menus"}
 - {"id": "confirm.delete_all", "design": "search-and-menus"}
 - {"id": "menus.account", "design": "search-and-menus", "not_here": "The window's, not Chat's."}

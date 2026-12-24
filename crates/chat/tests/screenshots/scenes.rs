@@ -3,6 +3,8 @@
 
 //! The live screenshot states: what each one sends, streams and stops.
 
+pub(crate) mod search;
+
 use conversation_host::{ScriptedHost, ScriptedReply, ScriptedTool};
 use conversation_model::schema::Value;
 use conversation_model::{Availability, ModelCatalog, ModelOption};

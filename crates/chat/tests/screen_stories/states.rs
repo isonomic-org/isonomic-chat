@@ -246,6 +246,10 @@ fn over() -> Vec<State> {
             scene.type_in("zzzz");
         })
         .within("search-palette"),
+        state("search.words", Live(nothing), scenes::search::words).within("search-palette"),
+        state("search.reading", Live(nothing), scenes::search::reading).within("search-palette"),
+        state("find.results", Live(nothing), scenes::search::find),
+        state("find.none", Live(nothing), scenes::search::find_none),
         state("model_picker.open", Live(scenes::models), |scene| {
             click(scene, (ElementId::from("model-picker"), "trigger"))
         }),

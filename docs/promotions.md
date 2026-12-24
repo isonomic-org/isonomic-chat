@@ -2,6 +2,15 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Finding what was said
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `found`: `Texts`, `Places`, `TextStore`, `MemoryTexts`, `folded`, `words`, `holds`, `line` | `crates/conversation-host` `found.rs`, `found/` | Kit | Any app with conversations looks through what was said, by the same words |
+| `SqlTexts` and its tables | `crates/conversation-sdk` `found.rs` | Kit | The same in any app's database; the app runs the migration |
+| `ConversationView::{open_find, find_step, close_find, go_to_turn}`, `FindCopy` | `crates/conversation-ui` `view/find.rs` | Kit | A conversation is searched the same wherever it is shown |
+| The search window, its groups, and when what was said is read | `crates/chat` `shell/search/`, `shell/found.rs` | Chat | What there is to find is Chat's own; it is drawn with Isonomic UI's `List` |
+
 ## 2026-12-24 · All the artifacts
 
 | What | Where it went | Verdict | Why |
@@ -127,21 +136,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | `ToolSurface`, `ToolBinding::offers`, `placement`, `surface` | `crates/conversation-ui` `bindings.rs` | Kit | A tool's live output, result and detail are the tool's, whoever mounts it; `read_file` opens its text as a detail |
 | `ConversationView::set_zones`, `detail`, `toggle_detail`, `close_detail`, `ConversationEvent::DetailChanged` | `crates/conversation-ui` `view/zones.rs` | Kit | The view says what is open and where it goes; the app draws it in its panel or sheet |
 | The second pane as the panel, a sheet when two panes do not fit (`conversation_zones`, `render_sheet`) | `crates/chat` `shell/zones.rs` | Only Chat | Chat's layout; it never decides what goes in them |
-
-## 2026-12-05 · The coordinator's thread
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `Workspace::thread`, `WorkersEvent::OpenThread`, `WorkersView::open_thread`, `WorkersCopy::thread` | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers.rs`, `workers/render.rs` | Kit | Any app that hands out work (Agents, the Activity tab) talks to whoever hands it out; the thread is a plain session on the source's host, drawn by the conversation view |
-| `ScriptedHost::standing_reply`, `ScriptedHost::play_sends_through` | `crates/conversation-host` `scripted/ask.rs`, `scripted/host.rs` | Kit | Demo and test hosts only |
-| The thread's route, header title and composer words | `crates/chat` `shell/screens.rs`, `copy.rs` | Chat | Chat's screens and words |
-
-## 2026-12-05 · The assistant panel
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
-| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. The last two moved to `conversation-host` on 23 December |
 
 ## Inventory of existing Chat code in isonomic-desktop
 

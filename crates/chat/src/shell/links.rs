@@ -89,7 +89,7 @@ fn say_gone(place: &Place, window: &mut Window, cx: &mut Context<ChatShell>) {
 
 /// Whether the window can hold dialogs and fields of Isonomic UI's. One a
 /// host opens only to test an app in cannot.
-fn has_layers(window: &Window) -> bool {
+pub(super) fn has_layers(window: &Window) -> bool {
     window.root::<Root>().flatten().is_some()
 }
 

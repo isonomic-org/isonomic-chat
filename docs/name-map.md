@@ -52,6 +52,8 @@ Asked of Isonomic UI in `docs/requests.md` O28; until each lands, Chat uses the 
 | The second pane's tab (bordered tile, shortcut chip) | `component::tab::{TabBar, Tab}`, segmented | Chat `shell::bar` | **missing**: O28; placeholder is the segmented tab, no chip |
 | The second pane's content | `component::empty::Empty`; a call's detail the person opened (Registries and zones) | Chat `shell::panes` | **missing**: O28; placeholder is a labelled empty state |
 | The composer's tray | none yet | Chat `home` | **missing**: O28; no tray is drawn |
+| Search: its field, groups and rows | `component::list::{List, ListItem}` in a frame of Chat's | Chat `shell/search/` | placeholder: Isonomic UI's `CommandPalette` filters by title itself and does not say what is typed, and its rows have no second line. Request not filed yet |
+| Find in a chat: the bar | `component::input::Input`, `component::button::Button` | kit `view/find.rs` | on main |
 | Archived chats: their rows, the notice with Undo | `extra::media_list_row::MediaListRow`, `component::button::Button`, `component::notification::Notification` | Chat `shell::archive` | on main |
 | A chat's mark in the sidebar | `component::spinner::Spinner`; the dots are the sidebar row's suffix, in the theme's colours | Chat `shell::marks` | on main |
 | Sidebar group labels at 13 / 19 | `component::sidebar::SidebarGroup` | Chat `shell::sidebar` | **missing**: O28; the component's 12 / 16 |

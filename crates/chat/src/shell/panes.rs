@@ -116,6 +116,7 @@ impl Render for ChatShell {
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::toggle_second_pane))
             .on_action(cx.listener(Self::on_search))
+            .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_previous_chat))
             .on_action(cx.listener(Self::on_next_chat))
             .size_full()

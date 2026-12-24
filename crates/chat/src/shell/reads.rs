@@ -148,6 +148,7 @@ impl ChatShell {
         self.loaded = true;
         self.reloading = false;
         self.loads += 1;
+        self.read_words(cx);
         self.marks_changed(cx);
         cx.notify();
     }
