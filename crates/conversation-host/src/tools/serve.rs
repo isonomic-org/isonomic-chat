@@ -33,14 +33,16 @@ impl SessionTools {
         let (specs, this) = {
             let mut state = self.0.state.borrow_mut();
             let specs = state.offer();
-            let Some(session) = state.sessions.get_mut(id).filter(|s| s.open) else {
+            let Some(session) = state.sessions.get_mut(id) else {
                 return;
             };
             if session.registering {
                 session.again = true;
                 return;
             }
-            if specs.is_empty() && !session.offered {
+            if !session.open || (specs.is_empty() && !session.offered) {
+                // Nothing to offer: what waits may go.
+                session.waiting.clear();
                 return;
             }
             session.registering = true;
@@ -49,11 +51,10 @@ impl SessionTools {
             (specs, session.offers)
         };
         let mut request = self.0.channel.register(id, specs);
-        // Polled at once: the request is on its way before what the app
-        // sends next.
+        // Polled at once: on its way before this returns.
         let answer = request.as_mut().now_or_never();
         if matches!(answer, Some(Ok(()))) {
-            self.offered(id);
+            self.offered(id, &Ok(()));
             return;
         }
         let (desk, id) = (self.clone(), id.clone());
@@ -62,7 +63,7 @@ impl SessionTools {
                 Some(answer) => answer,
                 None => request.await,
             };
-            if desk.offered(&id) {
+            if desk.offered(&id, &answer) {
                 return;
             }
             match answer {
@@ -79,16 +80,23 @@ impl SessionTools {
     }
 
     /// A registration was answered. `true` when another was asked for
-    /// meanwhile, and is now on its way.
-    fn offered(&self, id: &SessionId) -> bool {
-        let again = {
+    /// meanwhile, and is now on its way; what waits goes after that one.
+    fn offered(&self, id: &SessionId, answer: &Result<(), HostError>) -> bool {
+        let (again, waiting) = {
             let mut state = self.0.state.borrow_mut();
             let Some(session) = state.sessions.get_mut(id) else {
                 return false;
             };
             session.registering = false;
-            std::mem::take(&mut session.again)
+            match std::mem::take(&mut session.again) {
+                true => (true, Vec::new()),
+                false => (false, std::mem::take(&mut session.waiting)),
+            }
         };
+        let away = answer.as_ref().err().filter(|error| transient(error));
+        for request in waiting {
+            let _ = request.send(away.cloned().map_or(Ok(()), Err));
+        }
         if again {
             self.offer(id, 0);
         }
@@ -181,9 +189,14 @@ impl SessionTools {
     }
 
     /// Hand each client call of the open turn that may run, and has not
-    /// yet, to its tool. Only the open turn's calls can still be answered.
+    /// yet, to its tool. Only the open turn's calls can still be answered,
+    /// and in a turn with events missing, one of them may be the answer.
     fn dispatch(&self, id: &SessionId, thread: &Thread) {
-        let Some(turn) = thread.turns().last().filter(|t| t.state.is_open()) else {
+        let Some(turn) = thread
+            .turns()
+            .last()
+            .filter(|t| t.state.is_open() && !t.incomplete)
+        else {
             return;
         };
         let ready: Vec<ToolUse> = {
@@ -240,7 +253,7 @@ impl SessionTools {
         &self,
         id: &SessionId,
         call: &CallId,
-        outcome: ClientOutcome,
+        mut outcome: ClientOutcome,
     ) -> Result<(), HostError> {
         let mut tries = 0;
         loop {
@@ -250,6 +263,11 @@ impl SessionTools {
                     tries += 1;
                 }
                 Err(error) if tries > 0 && error.code == "not_found" => return Ok(()),
+                // Told at once, the model can ask for less.
+                Err(error) if error.code == "too_large" && outcome.is_ok() => {
+                    let message = "The answer is too large to send.";
+                    outcome = Err(ErrorInfo::new("too_large", message));
+                }
                 sent => return sent,
             }
         }

@@ -379,6 +379,7 @@ fn a_failed_tool_gives_its_reason_and_a_refused_offer_is_told() {
 /// tools.desk-history
 #[test]
 fn a_session_opened_again_runs_nothing_already_answered() {
+    const TURNS: usize = 45;
     let rig = Rig::new();
     if !rig.in_memory() {
         crate::skip!("the model is scripted");
@@ -393,7 +394,7 @@ fn a_session_opened_again_runs_nothing_already_answered() {
         first.add_tools(tool(&note));
         beside(work, async {
             first.open(&session);
-            for index in 0..20 {
+            for index in 0..TURNS {
                 calls_note(&rig, "Post it", "Done.");
                 let sent = rig.sdk.send(&session, text("Post a note"));
                 within(30, sent).await.expect("send");
@@ -410,7 +411,18 @@ fn a_session_opened_again_runs_nothing_already_answered() {
             }
         })
         .await;
-        assert_eq!(*note.runs.borrow(), 20);
+        assert_eq!(*note.runs.borrow(), TURNS);
+        let log = rig
+            .memory()
+            .expect("in memory")
+            .engine()
+            .agents()
+            .log(&session.0.as_str().into());
+        assert!(
+            log.len() > 512,
+            "more than is folded in together: {}",
+            log.len()
+        );
 
         // The app starts again, many times: the old calls and their
         // approvals are in the log, and so are their results.
@@ -426,7 +438,7 @@ fn a_session_opened_again_runs_nothing_already_answered() {
             })
             .await;
         }
-        assert_eq!(*note.runs.borrow(), 20, "an answered call ran again");
+        assert_eq!(*note.runs.borrow(), TURNS, "an answered call ran again");
 
         // The desk still runs what comes next.
         let (again, work) = desk(&rig, channel(&rig));
@@ -437,7 +449,7 @@ fn a_session_opened_again_runs_nothing_already_answered() {
             calls_note(&rig, "New", "Added.");
             let sent = rig.sdk.send(&session, text("Note this"));
             within(30, sent).await.expect("send");
-            read(&rig, &session, |t| over(t, 20)).await;
+            read(&rig, &session, |t| over(t, TURNS)).await;
         })
         .await;
         assert_eq!(plain.notes(), ["New"]);
@@ -468,10 +480,36 @@ fn a_session_opened_after_an_outage_has_its_tools_before_the_next_message() {
             }
         })
         .await;
-        desk.open(&session);
         rig.script(|memory| memory.model.text("Hello."));
-        let sent = rig.sdk.send(&session, text("Hi"));
+        let sent = desk.first(&session, rig.sdk.send(&session, text("Hi")));
         within(30, sent).await.expect("send");
+        let order: Vec<String> = engine.calls().into_iter().map(|c| c.method).collect();
+        let at = |method: &str| order.iter().rposition(|m| m == method);
+        let offered = at("tools.register_client").expect("offered");
+        assert!(offered < at("sessions.send").expect("sent"), "{order:?}");
+    }));
+}
+
+/// tools.desk-first
+#[test]
+fn a_message_waits_for_the_newest_tools() {
+    let rig = Rig::new();
+    if !rig.in_memory() {
+        crate::skip!("reads the engine's record of its calls");
+    }
+    let (desk, work) = desk(&rig, channel(&rig));
+    rig.run(beside(work, async {
+        let session = rig.session().await;
+        // The asks' offer is still on its way when the tools join it.
+        desk.set_asks(asks());
+        desk.open(&session);
+        desk.add_tools(tool(&AddNote::default()));
+        calls_note(&rig, "First", "Added.");
+        let sent = desk.first(&session, rig.sdk.send(&session, text("Note this")));
+        within(30, sent).await.expect("send");
+        let thread = read(&rig, &session, |t| over(t, 0)).await;
+        assert_eq!(thread.turns()[0].tools[0].tool, "add_note");
+        let engine = rig.memory().expect("in memory").engine();
         let order: Vec<String> = engine.calls().into_iter().map(|c| c.method).collect();
         let at = |method: &str| order.iter().rposition(|m| m == method);
         let offered = at("tools.register_client").expect("offered");

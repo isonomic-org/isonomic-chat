@@ -29,6 +29,7 @@ use crate::{ConversationHost, HostError, HostFuture, SessionQuery};
 use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolSpec};
 use conversation_model::{ASK_TOOLS, ToolUse, Turn};
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures::channel::oneshot;
 use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _};
 use std::cell::RefCell;
@@ -46,6 +47,11 @@ pub type ClientOutcome = Result<Vec<Block>, ErrorInfo>;
 /// A tool the app runs itself, with nothing to draw.
 pub trait AppTool {
     /// What the model is told about it. Its kind must be `client`.
+    ///
+    /// The effects it declares are what the person is asked about: a call
+    /// with any waits for their approval, and does not run where the
+    /// host's policy asks for none. So a tool that only reads what the app
+    /// itself keeps declares none.
     fn spec(&self) -> ToolSpec;
     /// Run one call of `session`. A call left without an answer when the
     /// app stopped runs again at the next start, so a tool that writes keys
@@ -106,6 +112,8 @@ struct Session {
     again: bool,
     /// Counts the registrations: a try that waits gives way to a newer one.
     offers: u64,
+    /// Requests that go once the newest set was answered.
+    waiting: Vec<oneshot::Sender<Result<(), HostError>>>,
     /// Calls handed to their tool or answered, never run twice.
     handled: HashSet<CallId>,
 }
@@ -262,8 +270,8 @@ impl SessionTools {
 
     /// Serve `session`: offer the tools in it, and run the calls its model
     /// makes, now and later, a call left open before included. Safe to
-    /// repeat; it offers them again, as after a reconnect. The offer goes
-    /// out before this returns, so before a message sent after it.
+    /// repeat; it offers them again, as after a reconnect. A request that
+    /// goes on with the session goes through [`first`](Self::first).
     pub fn open(&self, session: &SessionId) {
         {
             let mut state = self.0.state.borrow_mut();
@@ -271,6 +279,32 @@ impl SessionTools {
         }
         self.offer(session, 0);
         self.follow(session);
+    }
+
+    /// `request`, sent once the host has the tools the desk offers now: a
+    /// message, a continue, or an answer the turn goes on from. An engine
+    /// that has just come back has none until they are offered again, and
+    /// nothing tells the app first. When they cannot be offered because
+    /// the host is away, the request is refused as it would have been; a
+    /// host that refuses the tools for good still gets the request.
+    pub fn first(&self, session: &SessionId, request: HostFuture<()>) -> HostFuture<()> {
+        let (sender, offered) = oneshot::channel();
+        let known = {
+            let mut state = self.0.state.borrow_mut();
+            let known = state.sessions.get_mut(session).filter(|s| s.open);
+            known.map(|session| session.waiting.push(sender)).is_some()
+        };
+        if known {
+            self.offer(session, 0);
+        }
+        async move {
+            // Dropped, never answered, once the desk itself is gone.
+            if let Ok(Err(error)) = offered.await {
+                return Err(error);
+            }
+            request.await
+        }
+        .boxed_local()
     }
 
     /// Serve every session changed since `since` (milliseconds since the
@@ -286,11 +320,14 @@ impl SessionTools {
                 Err(error) => return desk.refused(None, error),
             };
             for entry in sessions.into_iter().filter(|s| s.updated_at >= since) {
-                match desk.retried(|| host.head(&entry.id)).await {
-                    Ok(head) if head.turn_open => desk.open(&entry.id),
-                    Ok(_) => {}
-                    Err(error) => desk.refused(Some(&entry.id), error),
-                }
+                let (desk, host) = (desk.clone(), host.clone());
+                desk.clone().spawn(async move {
+                    match desk.retried(|| host.head(&entry.id)).await {
+                        Ok(head) if head.turn_open => desk.open(&entry.id),
+                        Ok(_) => {}
+                        Err(error) => desk.refused(Some(&entry.id), error),
+                    }
+                });
             }
         });
     }

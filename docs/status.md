@@ -5,11 +5,12 @@ Newest first. Every deviation from the plan is recorded here.
 ## 2026-12-23 · One tool desk for an app's sessions
 
 - **What:** `SessionTools` (`conversation-host/src/tools.rs`) offers an app's ask tools and the tools it runs itself together, since the engine keeps one set a session, and answers the calls of every session it was given, shown or not. Views only add to it. `AssistantPanel` runs on it. `SdkChannel` carries it over the SDK.
-- **When it offers:** when the set changes, when a session opens (before the first message, also while an earlier try waits) and after each reconnect. One registration at a time a session, so the last set stays.
+- **When it offers:** when the set changes, when a session opens (also while an earlier try waits) and after each reconnect. One registration at a time a session, so the last set stays.
+- **Before a turn goes on:** every request a view sends (message, continue, action, decision, answer) goes through `SessionTools::first`, which offers the tools and waits for the engine to have them: an engine just back has none.
 - **What it runs:** only calls still open once the whole log is read (`ConversationHost::head`): an old call looks open until its result is folded in, and its approval is in the log too.
 - **Stops and restarts:** a call left open when the app stopped runs at the next start (`catch_up`, only in sessions with an open turn), so a tool that writes keys its row on the call's id.
 - **Fixed on the way:** the ask tools could reach the engine after a new chat's first message.
-- **Cost:** a session the desk follows is folded a second time beside its view. It follows only when the app runs tools of its own.
+- **Cost:** a session the desk follows is folded a second time beside its view. It follows only when the app runs tools of its own, and until the session is gone: an app that opens very many keeps them all.
 - **Not yet:** Chat has no tool of its own, so its views still use a desk each; the shell keeps one for all with the first.
 - **Tests:** the `session_tools` scenarios, `conversation-ui/tests/client_tools.rs`, and the panel's own, unchanged.
 

@@ -107,6 +107,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `tools.desk-deny-safe` | A tool that acts waits for the person; a denied one never runs | e2e-mem | `session_tools::a_tool_that_acts…` |
 | `tools.desk-history` | A session opened again runs no call already answered, approved ones included | e2e-mem | `session_tools::a_session_opened_again…` |
 | `tools.desk-after-outage` | A session opened after an outage has its tools before the next message | e2e-mem | `session_tools::a_session_opened_after…` |
+| `tools.desk-first` | A message waits for the newest tools, also right after an outage | e2e-mem | `session_tools::a_message_waits…`, `restart::a_message_after…` |
+| `tools.first-message` | A new chat offers its tools before its first message | e2e-mem | `restart::a_new_chat_offers…` |
 | `tools.desk-refused` | A failed tool gives its reason, and a refused offer is told | e2e-mem | `session_tools::a_failed_tool…` |
 | `gates.pointer` | Show in the status bar brings a waiting card into sight and focuses it, and decides nothing | view | ui `pointer.rs` |
 | `gates.always-drawn` | A gate gets the approval card whatever gate bindings the app gives | view | ui `placement.rs` |

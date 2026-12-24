@@ -115,6 +115,58 @@ fn a_new_chat_offers_its_tools_before_its_first_message(cx: &mut TestAppContext)
     assert!(offered < at("sessions.send").expect("sent"));
 }
 
+/// Let the engine answer until `done` holds, with the view's clock still.
+fn settle_until(cx: &mut TestAppContext, done: impl Fn(&mut TestAppContext) -> bool) {
+    for _ in 0..1_000 {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!("the engine never answered");
+}
+
+/// tools.desk-first
+#[ui::test]
+fn a_message_after_an_outage_goes_with_the_tools(cx: &mut TestAppContext) {
+    let host = TestHost::new();
+    let id = earlier_run(cx, &host);
+    let (app, shell) = open(cx, &host);
+    wait_until(cx, &shell, |shell| shell.is_loaded());
+    let view = cx
+        .update_window(app.window.into(), |_, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.open_session(id.clone(), window, cx);
+                shell.thread(&id).cloned().expect("a conversation")
+            })
+        })
+        .unwrap();
+    wait_until(cx, &view, |view| !view.thread().turns().is_empty());
+    // Away long enough that the view waits seconds between its tries.
+    host.engine().go_offline();
+    for _ in 0..24 {
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(view.read_with(cx, |view, _| view.is_reconnecting()));
+    let before = host.engine().calls().len();
+    host.engine().go_online();
+    host.engine().agents().reply("And the ferry.");
+    // The connection comes back by itself; the view's clock stands still.
+    settle_until(cx, |_| host.engine().calls().len() > before);
+    cx.update(|cx| view.update(cx, |view, cx| view.send("And then?".into(), cx)));
+    settle_until(cx, |cx| {
+        view.read_with(cx, |view, _| view.pending_requests() == 0)
+    });
+    let calls = host.engine().calls().split_off(before);
+    let at = |method: &str| calls.iter().position(|call| call.method == method);
+    let sent = at("sessions.send").expect("sent");
+    let offered = at("tools.register_client").expect("offered again");
+    assert!(offered < sent);
+}
+
 fn pinned(shell: &ChatShell, id: &SharedString) -> bool {
     shell.sessions().iter().any(|s| s.id == *id && s.pinned)
 }

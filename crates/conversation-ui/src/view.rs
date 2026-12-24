@@ -337,7 +337,7 @@ impl ConversationView {
         }
         self.thread.borrow_mut().begin_send(text.clone());
         self.rows_changed(cx);
-        let host = self.host.clone();
+        let (host, desk) = (self.host.clone(), self.desk.clone());
         let session = self.session();
         let preset = self.preset.clone();
         let model = self.model().map(str::to_owned);
@@ -386,7 +386,8 @@ impl ConversationView {
                     }
                 }
             };
-            if let Err(error) = host.send(&session, vec![Block::text(text)]).await {
+            let send = host.send(&session, vec![Block::text(text)]);
+            if let Err(error) = desk.first(&session, send).await {
                 let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
         });
@@ -427,7 +428,7 @@ impl ConversationView {
         let Some(session) = self.session() else {
             return;
         };
-        let request = self.host.resume(&session);
+        let request = self.desk.first(&session, self.host.resume(&session));
         let loads = self.loads;
         self.spawn_request(cx, async move |this, cx| {
             if let Err(error) = request.await {

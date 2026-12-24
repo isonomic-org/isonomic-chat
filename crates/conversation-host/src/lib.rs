@@ -317,16 +317,9 @@ pub trait ConversationHost {
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream>;
 
     /// How far the session's log goes now (`sessions.open`), so a reader
-    /// that acts on what is open waits for the whole log first. A host
-    /// whose stream hands its whole log over at once may leave this out.
-    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
-        let _ = session;
-        let head = SessionHead {
-            seq: 0,
-            turn_open: true,
-        };
-        futures::future::ready(Ok(head)).boxed_local()
-    }
+    /// that acts on what is open reads the whole log first. No default: a
+    /// wrong one would have calls answered long ago run again.
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead>;
 
     /// The whole body of one version of an artifact `session` wrote
     /// (`artifacts.get`). Hosts that keep no artifacts refuse.
