@@ -6,16 +6,19 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{HostError, NewSession, ScriptedHost, ScriptedReply, ScriptedTool, SessionQuery};
+use conversation_host::{
+    HostError, NewSession, ScriptedHost, ScriptedReply, ScriptedTool, SessionQuery,
+};
 use futures::executor::block_on;
 use isonomic_chat::store::{MemoryStore, Store as _};
 use isonomic_chat::{Backend, ChatShell, ConversationHost, Mark, Route};
 use std::cell::RefCell;
 use std::rc::Rc;
+use ui::base::{ReduceMotionPreference, Root, set_reduce_motion_preference};
 use ui::test::TestWindowExt as _;
 use ui::{
-    AppContext as _, Bounds, Context, ElementId, Entity, SharedString, TestAppContext, Window,
-    WindowBounds, WindowHandle, WindowOptions, base::Root, px, size,
+    AppContext as _, Bounds, Context, ElementId, Entity, ScrollDelta, SharedString, TestAppContext,
+    Window, WindowBounds, WindowHandle, WindowOptions, point, px, size,
 };
 
 struct Opened {
@@ -41,6 +44,8 @@ impl Opened {
         let (window, shell) = cx.update(|cx| {
             ui::init(cx);
             isonomic_chat::init(cx);
+            // A notice can be pressed at once.
+            set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
             let (window, shell) = ui::open_window(options, cx, |window, cx| {
                 cx.new(|cx| ChatShell::new(Some(backend), window, cx))
             })
@@ -310,6 +315,13 @@ fn a_long_list_shows_fifty_chats_at_a_time(cx: &mut TestAppContext) {
         shell.open_session(ids[79].clone(), window, cx)
     });
     assert_eq!(shown(&opened, cx), 80);
+    let window = opened.window.into();
+    cx.update_window(window, |_, window, cx| {
+        let down = ScrollDelta::Pixels(point(px(0.), px(-100_000.)));
+        window.scroll(row(5), down, cx);
+    })
+    .expect("the window is open");
+    opened.settle(cx);
     opened.click(cx, "chats-more");
     assert_eq!(shown(&opened, cx), 130);
 }

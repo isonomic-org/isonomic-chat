@@ -209,8 +209,8 @@ impl ChatShell {
                     Ok(noted) if noted.is_empty() => Ok(Vec::new()),
                     _ => backend.host.list(archived).await,
                 };
-                let again = noted.as_ref().is_err_and(may_pass)
-                    || listed.as_ref().is_err_and(may_pass);
+                let again =
+                    noted.as_ref().is_err_and(may_pass) || listed.as_ref().is_err_and(may_pass);
                 let done = this.update(cx, |this, cx| {
                     if this.archive.changes != changes || this.is_saving() {
                         return false;
