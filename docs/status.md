@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Stop, right after a new chat's first message
+
+- **The fault:** while the engine was still making the chat there was no session to stop, so the press was dropped and the reply was written to its end. The window's tests found it.
+- **Now:** the press is kept, and the reply is stopped as soon as the engine has the message. The turn ends as stopped, like any other. The same holds while a first message waits for what it carries.
+- **Tests:** `conversation-ui/tests/late/early_stop.rs`.
+
 ## 2026-12-24 · Install a model, again after Not now
 
 - **The fault:** the button on "Install a model to start" said Downloading and stood still for a minute after it was pressed, whether or not anything was downloading. Whoever chose Not now had to wait. A story in the window's own suite found it.

@@ -60,6 +60,7 @@ impl ConversationView {
         self.load_failed = None;
         self.notice = None;
         self.loads += 1;
+        self.stopped_early = std::rc::Weak::new();
         self._follow = None;
         *self.thread.borrow_mut() =
             Thread::with_turns(start.session.clone(), start.carried.clone())
