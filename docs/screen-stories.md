@@ -19,7 +19,7 @@ SCREEN_ROWS=W3,W6 SCREEN=settings cargo test -p isonomic-chat --all-features --t
 | --- | --- | --- | --- | --- |
 | W1 | 1440 × 900 | 16 | light | every pull request |
 | W2 | 900 × 700 | 16 | dark | every pull request |
-| W3 | 800 × 600 | 24 | light | every night |
+| W3 | 800 × 600 | 24 | light | every pull request |
 | W4 | 1920 × 1200 | 16 | dark | every week |
 | W5 | 3440 × 1440 | 16 | light | every week |
 | W6 | 720 × 900 | 24 | dark | every week |
@@ -52,6 +52,6 @@ A screen too long to go through, such as a thousand chats, is looked at for a fe
 
 ## After each merge, and every week
 
-`mac.yml` runs every test on both kinds of Mac after each merge. `slow.yml` plays W3 and the stress suite in full (`docs/stress-report.md`), also on Macs after each merge. `weekly.yml` plays W4 to W7 and measures speed on macOS (`crates/conversation-ui/tests/perf.rs`). Both publish their tables in the run's summary, both can be started by hand, and neither is a required check.
+`mac.yml` runs every test on both kinds of Mac after each merge. `slow.yml` plays the stress suite in full (`docs/stress-report.md`), also on Macs after each merge. `weekly.yml` plays W4 to W7 and measures speed on macOS (`crates/conversation-ui/tests/perf.rs`). Both publish their tables in the run's summary, both can be started by hand, and neither is a required check.
 
 The speed run holds each measure to the number kept in `qa/perf/macos.tsv`: a fifth slower fails. It says when one is over its budget but does not fail for it, because the budgets are the reference Mac's. The machines differ by about a third from run to run: opening the long thread took 381 ms, then 282 (budget 300), and the slowest frame scrolling it 18.3 ms, then 14.4 (budget 16.7). The slower run is the one kept, so that a slow machine alone does not fail the gate; it therefore sees a change of a half or more, and not every fifth. To keep new numbers, after a change that is meant to cost time, copy the run's `perf.tsv` there in the same pull request. The machines are shared, so it measures five times and takes the middle. The reference Mac's numbers, still to be taken, decide whether the budgets hold.

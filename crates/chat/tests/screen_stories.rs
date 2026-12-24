@@ -41,11 +41,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use inventory::{Item, Known};
 use play::{Played, ROWS, Row};
 
-/// The rows this run plays: those `SCREEN_ROWS` names, or the two that run
-/// on every pull request.
+/// The rows this run plays: those `SCREEN_ROWS` names, or the three that
+/// run on every pull request.
 fn rows() -> Vec<&'static Row> {
     let named = std::env::var("SCREEN_ROWS").unwrap_or_default();
-    let named = if named.is_empty() { "W1,W2" } else { &named };
+    let named = if named.is_empty() { "W1,W2,W3" } else { &named };
     let find = |name: &str| ROWS.iter().find(|row| row.id == name.trim());
     named
         .split(',')

@@ -309,6 +309,15 @@ impl Chat {
     pub fn answers_with(&mut self, words: &str) -> Outcome<bool> {
         let own_words = json!({"role": "TextInput", "name": "Or write your own…"});
         let skip = json!({"role": "Button", "name": "Skip"});
+        // A question with many choices is taller than its place, and its field
+        // is under them: a person scrolls to it.
+        let later = json!({"role": "Button", "name": "Not now"});
+        if !self.has(own_words.clone())? && self.has(later.clone())? {
+            println!("its question is long, and is scrolled to its end");
+            let down =
+                json!({"call": "act", "action": "scroll", "target": later, "delta": [0, -4000]});
+            self.call(down)?;
+        }
         let gone = if self.has(own_words.clone())? {
             println!("it asked something, and is answered in words");
             self.to_front()?;
