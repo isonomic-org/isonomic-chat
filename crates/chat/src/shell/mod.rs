@@ -7,6 +7,7 @@
 
 mod bar;
 mod confirm;
+mod facts;
 mod general;
 mod instructions;
 mod kept;
@@ -22,6 +23,7 @@ mod sidebar;
 mod writes;
 mod zones;
 
+pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
@@ -288,7 +290,9 @@ impl ChatShell {
         let at = self.sessions.iter().take_while(|s| s.pinned).count();
         self.sessions.insert(
             at,
-            SessionSummary::new(id.clone(), title, false).active_at(crate::clock::now_ms()),
+            SessionSummary::new(id.clone(), title, false)
+                .active_at(crate::clock::now_ms())
+                .on_model(self.model_for_new_chat()),
         );
         let Some(backend) = self.backend.clone() else {
             self.open_session(id, window, cx);

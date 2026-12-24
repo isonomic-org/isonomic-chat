@@ -2,6 +2,13 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Ready to be tested inside the real app
+
+- **What:** `ChatShell::facts` says which chat is open, whether it is streaming, what it waits for, whether the engine is there and the model, and nothing a person wrote. `chat/tests/flow.rs` goes the whole way with ids and keys only: ask, answer, deny, stop, quit, start, find the chat; quit mid-reply; a connection dropped mid-reply. The screen stories now ask an id of every control and a role of what can be clicked.
+- **Kept now:** a chat in the sidebar knows the model it was started on (`SessionSummary::model`).
+- **Found:** a chat opened while its reply is being written shows it from its middle until it ends (O39).
+- **Not yet:** the window's port to these facts, and its clock, need a newer Isonomic UI Kit than the one every repository is held at; then Desktop runs the same steps.
+
 ## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
 
 - **What:** the model puts a long document, code, a table or a page in an artifact with three tools of Chat's own: `make_artifact`, `change_artifact` and `read_artifact`. A card in the turn opens it in the second pane, with every version, Copy, Save as a file and Restore. A page is shown as its source, and a document's images are not loaded: nothing the model writes is run or fetched here. Images in a reply still go to the window's loader, as before.
