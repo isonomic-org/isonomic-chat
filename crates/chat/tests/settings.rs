@@ -1,22 +1,26 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Settings › General: what the store keeps comes back at the start, a new
-//! default model runs the next chat, reasoning shows as set in every open
-//! conversation, a write the store refuses says so, and each turn reads the
-//! settings as they are now.
+//! Chat's settings: the page the window draws, a default model that runs the
+//! next chat, reasoning as set in every open conversation, a refusal that
+//! shows, and what an earlier Chat kept moved to the window once.
 
 extern crate ui as gpui;
 
 use conversation_host::{HostError, ScriptedHost};
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use conversation_ui::ReasoningDisplay;
-use isonomic_chat::settings::{self, GeneralSettings, Shared};
-use isonomic_chat::store::{MemoryStore, Store, StoreFuture};
-use isonomic_chat::{ChatShell, ConversationHost, Route, SettingsPage};
+use isonomic_app::settings::{Json, ScriptedKeeper, named};
+use isonomic_app::testing::{TestHost, check_page, wait_until};
+use isonomic_chat::settings::{
+    self, DEFAULT_MODEL, GeneralSettings, INSTRUCTIONS, REASONING, Reasoning,
+};
+use isonomic_chat::store::{MemoryStore, Store};
+use isonomic_chat::{APP_ID, Chat, ChatShell, ConversationHost, Route, SettingsPage};
 use std::rc::Rc;
+use std::time::Duration;
 use ui::test::TestWindowExt as _;
-use ui::{Entity, TestAppContext, VisualTestContext};
+use ui::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 fn open(
     cx: &mut TestAppContext,
@@ -54,40 +58,70 @@ fn stored() -> GeneralSettings {
     GeneralSettings {
         default_model: Some("large".into()),
         reasoning: ReasoningDisplay::Expanded,
-        share_location: true,
         instructions: "Use metric units.".into(),
     }
 }
 
-#[test]
-fn the_memory_store_keeps_the_settings() {
-    let store = MemoryStore::default();
-    let read = |store: &MemoryStore| futures::executor::block_on(store.settings());
-    assert_eq!(read(&store), Ok(GeneralSettings::default()));
-    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
-    assert_eq!(read(&store), Ok(stored()));
-    // The recommended model is no row at all.
-    let recommended = GeneralSettings {
-        default_model: None,
-        ..stored()
-    };
-    futures::executor::block_on(store.save_settings(&recommended)).expect("saved");
-    assert_eq!(read(&store), Ok(recommended));
+fn now(cx: &mut VisualTestContext) -> GeneralSettings {
+    cx.update(|_, cx| GeneralSettings::now(cx))
 }
 
+/// Let the window say whether it kept what was moved, and the store note it.
+fn moved(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+}
+
+fn holds_old(store: &MemoryStore) -> bool {
+    let old = futures::executor::block_on(store.old_settings());
+    old.expect("read").is_some()
+}
+
+/// Start the window's settings with what `kept` holds.
+fn keep_with(cx: &mut TestAppContext, kept: &[(&str, Json)]) -> Rc<ScriptedKeeper> {
+    let keeper = Rc::new(ScriptedKeeper::default());
+    for (key, value) in kept {
+        let name = (APP_ID.to_owned(), (*key).to_owned());
+        keeper.kept.borrow_mut().insert(name, value.clone());
+    }
+    cx.update(|cx| isonomic_app::settings::init(keeper.clone(), cx));
+    keeper
+}
+
+/// settings.page
+#[test]
+fn the_page_holds_to_the_windows_rules() {
+    check_page::<Chat>();
+    let page = settings::page().data();
+    let titles: Vec<_> = page.groups.iter().map(|g| g.title.as_str()).collect();
+    assert_eq!(titles, ["New chats", "Replies"]);
+    let json = serde_json::to_string(&page).expect("json");
+    for said in [
+        "chat.default_model",
+        "chat.instructions",
+        "chat.reasoning",
+        "delete-all",
+    ] {
+        assert!(json.contains(said), "{said}");
+    }
+    assert!(!json.to_lowercase().contains("location"));
+}
+
+/// settings.moved: what an earlier Chat kept applies at the start.
 #[ui::test]
-fn stored_settings_apply_at_the_start(cx: &mut TestAppContext) {
+fn what_an_earlier_chat_kept_is_moved_once(cx: &mut TestAppContext) {
     let host = ScriptedHost::new();
     host.set_models(models());
     let store = Rc::new(MemoryStore::default());
-    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
-    let (shell, vcx) = open(cx, host.clone(), store);
+    store.hold_old_settings(&stored());
+    let (shell, vcx) = open(cx, host.clone(), store.clone());
+    assert_eq!(now(vcx), stored());
     vcx.update(|_, cx| {
-        let shell = shell.read(cx);
-        assert_eq!(shell.general_settings(), stored());
-        assert_eq!(shell.model(), Some("large"));
-        assert_eq!(shell.settings_error(), None);
+        assert_eq!(shell.read(cx).model(), Some("large"));
+        assert_eq!(shell.read(cx).settings_error(cx), None);
     });
+    moved(vcx);
+    assert!(!holds_old(&store));
 
     // The next chat runs on the default model and shows reasoning open.
     vcx.update(|window, cx| {
@@ -96,271 +130,263 @@ fn stored_settings_apply_at_the_start(cx: &mut TestAppContext) {
     vcx.simulate_keystrokes("enter");
     vcx.run_until_parked();
     assert_eq!(host.created()[0].model.as_deref(), Some("large"));
-    vcx.update(|_, cx| {
+    let thread = vcx.update(|_, cx| {
         let shell = shell.read(cx);
-        let Route::Session(id) = shell.route().clone() else {
-            panic!("the chat opened");
-        };
-        let thread = shell.thread(&id).expect("its conversation").read(cx);
-        assert_eq!(thread.reasoning(), ReasoningDisplay::Expanded);
-    });
-}
-
-#[ui::test]
-fn a_change_applies_and_is_kept(cx: &mut TestAppContext) {
-    let host = ScriptedHost::new();
-    host.set_models(models());
-    let store = Rc::new(MemoryStore::default());
-    let (shell, vcx) = open(cx, host, store.clone());
-    vcx.update(|window, cx| {
-        shell.update(cx, |shell, cx| shell.set_draft("Hello", window, cx));
-    });
-    vcx.simulate_keystrokes("enter");
-    vcx.run_until_parked();
-
-    vcx.update(|_, cx| {
-        shell.update(cx, |shell, cx| {
-            shell.open_settings_page(SettingsPage::General, cx);
-            shell.set_general_settings(stored(), cx);
-        })
-    });
-    vcx.run_until_parked();
-    let kept = futures::executor::block_on(store.settings());
-    assert_eq!(kept, Ok(stored()));
-    vcx.update(|_, cx| {
-        let shell = shell.read(cx);
-        assert_eq!(shell.route(), &Route::Settings);
-        assert_eq!(shell.model(), Some("large"));
-        // The chat already open shows reasoning as set now.
         let id = shell.sessions()[0].id.clone();
-        let thread = shell.thread(&id).expect("its conversation").read(cx);
-        assert_eq!(thread.reasoning(), ReasoningDisplay::Expanded);
+        shell.thread(&id).expect("its conversation").clone()
     });
+    vcx.update(|_, cx| assert_eq!(thread.read(cx).reasoning(), ReasoningDisplay::Expanded));
+
+    // Back to the defaults, then a new start: they stay.
+    vcx.update(|_, cx| GeneralSettings::default().keep(cx));
+    vcx.run_until_parked();
+    let backend = isonomic_chat::Backend {
+        host: Rc::new(host) as Rc<dyn ConversationHost>,
+        store,
+        install_model: None,
+    };
+    let (_again, vcx) = vcx.add_window_view(|window, cx| ChatShell::new(Some(backend), window, cx));
+    vcx.run_until_parked();
+    moved(vcx);
+    assert_eq!(now(vcx), GeneralSettings::default());
 }
 
+/// settings.moved-around: a choice made in the window since is kept.
 #[ui::test]
-fn a_refused_write_says_so_until_one_lands(cx: &mut TestAppContext) {
+fn a_value_already_chosen_in_the_window_is_not_moved_over(cx: &mut TestAppContext) {
+    let chosen = [("chat.reasoning", Json::from("hidden"))];
+    let keeper = keep_with(cx, &chosen);
     let store = Rc::new(MemoryStore::default());
-    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
-    store.refuse_writes("disk full");
-    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(stored(), cx)));
-    vcx.run_until_parked();
-    vcx.update(|_, cx| {
-        let shell = shell.read(cx);
-        assert!(shell.settings_error().is_some());
-        // The change still applies here.
-        assert_eq!(shell.general_settings(), stored());
-    });
-    store.accept_writes();
-    let calmer = GeneralSettings {
+    store.hold_old_settings(&stored());
+    let (_shell, vcx) = open(cx, ScriptedHost::new(), store);
+    let kept = GeneralSettings {
         reasoning: ReasoningDisplay::Hidden,
         ..stored()
     };
-    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(calmer, cx)));
+    assert_eq!(now(vcx), kept);
+    let written: Vec<_> = keeper.calls.borrow().iter().map(|c| c.1.clone()).collect();
+    assert_eq!(written, ["chat.default_model", "chat.instructions"]);
+}
+
+/// settings.moved-refused
+#[ui::test]
+fn what_the_window_did_not_keep_is_moved_again(cx: &mut TestAppContext) {
+    let keeper = keep_with(cx, &[]);
+    *keeper.refuse.borrow_mut() = Some("The disk is full.".into());
+    let store = Rc::new(MemoryStore::default());
+    store.hold_old_settings(&stored());
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    moved(vcx);
+    assert!(holds_old(&store), "asked for again at the next start");
+    vcx.update(|_, cx| assert!(shell.read(cx).settings_error(cx).is_some()));
+    *keeper.refuse.borrow_mut() = None;
+    vcx.update(|_, cx| stored().keep(cx));
     vcx.run_until_parked();
-    vcx.update(|_, cx| assert_eq!(shell.read(cx).settings_error(), None));
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).settings_error(cx), None));
+    assert_eq!(now(vcx), stored());
+}
+
+/// settings.moved-refused: neither a refusal nor the move itself takes the
+/// model the person picked meanwhile.
+#[ui::test]
+fn a_model_picked_during_a_refused_move_stays_picked(cx: &mut TestAppContext) {
+    let keeper = keep_with(cx, &[]);
+    *keeper.refuse.borrow_mut() = Some("The disk is full.".into());
+    let store = Rc::new(MemoryStore::default());
+    store.hold_old_settings(&stored());
+    store.fail_reads(HostError::new("internal", "not up yet"));
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.pick_model("small".into(), cx)));
+    store.accept_reads();
+    moved(vcx);
+    assert_eq!(now(vcx), GeneralSettings::default());
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).model(), Some("small")));
+}
+
+/// settings.moved-cleared: instructions cleared right after they were moved
+/// are in no new chat, and noting the move is tried again.
+#[ui::test]
+fn moved_instructions_cleared_at_once_stay_cleared(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    store.hold_old_settings(&stored());
+    let base = "id = 'chat'";
+    let told = settings::Told::default();
+    let drafts = isonomic_chat::preset::drafts(store.clone(), told.clone());
+    let all = |drafts: &conversation_sdk::Drafts| {
+        let made = futures::executor::block_on(drafts(base.to_owned())).expect("derived");
+        made.iter().any(|draft| draft.text.contains("metric"))
+    };
+    assert!(all(&drafts), "until it is known, the old ones count");
+    *told.borrow_mut() = Some(String::new());
+    assert!(!all(&drafts));
+
+    store.refuse_writes_with(HostError::new("internal", "not up"));
+    let (_shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    vcx.update(|_, cx| INSTRUCTIONS.set(String::new(), cx).expect("taken"));
+    moved(vcx);
+    assert!(holds_old(&store));
+    store.accept_writes();
+    moved(vcx);
+    assert!(!holds_old(&store));
+}
+
+/// settings.delete-all: a list refused for good is asked for again by the
+/// press, and a second refusal calls the delete off.
+#[ui::test]
+fn a_delete_of_all_never_waits_for_a_later_list(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let new = conversation_host::NewSession {
+        preset: "chat".into(),
+        title: Some("Lisbon".into()),
+        ..Default::default()
+    };
+    futures::executor::block_on(host.create(new)).expect("made");
+    let refused = || HostError::new("capability_denied", "Not allowed.");
+    host.refuse_list(refused());
+    let (shell, vcx) = open(cx, host.clone(), Rc::new(MemoryStore::default()));
+    let press = |vcx: &mut VisualTestContext| {
+        vcx.update(|window, cx| shell.update(cx, |s, cx| s.delete_all_asked(window, cx)));
+        vcx.run_until_parked();
+    };
+    let shown = |vcx: &mut VisualTestContext| vcx.update(|_, cx| shell.read(cx).sessions().len());
+    host.refuse_list(refused());
+    press(vcx);
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.reload(cx)));
+    vcx.run_until_parked();
+    assert_eq!(shown(vcx), 1, "called off with the refusal");
+    press(vcx);
+    assert_eq!(shown(vcx), 0);
+}
+
+/// settings.live: a change on the window's page, by name, changes Chat now.
+#[ui::test]
+fn a_change_in_the_window_shows_in_chat_at_once(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    host.set_models(models());
+    let (shell, vcx) = open(cx, host.clone(), Rc::new(MemoryStore::default()));
+    let say = |vcx: &mut VisualTestContext, text: &str| {
+        vcx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.new_chat(window, cx);
+                shell.set_draft(text, window, cx)
+            });
+        });
+        vcx.simulate_keystrokes("enter");
+        vcx.run_until_parked();
+    };
+    say(vcx, "Before");
+    let set = |vcx: &mut VisualTestContext, key: &str, value: Json| {
+        vcx.update(|_, cx| {
+            let setting = named(APP_ID, key, cx).expect("Chat's");
+            setting.set_json(&value, cx).expect("taken");
+        });
+        vcx.run_until_parked();
+    };
+    set(vcx, "chat.reasoning", "expanded".into());
+    set(vcx, "chat.default_model", "large".into());
+    vcx.update(|_, cx| {
+        let shell = shell.read(cx);
+        let id = shell.sessions()[0].id.clone();
+        let thread = shell.thread(&id).expect("its conversation").read(cx);
+        assert_eq!(thread.reasoning(), ReasoningDisplay::Expanded);
+        assert_eq!(shell.model(), Some("large"));
+        assert_eq!(DEFAULT_MODEL.get(cx).as_deref(), Some("large"));
+        assert_eq!(REASONING.get(cx), Reasoning::Expanded);
+    });
+    say(vcx, "After");
+    let made: Vec<_> = host.created().iter().map(|new| new.model.clone()).collect();
+    assert_eq!(made, [Some("small".into()), Some("large".into())]);
+
+    // A model that is gone gives way to the recommended one.
+    set(vcx, "chat.default_model", "removed".into());
+    let next = vcx.update(|_, cx| shell.read(cx).model_for_new_chat());
+    assert_eq!(next.as_deref(), Some("small"));
 }
 
 #[ui::test]
 fn unreadable_settings_keep_the_defaults(cx: &mut TestAppContext) {
     let store = Rc::new(MemoryStore::default());
-    store.refuse_reads("locked");
-    let (shell, vcx) = open(cx, ScriptedHost::new(), store);
-    vcx.update(|_, cx| {
-        let shell = shell.read(cx);
-        assert!(shell.settings_error().is_some());
-        assert_eq!(shell.general_settings(), GeneralSettings::default());
-    });
-}
-
-/// Two windows on one store: a change in one leaves alone what the other
-/// kept since, and takes it over.
-#[ui::test]
-fn a_change_in_one_window_keeps_what_another_kept(cx: &mut TestAppContext) {
-    let store = Rc::new(MemoryStore::default());
-    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
-    let elsewhere = GeneralSettings {
-        instructions: "Use metric units.".into(),
-        ..GeneralSettings::default()
-    };
-    futures::executor::block_on(store.save_settings(&elsewhere)).expect("saved");
-    let here = GeneralSettings {
-        share_location: true,
-        ..GeneralSettings::default()
-    };
-    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(here, cx)));
-    vcx.run_until_parked();
-    let both = GeneralSettings {
-        share_location: true,
-        ..elsewhere
-    };
-    let kept = futures::executor::block_on(store.settings());
-    assert_eq!(kept, Ok(both.clone()));
-    vcx.update(|_, cx| assert_eq!(shell.read(cx).general_settings(), both));
-    // A change back to the default is a change.
-    vcx.update(|_, cx| {
-        let off = GeneralSettings {
-            share_location: false,
-            ..both
-        };
-        shell.update(cx, |shell, cx| shell.set_general_settings(off, cx))
-    });
-    vcx.run_until_parked();
-    let kept = futures::executor::block_on(store.settings());
-    assert_eq!(kept.map(|kept| kept.share_location), Ok(false));
-}
-
-/// A store whose saves are written at once and answered when let go.
-#[derive(Default)]
-struct Slow {
-    store: MemoryStore,
-    answers: std::cell::RefCell<Vec<futures::channel::oneshot::Sender<Result<(), HostError>>>>,
-}
-
-impl Store for Slow {
-    fn texts(&self) -> Rc<dyn conversation_host::found::TextStore> {
-        self.store.texts()
-    }
-
-    fn artifacts(&self) -> Rc<dyn conversation_host::ArtifactStore> {
-        self.store.artifacts()
-    }
-
-    fn projects(&self) -> Rc<dyn isonomic_chat::store::projects::ProjectStore> {
-        self.store.projects()
-    }
-
-    fn unsent(&self) -> Rc<dyn conversation_host::UnsentStore> {
-        self.store.unsent()
-    }
-
-    fn pins(&self) -> StoreFuture<Vec<String>> {
-        self.store.pins()
-    }
-    fn set_pinned(&self, session: &str, pinned: bool) -> StoreFuture<()> {
-        self.store.set_pinned(session, pinned)
-    }
-    fn clear_pins(&self) -> StoreFuture<()> {
-        self.store.clear_pins()
-    }
-    fn archived(&self) -> StoreFuture<Vec<String>> {
-        self.store.archived()
-    }
-
-    fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()> {
-        self.store.set_archived(session, archived)
-    }
-
-    fn settings(&self) -> StoreFuture<GeneralSettings> {
-        self.store.settings()
-    }
-    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
-        let written = self.store.save_settings(settings);
-        let (answer, answered) = futures::channel::oneshot::channel();
-        self.answers.borrow_mut().push(answer);
-        Box::pin(async move {
-            written.await?;
-            answered.await.expect("answered")
-        })
-    }
-}
-
-/// Changed and changed back while the first save is on its way, or after it
-/// failed with its rows written: the last choice wins.
-#[ui::test]
-fn a_change_taken_back_before_its_save_ends_stays_back(cx: &mut TestAppContext) {
-    let store = Rc::new(Slow::default());
-    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
-    let set = |vcx: &mut VisualTestContext, on: bool| {
-        let settings = GeneralSettings {
-            share_location: on,
-            ..GeneralSettings::default()
-        };
-        vcx.update(|_, cx| shell.update(cx, |s, cx| s.set_general_settings(settings, cx)));
-        vcx.run_until_parked();
-    };
-    let answer = |vcx: &mut VisualTestContext, with: Result<(), HostError>| {
-        let waiting = store.answers.borrow_mut().remove(0);
-        waiting.send(with).expect("the save waits");
-        vcx.run_until_parked();
-    };
-    let shared = |vcx: &mut VisualTestContext| {
-        let kept = futures::executor::block_on(store.settings()).expect("read");
-        let shown = vcx.update(|_, cx| shell.read(cx).general_settings());
-        (kept.share_location, shown.share_location)
-    };
-    set(vcx, true);
-    set(vcx, false);
-    answer(vcx, Ok(()));
-    answer(vcx, Ok(()));
-    assert_eq!(shared(vcx), (false, false));
-
-    set(vcx, true);
-    answer(vcx, Err(HostError::new("timed_out", "No answer.")));
-    assert_eq!(shared(vcx), (true, true), "written, though it failed");
-    set(vcx, false);
-    answer(vcx, Ok(()));
-    assert_eq!(shared(vcx), (false, false));
-    assert!(store.answers.borrow().is_empty());
-}
-
-#[ui::test]
-fn a_change_after_a_failed_read_keeps_the_rest_as_stored(cx: &mut TestAppContext) {
-    let store = Rc::new(MemoryStore::default());
-    futures::executor::block_on(store.save_settings(&stored())).expect("saved");
+    store.hold_old_settings(&stored());
     store.refuse_reads("locked");
     let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
-    // While the store cannot be read, a change is not written over it.
-    let detailed = GeneralSettings {
-        default_model: Some("small".into()),
-        ..GeneralSettings::default()
-    };
-    vcx.update(|_, cx| {
-        shell.update(cx, |shell, cx| {
-            shell.set_general_settings(detailed.clone(), cx)
-        })
-    });
-    vcx.run_until_parked();
-    vcx.update(|_, cx| assert!(shell.read(cx).settings_error().is_some()));
+    vcx.update(|_, cx| assert!(shell.read(cx).settings_unread()));
+    assert_eq!(now(vcx), GeneralSettings::default());
+    moved(vcx);
     store.accept_reads();
-    assert_eq!(futures::executor::block_on(store.settings()), Ok(stored()));
-    // Once it reads, only what was changed here goes over what it holds.
-    let hidden = GeneralSettings {
-        reasoning: ReasoningDisplay::Hidden,
-        ..detailed
-    };
-    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(hidden, cx)));
-    vcx.run_until_parked();
-    let merged = GeneralSettings {
-        default_model: Some("small".into()),
-        reasoning: ReasoningDisplay::Hidden,
-        ..stored()
-    };
-    assert_eq!(
-        futures::executor::block_on(store.settings()),
-        Ok(merged.clone())
-    );
-    vcx.update(|_, cx| {
-        let shell = shell.read(cx);
-        assert_eq!(shell.settings_error(), None);
-        assert_eq!(shell.general_settings(), merged);
-    });
+    assert!(holds_old(&store));
 }
 
+/// settings.kept-by-chat: in a window that does not start the settings, they
+/// are in the store it gave Chat.
 #[ui::test]
-fn each_turn_reads_the_settings_as_they_are_now(cx: &mut TestAppContext) {
-    let (shell, vcx) = open(cx, ScriptedHost::new(), Rc::new(MemoryStore::default()));
-    let shared = Shared::default();
-    let context = settings::turn_context(shared.clone());
-    vcx.update(|_, cx| shell.update(cx, |shell, _| shell.share_settings(shared)));
-    let before = context();
-    assert!(!before.location, "off until the person opts in");
-    let date = before.date.expect("today's date");
-    assert_eq!(date.len(), "2026-12-05".len());
+fn a_window_that_does_not_start_the_settings_keeps_them_too(cx: &mut TestAppContext) {
+    let host = TestHost::new();
+    let (app, _) = host.context::<Chat>();
+    app.settings().set("chat.instructions", &"Be brief.");
+    cx.update(|cx| {
+        settings::start(app.settings(), cx);
+        assert_eq!(INSTRUCTIONS.get(cx), "Be brief.");
+        REASONING.set(Reasoning::Hidden, cx).expect("taken");
+        INSTRUCTIONS.reset(cx);
+    });
+    cx.run_until_parked();
+    let kept: Option<String> = app.settings().get("chat.reasoning");
+    assert_eq!(kept.as_deref(), Some("hidden"));
+    assert_eq!(app.settings().get::<String>("chat.instructions"), None);
+}
 
-    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.set_general_settings(stored(), cx)));
-    let after = context();
-    assert!(after.location);
+/// settings.delete-all: asked by the window, which may have opened Chat only
+/// for this, before its chats are listed.
+#[ui::test]
+fn the_window_deletes_every_chat_once_they_are_listed(cx: &mut TestAppContext) {
+    let host = TestHost::new();
+    let (app, _) = host.context::<Chat>();
+    let sdk = conversation_sdk::SdkHost::new(app.client().agents());
+    for title in ["Lisbon", "Porto"] {
+        let new = conversation_host::NewSession {
+            preset: "chat".into(),
+            title: Some(title.into()),
+            ..Default::default()
+        };
+        let made = host.runtime().block_on(sdk.create(new));
+        made.expect("made");
+    }
+    let open = host.open::<Chat>(cx);
+    let chat = open.root::<Chat>(cx);
+    let shell = chat.read_with(cx, |chat, _| chat.shell().clone());
+    let act = |cx: &mut TestAppContext| {
+        cx.update_window(open.window.into(), |_, window, cx| {
+            chat.update(cx, |chat, cx| {
+                isonomic_app::App::run_act(chat, "delete-all", window, cx)
+            });
+        })
+        .expect("open");
+    };
+    let note = |cx: &mut TestAppContext, id: &str| {
+        chat.read_with(cx, |chat, cx| isonomic_app::App::row_note(chat, id, cx))
+    };
+    assert!(!shell.read_with(cx, |shell, _| shell.is_loaded()));
+    assert_eq!(note(cx, "delete-all/ask"), None);
+    act(cx);
+    wait_until(cx, &shell, |shell| {
+        shell.is_loaded() && shell.sessions().is_empty() && !shell.is_saving()
+    });
+    let entries = sdk.list(Default::default());
+    let left = host.runtime().block_on(entries).expect("listed");
+    assert!(left.is_empty(), "{left:?}");
+    assert!(note(cx, "delete-all").is_some_and(|note| note.contains("no chats")));
+    // With none, a press does nothing.
+    act(cx);
+    assert!(shell.read_with(cx, |shell, _| !shell.is_saving()));
+}
+
+/// context.no-location
+#[test]
+fn a_turn_says_the_date_and_never_a_place() {
+    let context = settings::turn_context()();
+    assert!(!context.location);
+    let date = context.date.expect("today's date");
+    assert_eq!(date.len(), "2026-12-05".len());
 }
 
 #[ui::test]

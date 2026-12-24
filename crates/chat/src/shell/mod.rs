@@ -226,9 +226,10 @@ impl ChatShell {
             day_part: None,
             _subscriptions: vec![subscription, lost, out, taken],
         };
+        shell.follow_settings(cx);
         if let Some(backend) = backend {
             let unsent = backend.store.unsent();
-            shell.load_settings(&backend, cx);
+            shell.move_settings(&backend, cx);
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
             shell.load_projects(cx);

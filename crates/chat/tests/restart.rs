@@ -193,7 +193,7 @@ fn chats_opened_before_the_engine_is_back_show_once_it_is(cx: &mut TestAppContex
     });
     let (app, shell) = open(cx, &host);
     wait_until(cx, &shell, |shell| {
-        shell.load_error().is_some() && shell.models_failed() && shell.settings_error().is_some()
+        shell.load_error().is_some() && shell.models_failed() && shell.settings_unread()
     });
     assert!(shell.read_with(cx, |shell, _| shell.sessions().is_empty()));
 
@@ -205,10 +205,8 @@ fn chats_opened_before_the_engine_is_back_show_once_it_is(cx: &mut TestAppContex
     pass_until(cx, &shell, "the models", |shell| {
         !shell.models_failed() && shell.catalog().is_some_and(|c| !c.options().is_empty())
     });
-    pass_until(cx, &shell, "the settings", |shell| {
-        shell.general_settings().reasoning == ReasoningDisplay::Expanded
-            && shell.settings_error().is_none()
-    });
+    pass_until(cx, &shell, "the settings", |shell| !shell.settings_unread());
+    assert_eq!(reasoning(cx), ReasoningDisplay::Expanded);
 
     // Its history is there too.
     cx.update_window(app.window.into(), |_, window, cx| {
@@ -237,7 +235,7 @@ fn pins_and_settings_show_once_the_database_is_up(cx: &mut TestAppContext) {
     );
     let (_app, shell) = open(cx, &host);
     wait_until(cx, &shell, |shell| {
-        shell.is_loaded() && shell.settings_error().is_some()
+        shell.is_loaded() && shell.settings_unread()
     });
     shell.read_with(cx, |shell, _| {
         assert_eq!(shell.sessions().len(), 1, "the chat does not wait");
@@ -246,10 +244,12 @@ fn pins_and_settings_show_once_the_database_is_up(cx: &mut TestAppContext) {
 
     host.engine().recover(Interface::Sql);
     pass_until(cx, &shell, "the pin", |shell| pinned(shell, &id));
-    pass_until(cx, &shell, "the settings", |shell| {
-        shell.general_settings().reasoning == ReasoningDisplay::Expanded
-            && shell.settings_error().is_none()
-    });
+    pass_until(cx, &shell, "the settings", |shell| !shell.settings_unread());
+    assert_eq!(reasoning(cx), ReasoningDisplay::Expanded);
+}
+
+fn reasoning(cx: &mut TestAppContext) -> ReasoningDisplay {
+    cx.update(|cx| GeneralSettings::now(cx).reasoning)
 }
 
 /// What the engine answers while its database is not up.
@@ -297,16 +297,15 @@ fn settings_read_late_keep_the_model_picked_meanwhile(cx: &mut TestAppContext) {
         default_model: Some("stored".into()),
         ..Default::default()
     };
-    futures::executor::block_on(store.save_settings(&kept)).unwrap();
+    store.hold_old_settings(&kept);
     store.fail_reads(starting());
     let shell = scripted(cx, &host, store.clone());
     cx.run_until_parked();
     shell.update(cx, |shell, cx| shell.pick_model("picked".into(), cx));
 
     store.accept_reads();
-    pass_until(cx, &shell, "the settings", |shell| {
-        shell.general_settings() == kept
-    });
+    pass_until(cx, &shell, "the settings", |shell| !shell.settings_unread());
+    assert_eq!(cx.update(|cx| GeneralSettings::now(cx)), kept);
     shell.read_with(cx, |shell, _| assert_eq!(shell.model(), Some("picked")));
 }
 
@@ -405,12 +404,12 @@ impl Store for SlowPins {
         self.kept.set_archived(session, archived)
     }
 
-    fn settings(&self) -> StoreFuture<GeneralSettings> {
-        self.kept.settings()
+    fn old_settings(&self) -> StoreFuture<Option<GeneralSettings>> {
+        self.kept.old_settings()
     }
 
-    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
-        self.kept.save_settings(settings)
+    fn settings_moved(&self) -> StoreFuture<()> {
+        self.kept.settings_moved()
     }
 }
 

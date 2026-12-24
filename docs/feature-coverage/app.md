@@ -23,17 +23,19 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | Id | Feature | Status | Covered by |
 | --- | --- | --- | --- |
 | `settings.pages` | General, Inference and Chats, opened on the page asked for | view | chat `settings.rs`, `panes.rs` |
-| `settings.default-model` | The default model, kept in Chat's schema | e2e | store `settings_are_kept…`, `on_a_real_engine…`; chat `settings.rs` |
-| `settings.reasoning` | Reasoning collapsed, expanded or hidden, in every open chat | e2e | store; chat `settings.rs`; ui `thought.rs` |
-| `settings.location` | Share my location: off by default, sent when a chat is created | e2e | `context::the_location_goes_only…`; store |
+| `settings.default-model` | The default model, kept by the window in Chat's scope; one that is gone gives way to the recommended one | view | chat `settings.rs` |
+| `settings.reasoning` | Reasoning collapsed, expanded or hidden, in every open chat at once | view | chat `settings.rs`; ui `thought.rs` |
+| `settings.page` | Chat's page for the window's Settings, as data: it holds to the window's rules | view | chat `settings.rs` |
+| `settings.moved` | What an earlier Chat kept in its schema moves to the window once, never over a newer choice | e2e | store `what_an_earlier_chat…`; chat `settings.rs`, `restart.rs` |
+| `settings.delete-all` | The window's Delete all, also when it opens Chat only for that | view | chat `settings.rs` |
 | `settings.instructions` | Instructions for every chat: kept when the box is left, in the system prompt of new chats, gone when cleared | e2e-mem | chat `instructions.rs` |
 | `presets.versions` | A chat keeps the instructions it began with, also after a restart of an engine that stores presets (the pinned one does not) | e2e | `presets::a_session_keeps…`, `an_engine_that_forgot…` |
 | `presets.refused` | A preset the engine refuses is offered once and stops no chat | e2e | `presets::a_preset_the_engine_refuses…` |
 | `presets.windows` | Two windows starting together keep one version | e2e | `presets::two_windows…` |
 | `presets.store-away` | With Chat's store out of reach, chats run the engine's own preset | e2e | `presets::a_store_out_of_reach…`, `presets_lost…` |
 | `context.date-language` | The date and language go with every turn | e2e | `context::*` |
-| `context.location-kept` | A chat keeps the choice it started with | e2e | `context::*` |
-| `settings.errors` | Unreadable settings keep the defaults; a refused write says so; the last choice wins, and another window's stay | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |
+| `context.no-location` | No turn offers a location: the engine has no source for one | view | chat `settings.rs`; the kit's opt-in `context::*` |
+| `settings.errors` | Settings that cannot be read keep the defaults; a change the window did not keep says so | view | chat `settings.rs` |
 | `settings.inference` | Inference endpoints: add, test, save, remove | n/a | not offered on a backend yet; ui `inference.rs` on the example source |
 
 ## Projects

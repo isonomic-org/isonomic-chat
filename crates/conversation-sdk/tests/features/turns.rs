@@ -106,7 +106,8 @@ fn a_message_sent_while_a_turn_runs_follows_it_in_order() {
         within(rig.wait(), rig.sdk.send(&session, text("Say two.")))
             .await
             .expect("send");
-        rig.until(&mut thread, &mut updates, |t| over(t, 1)).await;
+        rig.finish(&session, &mut thread, &mut updates, 0).await;
+        rig.finish(&session, &mut thread, &mut updates, 1).await;
         let prompts: Vec<_> = thread.turns().iter().map(|t| t.prompt.as_str()).collect();
         assert_eq!(prompts, ["Say one.", "Say two."]);
         assert!(thread.turns().iter().all(|t| t.state == TurnState::Done));

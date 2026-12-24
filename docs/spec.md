@@ -28,12 +28,12 @@ The product's specification for Milestone 0 (14 Nov 2026): what Isonomic Chat an
 | Home | Kit `PromptComposer`; a chip row | Greeting, starter suggestions, empty state |
 | Thread | Kit `ConversationView` and default renderers | Wiring and registered message actions |
 | Context panel | Kit `ContextItem` | Panel layout and when it opens |
-| Settings | Isonomic UI form components | Default model, reasoning display, opt-in location, delete all chats; styles once the SDK carries them (requests O25) |
+| Settings | Isonomic UI form components | Default model, instructions, reasoning display, delete all chats, on Chat's page in the window's Settings; styles once the SDK carries them (requests O25) |
 | Preset | Harness preset schema | Chat's production preset, registered at install |
 
 ## Milestone 0 stories
 
-1. Message tree (siblings, "2/3", only the selected path sent). 2. Stop and continue. 3. Thinking panel. 4. Titles, rename, delete. 5. Text attachments. 6. Rendering with tokens only. 7. Request context (date, language, opt-in location). 8. Refusals and errors. 12. Delete all chats.
+1. Message tree (siblings, "2/3", only the selected path sent). 2. Stop and continue. 3. Thinking panel. 4. Titles, rename, delete. 5. Text attachments. 6. Rendering with tokens only. 7. Request context (date, language). 8. Refusals and errors. 12. Delete all chats.
 
 ## Order of work
 

@@ -2,6 +2,12 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · A question the engine refused
+
+| What | Where it went | Verdict | Why |
+| --- | --- | --- | --- |
+| `Turn::never_asked`, and no `Ask` for a refused call | `crates/conversation-model` | Kit | Whoever draws a conversation must not show a question nobody was asked |
+
 ## 2026-12-24 · Finding what was said
 
 | What | Where it went | Verdict | Why |

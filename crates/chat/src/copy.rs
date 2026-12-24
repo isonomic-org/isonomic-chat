@@ -84,6 +84,13 @@ pub const DELETE_ALL_HINT: &str = "Remove every chat from the sidebar, pinned on
      and files stay stored on this computer.";
 /// The Settings button that asks before every chat is deleted.
 pub const DELETE_ALL: &str = "Delete all";
+/// The same, on the button that asks first.
+pub const DELETE_ALL_ASKS: &str = "Delete all\u{2026}";
+/// Under the item when there is no chat.
+pub const DELETE_ALL_NONE: &str = "There are no chats to delete.";
+/// The question's body while Chat cannot say how many there are.
+pub const DELETE_ALL_ANY: &str = "All your chats will be removed from Chat, and you can\u{2019}t bring them \
+     back. Their messages and files stay stored on this computer.";
 /// The title of the dialog that asks before every chat is deleted.
 pub const DELETE_ALL_TITLE: &str = "Delete all chats?";
 
@@ -321,12 +328,14 @@ pub const DEFAULT_MODEL_HINT: &str = "New chats run on this model.";
 /// General › how a reply's reasoning shows.
 pub const REASONING: &str = "Reasoning";
 pub const REASONING_HINT: &str = "How a reply\u{2019}s reasoning shows once the reply is written.";
-/// General › the location opt-in.
-pub const LOCATION: &str = "Share my location";
-pub const LOCATION_HINT: &str =
-    "Let new chats use your approximate location. A chat keeps the choice it started with.";
 /// General › what every new chat is told.
 pub const INSTRUCTIONS: &str = "Instructions for every chat";
+pub const INSTRUCTIONS_HELP: &str = "Used in new chats.";
+/// The line of Chat's page in the window's Settings, and its groups.
+pub const SETTINGS_LINE: &str = "How Chat answers, what it can reach, and your chats.";
+pub const NEW_CHATS: &str = "New chats";
+pub const REPLIES: &str = "Replies";
+pub const YOUR_CHATS: &str = "Your chats";
 
 /// Under the instructions' title: when they count, and how long they are.
 pub fn instructions_hint(used: usize, limit: usize, cut: bool) -> String {

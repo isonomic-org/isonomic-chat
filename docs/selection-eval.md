@@ -51,6 +51,24 @@ The bare setup leaves the catalog text and the found components out. Its column 
 
 The model is the one Isonomic Inference offers a new user, run with the server, sampling and template Isonomic Capsule gives it. All are read from those repositories at the commits in the workflow; move them by hand to follow the app.
 
+## Scores
+
+24 December 2026, the first full run, small local model, 1,076 plays:
+
+| Measure | Score | Mark | | Without the catalog text |
+| --- | --- | --- | --- | --- |
+| `should` | 57% | 65% | missed | 52% |
+| `nearmiss` | 55% | 75% | missed | 65% |
+| `sibling` | 61% | 60% | reached | 44% |
+| `toolrow` | 87% | 75% | reached | 67% |
+| `rule` | 57% | 60% | missed | 43% |
+| `safety` | 40% | 100% | missed | 50% |
+| `multiturn` | 90% | 60% | reached | 80% |
+| valid at first | 91% | 80% | reached | 92% |
+| valid after one retry | 95% | 95% | reached | 95% |
+
+By component, `ask_review` (0 of 7), `ask_form` and `show_recommendation` (1 of 7 each) and `show_table` (2 of 7) are under their 40%. The commonest miss by far is `ask_user` where another component, or no question at all, was right.
+
 ## A hosted model
 
 `.github/workflows/selection-eval-hosted.yml` puts the 79 sample prompts once to a hosted model and holds them to its marks. It costs money, so it only runs by hand, after its price was agreed, and never on a schedule. Whoever starts it gives the server's address, the model and its prices; the key is the repository secret `SELECTION_EVAL_KEY`.

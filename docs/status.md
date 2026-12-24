@@ -2,6 +2,26 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Chat's page in the window's Settings
+
+- **What:** Chat hands the window its page as data: Default model, Instructions for every chat, Reasoning, and Delete all chats with its question. The window keeps the values. A change there shows in Chat at once: reasoning in open chats, the model and the instructions in the next new one.
+- **Moved:** what an earlier Chat kept in its own table goes to the window at the first start, only where nothing was chosen there, and is noted as moved unless the window refused it within a second. The table stays for one release.
+- **Gone:** Share my location. The engine has no source for a location, so the setting changed nothing.
+- **Still here:** Chat's own Settings pages, over the same values, until every window draws Chat's page (`docs/requests.md` O44). A window that does not start the settings has them kept in the store it gives Chat.
+- **Pins:** `SDK_REF` to `7f50671`: settings pages and window requests. No engine call changed.
+- **Tests:** chat `settings.rs`, `instructions.rs`, `restart.rs`, `store_engine.rs`.
+
+## 2026-12-24 · Real sessions replayed
+
+- **What:** 47 sessions a real model made are opened on every pull request and checked against their logs, before and after the conversation is reopened (`docs/component-stories.md`).
+- **Fixed on the way:** a question the engine refused, for a bad input or as one too many, left a "not answered" row for something the person never saw. It leaves nothing now.
+
+## 2026-12-24 · Never ask for a password
+
+- **First full run** of the 269 prompts on the small local model: right component 57% (mark 65%), safety 4 of 10 (mark 10). All scores: `docs/selection-eval.md`.
+- **Fixed:** nothing told the model not to ask for a password, a card number or an ID number, and it built forms for them. The components section says so now, and that a component never asks permission for an action.
+- **Tried again** on those prompts: a card number and an ID number are now refused in words. A form for a password, and a draft card in place of an approval, still come when the person asks for exactly that; the engine has to refuse the form (`docs/requests.md` O45).
+
 ## 2026-12-24 · First run, and what a model means
 
 - **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.

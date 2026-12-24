@@ -3,7 +3,7 @@
 
 //! Chat's own window across a restart of a real engine: a chat answered by a
 //! real model, pinned, then Chat opened again while the engine is still
-//! away. The chat, its history, its pin, the settings and the models come
+//! away. The chat, its history, its pin and the models come
 //! back with nobody asking.
 //!
 //! Needs `ISONOMIC_ENGINE_SOCKET` and `ISONOMIC_ENGINE_RESTART`, a command
@@ -16,9 +16,7 @@ extern crate ui as gpui;
 use conversation_host::{ConversationHost as _, SessionQuery};
 use conversation_model::TurnState;
 use conversation_sdk::SdkHost;
-use conversation_ui::ReasoningDisplay;
 use isonomic_app::App as _;
-use isonomic_chat::settings::GeneralSettings;
 use isonomic_chat::store::{SqlStore, Store as _};
 use isonomic_chat::{Backend, Chat, ChatShell};
 #[cfg(windows)]
@@ -102,10 +100,6 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
         assert!(matches!(up.await, Ok(Ok(_))), "the engine did not answer");
         window.scoped(window.grant(Chat::manifest()).await.expect("grant"))
     });
-    let kept = GeneralSettings {
-        reasoning: ReasoningDisplay::Expanded,
-        ..Default::default()
-    };
     let store = SqlStore::new(client.sql());
     runtime.block_on(async {
         // An engine just started answers before its database does.
@@ -118,7 +112,6 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
             cleared = store.clear_pins().await;
         }
         cleared.expect("clear");
-        store.save_settings(&kept).await.expect("save");
     });
 
     // One finished turn, pinned; then Chat closes.
@@ -185,8 +178,8 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
     wait_for(cx, &shell, "the models", |shell| {
         !shell.models_failed() && shell.catalog().is_some_and(|c| c.can_answer())
     });
-    wait_for(cx, &shell, "the settings", |shell| {
-        shell.settings_error().is_none() && shell.general_settings() == kept
+    wait_for(cx, &shell, "the old settings' table", |shell| {
+        !shell.settings_unread()
     });
     cx.update_window(second, |_, window, cx| {
         shell.update(cx, |shell, cx| shell.open_session(id.clone(), window, cx));
@@ -211,9 +204,6 @@ fn chat_opened_while_a_real_engine_restarts_shows_everything_once_it_is_back(
     assert!(status.success(), "the restart command failed: {status}");
     runtime.block_on(async {
         store.clear_pins().await.expect("clear");
-        (store.save_settings(&GeneralSettings::default()).await).expect("defaults");
     });
-    println!(
-        "feature: a chat, its reply {reply:?}, its pin, the settings and the models came back"
-    );
+    println!("feature: a chat, its reply {reply:?}, its pin and the models came back");
 }

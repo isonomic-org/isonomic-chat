@@ -47,6 +47,13 @@ async fn asked(rig: &Rig, then: &str) -> (SessionId, Thread, UpdateStream) {
     (session, thread, updates)
 }
 
+/// Fold until the form is no longer open, so that only a question the model
+/// asks after it counts as one more.
+async fn settled(rig: &Rig, thread: &mut Thread, updates: &mut UpdateStream) {
+    rig.until(thread, updates, |t| !t.turns()[0].asks[0].is_open())
+        .await;
+}
+
 /// The ask tools the kit draws, as the engine defines them.
 fn specs() -> Vec<ToolSpec> {
     ASK_SPECS
@@ -71,13 +78,21 @@ fn an_ask_tool_answered_goes_on_with_the_persons_values() {
         within(rig.wait(), rig.sdk.answer_call(&session, &call, answer))
             .await
             .expect("answer");
-        rig.until(&mut thread, &mut updates, |t| over(t, 0)).await;
+        settled(&rig, &mut thread, &mut updates).await;
+        rig.finish(&session, &mut thread, &mut updates, 0).await;
         let turn = &thread.turns()[0];
         assert_eq!(turn.state, TurnState::Done);
         let AskState::Given(given) = &turn.asks[0].state else {
             panic!("not given: {:?}", turn.asks[0].state);
         };
         assert_eq!(given.get("name").and_then(Value::as_str), Some("Ana"));
+        // The values reached the model: it does not ask for them again.
+        let form = &turn.asks[0].input;
+        assert!(
+            turn.asks[1..].iter().all(|ask| ask.input != *form),
+            "the answered form was asked again: {}",
+            where_it_stands(&thread)
+        );
     });
 }
 
@@ -92,7 +107,8 @@ fn an_ask_tool_skipped_is_sent_as_no_answer() {
         within(rig.wait(), rig.sdk.answer_call(&session, &call, answer))
             .await
             .expect("skip");
-        rig.until(&mut thread, &mut updates, |t| over(t, 0)).await;
+        settled(&rig, &mut thread, &mut updates).await;
+        rig.finish(&session, &mut thread, &mut updates, 0).await;
         assert_eq!(thread.turns()[0].asks[0].state, AskState::Unanswered);
     });
 }

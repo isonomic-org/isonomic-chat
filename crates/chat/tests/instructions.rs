@@ -11,11 +11,9 @@ mod support;
 
 use harness_host::MemoryHost;
 use isonomic_app::testing::{OpenApp, TestHost, wait_until};
-use isonomic_chat::settings::GeneralSettings;
-use isonomic_chat::store::{SCHEMA, presets, sql};
+use isonomic_chat::settings::INSTRUCTIONS;
+use isonomic_chat::store::presets;
 use isonomic_chat::{Chat, ChatShell, SettingsPage, copy, preset};
-use isonomic_proto::SqlValue;
-use isonomic_proto::sql::{Column, Rows};
 use std::time::Duration;
 use ui::test::TestWindowExt as _;
 use ui::{AppContext as _, Entity, TestAppContext, Window};
@@ -148,22 +146,6 @@ impl Opened {
         self.act(cx, |_, _, _| {});
     }
 
-    /// Store what Chat last wrote, as the scripted database does not.
-    fn stored(&self, instructions: &str) {
-        let column = |name: &str| Column {
-            name: name.into(),
-            kind: "text".into(),
-        };
-        let rows = Rows {
-            columns: vec![column("key"), column("value")],
-            rows: vec![vec![
-                SqlValue::Text("instructions".into()),
-                SqlValue::Text(instructions.into()),
-            ]],
-        };
-        (self.host.engine().sql()).respond(SCHEMA, sql::LOAD_SETTINGS, rows);
-    }
-
     /// Let Chat keep both presets, `times` over.
     fn kept(&self, cx: &mut TestAppContext, times: usize) {
         for _ in 0..500 {
@@ -208,14 +190,11 @@ fn what_is_typed_in_settings_is_in_new_chats_until_it_is_cleared(cx: &mut TestAp
     let told = "Always answer in metric units.";
     assert!(!chat.chat(cx).contains(told));
 
-    chat.stored(told);
     chat.write(cx, told);
-    let kept = chat.shell.read_with(cx, |s, _| s.general_settings());
-    assert_eq!(kept.instructions, told);
+    assert_eq!(cx.update(|cx| INSTRUCTIONS.get(cx)), told);
     chat.kept(cx, 2);
     assert!(chat.chat(cx).contains(told));
 
-    chat.stored("");
     chat.write(cx, "");
     chat.kept(cx, 3);
     assert!(!chat.chat(cx).contains(told));
@@ -229,13 +208,12 @@ fn text_over_the_limit_stays_in_the_box_and_is_not_kept(cx: &mut TestAppContext)
     let long = "a".repeat(preset::INSTRUCTIONS_LIMIT + 1);
     chat.write(cx, &long);
     chat.act(cx, |shell, _, cx| {
-        assert_eq!(shell.general_settings(), GeneralSettings::default());
+        assert_eq!(INSTRUCTIONS.get(cx), "");
         let field = shell.instructions_field().expect("the text box");
         assert_eq!(field.read(cx).value().len(), long.len());
     });
     chat.write(cx, &long[1..]);
-    let kept = chat.shell.read_with(cx, |s, _| s.general_settings());
-    assert_eq!(kept.instructions, long[1..]);
+    assert_eq!(cx.update(|cx| INSTRUCTIONS.get(cx)), long[1..]);
 }
 
 /// Leaving Settings by the sidebar or a key keeps the text too.
@@ -251,8 +229,7 @@ fn text_is_kept_when_settings_closes_under_it(cx: &mut TestAppContext) {
         });
     });
     chat.act(cx, |shell, window, cx| shell.new_chat(window, cx));
-    let kept = chat.shell.read_with(cx, |s, _| s.general_settings());
-    assert_eq!(kept.instructions, "Be brief.");
+    assert_eq!(cx.update(|cx| INSTRUCTIONS.get(cx)), "Be brief.");
 }
 
 #[test]
@@ -271,7 +248,6 @@ fn the_hint_says_when_it_counts_and_what_is_left_out() {
 fn chats_own_text_leaves_a_local_model_room(cx: &mut TestAppContext) {
     let chat = Opened::new(cx);
     let full = "word ".repeat(preset::INSTRUCTIONS_LIMIT / 5);
-    chat.stored(&full);
     chat.write(cx, &full);
     chat.kept(cx, 2);
     let system = chat.chat(cx);

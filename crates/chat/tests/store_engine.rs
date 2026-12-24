@@ -57,7 +57,6 @@ fn changed() -> GeneralSettings {
     GeneralSettings {
         default_model: Some("chat-small".into()),
         reasoning: ReasoningDisplay::Expanded,
-        share_location: true,
         instructions: "Use metric units.".into(),
     }
 }
@@ -96,9 +95,9 @@ fn pins_are_written_read_in_pin_order_and_cleared_in_chats_schema() {
     assert!(has(sql::CLEAR, vec![]));
 }
 
-/// store.settings, store.settings-defaults, store.settings-unknown
+/// store.settings-old, store.settings-unknown, store.settings-moved
 #[test]
-fn settings_are_kept_one_row_each_and_unknown_rows_are_skipped() {
+fn what_an_earlier_chat_kept_is_read_until_it_was_moved() {
     let host = TestHost::new();
     let (app, _) = host.context::<isonomic_chat::Chat>();
     let store = SqlStore::new(app.client().sql());
@@ -118,28 +117,25 @@ fn settings_are_kept_one_row_each_and_unknown_rows_are_skipped() {
         ),
     );
     host.runtime().block_on(async {
-        assert_eq!(store.settings().await, Ok(changed()));
-        store
-            .save_settings(&GeneralSettings::default())
-            .await
-            .expect("save");
+        assert_eq!(store.old_settings().await, Ok(Some(changed())));
+        store.settings_moved().await.expect("noted");
     });
-    let sent: Vec<_> = db
-        .statements()
-        .into_iter()
-        .filter(|s| s.schema == SCHEMA)
-        .collect();
-    // The default model is the recommended one: no row, so it is forgotten.
+    let sent = db.statements();
+    let noted = [
+        SqlValue::Text("moved".into()),
+        SqlValue::Text("true".into()),
+    ];
     assert!(
         sent.iter()
-            .any(|s| s.sql == sql::UNSET && s.params == [SqlValue::Text("default_model".into())])
+            .any(|s| s.schema == SCHEMA && s.sql == sql::SET && s.params == noted)
     );
-    assert!(sent.iter().any(|s| s.sql == sql::SET
-        && s.params
-            == [
-                SqlValue::Text("share_location".into()),
-                SqlValue::Text("false".into())
-            ]));
+    let rows = text_rows(
+        &["key", "value"],
+        &[&["reasoning", "expanded"], &["moved", "true"]],
+    );
+    db.respond(SCHEMA, sql::LOAD_SETTINGS, rows);
+    let moved = host.runtime().block_on(store.old_settings());
+    assert_eq!(moved, Ok(None));
 }
 
 /// store.refused
@@ -188,7 +184,6 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
         store.set_pinned("first", true).await.expect("pin");
         store.set_pinned("second", true).await.expect("pin");
         store.set_pinned("first", true).await.expect("pin twice");
-        store.save_settings(&changed()).await.expect("save");
     });
     let again = connect();
     runtime.block_on(async {
@@ -196,16 +191,14 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
             again.pins().await,
             Ok(vec!["first".into(), "second".into()])
         );
-        assert_eq!(again.settings().await, Ok(changed()));
         again.set_pinned("first", false).await.expect("unpin");
         assert_eq!(again.pins().await, Ok(vec!["second".into()]));
         again.clear_pins().await.expect("clear");
         assert_eq!(again.pins().await, Ok(vec![]));
-        again
-            .save_settings(&GeneralSettings::default())
-            .await
-            .expect("defaults");
-        assert_eq!(again.settings().await, Ok(GeneralSettings::default()));
+        assert!(again.old_settings().await.is_ok());
+        again.settings_moved().await.expect("noted");
+        again.settings_moved().await.expect("noted twice");
+        assert_eq!(store.old_settings().await, Ok(None));
     });
     runtime.block_on(presets_kept_once(&store, &again));
     runtime.block_on(projects_and_their_chats(&store, &again));
@@ -266,7 +259,7 @@ async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
     assert_eq!(again.lease("other").await, Ok(true));
     again.release("other").await.expect("given back");
     // The settings beside the lease are untouched by it.
-    assert_eq!(store.settings().await, Ok(GeneralSettings::default()));
+    assert_eq!(store.old_settings().await, Ok(None));
 }
 
 /// store.unsent: a draft and the messages that wait, kept in one window and

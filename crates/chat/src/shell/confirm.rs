@@ -82,11 +82,8 @@ impl ChatShell {
         if self.sessions.is_empty() {
             return;
         }
-        let mut body = copy::delete_all_body(self.sessions.len());
-        if !self.archived().is_empty() {
-            body = format!("{body} {}", copy::archive::STAY);
-        }
-        let body = SharedString::from(body);
+        let body = self.delete_all_words();
+        let body = SharedString::from(body.unwrap_or_else(|| copy::DELETE_ALL_ANY.into()));
         let shell = cx.entity().downgrade();
         self.confirming_all = true;
         let cleared = shell.clone();

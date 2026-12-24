@@ -66,8 +66,10 @@ pub(crate) fn render_tools(
 ) -> Vec<AnyElement> {
     let registry = controls.registry;
     let mut rows = Vec::new();
-    // Display widgets are shown under the reply, never as a row.
-    for tool in turn.tools.iter().filter(|tool| !tool.is_display()) {
+    // Display widgets are shown under the reply, never as a row. A question
+    // the person never saw has none either.
+    let shown = |tool: &&ToolUse| !tool.is_display() && !turn.never_asked(tool);
+    for tool in turn.tools.iter().filter(shown) {
         let approval = turn
             .approval_for(&tool.call)
             .filter(|a| a.is_pending() && turn.state.is_open());

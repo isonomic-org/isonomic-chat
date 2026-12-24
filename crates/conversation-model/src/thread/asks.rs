@@ -90,6 +90,19 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             });
             true
         }
+        // The engine refused the call before the person saw it: nothing was
+        // asked.
+        Event::ToolResult(result)
+            if result
+                .error
+                .as_ref()
+                .is_some_and(|error| REFUSED.contains(&error.code.as_str())) =>
+        {
+            let asked = turn.asks.len();
+            turn.asks
+                .retain(|ask| ask.call.as_ref() != Some(&result.call));
+            turn.asks.len() != asked
+        }
         Event::ToolResult(result) => {
             let Some(ask) = turn
                 .asks
@@ -117,6 +130,10 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
         _ => false,
     }
 }
+
+/// The errors of an ask the engine did not put to the person: an input it
+/// could not take, or one more than a turn may ask.
+const REFUSED: [&str; 2] = ["ask.invalid", "ask.limit"];
 
 /// What an ask tool's result says the person gave: its values when they
 /// answered; anything else, or anything unreadable, is no answer, with why.

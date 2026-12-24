@@ -5,7 +5,7 @@
 //! not here is a check (`checks.rs`).
 
 use super::checks::check;
-use super::log::Log;
+use super::log::{Log, recording};
 use super::stage::{Stage, json, reply, value};
 use conversation_host::{ActionTarget, UserActionToken};
 use conversation_model::schema::{Decision, Event, Remember};
@@ -56,6 +56,20 @@ pub fn run(stage: &mut Stage, cx: &mut TestAppContext, step: &Json) -> Result<()
         }
         // What happens.
         "log" => stage.open_log(cx, &Log::read(&step[1])?),
+        // A session recorded from a real model (`stories/recordings`).
+        "recorded" => stage.open_log(cx, &recording(word(1))?),
+        // The same steps, then again once the conversation was reopened.
+        "and_reopened" => {
+            let steps = step[1].as_array().ok_or("a list of steps")?;
+            for (part, reopened) in [("", false), ("reopened, ", true)] {
+                if reopened {
+                    stage.reopen(cx, 900.);
+                }
+                for step in steps {
+                    run(stage, cx, step).map_err(|why| format!("{part}{step}: {why}"))?;
+                }
+            }
+        }
         "reply" => {
             stage.scripted.script(reply(&step[1], &step[2], &step[3])?);
         }

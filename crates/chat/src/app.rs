@@ -12,6 +12,7 @@ use conversation_host::{
 use conversation_model::schema::CallId;
 use conversation_sdk::{KeptPresets, SdkFiles, SdkHost};
 use futures::FutureExt as _;
+use isonomic_app::settings::{AnySetting, Page};
 use isonomic_app::{
     AppContext, Attention, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess,
     UserActionError,
@@ -22,7 +23,7 @@ use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
 use ui::{AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, Render, Window};
 
-use crate::{ChatShell, Place};
+use crate::{ChatShell, Place, copy, settings};
 
 /// Chat's app id. Settings and data are keyed by it.
 pub const APP_ID: &str = "com.isonomic.chat";
@@ -110,15 +111,14 @@ impl isonomic_app::App for Chat {
             crate::init(app);
             app.set_global(KeysBound);
         }
-        // The general settings the shell keeps, read by the host for each
-        // turn: the location opt-in, the date and language.
-        let settings = crate::settings::Shared::default();
+        settings::start(cx.settings(), app);
+        let told = settings::Told::default();
         let store = Rc::new(crate::store::SqlStore::new(cx.client().sql()));
         let timer = app.background_executor().clone();
         let presets = KeptPresets::new(
             cx.client(),
             crate::preset::BASE,
-            crate::preset::drafts(store.clone()),
+            crate::preset::drafts(store.clone(), told.clone()),
             store.clone(),
             Rc::new(move |time| timer.timer(time).boxed_local()),
         );
@@ -128,7 +128,7 @@ impl isonomic_app::App for Chat {
                     .with_presets(presets.clone())
                     .with_models(cx.client().models())
                     .with_user_actions(user_actions(cx.clone()))
-                    .with_turn_context(crate::settings::turn_context(settings.clone())),
+                    .with_turn_context(settings::turn_context()),
             ),
             store,
             install_model: Some({
@@ -142,8 +142,7 @@ impl isonomic_app::App for Chat {
         };
         let shell = app.new(|shell_cx| {
             let mut shell = ChatShell::new(Some(backend), window, shell_cx);
-            shell.share_settings(settings);
-            shell.set_presets(presets, shell_cx);
+            shell.set_presets(presets, told, shell_cx);
             shell.set_files(Rc::new(SdkFiles::new(cx.client().blobs())), shell_cx);
             shell.on_waiting(attention(cx.clone()), shell_cx);
             shell
@@ -173,6 +172,31 @@ impl isonomic_app::App for Chat {
             self.links.push(url.to_owned());
         }
         known
+    }
+
+    fn settings() -> Option<Page> {
+        Some(settings::page())
+    }
+
+    fn all_settings() -> &'static [&'static dyn AnySetting] {
+        settings::ALL
+    }
+
+    fn run_act(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if id == settings::DELETE_ALL {
+            self.shell
+                .update(cx, |shell, cx| shell.delete_all_asked(window, cx));
+        }
+    }
+
+    fn row_note(&self, id: &str, cx: &App) -> Option<String> {
+        let (act, ask) = id
+            .split_once('/')
+            .map_or((id, false), |(act, _)| (act, true));
+        let words =
+            (act == settings::DELETE_ALL).then(|| self.shell.read(cx).delete_all_words())?;
+        // Under the row, only that there is nothing to delete is news.
+        words.filter(|words| ask || words == copy::DELETE_ALL_NONE)
     }
 
     fn search(&mut self, q: &str) -> Vec<SearchHit> {

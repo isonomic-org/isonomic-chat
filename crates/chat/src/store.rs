@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Chat's own state, kept beside the sessions the host stores: which chats
-//! are pinned, and Chat's general settings. Sessions, titles and history
+//! are pinned, say. Its settings are the window's to keep
+//! ([`settings`](crate::settings)); the table they were in is only read, to
+//! move them. Sessions, titles and history
 //! live in the host; only what Chat alone means is stored here.
 
 use conversation_host::found::{MemoryTexts, TextStore};
@@ -50,45 +52,31 @@ pub mod sql {
     pub const LOAD_SETTINGS: &str = "select key, value from settings";
     /// Stores one setting.
     pub const SET: &str = "insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value";
-    /// Forgets one setting, so it is the default again.
-    pub const UNSET: &str = "delete from settings where key = $1";
 }
 
 /// The keys of the stored settings.
 mod key {
     pub const MODEL: &str = "default_model";
     pub const REASONING: &str = "reasoning";
-    pub const LOCATION: &str = "share_location";
     pub const INSTRUCTIONS: &str = "instructions";
+    /// There once the settings were moved to the window.
+    pub const MOVED: &str = "moved";
 }
 
-/// Settings as stored rows: a key and a value, or no value for the default.
-fn rows(settings: &GeneralSettings) -> [(&'static str, Option<String>); 4] {
-    [
-        (key::MODEL, settings.default_model.clone()),
-        (key::REASONING, Some(settings.reasoning.id().to_owned())),
-        (key::LOCATION, Some(settings.share_location.to_string())),
-        (
-            key::INSTRUCTIONS,
-            (!settings.instructions.is_empty()).then(|| settings.instructions.clone()),
-        ),
-    ]
-}
-
-/// Settings from stored rows. A key not known is skipped; a value not known
-/// is the default, and only an exact `true` shares the location.
-fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> GeneralSettings {
+/// Settings from stored rows; none once they were moved. A key not known is
+/// skipped; a value not known is the default.
+fn from_rows(rows: impl IntoIterator<Item = (String, String)>) -> Option<GeneralSettings> {
     let mut settings = GeneralSettings::default();
     for (key, value) in rows {
         match key.as_str() {
             key::MODEL => settings.default_model = (!value.is_empty()).then_some(value),
             key::REASONING => settings.reasoning = ReasoningDisplay::from_id(&value),
-            key::LOCATION => settings.share_location = value == "true",
             key::INSTRUCTIONS => settings.instructions = value,
+            key::MOVED => return None,
             _ => {}
         }
     }
-    settings
+    Some(settings)
 }
 
 /// A store's answer; the error has the engine's code and a readable message.
@@ -107,10 +95,12 @@ pub trait Store {
     fn archived(&self) -> StoreFuture<Vec<String>>;
     /// Note a session as archived by the person, or no longer.
     fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()>;
-    /// The general settings; the defaults for any not stored.
-    fn settings(&self) -> StoreFuture<GeneralSettings>;
-    /// Keep the general settings.
-    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()>;
+    /// The settings an earlier Chat kept here, the defaults for any it did
+    /// not; none once [`Self::settings_moved`] was noted.
+    fn old_settings(&self) -> StoreFuture<Option<GeneralSettings>>;
+    /// Note that the window keeps the settings now. The rows stay, for an
+    /// earlier Chat.
+    fn settings_moved(&self) -> StoreFuture<()>;
     /// Where the artifacts are kept.
     fn artifacts(&self) -> Rc<dyn ArtifactStore>;
     /// Where the projects are kept.
@@ -139,6 +129,15 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// Hold `settings` as an earlier Chat kept them.
+    pub fn hold_old_settings(&self, settings: &GeneralSettings) {
+        let mut rows = vec![(key::REASONING, settings.reasoning.id().to_owned())];
+        rows.extend(settings.default_model.clone().map(|id| (key::MODEL, id)));
+        rows.push((key::INSTRUCTIONS, settings.instructions.clone()));
+        let rows = rows.into_iter().map(|(key, value)| (key.to_owned(), value));
+        *self.settings.borrow_mut() = rows.collect();
+    }
+
     /// The words of every chat, for a test to fail.
     pub fn memory_texts(&self) -> Rc<MemoryTexts> {
         self.texts.clone()
@@ -161,7 +160,12 @@ impl MemoryStore {
 
     /// Make every write fail with `reason` until [`Self::accept_writes`].
     pub fn refuse_writes(&self, reason: &str) {
-        *self.refusing.borrow_mut() = Some(HostError::new("sql_error", reason));
+        self.refuse_writes_with(HostError::new("sql_error", reason));
+    }
+
+    /// Make every write fail with `error` until [`Self::accept_writes`].
+    pub fn refuse_writes_with(&self, error: HostError) {
+        *self.refusing.borrow_mut() = Some(error);
     }
 
     /// Let writes through again.
@@ -248,7 +252,7 @@ impl Store for MemoryStore {
         futures::future::ready(Ok(())).boxed_local()
     }
 
-    fn settings(&self) -> StoreFuture<GeneralSettings> {
+    fn old_settings(&self) -> StoreFuture<Option<GeneralSettings>> {
         if let Some(reason) = self.unreadable.borrow().clone() {
             return futures::future::ready(Err(reason)).boxed_local();
         }
@@ -256,14 +260,12 @@ impl Store for MemoryStore {
         futures::future::ready(Ok(settings)).boxed_local()
     }
 
-    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
+    fn settings_moved(&self) -> StoreFuture<()> {
         if let Some(reason) = self.refusing.borrow().clone() {
             return futures::future::ready(Err(reason)).boxed_local();
         }
-        *self.settings.borrow_mut() = rows(settings)
-            .into_iter()
-            .filter_map(|(key, value)| Some((key.to_owned(), value?)))
-            .collect();
+        let moved = (key::MOVED.to_owned(), "true".to_owned());
+        self.settings.borrow_mut().push(moved);
         futures::future::ready(Ok(())).boxed_local()
     }
 }
@@ -368,7 +370,7 @@ impl Store for SqlStore {
         archive::set(self.sql.clone(), session.to_owned(), archived).boxed_local()
     }
 
-    fn settings(&self) -> StoreFuture<GeneralSettings> {
+    fn old_settings(&self) -> StoreFuture<Option<GeneralSettings>> {
         let sql = self.sql.clone();
         async move {
             sql.execute(sql::CREATE_SETTINGS, Vec::new())
@@ -389,21 +391,12 @@ impl Store for SqlStore {
         .boxed_local()
     }
 
-    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
-        let (sql, rows) = (self.sql.clone(), rows(settings));
+    fn settings_moved(&self) -> StoreFuture<()> {
+        let sql = self.sql.clone();
         async move {
-            sql.execute(sql::CREATE_SETTINGS, Vec::new())
-                .await
-                .map_err(host_error)?;
-            for (key, value) in rows {
-                let key = isonomic_proto::SqlValue::Text(key.to_owned());
-                let (statement, params) = match value {
-                    Some(value) => (sql::SET, vec![key, isonomic_proto::SqlValue::Text(value)]),
-                    None => (sql::UNSET, vec![key]),
-                };
-                sql.execute(statement, params).await.map_err(host_error)?;
-            }
-            Ok(())
+            let row = [key::MOVED, "true"].map(|v| isonomic_proto::SqlValue::Text(v.to_owned()));
+            let noted = sql.execute(sql::SET, row.into()).await;
+            noted.map(|_| ()).map_err(host_error)
         }
         .boxed_local()
     }

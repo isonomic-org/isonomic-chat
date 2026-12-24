@@ -12,7 +12,7 @@
 //! engine they run there instead, on its own models and connections:
 //!
 //! ```text
-//! ISONOMIC_ENGINE_SOCKET=/path/to/engine.sock \
+//! ISONOMIC_ENGINE_SOCKET=/path/to/window.sock \
 //! ISONOMIC_FEATURE_MODELS=all \
 //! ISONOMIC_ENGINE_RESTART='<command that restarts the engine>' \
 //! cargo test -p conversation-sdk --test features -- --test-threads=1 --nocapture
