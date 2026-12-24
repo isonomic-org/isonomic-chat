@@ -94,6 +94,9 @@ pub(crate) fn prompt(
     .risk(risk(approval))
     .scopes(scopes(approval.remember.as_ref()))
     .default_scope(PermissionScope::Once)
+    // Held at undecided, or the prompt would say it was allowed as soon as
+    // it is pressed, and still say so after the answer was refused.
+    .decision(None)
     // No key allows by default, whatever the risk.
     .deliberate_allow(true);
     if let Some(scope) = &approval.scope {

@@ -215,6 +215,11 @@ fn thread() -> Vec<State> {
         .or_sheet(),
         state("thread.waiting", Live(nothing), files::waiting),
         state("thread.answer_refused", Live(nothing), asks::refused),
+        state(
+            "thread.approval_refused",
+            Live(nothing),
+            asks::approval_refused,
+        ),
         state("composer.attachments", Live(nothing), files::attached),
         state("thread.rename", Demo, |scene| {
             scene.shell(|shell, window, cx| {

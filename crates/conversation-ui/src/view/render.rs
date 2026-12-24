@@ -373,6 +373,7 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
         // Read-only, an approval card shows without its buttons.
         on_decide: (!this.is_read_only()).then_some(on_decide),
         deciding: this.deciding().to_vec(),
+        refused: this.decisions_refused().to_vec(),
         typed: Some(this.typed_dialogs()),
         tool_rows: Some(this.tool_rows()),
         gates: this.gates(),
