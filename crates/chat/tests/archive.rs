@@ -473,11 +473,19 @@ fn a_waiting_chat_that_comes_back_still_waits(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_link_to_an_archived_chat_waits_until_the_archive_is_read(cx: &mut TestAppContext) {
     let (host, store) = (ScriptedHost::new(), Rc::<MemoryStore>::default());
-    let lisbon = chat(&host, "Lisbon");
+    let (lisbon, porto) = (chat(&host, "Lisbon"), chat(&host, "Porto"));
     Opened::on(cx, &host, &store).act(cx, |shell, window, cx| {
         shell.archive_session(&lisbon, window, cx)
     });
     store.fail_reads(HostError::new("disconnected", "Not connected."));
+    // One that is listed need not wait for it.
+    let listed = format!("isonomic://chat/s/{porto}");
+    let one = Opened::on(cx, &host, &store);
+    one.act(cx, |shell, window, cx| {
+        shell.open_place(&listed, window, cx)
+    });
+    let open = one.shell.read_with(cx, |shell, _| shell.route().clone());
+    assert_eq!(open, Route::Session(porto));
     let again = Opened::on(cx, &host, &store);
     let link = format!("isonomic://chat/s/{lisbon}");
     again.act(cx, |shell, window, cx| shell.open_place(&link, window, cx));

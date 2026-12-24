@@ -27,9 +27,9 @@ pub(super) fn may_pass(error: &HostError) -> bool {
 
 impl ChatShell {
     /// Load the chats and the pins, newest activity first, pinned on top;
-    /// again while either cannot be read yet, or was read during a write. The chats never wait for the
-    /// pins, and are not listed again for them: that could undo what the
-    /// person did meanwhile.
+    /// again while either cannot be read yet, or was read during a write,
+    /// since that could undo what the person did meanwhile. The chats never
+    /// wait for the pins, and are not listed again for them.
     ///
     /// A load replaces the one before it (its task is dropped), and a chat
     /// deleted while it was on its way stays deleted.

@@ -259,7 +259,7 @@ impl ChatShell {
                     self.open_archived(cx);
                     return true;
                 }
-                if !self.sessions.iter().any(|session| session.id == *id) {
+                if !self.is_listed(id) {
                     return false;
                 }
                 self.open_session(id.clone(), window, cx);
@@ -288,12 +288,16 @@ impl ChatShell {
         true
     }
 
+    fn is_listed(&self, id: &SharedString) -> bool {
+        self.sessions.iter().any(|session| session.id == *id)
+    }
+
     /// Whether nothing of the list a place is in is still to come.
     fn answered(&self, place: &Place) -> bool {
         match place {
             Place::Project(_) => true,
             // One that is not listed may be archived.
-            Place::Chat(_) if !self.archive_read() => false,
+            Place::Chat(id) if !self.archive_read() && !self.is_listed(id) => false,
             _ => self.loaded && !self.reloading && self.load_error.is_none(),
         }
     }
