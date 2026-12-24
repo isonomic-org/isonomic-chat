@@ -27,7 +27,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher as _, RandomState};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use toml_edit::{DocumentMut, value};
 
 /// One version of a preset, as the app keeps it.
@@ -91,6 +91,9 @@ struct State {
     stale: bool,
     /// The app's store did not answer: asked again, once, at each call.
     unread: bool,
+    /// Not before this: as long as the last try took, so a store that
+    /// hangs does not hold up every request.
+    again: Option<Instant>,
     wanted: Vec<Wanted>,
 }
 
@@ -205,15 +208,24 @@ impl KeptPresets {
         .boxed_local()
     }
 
+    /// Answers once no run is on its way: a request made before is then sent.
+    pub(crate) async fn settled(&self) {
+        let run = self.0.state.borrow().run.clone();
+        if let Some(run) = run {
+            let _ = run.await;
+        }
+    }
+
     /// The run on its way, or a new one when the last is out of date.
     fn current(&self) -> Run {
         let changed = (self.0.changed)();
         let mut state = self.0.state.borrow_mut();
         state.stale |= changed;
+        let retry = state.unread && state.again.is_none_or(|at| Instant::now() >= at);
         if let Some(run) = &state.run {
             match run.peek() {
                 None => return run.clone(),
-                Some(Ok(())) if !state.stale && !state.unread => return run.clone(),
+                Some(Ok(())) if !state.stale && !retry => return run.clone(),
                 Some(_) => {}
             }
         }
@@ -226,6 +238,7 @@ impl KeptPresets {
     /// One run. Only an error of the connection is an answer: any other
     /// is logged, and the requests go on without what is missing.
     async fn give(self) -> Result<(), HostError> {
+        let started = Instant::now();
         let result = self.give_all().await;
         self.0.state.borrow_mut().unread = false;
         match result {
@@ -237,17 +250,25 @@ impl KeptPresets {
             }
             Err(error) => {
                 log::warn!(target: "conversation_sdk::presets", code = error.code.as_str(); "the app's presets are not all there: sessions go on without them");
-                self.0.state.borrow_mut().unread = true;
-                self.forget_missing().await
+                let answer = self.forget_missing().await;
+                let mut state = self.0.state.borrow_mut();
+                state.unread = true;
+                state.again = Some(Instant::now() + started.elapsed());
+                answer
             }
             Ok(()) => Ok(()),
         }
     }
 
     /// After a run that did not end: of the wanted presets, new sessions
-    /// may use only those the engine still has.
+    /// may use only those the engine still has, or none if it cannot say.
     async fn forget_missing(&self) -> Result<(), HostError> {
-        let engine = self.newest().await?;
+        let engine = match self.newest().await {
+            Err(error) if matches!(error.code.as_str(), "disconnected" | "timed_out") => {
+                return Err(error);
+            }
+            engine => engine.unwrap_or_default(),
+        };
         for wanted in &mut self.0.state.borrow_mut().wanted {
             wanted.accepted = runs(&engine, &wanted.id);
         }
@@ -444,6 +465,15 @@ pub(crate) struct Ready {
 }
 
 impl Ready {
+    /// For a stop, which never starts a run but stays behind the message it
+    /// stops while that waits for one.
+    pub(crate) async fn behind(self) -> Agents {
+        if let Some(presets) = &self.presets {
+            presets.settled().await;
+        }
+        self.agents
+    }
+
     pub(crate) fn get(&self) -> LocalBoxFuture<'static, Result<Agents, HostError>> {
         let Self { agents, presets } = self.clone();
         async move {

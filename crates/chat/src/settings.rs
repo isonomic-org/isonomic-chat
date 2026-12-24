@@ -26,21 +26,57 @@ pub struct GeneralSettings {
     pub instructions: String,
 }
 
+/// Which settings were changed here and are not kept yet. One set back to
+/// what it was counts too: a save may have written it meanwhile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Changed {
+    default_model: bool,
+    reasoning: bool,
+    share_location: bool,
+    instructions: bool,
+}
+
+impl Changed {
+    /// Those that differ between `before` and `after`.
+    pub fn between(before: &GeneralSettings, after: &GeneralSettings) -> Self {
+        Self {
+            default_model: before.default_model != after.default_model,
+            reasoning: before.reasoning != after.reasoning,
+            share_location: before.share_location != after.share_location,
+            instructions: before.instructions != after.instructions,
+        }
+    }
+
+    /// These and `other`.
+    pub fn and(self, other: Self) -> Self {
+        Self {
+            default_model: self.default_model || other.default_model,
+            reasoning: self.reasoning || other.reasoning,
+            share_location: self.share_location || other.share_location,
+            instructions: self.instructions || other.instructions,
+        }
+    }
+
+    /// Whether there are any.
+    pub fn any(self) -> bool {
+        self != Self::default()
+    }
+}
+
 impl GeneralSettings {
-    /// What changed here since `before`, laid over `stored`: another window
-    /// may have changed the rest meanwhile. `before` is what the store was
-    /// last known to hold, or the defaults when it was never read.
-    pub fn over(self, before: &Self, mut stored: Self) -> Self {
-        if self.default_model != before.default_model {
+    /// Those `changed` here, laid over `stored`: another window may have
+    /// changed the rest meanwhile.
+    pub fn over(self, changed: Changed, mut stored: Self) -> Self {
+        if changed.default_model {
             stored.default_model = self.default_model;
         }
-        if self.reasoning != before.reasoning {
+        if changed.reasoning {
             stored.reasoning = self.reasoning;
         }
-        if self.share_location != before.share_location {
+        if changed.share_location {
             stored.share_location = self.share_location;
         }
-        if self.instructions != before.instructions {
+        if changed.instructions {
             stored.instructions = self.instructions;
         }
         stored

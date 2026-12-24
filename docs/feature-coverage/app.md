@@ -33,7 +33,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `presets.store-away` | With Chat's store out of reach, chats run the engine's own preset | e2e | `presets::a_store_out_of_reach…`, `presets_lost…` |
 | `context.date-language` | The date and language go with every turn | e2e | `context::*` |
 | `context.location-kept` | A chat keeps the choice it started with | e2e | `context::*` |
-| `settings.errors` | Unreadable settings keep the defaults; a refused write says so | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |
+| `settings.errors` | Unreadable settings keep the defaults; a refused write says so; the last choice wins, and another window's stay | e2e | store `a_store_the_engine_refuses…`; chat `settings.rs` |
 | `settings.inference` | Inference endpoints: add, test, save, remove | n/a | not offered on a backend yet; ui `inference.rs` on the example source |
 
 ## Projects

@@ -202,9 +202,12 @@ impl ConversationHost for SdkHost {
     }
 
     fn cancel(&self, session: &SessionId) -> HostFuture<()> {
-        // A stop waits for nothing, the app's presets included.
-        let (agents, session) = (self.agents.agents.clone(), session.clone());
-        async move { agents.cancel(&cross(&session)?).await.map_err(host_error) }.boxed_local()
+        let (agents, session) = (self.agents.clone().behind(), session.clone());
+        async move {
+            let agents = agents.await;
+            agents.cancel(&cross(&session)?).await.map_err(host_error)
+        }
+        .boxed_local()
     }
 
     fn rename(&self, session: &SessionId, title: String) -> HostFuture<()> {

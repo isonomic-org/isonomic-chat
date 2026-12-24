@@ -8,11 +8,11 @@
 
 extern crate ui as gpui;
 
-use conversation_host::ScriptedHost;
+use conversation_host::{HostError, ScriptedHost};
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use conversation_ui::ReasoningDisplay;
 use isonomic_chat::settings::{self, GeneralSettings, Shared};
-use isonomic_chat::store::{MemoryStore, Store as _};
+use isonomic_chat::store::{MemoryStore, Store, StoreFuture};
 use isonomic_chat::{ChatShell, ConversationHost, Route, SettingsPage};
 use std::rc::Rc;
 use ui::test::TestWindowExt as _;
@@ -21,7 +21,7 @@ use ui::{Entity, TestAppContext, VisualTestContext};
 fn open(
     cx: &mut TestAppContext,
     host: ScriptedHost,
-    store: Rc<MemoryStore>,
+    store: Rc<dyn Store>,
 ) -> (Entity<ChatShell>, &mut VisualTestContext) {
     cx.update(|cx| {
         ui::init(cx);
@@ -208,6 +208,76 @@ fn a_change_in_one_window_keeps_what_another_kept(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     let kept = futures::executor::block_on(store.settings());
     assert_eq!(kept.map(|kept| kept.share_location), Ok(false));
+}
+
+/// A store whose saves are written at once and answered when let go.
+#[derive(Default)]
+struct Slow {
+    store: MemoryStore,
+    answers: std::cell::RefCell<Vec<futures::channel::oneshot::Sender<Result<(), HostError>>>>,
+}
+
+impl Store for Slow {
+    fn pins(&self) -> StoreFuture<Vec<String>> {
+        self.store.pins()
+    }
+    fn set_pinned(&self, session: &str, pinned: bool) -> StoreFuture<()> {
+        self.store.set_pinned(session, pinned)
+    }
+    fn clear_pins(&self) -> StoreFuture<()> {
+        self.store.clear_pins()
+    }
+    fn settings(&self) -> StoreFuture<GeneralSettings> {
+        self.store.settings()
+    }
+    fn save_settings(&self, settings: &GeneralSettings) -> StoreFuture<()> {
+        let written = self.store.save_settings(settings);
+        let (answer, answered) = futures::channel::oneshot::channel();
+        self.answers.borrow_mut().push(answer);
+        Box::pin(async move {
+            written.await?;
+            answered.await.expect("answered")
+        })
+    }
+}
+
+/// Changed and changed back while the first save is on its way, or after it
+/// failed with its rows written: the last choice wins.
+#[ui::test]
+fn a_change_taken_back_before_its_save_ends_stays_back(cx: &mut TestAppContext) {
+    let store = Rc::new(Slow::default());
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    let set = |vcx: &mut VisualTestContext, on: bool| {
+        let settings = GeneralSettings {
+            share_location: on,
+            ..GeneralSettings::default()
+        };
+        vcx.update(|_, cx| shell.update(cx, |s, cx| s.set_general_settings(settings, cx)));
+        vcx.run_until_parked();
+    };
+    let answer = |vcx: &mut VisualTestContext, with: Result<(), HostError>| {
+        let waiting = store.answers.borrow_mut().remove(0);
+        waiting.send(with).expect("the save waits");
+        vcx.run_until_parked();
+    };
+    let shared = |vcx: &mut VisualTestContext| {
+        let kept = futures::executor::block_on(store.settings()).expect("read");
+        let shown = vcx.update(|_, cx| shell.read(cx).general_settings());
+        (kept.share_location, shown.share_location)
+    };
+    set(vcx, true);
+    set(vcx, false);
+    answer(vcx, Ok(()));
+    answer(vcx, Ok(()));
+    assert_eq!(shared(vcx), (false, false));
+
+    set(vcx, true);
+    answer(vcx, Err(HostError::new("timed_out", "No answer.")));
+    assert_eq!(shared(vcx), (true, true), "written, though it failed");
+    set(vcx, false);
+    answer(vcx, Ok(()));
+    assert_eq!(shared(vcx), (false, false));
+    assert!(store.answers.borrow().is_empty());
 }
 
 #[ui::test]

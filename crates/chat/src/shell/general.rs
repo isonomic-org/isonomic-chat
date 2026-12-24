@@ -16,7 +16,7 @@ use ui::{App, Entity, SharedString};
 use super::ChatShell;
 use super::instructions::Instructions;
 use super::reads::may_pass;
-use crate::settings::{GeneralSettings, Shared};
+use crate::settings::{Changed, GeneralSettings, Shared};
 use crate::{Backend, copy, metrics};
 
 /// A page of Settings.
@@ -50,11 +50,11 @@ pub(super) struct General {
     pub(super) error: Option<SharedString>,
     /// Changed here, so a late read never undoes the change.
     edited: bool,
-    /// What the store was last known to hold, the defaults until it was
-    /// read: a save writes only what differs from it.
-    kept: GeneralSettings,
+    /// What was changed here and is not kept yet: a save writes only that.
+    changed: Changed,
+    /// Whether a save is on its way.
+    saving: bool,
     pub(super) instructions: Instructions,
-    _save: Option<ui::Task<()>>,
 }
 
 impl ChatShell {
@@ -85,33 +85,62 @@ impl ChatShell {
             return;
         }
         self.screens.general.edited = true;
+        let changed = Changed::between(&before, &settings);
+        self.screens.general.changed = self.screens.general.changed.and(changed);
         self.apply_settings(&before, settings.clone(), cx);
         let Some(backend) = self.backend.clone() else {
             return;
         };
-        let (store, before) = (backend.store, self.screens.general.kept.clone());
-        let write = async move {
-            let merged = settings.over(&before, store.settings().await?);
-            store.save_settings(&merged).await.map(|()| merged)
-        };
-        // A newer save replaces one still on its way: it writes its changes
-        // too, since they differ from what was last kept.
-        self.screens.general._save = Some(cx.spawn(async move |this, cx| {
-            let result = write.await;
-            let _ = this.update(cx, |this, cx| {
-                match result {
-                    Ok(kept) => {
-                        this.screens.general.kept = kept.clone();
-                        this.screens.general.error = None;
-                        let before = this.general_settings();
-                        this.instructions_kept(kept.instructions.clone(), false, cx);
-                        this.apply_settings(&before, kept, cx);
-                    }
-                    Err(_) => this.screens.general.error = Some(copy::SETTINGS_SAVE_FAILED.into()),
-                }
-                cx.notify();
-            });
-        }));
+        // One save at a time: the one on its way goes on with this change.
+        if self.screens.general.saving {
+            return;
+        }
+        self.screens.general.saving = true;
+        cx.spawn(async move |this, cx| {
+            while let Ok(Some((settings, changed))) = this.update(cx, |this, _| this.unsaved()) {
+                let save = async {
+                    let merged = settings.over(changed, backend.store.settings().await?);
+                    backend.store.save_settings(&merged).await.map(|()| merged)
+                };
+                let saved = save.await;
+                let _ = this.update(cx, |this, cx| this.saved(saved, changed, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// What to save next; with nothing left, the saving is over.
+    fn unsaved(&mut self) -> Option<(GeneralSettings, Changed)> {
+        let settings = self.general_settings();
+        let general = &mut self.screens.general;
+        general.saving &= general.changed.any();
+        (general.saving).then(|| (settings, std::mem::take(&mut general.changed)))
+    }
+
+    /// A save of what was `changed` ended.
+    fn saved(
+        &mut self,
+        saved: Result<GeneralSettings, HostError>,
+        changed: Changed,
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.general_settings();
+        let general = &mut self.screens.general;
+        match saved {
+            Ok(kept) => {
+                general.error = None;
+                let shown = before.clone().over(general.changed, kept.clone());
+                self.instructions_kept(kept.instructions, false, cx);
+                self.apply_settings(&before, shown, cx);
+            }
+            Err(_) => {
+                // Tried again with the next change, or now if there is one.
+                general.error = Some(copy::SETTINGS_SAVE_FAILED.into());
+                general.saving = general.changed.any();
+                general.changed = general.changed.and(changed);
+            }
+        }
+        cx.notify();
     }
 
     /// Read the general settings from the store at the start, again and
@@ -148,7 +177,6 @@ impl ChatShell {
         }
         match read {
             Ok(settings) => {
-                self.screens.general.kept = settings.clone();
                 self.screens.general.error = None;
                 let before = self.general_settings();
                 self.instructions_kept(settings.instructions.clone(), true, cx);

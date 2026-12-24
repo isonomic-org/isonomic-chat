@@ -394,3 +394,26 @@ fn presets_lost_with_the_store_out_of_reach_are_not_asked_for() {
         assert!(matches!(app.versions()[..], [1, next] if next > 1));
     });
 }
+
+/// presets.stop: a stop stays behind the message it stops while that
+/// waits for the presets.
+#[test]
+fn a_stop_made_while_a_message_waits_for_the_presets_comes_after_it() {
+    let mut rig = Rig::new();
+    let app = App::new("stop", &rig);
+    let presets = app.presets(&rig);
+    rig.sdk = rig.sdk.clone().with_presets(presets.clone());
+    rig.run(async {
+        let begun = begin(&rig).await;
+        presets.refresh();
+        let sent = rig.sdk.send(&begun.0, text("Write a long story."));
+        let (sent, stopped) = futures::join!(sent, rig.sdk.cancel(&begun.0));
+        assert_eq!((sent, stopped), (Ok(()), Ok(())));
+    });
+    let Some(host) = rig.memory() else { return };
+    let calls = host.engine().calls().into_iter().map(|call| call.method);
+    let turn: Vec<_> = calls
+        .filter(|m| m == "sessions.send" || m == "sessions.cancel")
+        .collect();
+    assert_eq!(turn, ["sessions.send", "sessions.cancel"]);
+}
