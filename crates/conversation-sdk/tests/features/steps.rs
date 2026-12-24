@@ -137,8 +137,25 @@ impl Rig {
         within(self.wait(), self.sdk.send(session, content))
             .await
             .expect("send");
-        let asked = |t: &Thread| t.turns().get(index)?.open_ask().map(|ask| ask.id.clone());
+        self.finish(session, thread, updates, index).await;
+    }
+
+    /// Fold until the `index`th turn is over. Whatever a real model asks the
+    /// person on the way is skipped, with a card of the engine's or with an
+    /// ask tool, so it goes on; one that keeps asking fails.
+    pub async fn finish(
+        &self,
+        session: &SessionId,
+        thread: &mut Thread,
+        updates: &mut UpdateStream,
+        index: usize,
+    ) {
+        let asked = |t: &Thread| {
+            let ask = t.turns().get(index)?.open_ask()?;
+            Some((ask.id.clone(), ask.tool.as_ref().and(ask.call.clone())))
+        };
         let mut skipped = None;
+        let mut skips = 0;
         while !over(thread, index) {
             self.until(thread, updates, |t| {
                 over(t, index)
@@ -148,14 +165,18 @@ impl Rig {
             if over(thread, index) {
                 return;
             }
-            let question = asked(thread).expect("a question");
-            within(
-                self.wait(),
-                self.sdk.answer(session, &question, Reply::Skipped),
-            )
-            .await
-            .expect("skip the question");
-            skipped = Some(question);
+            let (question, call) = asked(thread).expect("a question");
+            skips += 1;
+            assert!(skips <= 8, "it keeps asking: {}", where_it_stands(thread));
+            let skip = match &call {
+                Some(call) => {
+                    let answer = Reply::Skipped.envelope().expect("an envelope");
+                    self.sdk.answer_call(session, call, answer)
+                }
+                None => self.sdk.answer(session, &question, Reply::Skipped),
+            };
+            within(self.wait(), skip).await.expect("skip the question");
+            skipped = Some((question, call));
         }
     }
 

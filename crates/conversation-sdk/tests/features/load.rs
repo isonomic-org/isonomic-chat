@@ -11,7 +11,7 @@
 use crate::backend::{Rig, setting};
 use crate::steps::*;
 use conversation_host::ConversationHost;
-use conversation_model::TurnState;
+use conversation_model::{Thread, TurnState};
 use futures::future::join_all;
 use std::time::Instant;
 
@@ -20,6 +20,21 @@ fn chats() -> usize {
         .and_then(|s| s.parse().ok())
         .unwrap_or(6)
         .max(2)
+}
+
+/// The number chat `i` is asked to repeat, so no sum can go wrong and words
+/// that reached another chat are seen. Four digits each, up to 240 chats.
+fn own(i: usize) -> String {
+    (1_000 + 37 * i).to_string()
+}
+
+/// All a chat was told by the model: its reply, its reasoning and what it
+/// was asked.
+fn said(thread: &Thread) -> String {
+    let turn = &thread.turns()[0];
+    let asked = turn.asks.iter();
+    let asked = asked.map(|a| format!(" {} {:?} {:?}", a.prompt, a.choices, a.input));
+    turn.reply() + " " + &turn.thinking() + &asked.collect::<String>()
 }
 
 /// load.many-at-once, load.stop-one: every chat answers its own question
@@ -38,7 +53,7 @@ fn several_chats_asking_at_once_each_get_their_own_answer() {
         }
         let started = Instant::now();
         for (i, (session, ..)) in open.iter().enumerate() {
-            let prompt = format!("What is {i} plus {i}? Answer with the number only.");
+            let prompt = format!("Reply with the number {} and nothing else.", own(i));
             within(rig.wait(), rig.sdk.send(session, text(&prompt)))
                 .await
                 .expect("send");
@@ -47,8 +62,8 @@ fn several_chats_asking_at_once_each_get_their_own_answer() {
         within(rig.wait(), rig.sdk.cancel(&first.0))
             .await
             .expect("stop");
-        let runs = rest.iter_mut().map(|(_, thread, updates)| async {
-            rig.until(thread, updates, |t| over(t, 0)).await;
+        let runs = rest.iter_mut().map(|(session, thread, updates)| async {
+            rig.finish(session, thread, updates, 0).await;
             started.elapsed().as_secs_f64()
         });
         let times = join_all(runs).await;
@@ -64,6 +79,15 @@ fn several_chats_asking_at_once_each_get_their_own_answer() {
             "the stopped chat ended: {:?}",
             stopped.state
         );
+        for (i, (_, thread, _)) in open.iter().enumerate() {
+            let said = said(thread);
+            for other in (0..n).filter(|other| *other != i) {
+                assert!(
+                    !said.contains(&own(other)),
+                    "chat {i} shows chat {other}'s number: {said:?}"
+                );
+            }
+        }
         for (i, (_, thread, _)) in open.iter().enumerate().skip(1) {
             let turn = &thread.turns()[0];
             assert_eq!(
@@ -72,10 +96,10 @@ fn several_chats_asking_at_once_each_get_their_own_answer() {
                 "chat {i}: {}",
                 where_it_stands(thread)
             );
-            let want = (2 * i).to_string();
             assert!(
-                turn.reply().contains(&want),
-                "chat {i} answered its own question ({want}): {:?}",
+                turn.reply().contains(&own(i)),
+                "chat {i} answers with its own number ({}): {:?}",
+                own(i),
                 turn.reply()
             );
         }
