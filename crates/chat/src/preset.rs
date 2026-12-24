@@ -189,18 +189,21 @@ fn table<'a>(preset: &'a mut DocumentMut, name: &str) -> &'a mut Table {
 }
 
 /// Chat's presets with the instructions in `told` and the projects `store`
-/// holds when they are asked for. Until what an earlier Chat kept was moved
-/// out of its own table, the instructions there count.
+/// holds when they are asked for. Until it is known what an earlier Chat kept in
+/// its own table, the instructions there count.
 pub fn drafts(store: Rc<dyn Store>, told: Told) -> Drafts {
     Rc::new(move |base| {
-        let (old, projects) = (store.old_settings(), store.projects().all());
+        let (store, projects) = (store.clone(), store.projects().all());
         let told = told.clone();
         async move {
-            let old = old.await?;
-            let mut told = told.borrow().clone();
-            if told.is_empty() {
-                told = old.map(|old| old.instructions).unwrap_or_default();
-            }
+            let kept = told.borrow().clone();
+            let told = match kept {
+                Some(told) => told,
+                None => {
+                    let old = store.old_settings().await?;
+                    old.map(|old| old.instructions).unwrap_or_default()
+                }
+            };
             // The database takes no zero characters.
             derive(&base, &told.replace('\0', ""), &projects.await?)
         }

@@ -33,7 +33,7 @@ The product's specification for Milestone 0 (14 Nov 2026): what Isonomic Chat an
 
 ## Milestone 0 stories
 
-1. Message tree (siblings, "2/3", only the selected path sent). 2. Stop and continue. 3. Thinking panel. 4. Titles, rename, delete. 5. Text attachments. 6. Rendering with tokens only. 7. Request context (date, language, opt-in location). 8. Refusals and errors. 12. Delete all chats.
+1. Message tree (siblings, "2/3", only the selected path sent). 2. Stop and continue. 3. Thinking panel. 4. Titles, rename, delete. 5. Text attachments. 6. Rendering with tokens only. 7. Request context (date, language). 8. Refusals and errors. 12. Delete all chats.
 
 ## Order of work
 

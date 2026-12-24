@@ -28,11 +28,19 @@ pub(super) struct Instructions {
     told: Told,
 }
 
+impl Instructions {
+    /// Derive the presets from `text` from now on.
+    pub(super) fn tell(&self, text: String) {
+        *self.told.borrow_mut() = Some(text);
+    }
+}
+
 impl ChatShell {
     /// Run new chats on `presets`, which carry the instructions: they are
     /// derived again, from `told`, when those change.
     pub fn set_presets(&mut self, presets: KeptPresets, told: Told, cx: &mut Context<Self>) {
-        *told.borrow_mut() = INSTRUCTIONS.get(cx);
+        let kept = INSTRUCTIONS.get(cx);
+        *told.borrow_mut() = (!kept.is_empty()).then_some(kept);
         self.screens.general.instructions.told = told;
         self.screens.general.instructions.presets = Some(presets);
         self.give_presets(cx);
@@ -52,7 +60,7 @@ impl ChatShell {
 
     /// The instructions are `text` now.
     pub(super) fn instructions_changed(&mut self, text: &str, cx: &mut Context<Self>) {
-        *self.screens.general.instructions.told.borrow_mut() = text.to_owned();
+        self.screens.general.instructions.tell(text.to_owned());
         self.refresh_presets(cx);
         cx.notify();
     }

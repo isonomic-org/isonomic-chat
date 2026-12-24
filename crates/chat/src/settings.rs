@@ -193,8 +193,9 @@ pub fn start(kept: &isonomic_app::Settings, cx: &mut App) {
     isonomic_app::settings::add(ALL, cx);
 }
 
-/// The instructions as the presets are derived from them.
-pub type Told = Rc<RefCell<String>>;
+/// The instructions as the presets are derived from them; none until it is
+/// known whether an earlier Chat kept some.
+pub type Told = Rc<RefCell<Option<String>>>;
 
 /// The context of each turn: today's date and the person's language. The
 /// engine has no source for a location, so none is offered.

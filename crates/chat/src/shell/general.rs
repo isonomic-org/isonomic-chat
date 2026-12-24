@@ -49,9 +49,9 @@ impl SettingsPage {
 pub(super) struct General {
     /// Why what an earlier Chat kept could not be read, while it cannot.
     error: Option<SharedString>,
-    /// Whether the default model is about to change to the one an earlier
-    /// Chat kept: a model picked meanwhile stays picked.
-    moving_model: bool,
+    /// The default model an earlier Chat kept, while it is moved: a model
+    /// picked meanwhile stays picked, also if the window refuses the move.
+    moving_model: Option<String>,
     /// Told once the chats are listed, for a delete of all asked before.
     pub(super) delete_all_due: Option<oneshot::Sender<()>>,
     pub(super) instructions: Instructions,
@@ -79,9 +79,10 @@ impl ChatShell {
         let changes = vec![
             DEFAULT_MODEL.observe(cx, move |model, cx| {
                 let _ = first.update(cx, |shell, cx| {
-                    let picked = shell.model.take();
-                    let moving = std::mem::take(&mut shell.screens.general.moving_model);
-                    let picked = picked.filter(|_| moving);
+                    let moving = &shell.screens.general.moving_model;
+                    let moved = model == moving || DEFAULT_MODEL.failed(cx).is_some();
+                    let stays = moving.is_some() && moved && shell.model != *moving;
+                    let picked = shell.model.take().filter(|_| stays);
                     shell.model = picked.or_else(|| model.clone());
                     cx.notify();
                 });
@@ -99,7 +100,8 @@ impl ChatShell {
 
     /// Give the window what an earlier Chat kept in its own table, once:
     /// asked for again and again while the engine cannot answer yet, and
-    /// noted as moved only when the window kept it.
+    /// noted as moved unless the window refused it within a second. (It has
+    /// no way to say that a write was kept: requests O44.)
     pub(super) fn move_settings(&mut self, backend: &Backend, cx: &mut Context<Self>) {
         let store = backend.store.clone();
         let mut read = store.old_settings();
@@ -115,9 +117,20 @@ impl ChatShell {
                     cx.background_executor()
                         .timer(metrics::settings_kept())
                         .await;
-                    if cx.update(|cx| !settings::any_failed(cx)) {
-                        // Refused, it is moved again at the next start.
-                        let _ = store.settings_moved().await;
+                    let _ = this.update(cx, |this, _| {
+                        this.screens.general.moving_model = None;
+                    });
+                    if cx.update(|cx| settings::any_failed(cx)) {
+                        return; // Moved again at the next start.
+                    }
+                    for tries in 0.. {
+                        let noted = store.settings_moved().await;
+                        if !noted.as_ref().is_err_and(may_pass) {
+                            return;
+                        }
+                        cx.background_executor()
+                            .timer(metrics::read_again(tries))
+                            .await;
                     }
                 }
                 if !again {
@@ -144,13 +157,19 @@ impl ChatShell {
             Err(_) => Some(copy::SETTINGS_LOAD_FAILED.into()),
         };
         cx.notify();
-        let Ok(Some(old)) = read else {
+        let Ok(old) = read else {
             return false;
         };
-        let before = DEFAULT_MODEL.get(cx);
-        old.keep_unset(cx);
-        self.screens.general.moving_model = DEFAULT_MODEL.get(cx) != before;
-        true
+        let moving = old.is_some();
+        if let Some(old) = old {
+            let before = DEFAULT_MODEL.get(cx);
+            old.keep_unset(cx);
+            let model = DEFAULT_MODEL.get(cx);
+            self.screens.general.moving_model = model.filter(|_| before.is_none());
+        }
+        // From now on only what the window keeps counts, empty or not.
+        self.screens.general.instructions.tell(INSTRUCTIONS.get(cx));
+        moving
     }
 
     fn show_reasoning(&mut self, reasoning: ReasoningDisplay, cx: &mut Context<Self>) {
@@ -165,7 +184,7 @@ impl ChatShell {
     /// Delete every chat, once they are listed: the person was asked by the
     /// window, whose Settings can open Chat only to do this.
     pub fn delete_all_asked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.loaded && self.load_error.is_none() {
+        if self.chats_known() {
             if !self.sessions.is_empty() {
                 self.delete_all_sessions(window, cx);
             }
@@ -173,6 +192,9 @@ impl ChatShell {
         }
         let (due, listed) = oneshot::channel();
         self.screens.general.delete_all_due = Some(due);
+        if !self.reloading {
+            self.reload(cx);
+        }
         cx.spawn_in(window, async move |this, cx| {
             if listed.await.is_ok() {
                 let _ = this.update_in(cx, |this, window, cx| {
@@ -183,10 +205,15 @@ impl ChatShell {
         .detach();
     }
 
+    /// Whether the chats shown are the ones the host has.
+    fn chats_known(&self) -> bool {
+        self.loaded && !self.reloading && self.load_error.is_none()
+    }
+
     /// How many chats a delete of all takes, in words; none while Chat
     /// cannot say.
     pub fn delete_all_words(&self) -> Option<String> {
-        if !self.loaded || self.load_error.is_some() {
+        if !self.chats_known() {
             return None;
         }
         if self.sessions.is_empty() {

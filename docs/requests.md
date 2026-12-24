@@ -6,7 +6,7 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ### O44 · SDK and Desktop: Chat's page in Settings
 
-**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Chat hands over its page (SDK `7f50671`). Asked of the window: start the settings over its own store, draw `page_data()`, ask an act's question, and open the asking app's page. Of the SDK: a way for an app to say that an act is off (nothing to delete); Chat says so in the row's line.
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Chat hands over its page (SDK `7f50671`). Asked of the window: start the settings over its own store, draw `page_data()`, ask an act's question, and open the asking app's page. Of the SDK: a way to say that an act is off (nothing to delete), and to know that a change was kept, not only refused.
 
 ### O43 · SDK and Desktop: connect a provider, and a model's size
 

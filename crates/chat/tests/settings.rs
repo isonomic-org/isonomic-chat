@@ -7,7 +7,7 @@
 
 extern crate ui as gpui;
 
-use conversation_host::ScriptedHost;
+use conversation_host::{HostError, ScriptedHost};
 use conversation_model::{Availability, ModelCatalog, ModelOption};
 use conversation_ui::ReasoningDisplay;
 use isonomic_app::settings::{Json, ScriptedKeeper, named};
@@ -184,6 +184,78 @@ fn what_the_window_did_not_keep_is_moved_again(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     vcx.update(|_, cx| assert_eq!(shell.read(cx).settings_error(cx), None));
     assert_eq!(now(vcx), stored());
+}
+
+/// settings.moved-refused: neither a refusal nor the move itself takes the
+/// model the person picked meanwhile.
+#[ui::test]
+fn a_model_picked_during_a_refused_move_stays_picked(cx: &mut TestAppContext) {
+    let keeper = keep_with(cx, &[]);
+    *keeper.refuse.borrow_mut() = Some("The disk is full.".into());
+    let store = Rc::new(MemoryStore::default());
+    store.hold_old_settings(&stored());
+    store.fail_reads(HostError::new("internal", "not up yet"));
+    let (shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.pick_model("small".into(), cx)));
+    store.accept_reads();
+    moved(vcx);
+    assert_eq!(now(vcx), GeneralSettings::default());
+    vcx.update(|_, cx| assert_eq!(shell.read(cx).model(), Some("small")));
+}
+
+/// settings.moved-cleared: instructions cleared right after they were moved
+/// are in no new chat, and noting the move is tried again.
+#[ui::test]
+fn moved_instructions_cleared_at_once_stay_cleared(cx: &mut TestAppContext) {
+    let store = Rc::new(MemoryStore::default());
+    store.hold_old_settings(&stored());
+    let base = "id = 'chat'";
+    let told = settings::Told::default();
+    let drafts = isonomic_chat::preset::drafts(store.clone(), told.clone());
+    let all = |drafts: &conversation_sdk::Drafts| {
+        let made = futures::executor::block_on(drafts(base.to_owned())).expect("derived");
+        made.iter().any(|draft| draft.text.contains("metric"))
+    };
+    assert!(all(&drafts), "until it is known, the old ones count");
+    *told.borrow_mut() = Some(String::new());
+    assert!(!all(&drafts));
+
+    store.refuse_writes_with(HostError::new("internal", "not up"));
+    let (_shell, vcx) = open(cx, ScriptedHost::new(), store.clone());
+    vcx.update(|_, cx| INSTRUCTIONS.set(String::new(), cx).expect("taken"));
+    moved(vcx);
+    assert!(holds_old(&store));
+    store.accept_writes();
+    moved(vcx);
+    assert!(!holds_old(&store));
+}
+
+/// settings.delete-all: a list refused for good is asked for again by the
+/// press, and a second refusal calls the delete off.
+#[ui::test]
+fn a_delete_of_all_never_waits_for_a_later_list(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let new = conversation_host::NewSession {
+        preset: "chat".into(),
+        title: Some("Lisbon".into()),
+        ..Default::default()
+    };
+    futures::executor::block_on(host.create(new)).expect("made");
+    let refused = || HostError::new("capability_denied", "Not allowed.");
+    host.refuse_list(refused());
+    let (shell, vcx) = open(cx, host.clone(), Rc::new(MemoryStore::default()));
+    let press = |vcx: &mut VisualTestContext| {
+        vcx.update(|window, cx| shell.update(cx, |s, cx| s.delete_all_asked(window, cx)));
+        vcx.run_until_parked();
+    };
+    let shown = |vcx: &mut VisualTestContext| vcx.update(|_, cx| shell.read(cx).sessions().len());
+    host.refuse_list(refused());
+    press(vcx);
+    vcx.update(|_, cx| shell.update(cx, |shell, cx| shell.reload(cx)));
+    vcx.run_until_parked();
+    assert_eq!(shown(vcx), 1, "called off with the refusal");
+    press(vcx);
+    assert_eq!(shown(vcx), 0);
 }
 
 /// settings.live: a change on the window's page, by name, changes Chat now.

@@ -160,7 +160,12 @@ impl MemoryStore {
 
     /// Make every write fail with `reason` until [`Self::accept_writes`].
     pub fn refuse_writes(&self, reason: &str) {
-        *self.refusing.borrow_mut() = Some(HostError::new("sql_error", reason));
+        self.refuse_writes_with(HostError::new("sql_error", reason));
+    }
+
+    /// Make every write fail with `error` until [`Self::accept_writes`].
+    pub fn refuse_writes_with(&self, error: HostError) {
+        *self.refusing.borrow_mut() = Some(error);
     }
 
     /// Let writes through again.
