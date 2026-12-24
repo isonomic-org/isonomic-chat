@@ -71,6 +71,8 @@ fn a_reply_outlives_the_app_being_closed_by_force() {
         let mut chat = computer.chat()?;
         computer.within(&mut chat, |chat| {
             chat.open_the_only_chat()?;
+            // Until it ends, a reply joined in its middle is shown without its
+            // beginning (docs/requests.md O39). What counts is what is kept.
             println!("still being written: {}", chat.replying()?);
             let whole = chat.answered(0, prompt)?;
             println!("in the end: {whole}");

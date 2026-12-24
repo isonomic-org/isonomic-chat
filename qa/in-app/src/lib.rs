@@ -81,7 +81,11 @@ impl Computer {
     /// Wait until the engine has ended with its app, so that what is found
     /// at the next start was on the disk.
     pub fn engine_ends(&self) -> Outcome {
-        until("the engine's end", SOON * 2, || Ok(!self.engine_runs()))
+        let asked = Instant::now();
+        // Each part of its stop has a limit of its own, 135 s in all.
+        until("the engine's end", SOON * 3, || Ok(!self.engine_runs()))?;
+        println!("the engine ended in {:.1} s", asked.elapsed().as_secs_f64());
+        Ok(())
     }
 
     /// Play `steps`, and keep what tells why when they fail.
@@ -90,14 +94,13 @@ impl Computer {
             if let Err(e) = self.home.keep_logs(&self.left) {
                 println!("its logs could not be kept: {e}");
             }
-            // A panic at the start is only said there.
-            let said = std::fs::read_to_string(self.home.output()).unwrap_or_default();
-            let lines: Vec<_> = said.lines().collect();
-            let last = lines[lines.len().saturating_sub(40)..].join("\n");
-            panic!(
-                "{why}\nThe app said last:\n{last}\nWhat it left is in {}",
-                self.left.display()
-            );
+            // The run's log is read first, and these say most. It is a
+            // scratch Capsule: nobody's words are in them but the run's.
+            let engine = self.home.capsule().join("logs/engine.log");
+            for file in [self.home.output(), engine] {
+                println!("the end of {}:\n{}", file.display(), last_lines(&file));
+            }
+            panic!("{why}\nWhat it left is in {}", self.left.display());
         }
     }
 
@@ -260,7 +263,7 @@ impl Chat {
         })
         .map_err(|why| format!("{why}: {rows:?}"))?;
         self.click(json!(rows[0]))?;
-        self.shows(json!("turn-0"), SOON)
+        self.shows(json!("conversation"), SOON)
     }
 
     pub fn quit(self) -> Outcome {
@@ -283,6 +286,12 @@ impl Chat {
         }
         // Dropping it waits for the end of the process.
     }
+}
+
+fn last_lines(file: &Path) -> String {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
+    let lines: Vec<_> = text.lines().collect();
+    lines[lines.len().saturating_sub(40)..].join("\n")
 }
 
 /// Look until `holds`, and say what did not come when it never does.

@@ -15,10 +15,6 @@ on:
       - .github/workflows/in-app.yml
       - qa/in-app/**
 
-concurrency:
-  group: in-app-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
 
@@ -38,6 +34,11 @@ jobs:
     if: github.repository_owner == 'isonomic-org'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
+    # Each kind of Mac on its own. One that is building is left to finish, so
+    # that its build is kept for the next; the newest commit waits for it.
+    concurrency:
+      group: in-app-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
