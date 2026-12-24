@@ -12,11 +12,12 @@ use conversation_host::{
     ConversationHost, HostError, MemoryFiles, ScriptedHost, ScriptedReply, ScriptedTool,
 };
 use conversation_model::schema::Block;
-use conversation_model::{Turn, Zone, Zones};
+use conversation_model::{Turn, TurnState, Zone, Zones};
 use conversation_ui::{Attachments, ConversationCopy, ConversationView, FileState};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
+use ui::prelude::Context;
 use ui::test::TestWindowExt as _;
 use ui::{ElementId, Entity, SharedString, TestAppContext, VisualTestContext};
 
@@ -348,6 +349,26 @@ fn a_file_stuck_for_a_minute_fails_and_is_not_kept_after_all(cx: &mut TestAppCon
 }
 
 #[ui::test]
+fn a_file_added_after_the_stuck_ones_has_its_own_minute(cx: &mut TestAppContext) {
+    let mut h = open(cx, "after");
+    let paths = (0..3).map(|n| h.write(&format!("{n}.txt"), "a")).collect();
+    h.store.hold();
+    h.add(paths);
+    h.window.executor().advance_clock(Duration::from_secs(50));
+    let files = h.files();
+    h.window
+        .update(|_, cx| files.update(cx, |files, cx| (1..4).for_each(|id| files.remove(id, cx))));
+    let good = h.write("good.txt", "a");
+    h.add(vec![good]);
+    h.window.executor().advance_clock(Duration::from_secs(11));
+    h.window.run_until_parked();
+    assert_eq!(h.states(), [("good.txt".into(), FileState::Reading)]);
+    h.store.release();
+    h.window.run_until_parked();
+    assert_eq!(h.states(), [("good.txt".into(), READY)]);
+}
+
+#[ui::test]
 fn files_never_sent_go_with_the_view(cx: &mut TestAppContext) {
     let mut h = open(cx, "never");
     let path = h.write("a.txt", "a");
@@ -364,35 +385,13 @@ fn files_never_sent_go_with_the_view(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn the_files_of_a_refused_message_go_with_the_view_unless_it_may_have_been_taken(
-    cx: &mut TestAppContext,
-) {
-    for (code, left) in [("sql_error", 0), ("timed_out", 1)] {
-        let mut h = open(cx, &format!("refused-{code}"));
-        h.host.script(ScriptedReply::text("Hi."));
-        h.enter("Hello");
-        let path = h.write("a.txt", "a");
-        h.add(vec![path]);
-        h.host.refuse_next_send(HostError::new(code, "No."));
-        h.enter("Look");
-        assert_eq!(h.turns()[1].files.len(), 1, "it can be tried again");
-        assert_eq!(h.store.kept().len(), 1);
-        h.window.update(|window, _| window.remove_window());
-        let store = h.store.clone();
-        drop(h);
-        cx.update(|_| {});
-        cx.run_until_parked();
-        assert_eq!(store.kept().len(), left, "{code}");
-    }
-}
-
-#[ui::test]
 fn two_messages_sent_while_an_answer_is_on_its_way_go_as_one(cx: &mut TestAppContext) {
     let mut h = open(cx, "two");
     let ask = ScriptedTool::question("Which month?", &[("may", "May")]);
     h.host.script(ScriptedReply::text("").with_tool(ask));
     h.enter("Plan it");
-    let paths = vec![h.write("a.txt", "a"), h.write("b.txt", "b")];
+    let long = "a line\n".repeat(2_000);
+    let paths = vec![h.write("a.txt", &long), h.write("b.txt", &long)];
     let files = h.files();
     let view = h.view.clone();
     h.host.script(ScriptedReply::text("Read."));
@@ -416,8 +415,14 @@ fn two_messages_sent_while_an_answer_is_on_its_way_go_as_one(cx: &mut TestAppCon
         .iter()
         .flat_map(|turn| turn.prompt.lines().map(str::to_owned))
         .collect();
-    let files: usize = turns.iter().map(|turn| turn.files.len()).sum();
-    assert_eq!((sent, files), (vec!["first".into(), "second".into()], 2));
+    let files: Vec<_> = turns.iter().flat_map(|turn| turn.files.clone()).collect();
+    assert_eq!(
+        (sent, files.len()),
+        (vec!["first".into(), "second".into()], 2)
+    );
+    let texts = files.iter().filter_map(|file| file.text.as_ref());
+    let all: usize = texts.map(|text| text.chars().count()).sum();
+    assert!(all <= LOCAL_BUDGET, "together they fit: {all}");
 }
 
 #[ui::test]
@@ -437,6 +442,88 @@ fn a_message_takes_fifty_files(cx: &mut TestAppContext) {
     let all: usize = all.map(|text| text.chars().count()).sum();
     assert_eq!(files.len(), 50);
     assert!(all <= LOCAL_BUDGET, "{all}");
+}
+
+impl Harness {
+    /// Close the view, and count the files still kept.
+    fn close(mut self, cx: &mut TestAppContext) -> usize {
+        self.window.update(|window, _| window.remove_window());
+        let store = self.store.clone();
+        drop(self);
+        cx.update(|_| {});
+        cx.run_until_parked();
+        store.kept().len()
+    }
+
+    /// Send a file, and have the message refused with `code`, if any.
+    fn send_file(&mut self, code: Option<&str>) {
+        let path = self.write("a.txt", "a");
+        self.add(vec![path]);
+        self.refuse(code);
+        self.enter("Look");
+    }
+
+    fn refuse(&self, code: Option<&str>) {
+        if let Some(code) = code {
+            let error = HostError::new(code, "No.");
+            self.host.refuse_next_send(error);
+        }
+    }
+
+    fn act(&mut self, act: impl FnOnce(&mut ConversationView, &mut Context<ConversationView>)) {
+        let view = self.view.clone();
+        self.window.update(|_, cx| view.update(cx, act));
+        self.window.run_until_parked();
+        self.host.finish();
+        self.window.run_until_parked();
+    }
+}
+
+#[ui::test]
+fn the_files_of_a_refused_message_go_with_the_view_unless_it_may_have_been_taken(
+    cx: &mut TestAppContext,
+) {
+    let codes = [("busy", 0), ("timed_out", 1), ("unexpected_reply", 1)];
+    for (code, left) in codes {
+        let mut h = open(cx, &format!("refused-{code}"));
+        h.host.script(ScriptedReply::text("Hi."));
+        h.enter("Hello");
+        h.send_file(Some(code));
+        assert_eq!(h.turns()[1].files.len(), 1, "it can be tried again");
+        // Refused for certain now, but the first try may have been taken.
+        h.refuse(Some("busy"));
+        h.act(|view, cx| view.retry(cx));
+        assert_eq!(h.close(cx), left, "{code}");
+    }
+    // Another message sent after it changes nothing.
+    let mut h = open(cx, "refused-then-more");
+    h.send_file(Some("busy"));
+    h.host.script(ScriptedReply::text("Hi."));
+    h.enter("Hello");
+    assert_eq!(h.close(cx), 0);
+}
+
+#[ui::test]
+fn a_reply_that_failed_keeps_its_files_when_trying_again_is_refused(cx: &mut TestAppContext) {
+    let mut h = open(cx, "failed");
+    h.host
+        .script(ScriptedReply::text("One two three.").fail_after(1, "It broke."));
+    h.send_file(None);
+    assert!(matches!(h.turns()[0].state, TurnState::Failed(_)));
+    h.refuse(Some("busy"));
+    h.act(|view, cx| view.retry(cx));
+    assert_eq!(h.close(cx), 1);
+}
+
+#[ui::test]
+fn a_refused_new_version_leaves_the_files_of_the_first(cx: &mut TestAppContext) {
+    let mut h = open(cx, "version");
+    h.host.script(ScriptedReply::text("Read."));
+    h.send_file(None);
+    h.refuse(Some("model_unavailable"));
+    h.act(|view, cx| view.regenerate(0, cx));
+    assert!(matches!(h.turns()[0].state, TurnState::Rejected(_)));
+    assert_eq!(h.close(cx), 1);
 }
 
 /// The content as a host gets it: the files first, then the words.

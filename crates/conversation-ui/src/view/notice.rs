@@ -45,9 +45,11 @@ impl ConversationView {
         if self.read_only {
             return;
         }
-        let Some(Prompt { text, files }) = self.returned.take() else {
+        let Some(prompt) = self.returned.take() else {
             return;
         };
+        self.hand_over(&prompt);
+        let Prompt { text, files } = prompt;
         if let Some(on) = &self.files {
             on.update(cx, |on, cx| on.put_back(files, cx));
         }

@@ -105,7 +105,14 @@ impl ConversationView {
     /// one sent before that goes with it.
     pub(super) fn move_on(&mut self, prompt: conversation_model::Prompt, cx: &mut Context<Self>) {
         self.queued = Some(match self.queued.take() {
-            Some(earlier) => earlier.and(prompt),
+            Some(earlier) => {
+                let mut both = earlier.and(prompt);
+                if let Some(files) = &self.files {
+                    // Each was cut to fill the room there is by itself.
+                    files.read(cx).fit_again(&mut both.files);
+                }
+                both
+            }
             None => prompt,
         });
         self.answer(Reply::MovedOn, cx);
@@ -116,7 +123,7 @@ impl ConversationView {
         if self.input_state().can_send()
             && let Some(prompt) = self.queued.take()
         {
-            self.send_prompt(prompt, cx);
+            self.send_again(prompt, cx);
         }
     }
 
