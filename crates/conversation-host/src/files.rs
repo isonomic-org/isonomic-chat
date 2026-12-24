@@ -28,6 +28,9 @@ pub trait FileStore {
     /// Keep a file, for a message to name.
     fn put(&self, media_type: &str, bytes: Vec<u8>) -> HostFuture<BlobId>;
 
+    /// The bytes of one kept before.
+    fn get(&self, file: &BlobId) -> HostFuture<Vec<u8>>;
+
     /// Let go of one that no message carries.
     fn delete(&self, file: &BlobId) -> HostFuture<()>;
 }

@@ -13,10 +13,14 @@
 #[path = "../../conversation-host/tests/kept/steps.rs"]
 mod kept;
 
+use conversation_host::WaitingState;
 use conversation_host::files::Cut;
 use conversation_host::kept::new_id;
 use conversation_host::library::LibraryFile;
-use conversation_model::schema::BlobId;
+use conversation_host::unsent::without_texts;
+use conversation_model::Prompt;
+
+use conversation_model::schema::{Attachment, BlobId};
 use conversation_sdk::{CONFLICT, KeptPreset, PresetStore as _};
 use conversation_ui::ReasoningDisplay;
 use isonomic_app::App as _;
@@ -205,6 +209,7 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
     runtime.block_on(projects_and_their_chats(&store, &again));
     runtime.block_on(files_of_a_project(&store, &again));
     runtime.block_on(archived_chats(&store, &again));
+    runtime.block_on(what_was_not_sent(&store, &again));
     runtime.block_on(kept::keeps_every_version(
         store.artifacts(),
         again.artifacts(),
@@ -251,6 +256,66 @@ async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
     again.release("other").await.expect("given back");
     // The settings beside the lease are untouched by it.
     assert_eq!(store.settings().await, Ok(GeneralSettings::default()));
+}
+
+/// store.unsent: a draft and the messages that wait, kept in one window and
+/// read in another; one is taken once.
+async fn what_was_not_sent(store: &SqlStore, again: &SqlStore) {
+    let (here, there, place) = (store.unsent(), again.unsent(), new_id());
+    let file = Attachment {
+        blob: BlobId::new(format!("{place}-file")),
+        name: "It's \"1\" שלום.csv".into(),
+        media_type: "text/csv".into(),
+        bytes: 3,
+        text: Some("a,'b'\nשל".into()),
+    };
+    let prompt = |text: &str| Prompt {
+        text: text.into(),
+        files: vec![file.clone()],
+    };
+    for words in ["First", "It's \"this\"\nשלום"] {
+        here.keep_draft(&place, &prompt(words)).await.expect("kept");
+    }
+    let draft = there.draft(&place).await.expect("read").expect("there");
+    assert_eq!(draft, without_texts(&prompt("It's \"this\"\nשלום")));
+
+    let ids = [new_id(), new_id(), new_id()];
+    for (id, words) in ids.iter().zip(["One", "Two", "Three"]) {
+        here.wait(&place, id, &prompt(words)).await.expect("kept");
+    }
+    let waiting = there.waiting(&place).await.expect("read");
+    let read: Vec<_> = waiting
+        .iter()
+        .map(|m| (&m.id, &m.prompt, m.state))
+        .collect();
+    let still = WaitingState::Waiting;
+    let (one, two, three) = (prompt("One"), prompt("Two"), prompt("Three"));
+    let all = [
+        (&ids[0], &one, still),
+        (&ids[1], &two, still),
+        (&ids[2], &three, still),
+    ];
+    assert_eq!(read, all);
+    assert_eq!(here.take(&ids[0]).await, Ok(true));
+    assert_eq!(there.take(&ids[0]).await, Ok(false));
+    assert_eq!(there.withdraw(&ids[0]).await, Ok(false));
+    let state = there.waiting(&place).await.expect("read")[0].state;
+    assert_eq!(state, WaitingState::Going);
+    here.doubt(&ids[0]).await.expect("noted");
+    let state = there.waiting(&place).await.expect("read")[0].state;
+    assert_eq!(state, WaitingState::Unsure);
+    here.give_back(&ids[0]).await.expect("given back");
+    assert_eq!(there.take(&ids[0]).await, Ok(true));
+    there.sent(&ids[0]).await.expect("sent");
+    assert_eq!(there.withdraw(&ids[1]).await, Ok(true));
+    let long = Prompt::from("שלום\n".repeat(60_000));
+    here.wait(&place, &ids[1], &long).await.expect("a long one");
+    let read = there.waiting(&place).await.expect("read");
+    assert_eq!((&read[1].prompt, read.len()), (&long, 2));
+    let files = there.forget(&place).await.expect("forgotten");
+    assert_eq!(files, [file.blob.clone(), file.blob.clone()]);
+    assert_eq!(here.draft(&place).await, Ok(None));
+    assert_eq!(here.waiting(&place).await, Ok(Vec::new()));
 }
 
 /// store.archived: noted in one window and read in another, the last

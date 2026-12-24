@@ -21,6 +21,13 @@ impl SdkFiles {
 }
 
 impl FileStore for SdkFiles {
+    fn get(&self, file: &BlobId) -> HostFuture<Vec<u8>> {
+        let (blobs, file) = (self.0.clone(), file.clone());
+        let read = async move { blobs.get(file.as_str()).await };
+        read.map(|read| read.map(|(_, bytes)| bytes).map_err(host_error))
+            .boxed_local()
+    }
+
     fn put(&self, media_type: &str, bytes: Vec<u8>) -> HostFuture<BlobId> {
         let (blobs, media_type) = (self.0.clone(), media_type.to_owned());
         async move {

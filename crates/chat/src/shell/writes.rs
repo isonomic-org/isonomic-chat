@@ -17,8 +17,11 @@ impl ChatShell {
     /// its local id, which the host does not know: there is nothing to
     /// tell the host yet. Its conversation is kept, out of sight, until
     /// the host names its session ([`Self::archive_left`]) or refuses it.
-    pub(super) fn drop_thread(&mut self, id: &SharedString) -> bool {
+    pub(super) fn drop_thread(&mut self, id: &SharedString, cx: &mut Context<Self>) -> bool {
         let thread = self.threads.remove(id);
+        if let Some(thread) = &thread {
+            thread.update(cx, |thread, cx| thread.stop_keeping(cx));
+        }
         if !self.unnamed.remove(id) {
             return true;
         }
@@ -60,6 +63,7 @@ impl ChatShell {
         let Some(backend) = self.backend.clone() else {
             return;
         };
+        let files = self.files.clone();
         let (before, done) = self.next_write();
         self.save(
             async move {
@@ -67,7 +71,7 @@ impl ChatShell {
                 let _ = before.await;
                 let session = SessionId::new(id.to_string());
                 let gone = async {
-                    forget(&backend.store, std::slice::from_ref(&id)).await?;
+                    forget(&backend.store, files.as_ref(), std::slice::from_ref(&id)).await?;
                     backend.host.archive(&session, true).await
                 };
                 gone.await.map_err(|e| (e.message, vec![id.clone()]))?;

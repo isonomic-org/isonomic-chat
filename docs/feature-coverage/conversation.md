@@ -58,6 +58,7 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `home.models-failed` | Models that could not load say so, with Try again | none | — |
 | `composer.thread` | Under a chat the composer reads Reply to…, with no model menu | none | — |
 | `home.disclaimer` | The note under a chat that answers can be wrong | none | — |
+| `composer.draft` | What was written and not sent, with its files, is back after a restart: home, a project's page, a chat | view | chat `unsent/`; `store` `on_a_real_engine_pins_and_settings…` |
 | `composer.attachments` | Files picked, dropped or pasted into both composers | view | ui `files.rs`; chat `files.rs` |
 
 ## The thread
@@ -68,7 +69,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `thread.optimistic` | The prompt shows at once and is taken over by the host's turn | view | model `fixtures.rs` |
 | `thread.stream` | The reply streams in; only the tail re-renders | e2e | `turns::a_reply_streams_before…`; ui `stream.rs`, `view.rs` |
 | `thread.replay` | A reply reads the same live and replayed | e2e | `turns::every_model_answers…replayed`; stress `threads` |
-| `thread.queue` | A message sent while a turn runs follows it in order | e2e | `turns::a_message_sent_while…` |
+| `thread.queue` | Messages sent while a turn runs wait on this computer and go in order; each can be sent now, edited or taken out; after a stop they wait for the person | e2e | `turns::a_message_sent_while…` (the engine's order); chat `unsent/` |
+| `thread.queue-kept` | What waits outlives a restart, goes once from two windows, and is not sent by itself when it may have gone | view | chat `unsent/`; `store` `on_a_real_engine_pins_and_settings…` |
 | `thread.stop` | Stop ends the turn and keeps what was written; safe to repeat or with nothing running | e2e | `turns::a_stop_ends_the…`; stress `stops` |
 | `thread.continue` | A stopped reply continues in the same turn | e2e | `turns::a_stopped_reply_continues` |
 | `thread.length-cut` | A reply cut at the output limit offers Continue | e2e-mem | `turns::a_stopped_reply_continues` (scripted); ui `view.rs` |

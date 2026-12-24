@@ -218,11 +218,15 @@ impl ChatShell {
             _subscriptions: vec![subscription, lost, out, taken],
         };
         if let Some(backend) = backend {
+            let unsent = backend.store.unsent();
             shell.load_settings(&backend, cx);
             shell.load_models(&backend, cx);
             shell.load(backend, cx);
             shell.load_projects(cx);
             shell.load_archived(cx);
+            shell.composer.update(cx, |composer, cx| {
+                composer.keep_draft(unsent, "home", window, cx)
+            });
         }
         shell
     }
@@ -385,7 +389,7 @@ impl ChatShell {
     ) {
         self.sessions.retain(|session| &session.id != id);
         self.deleted.insert(id.clone());
-        if self.drop_thread(id) {
+        if self.drop_thread(id, cx) {
             self.sync(id, writes::Change::Delete, cx);
         }
         if self.route == Route::Session(id.clone()) {

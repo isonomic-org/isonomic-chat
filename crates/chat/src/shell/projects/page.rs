@@ -19,6 +19,11 @@ use crate::preset::local_reads_all;
 use crate::store::projects::{Project, ProjectChange};
 use crate::{ChatShell, clock, home, metrics};
 
+/// Where the draft on a project's page is kept.
+pub(super) fn place(project: &str) -> String {
+    format!("project:{project}")
+}
+
 impl ChatShell {
     /// A project's composer, once its page was drawn.
     pub fn project_composer(&self, id: &str) -> Option<&Entity<Composer>> {
@@ -35,6 +40,12 @@ impl ChatShell {
         let composer = made.unwrap_or_else(|| {
             let composer = cx.new(|cx| Composer::new(window, cx));
             self.give_files(&composer, cx);
+            if let Some(backend) = &self.backend {
+                let (store, place) = (backend.store.unsent(), place(&project.id));
+                composer.update(cx, |composer, cx| {
+                    composer.keep_draft(store, &place, window, cx)
+                });
+            }
             let id = project.id.clone();
             let sent = cx.subscribe_in(&composer, window, move |this, _, event, window, cx| {
                 let ComposerEvent::Submit(prompt) = event;

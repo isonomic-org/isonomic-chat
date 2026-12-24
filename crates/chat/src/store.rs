@@ -5,9 +5,10 @@
 //! are pinned, and Chat's general settings. Sessions, titles and history
 //! live in the host; only what Chat alone means is stored here.
 
-use conversation_host::{ArtifactStore, HostError, MemoryArtifacts};
-use conversation_sdk::artifacts::SqlArtifacts;
+use conversation_host::{ArtifactStore, HostError, MemoryArtifacts, MemoryUnsent, UnsentStore};
+use conversation_sdk::artifacts::{Prepare, SqlArtifacts};
 use conversation_sdk::host_error;
+use conversation_sdk::unsent::SqlUnsent;
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use std::cell::RefCell;
@@ -112,6 +113,8 @@ pub trait Store {
     fn artifacts(&self) -> Rc<dyn ArtifactStore>;
     /// Where the projects are kept.
     fn projects(&self) -> Rc<dyn ProjectStore>;
+    /// Where what was written and not sent is kept.
+    fn unsent(&self) -> Rc<dyn UnsentStore>;
 }
 
 /// A store in memory, for tests and the dev window.
@@ -123,6 +126,7 @@ pub struct MemoryStore {
     presets: RefCell<Vec<KeptPreset>>,
     artifacts: Rc<MemoryArtifacts>,
     projects: Rc<MemoryProjects>,
+    unsent: Rc<MemoryUnsent>,
     /// Why writes fail, while they do.
     refusing: RefCell<Option<HostError>>,
     /// Why reads fail, while they do.
@@ -130,6 +134,11 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// What was not sent, for a test to fail.
+    pub fn memory_unsent(&self) -> Rc<MemoryUnsent> {
+        self.unsent.clone()
+    }
+
     /// The projects, for a test to fail.
     pub fn memory_projects(&self) -> Rc<MemoryProjects> {
         self.projects.clone()
@@ -162,6 +171,10 @@ impl MemoryStore {
 }
 
 impl Store for MemoryStore {
+    fn unsent(&self) -> Rc<dyn UnsentStore> {
+        self.unsent.clone()
+    }
+
     fn artifacts(&self) -> Rc<dyn ArtifactStore> {
         self.artifacts.clone()
     }
@@ -240,24 +253,38 @@ impl Store for MemoryStore {
 pub struct SqlStore {
     sql: isonomic_client::Sql,
     projects: SqlProjects,
+    unsent: SqlUnsent,
 }
 
 impl SqlStore {
     /// A store over the app's scoped `sql` client.
     pub fn new(sql: isonomic_client::Sql) -> Self {
         let projects = SqlProjects::new(sql.clone());
-        Self { sql, projects }
+        let unsent = SqlUnsent::new(sql.clone(), prepare(&sql));
+        Self {
+            sql,
+            projects,
+            unsent,
+        }
     }
+}
+
+/// Makes the tables of Chat's schema that it lacks.
+fn prepare(sql: &isonomic_client::Sql) -> Prepare {
+    let sql = sql.clone();
+    Rc::new(move || {
+        let sql = sql.clone();
+        async move { migrations::run(&sql).await }.boxed_local()
+    })
 }
 
 impl Store for SqlStore {
     fn artifacts(&self) -> Rc<dyn ArtifactStore> {
-        let sql = self.sql.clone();
-        let prepare = move || {
-            let sql = sql.clone();
-            async move { migrations::run(&sql).await }.boxed_local()
-        };
-        Rc::new(SqlArtifacts::new(self.sql.clone(), Rc::new(prepare)))
+        Rc::new(SqlArtifacts::new(self.sql.clone(), prepare(&self.sql)))
+    }
+
+    fn unsent(&self) -> Rc<dyn UnsentStore> {
+        Rc::new(self.unsent.clone())
     }
 
     fn projects(&self) -> Rc<dyn ProjectStore> {

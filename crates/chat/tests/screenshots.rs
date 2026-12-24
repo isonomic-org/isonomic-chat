@@ -132,6 +132,13 @@ mod screenshots {
             },
         },
         State {
+            name: "waiting",
+            width: WIDE,
+            live: true,
+            before: nothing,
+            setup: files::waiting,
+        },
+        State {
             name: "project-files",
             width: WIDE,
             live: true,

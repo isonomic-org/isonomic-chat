@@ -126,6 +126,11 @@ pub struct ConversationCopy {
     /// The same, in a read-only view, where there is nowhere to type:
     /// `{text}` is the message, shown here instead.
     pub send_returned_read_only: SharedString,
+    /// A message that could not be kept to wait for the reply, given back.
+    pub not_waiting: SharedString,
+    /// A message that waited, and may have been sent or not when the app
+    /// went away: `{text}` is the message.
+    pub not_sent: SharedString,
     /// About the files that go with a message.
     pub files: crate::FilesCopy,
     /// The row of a folder listing.
@@ -336,6 +341,9 @@ impl Default for ConversationCopy {
             send_returned_read_only: "Your message wasn't sent because another conversation \
                 opened: \u{201c}{text}\u{201d}"
                 .into(),
+            not_waiting: "Your message couldn't be kept to send later. It's back where you type."
+                .into(),
+            not_sent: "Not sent \u{b7} {text}".into(),
         }
     }
 }

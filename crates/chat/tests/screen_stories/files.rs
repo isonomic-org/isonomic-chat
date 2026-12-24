@@ -92,3 +92,17 @@ pub(crate) fn open(scene: &mut Scene) {
         });
     });
 }
+
+/// Three that wait for a reply to end, and one being written, with a file.
+pub(crate) fn waiting(scene: &mut Scene) {
+    scene.host().script(ScriptedReply::text("One moment."));
+    scene.send("Count the lanterns in both warehouses.");
+    add(scene, &some()[2..]);
+    let long = "Then compare the count with the one from March, line by line, and \
+        say which shelves changed the most since.";
+    for words in ["Read this first.", long, "Thank you!"] {
+        scene.type_in(words);
+        scene.press("enter");
+    }
+    scene.type_in("And one more thing");
+}

@@ -136,6 +136,14 @@ impl Scene<'_> {
             .unwrap();
     }
 
+    /// Press a key where the keyboard is.
+    pub(crate) fn press(&mut self, key: &str) {
+        self.cx
+            .update_window(self.handle, |_, window, cx| window.press(key, cx))
+            .unwrap();
+        self.cx.run_until_parked();
+    }
+
     /// Type into whatever has the keyboard.
     pub(crate) fn type_in(&mut self, text: &str) {
         self.cx

@@ -243,7 +243,12 @@ impl ChatShell {
         let projects = backend.store.projects();
         let request = match change {
             ProjectChange::Delete => {
-                files::delete_project(projects, self.files.clone(), id.to_owned()).boxed_local()
+                let page = self.projects.composers.get(id);
+                if let Some(page) = page.map(|page| page.composer.clone()) {
+                    page.update(cx, |page, cx| page.stop_keeping(cx));
+                }
+                let (store, files) = (backend.store.clone(), self.files.clone());
+                files::delete_project(store, files, id.to_owned()).boxed_local()
             }
             _ => projects.change(id, change.clone()),
         };
@@ -293,19 +298,20 @@ impl ChatShell {
         self.sessions.retain(|session| !named.contains(&session.id));
         self.deleted.extend(named.iter().cloned());
         for chat in &named {
-            self.drop_thread(chat);
+            self.drop_thread(chat, cx);
         }
         let sessions: Vec<_> = (named.iter())
             .map(|chat| SessionId::new(chat.to_string()))
             .collect();
         let project = id.to_owned();
+        let files = self.files.clone();
         self.marks_changed(cx);
         let (before, done) = self.next_write();
         self.save_then(
             async move {
                 let _done = done;
                 let _ = before.await;
-                if let Err(error) = forget(&backend.store, &named).await {
+                if let Err(error) = forget(&backend.store, files.as_ref(), &named).await {
                     return Err((error.message, named));
                 }
                 if let Err(refused) = backend.host.archive_many(&sessions).await {
@@ -329,7 +335,7 @@ impl ChatShell {
                     }
                     this.sessions.retain(|session| session.id != chat);
                     this.deleted.insert(chat.clone());
-                    if this.drop_thread(&chat) {
+                    if this.drop_thread(&chat, cx) {
                         this.sync(&chat, Change::Delete, cx);
                     }
                 }

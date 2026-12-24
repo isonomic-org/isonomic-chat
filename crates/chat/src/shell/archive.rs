@@ -5,7 +5,7 @@
 //! comes back with Undo, or later with Restore on the Archived screen,
 //! which the row at the end of the sidebar opens.
 
-use conversation_host::{HostError, SessionEntry, SessionQuery};
+use conversation_host::{FileStore, HostError, SessionEntry, SessionQuery};
 use conversation_model::schema::SessionId;
 use futures::channel::oneshot;
 use std::collections::{HashMap, HashSet};
@@ -373,12 +373,33 @@ impl ChatShell {
 }
 
 /// Take what is noted of these chats off, before they are deleted: a
-/// deleted chat is archived in the host too, and is never listed here.
-pub(super) async fn forget(store: &Rc<dyn Store>, chats: &[SharedString]) -> Result<(), HostError> {
+/// deleted chat is archived in the host too, and is never listed here. What
+/// was written in them and not sent goes too, with its files.
+pub(super) async fn forget(
+    store: &Rc<dyn Store>,
+    files: Option<&Rc<dyn FileStore>>,
+    chats: &[SharedString],
+) -> Result<(), HostError> {
     let noted = store.archived().await?;
     for chat in chats {
+        forget_unsent(store, files, chat).await?;
         if noted.iter().any(|id| *id == chat.as_ref()) {
             store.set_archived(chat, false).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Forget what was written at a place and not sent.
+pub(super) async fn forget_unsent(
+    store: &Rc<dyn Store>,
+    files: Option<&Rc<dyn FileStore>>,
+    place: &str,
+) -> Result<(), HostError> {
+    let named = store.unsent().forget(place).await?;
+    for file in named {
+        if let Some(files) = files {
+            let _ = files.delete(&file).await;
         }
     }
     Ok(())

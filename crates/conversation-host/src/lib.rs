@@ -18,6 +18,7 @@ pub mod kept;
 pub mod library;
 mod scripted;
 mod tools;
+pub mod unsent;
 pub mod workers;
 
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
@@ -31,6 +32,7 @@ pub use tools::{
     AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
     Wait,
 };
+pub use unsent::{MemoryUnsent, UnsentStore, WaitingMessage, WaitingState};
 pub use workers::{MemoryWorkers, WorkerSource};
 
 pub use scripted::{
