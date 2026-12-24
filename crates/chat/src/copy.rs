@@ -129,6 +129,9 @@ pub fn install_model(name: &str) -> String {
     format!("Install {name}")
 }
 
+/// Said when a link names a chat that was deleted.
+pub const CHAT_GONE: &str = "This chat isn't here any more.";
+
 pub const THREAD_PENDING: &str = "This example chat has no conversation behind it.";
 
 /// Chat's words for the kit's conversation view.

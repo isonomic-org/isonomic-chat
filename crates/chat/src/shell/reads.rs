@@ -117,7 +117,12 @@ impl ChatShell {
                 self.show(entries, &pins);
                 self.load_error = None;
             }
-            Err(error) => self.load_error = Some(error.message.into()),
+            Err(error) => {
+                if !may_pass(&error) {
+                    self.link_refused(false);
+                }
+                self.load_error = Some(error.message.into());
+            }
         }
         self.loaded = true;
         self.reloading = false;

@@ -2,12 +2,6 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-6.md`.
 
-## 2026-12-23 · Chats back after a restart
-
-- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
-- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
-- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
-
 ## 2026-12-23 · Every component's stories, played on each pull request
 
 - **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
@@ -22,8 +16,6 @@ Older entries of `status.md`, newest first. Earlier ones are in `status-archive-
 - **The pointer:** when the card that holds the run is drawn in the turn, the status bar has Show, which scrolls to the first waiting card and puts the keyboard on it. It decides nothing, so it stays in read-only.
 - **The plain card:** `ask_review` with no binding shows its draft with Approve and Reject; the person's own words send the draft back rejected with what they said, and with no draft there is no Approve. Whatever the plain card sends is checked against the ask's answer schema first.
 - **Tests:** `conversation-sdk/tests/components.rs` (the text and an action through the SDK's test engine), `conversation-ui/tests/pointer.rs`, and unit tests beside the text and the plain card. 542 pass, 14 ignored.
-
-Older entries are in `status-history.md`.
 
 ## 2026-12-14 · Typed and batch approvals, streamed calls, the widget tier and user-action tokens
 
@@ -94,3 +86,7 @@ Older entries are in `status-history.md`.
 - **A stream that falls behind:** the SDK closes a session stream that holds as much as it keeps unread and says where it stopped. `SdkHost` opens it again from there at once, so the view misses no event and shows no reconnect. If that subscribe fails, the stream ends and the view follows again as after a dropped connection. `tests/behind.rs` covers it with 150 long turns on an unread stream.
 - **Timeouts:** the SDK now gives up on a call that goes unanswered. A follow that times out is tried again, as after a dropped connection, rather than shown as a refusal.
 - **Tests:** 393 pass, 14 ignored (the known stress breakages).
+
+## 2026-12-09 · Isonomic UI renames
+
+- **What:** `UI_REF` moved to `c10e09e`. The copy control is now `CopyButton` (was `Clipboard`); `turn.rs` uses it for the prompt and code-block copy actions. Chat links no key-hint or drawer component, so nothing else changed. `Cargo.lock` is unchanged (Isonomic UI is a path dependency) and holds one `isonomic-ui`; the editor patch still builds. No visual change.

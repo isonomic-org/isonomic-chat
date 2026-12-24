@@ -2,6 +2,15 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Links open chats
+
+- **What:** `isonomic://chat/s/<session>` opens that chat, `/p/<project>` a project's page, and `/new?text=` goes home with the text in the composer. A link never sends, and text typed there already stays above the link's.
+- **Where:** `ChatShell::open_place` opens one, with a window and a context (`shell/links.rs`). `App::open_link` has neither, so it keeps the link until Chat is next drawn: the window should ask for a redraw after it. It now answers `false` to a link that names no place Chat has.
+- **Not known yet:** a chat or a project made elsewhere, or a link that comes before the first list, waits for an answer asked for after the link was opened. One that is gone says "This chat isn't here any more." A person who went somewhere else or typed meanwhile is left there, and a list refused for good ends the wait.
+- **Over the screen:** a link closes an open dialog (which answers it with no) and the search first, and gives the keyboard to no field when the person was in the middle of something, so an Enter on its way never sends the link's words. A late answer leaves alone whoever opened one since.
+- **Not yet:** the caret starts before the link's words, since the kit's composer has no way to put it after them. `/a/<artifact>`: nothing makes such a link until there is a list of artifacts. A link to an earlier version of a chat finds no chat.
+- **Tests:** chat `links.rs`, and `app.rs` through the window's own call.
+
 ## 2026-12-24 · On the newest SDK, with the person's token on every answer
 
 - **Pins:** `SDK_REF` to `743bdb1`, and one harness, `beefcda`, where Chat built two. `UI_REF` is unchanged.
@@ -116,3 +125,11 @@ Newest first. Every deviation from the plan is recorded here.
 - **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
 - **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
 - **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
+
+## 2026-12-23 · Chats back after a restart
+
+- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
+- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
+- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
+
+Older entries are in `status-history.md`.

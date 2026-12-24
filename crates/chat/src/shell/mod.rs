@@ -13,6 +13,7 @@ mod instructions;
 mod kept;
 mod keyboard;
 mod layout;
+mod links;
 mod models;
 mod panes;
 mod projects;
@@ -28,6 +29,7 @@ mod zones;
 
 pub use facts::{Facts, Link, Waiting};
 pub use general::SettingsPage;
+pub use links::Place;
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader};
 use ui::component::{ActiveTheme as _, v_flex};
@@ -90,6 +92,10 @@ pub struct ChatShell {
     reloading: bool,
     /// How many loads of the list have finished.
     loads: u64,
+    /// A place a link names, not known yet.
+    awaited: Option<links::Awaited>,
+    /// Whether a link left the keyboard to no field, and it is still so.
+    rested: bool,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
     /// Chats started here that the host has not named yet, by local id.
@@ -144,6 +150,7 @@ impl ChatShell {
         };
         let focus_handle = cx.focus_handle();
         let [lost, out] = keyboard::keep(&focus_handle, window, cx);
+        let taken = cx.on_blur(&focus_handle, window, |shell, _, _| shell.rested = false);
         let mut shell = Self {
             focus_handle,
             route: Route::Home,
@@ -164,6 +171,8 @@ impl ChatShell {
             loaded: backend.is_none(),
             reloading: false,
             loads: 0,
+            awaited: None,
+            rested: false,
             deleted: HashSet::new(),
             unnamed: HashSet::new(),
             leaving: HashMap::new(),
@@ -185,7 +194,7 @@ impl ChatShell {
             screens,
             projects: projects::Projects::default(),
             day_part: DayPart::from_hour(local_hour()),
-            _subscriptions: vec![subscription, lost, out],
+            _subscriptions: vec![subscription, lost, out, taken],
         };
         if let Some(backend) = backend {
             shell.load_settings(&backend, cx);

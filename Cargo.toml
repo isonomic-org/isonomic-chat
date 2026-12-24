@@ -57,6 +57,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # An app's presets are derived from the engine's, keeping its text as is.
 toml_edit = "0.25"
+form_urlencoded = "1.2"
 # Views: documents drawn live with Isonomic UI components, for previews in
 # a thread. It takes Isonomic UI by git: see the patch below.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }

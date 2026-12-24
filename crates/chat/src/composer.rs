@@ -7,7 +7,7 @@
 
 use ui::extra::prompt_composer::{PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
-use ui::{App, Entity, EventEmitter, SharedString, Subscription, Window, div};
+use ui::{App, Entity, EventEmitter, Focusable as _, SharedString, Subscription, Window, div};
 
 use crate::{copy, metrics};
 
@@ -57,6 +57,14 @@ impl Composer {
     /// The current text.
     pub fn text(&self, cx: &App) -> SharedString {
         self.field.read(cx).text(cx)
+    }
+
+    /// Whether it has the keyboard.
+    pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
+        self.field
+            .read(cx)
+            .focus_handle(cx)
+            .contains_focused(window, cx)
     }
 
     /// Replaces the text and moves focus to the field.

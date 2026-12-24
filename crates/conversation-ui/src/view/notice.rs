@@ -8,7 +8,7 @@
 
 use super::ConversationView;
 use ui::prelude::*;
-use ui::{App, SharedString, Window};
+use ui::{App, Focusable as _, SharedString, Window};
 
 impl ConversationView {
     /// Give `text` back to the person, unsent, and say why.
@@ -62,5 +62,11 @@ impl ConversationView {
     /// What the composer holds now.
     pub fn composer_text(&self, cx: &App) -> SharedString {
         self.composer.read(cx).text(cx)
+    }
+
+    /// Whether the composer has the keyboard.
+    pub fn composer_is_focused(&self, window: &Window, cx: &App) -> bool {
+        let handle = self.composer.read(cx).focus_handle(cx);
+        handle.contains_focused(window, cx)
     }
 }

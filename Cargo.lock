@@ -4132,6 +4132,7 @@ dependencies = [
  "conversation-model",
  "conversation-sdk",
  "conversation-ui",
+ "form_urlencoded",
  "futures",
  "harness-host",
  "harness-log",
