@@ -193,12 +193,17 @@ impl Stage<'_> {
                 if within.is_some() {
                     return vec![middle];
                 }
-                let mut columns: Vec<_> = ["chat_sidebar", "conversation_pane", "second_pane"]
-                    .iter()
-                    .filter_map(|id| window.try_find(*id))
-                    .filter(ElementSnapshot::visible)
-                    .map(|part| part.bounds().center())
-                    .collect();
+                let mut columns: Vec<_> = [
+                    "chat_sidebar",
+                    "conversation_pane",
+                    "second_pane",
+                    "ask-card",
+                ]
+                .iter()
+                .filter_map(|id| window.try_find(*id))
+                .filter(ElementSnapshot::visible)
+                .map(|part| part.bounds().center())
+                .collect();
                 if columns.is_empty() {
                     columns.push(middle);
                 }

@@ -258,17 +258,33 @@ impl Render for ConversationView {
                 v_flex()
                     .id("conversation-dock")
                     .w_full()
+                    .min_h_0()
                     .items_center()
                     .gap_2()
                     .px_8()
                     .children(status.map(crate::status::render))
-                    // An open question sits above the composer.
+                    // An open question sits above the composer. One too tall
+                    // for the window scrolls; the composer keeps its place.
+                    // The scroller reaches past the card on every side, for
+                    // the card's edge and shadow.
                     .children(ask.map(|card| {
-                        div()
+                        v_flex()
                             .id("ask-card")
                             .w_full()
                             .max_w(metrics::column_width())
-                            .child(card)
+                            .min_h_0()
+                            .child(
+                                div()
+                                    .id("ask-scroll")
+                                    .overflow_y_scroll()
+                                    .mx_neg_6()
+                                    .px_6()
+                                    .mt_neg_2()
+                                    .pt_2()
+                                    .mb_neg_6()
+                                    .pb_6()
+                                    .child(card),
+                            )
                             .test_support()
                     }))
                     // Read-only, there is nothing to write in.
@@ -276,6 +292,7 @@ impl Render for ConversationView {
                         dock.child(
                             div()
                                 .id("composer")
+                                .flex_none()
                                 .w_full()
                                 .max_w(metrics::column_width())
                                 .child(self.composer.clone())
