@@ -304,7 +304,11 @@ impl ArtifactShelf {
                         opened.read = Some((artifact, versions));
                         opened.gone = false;
                     }
-                    Ok(None) => opened.gone = true,
+                    Ok(None) => {
+                        opened.gone = true;
+                        // Only words that are nowhere else stay.
+                        opened.editing.take_if(|editing| !editing.unkept(cx));
+                    }
                     Err(error) => {
                         log::warn!(
                             target: "conversation_ui::shelf",

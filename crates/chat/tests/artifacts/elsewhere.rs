@@ -76,6 +76,20 @@ fn words_not_saved_when_it_is_trashed_elsewhere_are_told_of_and_come_back(cx: &m
 
 /// chat.artifacts-elsewhere
 #[ui::test]
+fn an_editor_with_nothing_unsaved_closes_when_it_is_deleted_elsewhere(cx: &mut TestAppContext) {
+    let (chat, store) = writing(cx);
+    let kept = store.artifacts();
+    futures::executor::block_on(async {
+        kept.trash("plan", true).await.expect("trashed");
+        kept.delete("plan").await.expect("deleted");
+    });
+    chat.menu(cx, "other", "artifact-duplicate");
+    assert!(!chat.sees(cx, "artifact-editor-text"));
+    assert!(chat.sees(cx, "artifact-says"), "it isn't here any more");
+}
+
+/// chat.artifacts-elsewhere
+#[ui::test]
 fn one_in_the_trash_is_not_written_in(cx: &mut TestAppContext) {
     let (chat, store) = writing(cx);
     // Nothing is left of it, which cannot be kept.
