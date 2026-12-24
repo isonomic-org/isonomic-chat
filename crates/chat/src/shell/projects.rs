@@ -219,6 +219,9 @@ impl ChatShell {
         let projects = &mut self.projects;
         projects.changes += 1;
         if change == ProjectChange::Delete {
+            if self.route == Route::Project(id.to_owned().into()) {
+                self.route = Route::Projects;
+            }
             projects.all.retain(|project| project.id != id);
             projects.chats.retain(|_, project| project != id);
             projects.composers.remove(id);
@@ -282,6 +285,7 @@ impl ChatShell {
                         continue; // Moved out meanwhile.
                     }
                     if this.route == Route::Session(chat.clone()) {
+                        this.rename = None;
                         this.route = Route::Projects;
                     }
                     this.sessions.retain(|session| session.id != chat);

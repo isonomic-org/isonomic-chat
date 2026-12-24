@@ -21,6 +21,10 @@ use isonomic_app::testing::TestHost;
 use isonomic_chat::settings::GeneralSettings;
 use isonomic_chat::store::projects::ProjectChange;
 use isonomic_chat::store::{SCHEMA, SqlStore, Store, migrations, sql};
+#[cfg(windows)]
+use isonomic_client::pipe_connector as engine_connector;
+#[cfg(unix)]
+use isonomic_client::unix_connector as engine_connector;
 use isonomic_proto::SqlValue;
 use isonomic_proto::sql::{Column, Rows};
 
@@ -152,7 +156,7 @@ fn on_a_real_engine_pins_and_settings_survive_a_new_connection() {
         let options = isonomic_client::Options::new("chat-store-features");
         let shell = isonomic_client::Client::start(
             runtime.handle(),
-            isonomic_client::unix_connector(socket.as_str()),
+            engine_connector(socket.as_str()),
             options,
         );
         runtime.block_on(async {

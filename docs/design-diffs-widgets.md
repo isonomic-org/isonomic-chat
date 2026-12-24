@@ -33,6 +33,7 @@ The rest of `design-diffs.md`, with the same verdicts.
 | K3 | Versions with their time | Their number and their note | Recorded (the panel's versions take no time) |
 | K4 | A box to ask for a change to this artifact | The composer | Recorded (later) |
 | K5 | A table to sort | Isonomic UI's sortable table, with checkboxes that do nothing | Recorded (as W3) |
+| K6 | The panel is beside the chat | In a window too narrow for two panes, a sheet over it, 640 wide at most | Recorded (no design for a narrow window) |
 
 ## View previews (no design yet)
 

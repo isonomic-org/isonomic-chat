@@ -77,6 +77,7 @@ fn panel(fixed: Pixels, cx: &Context<ChatShell>) -> Div {
 
 impl Render for ChatShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.had_focus = self.focus_handle.contains_focused(window, cx);
         self.fit_to(window);
         self.place_zones(cx);
         let body = self.render_body(window, cx);

@@ -1,4 +1,4 @@
-# Status archive, part 6
+# Status archive 6
 
 Older entries of `status-history.md`, newest first. Earlier ones are in `status-archive-5.md`.
 
@@ -42,4 +42,3 @@ Older entries are in `status-history.md`.
 - **Chat's own, not changed here:** the catalog asks `models.info` once per model; a turn whose events can never arrive shows as running. Both are in the report.
 - **Deviation:** the restart scenarios build the session host themselves over a store that outlives it (`restarts.rs`), since the in-memory engine cannot restart its host; `conversation-sdk` gained `isonomic-testkit` as a dev-dependency for the engine's fault switches (`Cargo.lock` gained that one edge).
 - Tests: the suite itself; nothing else changed.
-

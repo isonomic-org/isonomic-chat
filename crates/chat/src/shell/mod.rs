@@ -63,6 +63,8 @@ pub enum Route {
 /// Chat's root view.
 pub struct ChatShell {
     focus_handle: FocusHandle,
+    /// Whether the keyboard was in Chat when it was last drawn.
+    had_focus: bool,
     route: Route,
     sessions: Vec<SessionSummary>,
     next_id: usize,
@@ -134,6 +136,13 @@ impl ChatShell {
                     ComposerEvent::Submit(text) => this.start_session(text, None, window, cx),
                 },
             );
+        // A screen that goes takes the focus with it, and with no focus Tab
+        // reaches nothing: Chat takes it back, when it was Chat's.
+        let lost = cx.on_focus_lost(window, |this, window, cx| {
+            if std::mem::take(&mut this.had_focus) {
+                window.focus(&this.focus_handle, cx);
+            }
+        });
         let screens = screens::Screens::new(backend.is_none(), window, cx);
         let sessions = match backend {
             Some(_) => Vec::new(),
@@ -141,6 +150,7 @@ impl ChatShell {
         };
         let mut shell = Self {
             focus_handle: cx.focus_handle(),
+            had_focus: false,
             route: Route::Home,
             sessions,
             next_id: 1,
@@ -180,7 +190,7 @@ impl ChatShell {
             screens,
             projects: projects::Projects::default(),
             day_part: DayPart::from_hour(local_hour()),
-            _subscriptions: vec![subscription],
+            _subscriptions: vec![subscription, lost],
         };
         if let Some(backend) = backend {
             shell.load_settings(&backend, cx);

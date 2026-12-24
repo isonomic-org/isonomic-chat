@@ -59,6 +59,12 @@ pub(crate) fn pane_title_inset() -> Pixels {
     px(22.)
 }
 
+/// Width of the sheet that takes the second pane's place, in a window as
+/// wide or wider.
+pub(crate) fn sheet_width() -> Pixels {
+    px(640.)
+}
+
 /// Narrower than this, the second pane closes: two panes beside the rail
 /// and the sidebar would each fall under 480.
 pub(crate) fn second_pane_breakpoint() -> Pixels {
