@@ -50,8 +50,11 @@ pub(crate) fn one_press<E: InteractiveElement>(card: E) -> E {
 /// a key held down: a text field takes Enter as an action, which
 /// [`one_press`] cannot keep from it.
 pub(super) fn note_repeats<E: InteractiveElement>(card: E, repeat: &Rc<Cell<bool>>) -> E {
-    let (key, up, down) = (repeat.clone(), repeat.clone(), repeat.clone());
+    let (key, key_up) = (repeat.clone(), repeat.clone());
+    let (up, down) = (repeat.clone(), repeat.clone());
     card.capture_key_down(move |event: &KeyDownEvent, _, _| key.set(event.is_held))
+        // A focused button is pressed on the release, however long it was held.
+        .capture_key_up(move |_, _, _| key_up.set(false))
         .capture_any_mouse_down(move |_, _, _| down.set(false))
         .capture_any_mouse_up(move |_, _, _| up.set(false))
 }

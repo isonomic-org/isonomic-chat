@@ -148,6 +148,32 @@ fn enter_held_past_a_refusal_confirms_nothing(cx: &mut TestAppContext) {
     assert!(!h.shows(cx, approval_refused_id(&approval.id)));
 }
 
+/// A button pressed slowly still answers, once, when the key is let go.
+#[ui::test]
+fn a_long_press_on_a_button_answers_once(cx: &mut TestAppContext) {
+    for (tabs, key, expected) in [
+        (1, "space", Decision::Deny),
+        (1, "enter", Decision::Deny),
+        (2, "space", Decision::Allow),
+        (2, "enter", Decision::Allow),
+    ] {
+        let h = open(cx);
+        asked(&h, cx, Some(Confirm::Typed));
+        type_word(&h, cx, "delete_file", "delete_file");
+        for _ in 0..tabs {
+            h.frame(cx, |window, cx| window.press("tab", cx));
+        }
+        for held in [false, true, true] {
+            h.frame(cx, |window, cx| window.key_down(key, held, cx));
+            cx.run_until_parked();
+            assert_eq!(decision(&h, cx), None, "{key}: still down");
+        }
+        h.frame(cx, |window, cx| window.key_up(key, cx));
+        h.settle(cx);
+        assert_eq!(decision(&h, cx), Some((expected, Basis::User)), "{key}");
+    }
+}
+
 /// The same for the one-click card, refused twice, then denied.
 #[ui::test]
 fn a_refused_allow_can_still_be_denied(cx: &mut TestAppContext) {
