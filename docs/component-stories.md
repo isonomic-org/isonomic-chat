@@ -1,6 +1,6 @@
 # Component stories
 
-Every case of every entry in the component catalog (`conversation_model::CATALOG`), told as a short story and played on each pull request with no model. 1,350 stories, about 20 seconds.
+Every case of every entry in the component catalog (`conversation_model::CATALOG`), told as a short story and played on each pull request with no model. 1,409 stories, about 20 seconds. 59 of them are of sessions recorded from a real model.
 
 ```
 cargo test -p conversation-ui --all-features --test stories
@@ -14,6 +14,7 @@ STORY=show_table.val cargo test -p conversation-ui --all-features --test stories
 All under `crates/conversation-ui/tests`:
 
 - `stories/cases/*.jsonl`: the stories, one a line, a file or more for each entry.
+- `stories/recordings/*.jsonl`: sessions recorded from a real model, for the stories in `cases/recorded-*.jsonl`.
 - `stories/inputs.json`: one valid input of each component, which the stories change.
 - `stories.rs`: reads and plays them, in eight parts side by side.
 - `stories/steps.rs`, `stories/checks.rs`: what a step does, and what it checks.
@@ -32,11 +33,19 @@ Each story is exactly one of:
 
 | Field | Means | Stories |
 | --- | --- | --- |
-| `do` | Its steps are played here | 1,206 |
+| `do` | Its steps are played here | 1,253 |
 | `see` | A test elsewhere proves it; that the test exists is checked | 70 |
-| `not_here` | Why it cannot be tested without a model, an engine or a person | 74 |
+| `not_here` | Why it cannot be tested without a model, an engine or a person | 86 |
 
 A `gap` beside `do` names something known not to work. The story is played and has to fail; once it holds, the run says to take the mark off. Beside it `issue` says where it is on file, as `repository#number`; a gap without one fails the run.
+
+## Recorded sessions
+
+`rec.<entry>.<number>` opens a session that a small local model made in the prompt test (`docs/selection-eval.md`) and checks that each turn is drawn as its log has it, then once more after the conversation was reopened. `.01` is a first valid call, `.02` one that was refused and put right, `.03` what the model did next, and `rec.multiturn` whole conversations. Only the last turn is the model's own; those before it are the prompt's written context.
+
+47 have a recording. For 12 no model did it yet, most often a refused call put right; they say so in `not_here`.
+
+A recording is a log from the test's `logs` folder without its `system` events, its `stream` pieces and the tools of each step, numbered again. It is otherwise as the model wrote it, so one that names a real product or person is not used.
 
 ## Known gaps
 

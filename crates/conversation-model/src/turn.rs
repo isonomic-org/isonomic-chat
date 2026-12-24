@@ -5,9 +5,9 @@
 
 use crate::actions::ComponentAction;
 use crate::artifacts::ArtifactRef;
-use crate::asks::Ask;
+use crate::asks::{ASK_TOOLS, Ask};
 use crate::prompt::Prompt;
-use crate::schema::{Attachment, CallId, DisplayOutcome, Seq, StepId, TurnId};
+use crate::schema::{Attachment, CallId, DisplayOutcome, Seq, StepId, ToolOutcome, TurnId};
 use crate::tools::{Approval, ToolUse};
 use crate::writing::Writing;
 use std::collections::BTreeMap;
@@ -236,6 +236,14 @@ impl Turn {
     /// The question a call asked, if it asked one.
     pub fn ask_for(&self, call: &CallId) -> Option<&Ask> {
         self.asks.iter().find(|ask| ask.call.as_ref() == Some(call))
+    }
+
+    /// Whether this call was to ask the person something and the engine
+    /// refused it, so that they never saw it.
+    pub fn never_asked(&self, tool: &ToolUse) -> bool {
+        (tool.tool == "ask_user" || ASK_TOOLS.contains(&tool.tool.as_str()))
+            && tool.outcome == Some(ToolOutcome::Error)
+            && self.ask_for(&tool.call).is_none()
     }
 
     /// An approval that still waits for an answer, while the turn is open.

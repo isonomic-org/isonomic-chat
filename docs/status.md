@@ -2,6 +2,11 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Real sessions replayed
+
+- **What:** 47 sessions a real model made are opened on every pull request and checked against their logs, before and after the conversation is reopened (`docs/component-stories.md`).
+- **Fixed on the way:** a question the engine refused, for a bad input or as one too many, left a "not answered" row for something the person never saw. It leaves nothing now.
+
 ## 2026-12-24 · First run, and what a model means
 
 - **The model picker** has the models on this computer first, then the hosted ones, each with one plain line: recommended, not installed, that it runs on this computer, or which provider the message is sent to.
