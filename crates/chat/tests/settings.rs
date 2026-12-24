@@ -218,6 +218,10 @@ struct Slow {
 }
 
 impl Store for Slow {
+    fn texts(&self) -> Rc<dyn conversation_host::found::TextStore> {
+        self.store.texts()
+    }
+
     fn artifacts(&self) -> Rc<dyn conversation_host::ArtifactStore> {
         self.store.artifacts()
     }

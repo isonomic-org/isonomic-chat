@@ -18,6 +18,7 @@ impl ChatShell {
     /// tell the host yet. Its conversation is kept, out of sight, until
     /// the host names its session ([`Self::archive_left`]) or refuses it.
     pub(super) fn drop_thread(&mut self, id: &SharedString, cx: &mut Context<Self>) -> bool {
+        self.read_words(cx);
         let thread = self.threads.remove(id);
         if let Some(thread) = &thread {
             thread.update(cx, |thread, cx| thread.stop_keeping(cx));

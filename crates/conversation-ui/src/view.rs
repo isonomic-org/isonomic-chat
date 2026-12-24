@@ -20,6 +20,7 @@ mod approvals;
 mod ask_tools;
 mod asks;
 mod edit;
+mod find;
 mod follow;
 mod input;
 mod keyboard;
@@ -43,6 +44,7 @@ pub(crate) use agentic::TypedDialogs;
 pub use ask_tools::{ASK_TOOLS_DRAWN, ask_tool_specs, session_tools};
 pub use asks::ASKS_DRAWN;
 use edit::Editing;
+pub use find::FindCopy;
 pub(crate) use input::{HoldHandler, answers_with};
 pub use pointer::gate_frame_id;
 pub use previews::{preview_id, show_preview_id};
@@ -157,6 +159,8 @@ pub struct ConversationView {
     /// Read-only, whether the model's questions are still the person's.
     answers_questions: bool,
     reasoning: crate::ReasoningDisplay,
+    /// What is looked for in the conversation.
+    finding: find::Finding,
     _events: [ui::Subscription; 2],
 }
 
@@ -256,6 +260,7 @@ impl ConversationView {
             read_only: false,
             answers_questions: false,
             reasoning: Default::default(),
+            finding: Default::default(),
             _events: events,
         };
         view.load_models(cx);
@@ -326,6 +331,7 @@ impl ConversationView {
             composer.set_busy(busy, cx);
             composer.set_disabled(closed, cx);
         });
+        self.turns_changed(cx);
         cx.notify();
     }
 }

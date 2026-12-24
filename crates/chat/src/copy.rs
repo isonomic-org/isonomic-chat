@@ -19,10 +19,16 @@ pub const PINNED: &str = "Pinned";
 pub const RECENTS: &str = "Recents";
 /// The search palette's placeholder.
 pub const SEARCH_PLACEHOLDER: &str = "Search or ask…";
+/// The search palette's note while what was said in the chats is still read
+/// for the first time.
+pub const STILL_READING: &str = "Still reading older chats\u{2026}";
 /// The search palette's footer hints.
 pub const PALETTE_HINTS: [&str; 2] = ["↑↓ Navigate", "↵ Open"];
-/// The search palette when nothing matches.
-pub const NO_MATCHES: &str = "No chats match.";
+
+/// The search palette's action that starts a chat with what was typed.
+pub fn new_chat_about(typed: &str) -> String {
+    format!("New chat about \u{201c}{}\u{201d}", typed.trim())
+}
 /// The palette group of actions.
 pub const ACTIONS: &str = "Actions";
 /// A row's menu button.

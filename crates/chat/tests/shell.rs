@@ -165,6 +165,9 @@ fn search_opens_from_the_keyboard_and_enter_opens_the_match(cx: &mut TestAppCont
     with_window(cx, window, |window, cx| {
         window.render_frame(cx);
         window.input("quantum", cx);
+    });
+    cx.run_until_parked();
+    with_window(cx, window, |window, cx| {
         window.render_frame(cx);
         window.press("enter", cx);
     });

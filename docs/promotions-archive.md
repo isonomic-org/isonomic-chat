@@ -2,6 +2,21 @@
 
 The older entries of `promotions.md`, moved here to keep that file small. Nothing here is changed.
 
+## 2026-12-05 · The coordinator's thread
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Workspace::thread`, `WorkersEvent::OpenThread`, `WorkersView::open_thread`, `WorkersCopy::thread` | `crates/conversation-host` `workers.rs`, `crates/conversation-ui` `workers.rs`, `workers/render.rs` | Kit | Any app that hands out work (Agents, the Activity tab) talks to whoever hands it out; the thread is a plain session on the source's host, drawn by the conversation view |
+| `ScriptedHost::standing_reply`, `ScriptedHost::play_sends_through` | `crates/conversation-host` `scripted/ask.rs`, `scripted/host.rs` | Kit | Demo and test hosts only |
+| The thread's route, header title and composer words | `crates/chat` `shell/screens.rs`, `copy.rs` | Chat | Chat's screens and words |
+
+## 2026-12-05 · The assistant panel
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
+| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. The last two moved to `conversation-host` on 23 December |
+
 ## 2026-12-05 · Dashboard words and actions; several repositories
 
 | Piece | Where | Verdict | Why |

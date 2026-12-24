@@ -4,7 +4,7 @@
 //! Drawing a conversation: the column of turns, the status bar, the
 //! composer.
 
-use super::{ConversationView, answers_with};
+use super::{ConversationView, answers_with, find::mark};
 use crate::metrics;
 use crate::status::{OnClick, Status, StatusButton};
 use crate::turn::{ReplyControls, ending, render_turn};
@@ -189,6 +189,8 @@ impl Render for ConversationView {
         self.sync_typed(window, cx);
         self.sync_spot(cx);
         let spot = self.spot();
+        let marked = self.marked_turn();
+        let find = self.find_bar(cx);
         let replies = Rc::new(self.replies.sync(&self.thread.borrow(), cx));
         let thread = self.thread.clone();
         let copy = self.copy.clone();
@@ -227,8 +229,10 @@ impl Render for ConversationView {
                     })
                     .child(
                         div()
+                            .relative()
                             .w_full()
                             .max_w(metrics::column_width())
+                            .children((marked == Some(index)).then(|| mark(cx.theme().ring, cx)))
                             .child(render_turn(
                                 index,
                                 turn,
@@ -259,6 +263,7 @@ impl Render for ConversationView {
             .track_focus(&self.focus)
             .size_full()
             .min_h_0()
+            .children(find)
             .child(div().flex_1().min_h_0().w_full().child(list))
             .child(
                 v_flex()

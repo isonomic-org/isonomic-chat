@@ -367,6 +367,10 @@ impl SlowPins {
 }
 
 impl Store for SlowPins {
+    fn texts(&self) -> Rc<dyn conversation_host::found::TextStore> {
+        self.kept.texts()
+    }
+
     fn artifacts(&self) -> Rc<dyn conversation_host::ArtifactStore> {
         self.kept.artifacts()
     }

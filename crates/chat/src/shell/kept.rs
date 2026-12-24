@@ -5,6 +5,7 @@
 //! can use Chat's tools too, and the artifacts those tools make, which open
 //! in the second pane.
 
+use conversation_host::found::Texts;
 use conversation_host::kept::{Artifacts, Reach};
 use conversation_host::library::PlaceOf;
 use conversation_host::{
@@ -20,6 +21,7 @@ use std::rc::Rc;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task};
 
+use super::found::Words;
 use super::projects::files::{READ_PROJECT_FILE, reader};
 use super::{ChatShell, Route};
 use crate::store::projects::ProjectStore;
@@ -35,6 +37,8 @@ pub(super) struct Kept {
     shelf: Entity<ArtifactShelf>,
     artifacts: Artifacts,
     rows: ToolRegistry,
+    /// What was said in every chat, for search.
+    pub(super) words: Words,
     /// Whether the calls left open were looked for.
     caught_up: bool,
     _serving: Task<()>,
@@ -63,7 +67,9 @@ impl Kept {
         });
         let rows =
             ToolRegistry::standard().with_reader(READ_PROJECT_FILE, copy::projects::FILE_READ);
+        let words = Words::new(Texts::new(backend.host.clone(), backend.store.texts()));
         Self {
+            words,
             desk,
             rows: ArtifactShelf::rows(&shelf, rows, cx),
             caught_up: false,

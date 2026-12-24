@@ -5,8 +5,10 @@
 //! are pinned, and Chat's general settings. Sessions, titles and history
 //! live in the host; only what Chat alone means is stored here.
 
+use conversation_host::found::{MemoryTexts, TextStore};
 use conversation_host::{ArtifactStore, HostError, MemoryArtifacts, MemoryUnsent, UnsentStore};
 use conversation_sdk::artifacts::{Prepare, SqlArtifacts};
+use conversation_sdk::found::SqlTexts;
 use conversation_sdk::host_error;
 use conversation_sdk::unsent::SqlUnsent;
 use futures::FutureExt as _;
@@ -115,6 +117,8 @@ pub trait Store {
     fn projects(&self) -> Rc<dyn ProjectStore>;
     /// Where what was written and not sent is kept.
     fn unsent(&self) -> Rc<dyn UnsentStore>;
+    /// Where the words of every chat are kept, for search.
+    fn texts(&self) -> Rc<dyn TextStore>;
 }
 
 /// A store in memory, for tests and the dev window.
@@ -127,6 +131,7 @@ pub struct MemoryStore {
     artifacts: Rc<MemoryArtifacts>,
     projects: Rc<MemoryProjects>,
     unsent: Rc<MemoryUnsent>,
+    texts: Rc<MemoryTexts>,
     /// Why writes fail, while they do.
     refusing: RefCell<Option<HostError>>,
     /// Why reads fail, while they do.
@@ -134,6 +139,11 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// The words of every chat, for a test to fail.
+    pub fn memory_texts(&self) -> Rc<MemoryTexts> {
+        self.texts.clone()
+    }
+
     /// What was not sent, for a test to fail.
     pub fn memory_unsent(&self) -> Rc<MemoryUnsent> {
         self.unsent.clone()
@@ -176,6 +186,10 @@ impl MemoryStore {
 }
 
 impl Store for MemoryStore {
+    fn texts(&self) -> Rc<dyn TextStore> {
+        self.texts.clone()
+    }
+
     fn unsent(&self) -> Rc<dyn UnsentStore> {
         self.unsent.clone()
     }
@@ -284,6 +298,10 @@ fn prepare(sql: &isonomic_client::Sql) -> Prepare {
 }
 
 impl Store for SqlStore {
+    fn texts(&self) -> Rc<dyn TextStore> {
+        Rc::new(SqlTexts::new(self.sql.clone(), prepare(&self.sql)))
+    }
+
     fn artifacts(&self) -> Rc<dyn ArtifactStore> {
         Rc::new(SqlArtifacts::new(self.sql.clone(), prepare(&self.sql)))
     }

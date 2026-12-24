@@ -33,6 +33,8 @@ pub const ALL: &[&[&str]] = &[
     super::projects::FILE_TABLES,
     // 6: what was being written, and the messages that wait.
     conversation_sdk::unsent::TABLES,
+    // 7: the words of every chat.
+    conversation_sdk::found::TABLES,
 ];
 
 /// Make those this database lacks.

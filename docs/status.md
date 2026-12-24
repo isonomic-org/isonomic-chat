@@ -2,6 +2,18 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Search finds what was said
+
+- **Search** (Mod-K) has, once something is typed: chats by title and by what was said in them, with the line that has the words; projects; artifacts; and "New chat about" the words, which fills the composer and never sends. An archived chat is marked, and opens the archive. Enter opens a chat at the turn, marked for three seconds.
+- **Words** meet whatever their case, accents and vowel points, from the beginning of each. Every word typed must be in one turn.
+- **Find** (Mod-F) in the open chat counts the turns that have the words and goes from one to the next, round again at the end.
+- **How:** each turn's text is kept in Chat's own database once the turn has ended. Older chats are read one at a time, a second after Chat opens; until all were read once, search says so. Only the version of a chat that shows is found, and a deleted chat's words are deleted.
+- **Speed:** on two real engines, one word among 10,000 turns is found in 5 ms and a thousand turns in 14 ms (the target is 100).
+- **The window's search** gets the titles of the chats.
+- **Fixed on the way:** the Artifacts page could not list more than about 1,400 artifacts, since one answer of the engine has a limit. They are read 200 at a time now.
+- **Not yet:** find goes to the turn, not the line, and does not colour the words. Han and kana are matched letter by letter. Past 128 KB, a turn's text is not found. The window's search does not look into what was said.
+- **Tests:** host `found/`, ui `find.rs`, chat `search.rs`, `store_engine.rs` (passed on both engines), four new screens at every size.
+
 ## 2026-12-24 · All the artifacts in one place
 
 - **The screen:** Artifacts, under Projects in the sidebar: All, Documents, Pages, Tables, Code and Trash, a search by title, and a tile for each with its first lines. One opens beside the list in the same panel as in its chat, to read, edit, copy or save.

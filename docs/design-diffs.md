@@ -52,15 +52,16 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | --- | --- | --- | --- |
 | D1 | 640 wide, centred | Same, on the window; at 1,100 wide it overlaps the 288 sidebar by 58 | Fixed (the reference centres on the window) |
 | D2 | Placeholder "Search or ask…" | Same | Fixed |
-| D3 | Esc key chip in the input; input 53 high, 16 / 24 | Same (large input); the chip reads "Esc" on every platform (isonomic-ui `2b8a583`) | Fixed |
+| D3 | Esc key chip in the input; input 53 high, 16 / 24 | No chip: a button that clears the words. The list's own field | Needs UI: a palette that says what is typed, so that Chat can look for it (`name-map.md`) |
 | D4 | Rows 36 high, 16 px icon, meta such as "2h" on the right | Same: chat icon, and how long ago each chat was active, from its newest version | Fixed |
 | D5 | Chats under "Recents", then "Actions" | Same | Fixed |
 | D6 | New chat shows its shortcut | Same | Fixed |
-| D7 | Typed query: results grouped "Chats" | Groups kept while filtering ("Recents", "Actions") | Fixed |
+| D7 | Typed query: results grouped "Chats" | Chats, Projects, Artifacts, Actions; a group with nothing is left out. A line under a chat's title where the words were said, and then every row is 52 high | Recorded (the design has no lines) |
 | D8 | Footer hints as key chips plus label | "↑↓ Navigate", "↵ Open" as plain text | Fixed (words) / Needs UI: hints as key chips |
 | D9 | Nothing selected until the person types or presses an arrow | Same | Fixed |
-| D10 | No-results state not drawn | "No chats match." | Fixed |
-| D11 | Tabs, filters, compose mode, groups by status | Left out | Accepted (version 1 searches titles) |
+| D10 | No-results state not drawn | Only "New chat about" the words is left | Recorded |
+| D11 | Tabs, filters, compose mode, groups by status | Left out | Accepted (version 1) |
+| D13 | No find in a chat | A bar over the turns: a field, "2 of 5", previous, next, close; a line around the turn | Recorded (no design yet) |
 | D12 | Radius 14, `shadow/2xl` | Theme radius and shadow | Accepted (tokens) |
 
 ## Menus (`sidebar.md` pinned item menu, `search-and-menus.md` menu)

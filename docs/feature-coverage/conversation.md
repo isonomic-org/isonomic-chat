@@ -37,6 +37,9 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `sidebar.list-failed` | A list that failed says why and offers Try again | view | chat `reload.rs` |
 | `sidebar.save-failed` | A change that could not be saved says so until one is | view | chat `reload.rs` |
 | `search.palette` | Search chats by title, with ages; Enter opens, Escape closes | view | chat `shell.rs`, `panes.rs`, `frame.rs`, `ids.rs`; `copy.rs` unit |
+| `search.words` | A chat is found by what was said in it, also archived or from before, and opens at the turn; a deleted one is not | e2e-real | store `on_a_real_engine…`; host `found/`; chat `search.rs` |
+| `search.everything` | Projects and artifacts are found; the words can start a chat | view | chat `search.rs` |
+| `find` | Words are found in the open chat, turn by turn, by key and button | view | ui `find.rs`; chat `search.rs` |
 | `sessions.delete-all` | Delete all chats archives each and clears every pin | e2e | `sessions::deleting_every_session`; store clear; chat `delete_all.rs` |
 | `sessions.delete-all-partial` | Refused chats come back with their pins; the rest are gone | e2e | `sessions::deleting_every_session…names_what…`; chat `delete_all.rs` |
 | `delete-all.disabled` | With no chats there is nothing to ask | view | chat `delete_all.rs` |

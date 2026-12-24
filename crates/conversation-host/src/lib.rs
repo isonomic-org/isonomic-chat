@@ -13,6 +13,7 @@
 mod actions;
 pub mod files;
 mod fixture;
+pub mod found;
 pub mod inference;
 pub mod kept;
 pub mod library;

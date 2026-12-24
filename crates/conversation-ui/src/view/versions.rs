@@ -61,6 +61,7 @@ impl ConversationView {
         self.notice = None;
         self.loads += 1;
         self.stopped_early = std::rc::Weak::new();
+        self.turns_gone();
         self.reply_runs(false);
         self._follow = None;
         *self.thread.borrow_mut() =

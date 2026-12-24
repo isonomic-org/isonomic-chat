@@ -131,6 +131,7 @@ impl ConversationView {
             Some(files) => files.update(cx, |files, cx| files.take(text, cx)),
             None => text.into(),
         };
+        self.stay();
         self.send_prompt(prompt, cx);
     }
 

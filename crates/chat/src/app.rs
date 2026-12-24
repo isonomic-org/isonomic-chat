@@ -5,6 +5,7 @@
 //! the root view it mounts.
 
 use conversation_host::files::FILE_LIMIT;
+use conversation_host::found::{FOUND, holds, words};
 use conversation_host::{
     ActionTarget, HostError, UserActionToken, UserActions, missing_user_action,
 };
@@ -40,6 +41,9 @@ pub struct Chat {
     /// Links handed over since Chat was last drawn: only then is there a
     /// window to open them in.
     links: Vec<String>,
+    /// The chats' ids and titles as they are now, for the window's search.
+    titles: Vec<[ui::SharedString; 2]>,
+    _titles: ui::Subscription,
 }
 
 /// Marks Chat's key bindings as registered, so a second build skips them.
@@ -150,10 +154,15 @@ impl isonomic_app::App for Chat {
         });
         // Open on the composer, so the first key typed is the prompt.
         shell.update(app, |shell, cx| shell.new_chat(window, cx));
-        app.new(|_| Chat {
+        app.new(|chat_cx| Chat {
             app: cx,
-            shell,
             links: Vec::new(),
+            titles: Vec::new(),
+            _titles: chat_cx.observe(&shell, |chat: &mut Self, shell, cx| {
+                let chats = shell.read(cx).sessions().iter();
+                chat.titles = chats.map(|c| [c.id.clone(), c.title.clone()]).collect();
+            }),
+            shell,
         })
         .into()
     }
@@ -166,8 +175,18 @@ impl isonomic_app::App for Chat {
         known
     }
 
-    fn search(&mut self, _q: &str) -> Vec<SearchHit> {
-        Vec::new()
+    fn search(&mut self, q: &str) -> Vec<SearchHit> {
+        let words = words(q);
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let titled = self.titles.iter().filter(|[_, title]| holds(title, &words));
+        let hits = titled.take(FOUND).map(|[id, title]| SearchHit {
+            title: title.to_string(),
+            detail: None,
+            link: format!("{LINK_PREFIX}s/{id}"),
+        });
+        hits.collect()
     }
 }
 
