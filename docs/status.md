@@ -2,6 +2,12 @@
 
 Newest first. Every deviation from the plan is recorded here.
 
+## 2026-12-24 · Install a model, again after Not now
+
+- **The fault:** the button on "Install a model to start" said Downloading and stood still for a minute after it was pressed, whether or not anything was downloading. Whoever chose Not now had to wait. A story in the window's own suite found it.
+- **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
+- **Tests:** `chat/tests/shell.rs`.
+
 ## 2026-12-24 · Time on the app's clock
 
 - **What:** every time Chat shows (the greeting, how long ago a chat was active, a project's days, a worker's last report) is read from Isonomic UI's clock, which a UI test of the running app can stop and move. What is kept is still stamped with the computer's own.
