@@ -277,7 +277,19 @@ impl Chat {
     /// Wait for the whole reply of the turn at `index`, and read it.
     pub fn answered(&mut self, index: usize) -> Outcome<String> {
         let asked = Instant::now();
+        // A small model may ask something back instead: the question is
+        // skipped, and it goes on.
+        let skips = ["Not now", "Skip"].map(|name| json!({"role": "Button", "name": name}));
         until("a whole reply", REPLY, || {
+            for skip in &skips {
+                if self.has(skip.clone())? {
+                    println!("it asked something back, which is skipped");
+                    self.click(skip.clone())?;
+                    // The card takes a moment to go.
+                    std::thread::sleep(LOOK_AGAIN * 5);
+                    return Ok(false);
+                }
+            }
             Ok(!self.replying()? && !self.reply(index)?.is_empty())
         })?;
         println!("a whole reply after {:.1} s", asked.elapsed().as_secs_f64());
