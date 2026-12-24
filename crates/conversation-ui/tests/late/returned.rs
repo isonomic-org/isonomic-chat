@@ -75,3 +75,42 @@ fn the_files_of_a_message_given_back_go_back_with_it(cx: &mut TestAppContext) {
     let again = cx.update(|cx| files.update(cx, |files, cx| files.take("Hello?".into(), cx)));
     assert_eq!(again, prompt);
 }
+
+#[ui::test]
+fn a_first_try_refused_after_the_second_was_taken_leaves_the_file(cx: &mut TestAppContext) {
+    let (late, view) = two_versions(cx);
+    let store = Rc::new(conversation_host::MemoryFiles::new());
+    let kept = conversation_host::FileStore::put(&*store, "text/plain", b"a".to_vec());
+    let blob = futures::executor::block_on(kept).expect("kept");
+    act(cx, &view, |view, cx| view.set_files(store.clone(), cx));
+    let mut prompt = conversation_model::Prompt::from("Look");
+    prompt.files.push(conversation_model::schema::Attachment {
+        blob,
+        name: "a.txt".into(),
+        media_type: "text/plain".into(),
+        bytes: 1,
+        text: Some("a".into()),
+    });
+    late.hold.set(true);
+    act(cx, &view, |view, cx| view.send_prompt(prompt, cx));
+    late.hold.set(false);
+    // Stop is refused, which offers to try again with the send still out.
+    late.no_stop.set(true);
+    act(cx, &view, |view, cx| view.stop(cx));
+    late.host.script(ScriptedReply::text("Read."));
+    act(cx, &view, |view, cx| view.retry(cx));
+    late.host.finish();
+    late.release();
+    cx.run_until_parked();
+    assert_eq!(last(cx, &view), Some(("Read.".into(), TurnState::Done)));
+    let gone = view.downgrade();
+    drop(view);
+    cx.update(|cx| {
+        for window in cx.windows() {
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        }
+    });
+    cx.run_until_parked();
+    assert!(gone.upgrade().is_none());
+    assert_eq!(store.kept().len(), 1);
+}

@@ -116,6 +116,9 @@ pub struct ConversationView {
     queued: Option<Prompt>,
     /// Files of messages that surely never went: this view alone holds them.
     unsent: Vec<conversation_model::schema::BlobId>,
+    /// Files that more than one try to send carried: never this view's
+    /// alone again, whichever of the tries is refused last.
+    shared: Vec<conversation_model::schema::BlobId>,
     /// The ask tools' cards.
     asks: Rc<crate::AskRegistry>,
     /// The gates' cards.
@@ -220,6 +223,7 @@ impl ConversationView {
             answering: Vec::new(),
             queued: None,
             unsent: Vec::new(),
+            shared: Vec::new(),
             asks: Rc::new(crate::AskRegistry::standard()),
             gates: Rc::new(crate::GateRegistry::standard()),
             zones: conversation_model::Zones::CONVERSATION,
