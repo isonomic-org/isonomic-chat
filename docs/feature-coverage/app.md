@@ -40,6 +40,14 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 
 | Id | Feature | Status | Covered by |
 | --- | --- | --- | --- |
+| `chat.projects` | A project is made, a chat begins in it on its own preset, and both are there when Chat starts again | view | chat `projects.rs` |
+| `chat.projects-instructions` | A project's instructions, written on its page | view | chat `projects.rs` |
+| `chat.projects-list` | Search, sort, pin, archive and restore | view | chat `projects.rs` |
+| `chat.projects-move` | A chat moved into a project and out of it, also before the host has named it | view | chat `projects.rs` |
+| `chat.projects-delete` | Deleting one keeps its chats, or removes them when the person picks that | view | chat `projects.rs` |
+| `chat.projects-artifacts` | Chats in one project read what the others made, while they are in it | view | chat `projects.rs` |
+| `store.projects` | Projects and their chats in the database, read from another window | e2e-real | store `on_a_real_engine_pins_and_settings…` |
+| `presets.asked-as` | Two presets that say opposite things: each session runs the one it asks for, and the usual one when that is refused | e2e | `presets::a_session_runs_the_preset_it_asks_for` |
 | `projects.view` | Workspaces, repositories and workers with their state | n/a | chat `screens.rs`, `threads.rs`; ui `workers*` |
 | `projects.controls` | Pause, Resume and Stop where they fit | n/a | as `projects.view` |
 | `projects.new-worker` | The new worker form | n/a | as `projects.view` |

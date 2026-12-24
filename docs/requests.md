@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O39 · SDK and Desktop: link a folder to something of the app's
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. A project in Chat should have a folder its chats may read. No window request lets an app ask the person for one and keep the answer. Asked: a `WindowRequest` that shows the folder picker and gives the app a grant it can name when it creates a session, still valid after a restart and one the person can take back.
+
 ### O38 · Harness: fewer tokens for a local model's tools
 
 **To:** isonomic-harness. **Status:** to file. The `chat` preset's own tools take about 1,900 of a local model's 8,192 tokens before an app adds any; Chat's three add 280. Asked: a shorter set, or shorter descriptions, for `local:default`, so the tools together stay near 1,000.

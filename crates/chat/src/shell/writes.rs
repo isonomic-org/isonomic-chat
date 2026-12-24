@@ -83,7 +83,17 @@ impl ChatShell {
     /// chat whose delete failed comes back.
     pub(super) fn save(
         &mut self,
-        write: impl std::future::Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        write: impl Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.save_then(write, |_, _| {}, cx);
+    }
+
+    /// The same, and `then` once it is kept.
+    pub(super) fn save_then(
+        &mut self,
+        write: impl Future<Output = Result<(), (String, Vec<SharedString>)>> + 'static,
+        then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
         self.saving += 1;
@@ -92,7 +102,10 @@ impl ChatShell {
             let _ = this.update(cx, |this, cx| {
                 this.saving -= 1;
                 match result {
-                    Ok(()) => this.save_error = None,
+                    Ok(()) => {
+                        this.save_error = None;
+                        then(this, cx);
+                    }
                     Err((message, restore)) => {
                         this.save_error = Some(message.into());
                         for id in restore {

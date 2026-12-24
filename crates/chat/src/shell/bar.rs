@@ -182,7 +182,7 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
     // A screen beside the chats: its name, with no menu.
     let screen = match shell.route() {
         Route::Settings => Some(copy::SETTINGS),
-        Route::Projects => Some(copy::PROJECTS),
+        Route::Projects | Route::Project(_) => Some(copy::PROJECTS),
         Route::Transcript(_) => Some(copy::TRANSCRIPT),
         Route::Thread(_) => Some(copy::THREAD),
         Route::Home | Route::Session(_) => None,
@@ -210,12 +210,13 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
 }
 
 /// The open chat's menu, at the right of its title's column: pin or
-/// unpin, rename, delete. None while renaming and off a chat.
+/// unpin, rename, move to a project, delete. None while renaming and off a chat.
 fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
     if shell.rename.is_some() {
         return None;
     }
     let session = shell.current()?.clone();
+    let places = shell.places().of(&session.id, shell);
     let view = cx.entity();
     Some(
         Button::new("chat-title-menu")
@@ -225,7 +226,7 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
             .icon(icons::more())
             .tooltip(copy::MORE)
             .accessibility_label(copy::chat_options(&session.title))
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu(move |menu, window, cx| {
                 let (rename, pin, delete) = (view.clone(), view.clone(), view.clone());
                 let (pin_id, delete_id) = (session.id.clone(), session.id.clone());
                 let pinned = session.pinned;
@@ -234,8 +235,9 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                 } else {
                     (copy::PIN, icons::pin())
                 };
-                // The same order as a row's menu: pin, rename, then delete.
-                menu.min_w(metrics::menu_width())
+                // The same order as a row's menu.
+                let menu = menu
+                    .min_w(metrics::menu_width())
                     .item(
                         PopupMenuItem::new(pin_label)
                             .id("chat-title-menu-pin")
@@ -251,7 +253,9 @@ fn title_menu(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyEleme
                             .on_click(move |_, window, cx| {
                                 rename.update(cx, |shell, cx| shell.begin_rename(window, cx))
                             }),
-                    )
+                    );
+                places
+                    .add(menu, &session.id, &view, window, cx)
                     .separator()
                     .item(
                         PopupMenuItem::new(copy::DELETE)

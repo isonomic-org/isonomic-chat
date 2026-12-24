@@ -110,11 +110,15 @@ fn the_window_mounts_chat_on_home_with_the_hosts_chats(cx: &mut TestAppContext) 
         .filter(|s| s.app.as_deref() == Some(APP_ID))
         .map(|s| s.sql)
         .collect();
-    // The settings are read first, then the pins, once each; Chat's
-    // presets are read beside them.
-    assert_eq!(statements[..2], [sql::CREATE_SETTINGS, sql::LOAD_SETTINGS]);
-    let pins = statements.iter().filter(|s| s.contains(" pins"));
-    assert!(pins.eq([sql::CREATE, sql::LOAD]), "{statements:?}");
+    // The settings are asked for first, then the pins, once each; Chat's
+    // presets and projects are read beside them.
+    assert_eq!(statements[0], sql::CREATE_SETTINGS);
+    let of = |table: &str| {
+        let of = statements.iter().filter(|s| s.contains(table));
+        of.map(String::as_str).collect::<Vec<_>>()
+    };
+    assert_eq!(of(" settings"), [sql::CREATE_SETTINGS, sql::LOAD_SETTINGS]);
+    assert_eq!(of(" pins"), [sql::CREATE, sql::LOAD]);
 }
 
 #[ui::test]

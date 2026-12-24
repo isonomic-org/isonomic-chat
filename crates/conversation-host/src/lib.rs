@@ -21,7 +21,9 @@ pub mod workers;
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
-pub use kept::{ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, forks_reach};
+pub use kept::{
+    ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, every_session, forks_reach, origins,
+};
 pub use tools::{
     AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
     Wait,

@@ -36,20 +36,25 @@ struct Sort {
     ascending: Option<bool>,
 }
 
-/// The table's props.
 /// Make every column sort one way: the table's order goes by number where
 /// two cells have one and by text otherwise, and a column that mixes the
-/// two has no order, which a sort may panic on. A text column keeps no
-/// numbers; in a number column a cell without one comes first.
+/// two has no order, which a sort may panic on. A text column keeps its
+/// numbers only when every cell is one. In a number column a cell without
+/// one comes first, or counts as 0 where the column is totalled.
 pub(crate) fn one_order(columns: &[TableColumn], rows: &mut [TableRow]) {
-    for row in rows {
-        for (column, value) in columns.iter().zip(&mut row.values) {
-            let none = if column.total { 0. } else { f64::MIN };
+    for (index, column) in columns.iter().enumerate() {
+        let mut cells = rows.iter().filter_map(|row| row.values.get(index));
+        if !column.numeric && cells.all(Option::is_some) {
+            continue;
+        }
+        let none = if column.total { 0. } else { f64::MIN };
+        for value in rows.iter_mut().filter_map(|row| row.values.get_mut(index)) {
             *value = column.numeric.then(|| value.unwrap_or(none));
         }
     }
 }
 
+/// The table's props.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableProps {
     /// Its title.
@@ -133,5 +138,29 @@ impl WidgetBinding for Table {
             table = table.on_sort(move |column, window, app| on_sort(column, window, app));
         }
         titled(props.title.as_deref(), table.into_any_element(), app)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ordered(column: TableColumn, cells: &[&str]) -> Vec<Option<f64>> {
+        let row = |cell: &&str| TableRow::new("r", vec![*cell]);
+        let mut rows: Vec<TableRow> = cells.iter().map(row).collect();
+        one_order(&[column], &mut rows);
+        rows.iter().map(|row| row.values[0]).collect()
+    }
+
+    #[test]
+    fn a_column_is_sorted_as_numbers_or_as_text_never_as_both() {
+        let [one, two, ten] = [1., 2., 10.].map(Some);
+        let text = || TableColumn::text("n");
+        let number = || TableColumn::number("n");
+        assert_eq!(ordered(text(), &["10", "1", "2"]), [ten, one, two]);
+        assert_eq!(ordered(text(), &["10", "none", "2"]), [None; 3]);
+        assert_eq!(ordered(number(), &["10", "none"]), [ten, Some(f64::MIN)]);
+        let totalled = number().totalled();
+        assert_eq!(ordered(totalled, &["10", "none"]), [ten, Some(0.)]);
     }
 }

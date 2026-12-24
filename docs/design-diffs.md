@@ -29,7 +29,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | # | Part | Built | Verdict |
 | --- | --- | --- | --- |
 | B1 | First row | New chat and the search button; no notifications | Accepted (version 1) |
-| B2 | Navigation | Projects only, which opens the workers' dashboard | Accepted (version 1) |
+| B2 | Navigation | Projects only, which opens the person's projects | Accepted (version 1) |
 | B3 | Group labels | Isonomic UI's group label: 12 / 16, medium, the theme's muted colour | Accepted (component and token; O28) |
 | B4 | Chat rows | No icon; the selected row is medium; rows are Tab stops with a focus ring | Fixed |
 | B5 | A row's More | Always shown, so its menu is found without hovering | Accepted |
@@ -70,7 +70,7 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | E1 | 220 wide | Same | Fixed |
 | E2 | Open, Pin or Unpin, Rename, Delete, each with a 16 icon | Same | Fixed |
 | E3 | Delete in the destructive tone | Same | Fixed |
-| E4 | Open in new tab, Add to project | Left out | Accepted (version 1) |
+| E4 | Open in new tab, Add to project | "Move to project" with the projects beside it; no new tab | Accepted (version 1) |
 
 ## Home (`home.md`)
 
@@ -141,10 +141,13 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 | T16 | Composer dock 720, disclaimer 8 below, 12 bottom padding | Same | — |
 | T17 | No way back to a waiting card scrolled away | The status bar has Show while one waits in the turn | Accepted (no design yet) |
 
-## Settings and Projects (Settings › General is designed; Projects has no design yet)
+## Settings and Projects (Settings › General is designed; the workers' dashboard has no design yet)
 
 | # | Design | Built | Verdict |
 | --- | --- | --- | --- |
+| P1 | A project card with an icon of its own | Every card has the folder icon | Recorded (later) |
+| P2 | A project's page has files, a folder, memory and scheduled rows beside its chats | Its instructions only | Recorded (files next; the folder needs O39) |
+| P3 | A project's page may set its model | Chats start on the model home shows | Recorded (later) |
 | C1 | Worker states Queued, Running, Paused, Done, Failed | Isonomic UI's `MultiAgentDashboard`, in its own words: Working, Waiting, Paused, Failed, Done. A queued worker shows as Waiting with "Queued" first on its line; a worker that asks the person shows as Waiting | Needs UI (O23: caller words, a queued state) |
 | C2 | Only the actions a source supports | The dashboard's buttons per state (pause, stop, open; resume), icon only. One the source does not take is refused in the source's words when pressed; Open on a worker with no transcript says so | Needs UI (O23: a caller-chosen action list) |
 | C3 | Local or remote cell as its own mark | Written in the tile's task line ("engine · Remote: build-eu-1") | Recorded |

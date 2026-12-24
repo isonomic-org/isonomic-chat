@@ -15,6 +15,7 @@ use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window, div};
 
+use super::projects::Places;
 use super::{ChatShell, Route};
 use crate::demo::SessionSummary;
 use crate::{NewChat, SearchChats, copy, icons, metrics};
@@ -95,7 +96,9 @@ fn group(
         Route::Session(id) => Some(id.clone()),
         _ => None,
     };
+    let places = shell.places();
     let rows = sessions.iter().map(|session| {
+        let places = places.of(&session.id, shell);
         let id = session.id.clone();
         let running = shell.is_running(&session.id, cx);
         let (view, row, pinned) = (cx.entity(), session.id.clone(), session.pinned);
@@ -128,7 +131,13 @@ fn group(
                                 ),
                         )
                     })
-                    .child(row_menu(view.clone(), row.clone(), title.clone(), pinned))
+                    .child(row_menu(
+                        view.clone(),
+                        row.clone(),
+                        title.clone(),
+                        pinned,
+                        places.clone(),
+                    ))
             })
             .on_click(
                 cx.listener(move |shell, _, window, cx| shell.open_session(id.clone(), window, cx)),
@@ -147,12 +156,13 @@ fn row_padding(item: SidebarMenuItem) -> SidebarMenuItem {
         .focusable(true)
 }
 
-/// A row's menu: open, pin or unpin, rename, delete.
+/// A row's menu: open, pin or unpin, rename, move to a project, delete.
 fn row_menu(
     view: Entity<ChatShell>,
     id: SharedString,
     title: SharedString,
     pinned: bool,
+    places: Places,
 ) -> impl IntoElement {
     Button::new(SharedString::from(format!("chat-row-menu-{id}")))
         .ghost()
@@ -160,7 +170,7 @@ fn row_menu(
         .icon(icons::more())
         .tooltip(copy::MORE)
         .accessibility_label(copy::more_for(&title))
-        .dropdown_menu(move |menu, _, _| {
+        .dropdown_menu(move |menu, window, cx| {
             let (open, pin, rename, delete) =
                 (view.clone(), view.clone(), view.clone(), view.clone());
             let (open_id, pin_id, rename_id, delete_id) =
@@ -170,7 +180,8 @@ fn row_menu(
             } else {
                 (copy::PIN, icons::pin())
             };
-            menu.min_w(metrics::menu_width())
+            let menu = menu
+                .min_w(metrics::menu_width())
                 .item(
                     PopupMenuItem::new(copy::OPEN)
                         .id(SharedString::from(format!("chat-row-menu-{id}-open")))
@@ -199,19 +210,16 @@ fn row_menu(
                                 shell.begin_rename(window, cx);
                             })
                         }),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new(copy::DELETE)
-                        .id(SharedString::from(format!("chat-row-menu-{id}-delete")))
-                        .destructive()
-                        .icon(icons::delete())
-                        .on_click(move |_, window, cx| {
-                            delete.update(cx, |shell, cx| {
-                                shell.confirm_delete(&delete_id, window, cx)
-                            })
-                        }),
-                )
+                );
+            places.add(menu, &id, &view, window, cx).separator().item(
+                PopupMenuItem::new(copy::DELETE)
+                    .id(SharedString::from(format!("chat-row-menu-{id}-delete")))
+                    .destructive()
+                    .icon(icons::delete())
+                    .on_click(move |_, window, cx| {
+                        delete.update(cx, |shell, cx| shell.confirm_delete(&delete_id, window, cx))
+                    }),
+            )
         })
 }
 
