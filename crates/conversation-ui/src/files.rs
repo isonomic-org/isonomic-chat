@@ -16,7 +16,7 @@ use ui::component::attachment::{self as kit, AttachmentStatus};
 use ui::component::h_flex;
 use ui::extra::prompt_composer::{ComposerAttachment, PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
-use ui::{AnyElement, App, AsyncApp, Window};
+use ui::{AnyElement, App, AsyncApp, Window, div};
 use ui::{Entity, PathPromptOptions, SharedString, Subscription, TestSupportExt as _, WeakEntity};
 
 mod copy;
@@ -32,6 +32,19 @@ const AT_ONCE: usize = 3;
 const PATIENCE: Duration = Duration::from_secs(60);
 /// The longest name kept, in characters.
 const NAME_LIMIT: usize = 255;
+
+/// How far a file on a message being written has come.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileState {
+    /// Being read, or waiting to be. It holds the message.
+    Reading,
+    /// Goes with the message, whole or cut.
+    Ready(Option<Cut>),
+    /// Cannot go.
+    Refused(Refusal),
+    /// Could not be read or kept; it can be tried again.
+    Failed,
+}
 
 /// What the main thread keeps of a file once it was read.
 struct Read {
@@ -199,15 +212,21 @@ impl Attachments {
         }
     }
 
-    /// Whether a file is still being read, which holds the message.
-    pub fn is_reading(&self) -> bool {
-        let open = |item: &Item| matches!(item.state, State::Waiting | State::Reading);
-        self.items.iter().any(open)
-    }
-
-    /// Whether any file is on the message, those that cannot go included.
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
+    /// The files on the message, in order: each by the id that
+    /// [`Self::remove`] and [`Self::retry`] take, with its name.
+    pub fn files(&self) -> Vec<(u64, String, FileState)> {
+        let mut cuts = self.fitted().into_iter().map(|(_, cut)| cut);
+        let state = |item: &Item| match &item.state {
+            State::Waiting | State::Reading => FileState::Reading,
+            State::Ready(read, _) => FileState::Ready(cuts.next().flatten().or(read.cut)),
+            State::Refused(why) => FileState::Refused(*why),
+            State::Failed => FileState::Failed,
+        };
+        let states: Vec<_> = self.items.iter().map(state).collect();
+        let items = self.items.iter().zip(states);
+        items
+            .map(|(item, state)| (item.id, item.name.clone(), state))
+            .collect()
     }
 
     /// The message: `text` with the files that are ready, which leave the
@@ -321,19 +340,16 @@ impl Attachments {
 
     /// Show the files on the composer, and above it those that cannot go.
     fn changed(&mut self, cx: &mut Context<Self>) {
-        let mut cuts = self.fitted().into_iter().map(|(_, cut)| cut);
-        let mut chips = Vec::new();
-        for item in &self.items {
-            let chip = ComposerAttachment::new(item.id.to_string(), item.name.clone());
-            match &item.state {
-                State::Waiting | State::Reading => chips.push(chip.loading(true)),
-                State::Ready(read, _) => chips.push(match cuts.next().flatten().or(read.cut) {
-                    Some(cut) => chip.detail(self.copy.cut(cut)),
-                    None => chip,
-                }),
-                State::Refused(_) | State::Failed => {}
+        let chip = |(id, name, state): (u64, String, FileState)| {
+            let chip = ComposerAttachment::new(id.to_string(), name);
+            match state {
+                FileState::Reading => Some(chip.loading(true)),
+                FileState::Ready(Some(cut)) => Some(chip.detail(self.copy.cut(cut))),
+                FileState::Ready(None) => Some(chip),
+                FileState::Refused(_) | FileState::Failed => None,
             }
-        }
+        };
+        let chips = self.files().into_iter().filter_map(chip).collect();
         let trouble = self.items.iter().any(Item::is_trouble);
         let above = trouble.then(|| cx.entity().into());
         let _ = self.composer.update(cx, |composer, cx| {
@@ -351,7 +367,7 @@ impl Attachments {
         };
         let id = item.id;
         let mut card = kit::Attachment::new()
-            .id(SharedString::from(format!("file-trouble-{id}")))
+            .id("file")
             .label(format!("{}, {words}", item.name))
             .status(AttachmentStatus::Failed)
             .media(kit::AttachmentMedia::file(&item.name))
@@ -364,7 +380,8 @@ impl Attachments {
         if again {
             card = card.on_retry(cx.listener(move |this, _, _, cx| this.retry(id, cx)));
         }
-        Some(card.into_any_element())
+        let frame = div().id(SharedString::from(format!("file-trouble-{id}")));
+        Some(frame.child(card).test_support().into_any_element())
     }
 }
 

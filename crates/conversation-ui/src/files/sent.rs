@@ -15,7 +15,7 @@ use ui::component::attachment::{
 use ui::component::{h_flex, v_flex};
 use ui::extra::code_block::CodeBlock;
 use ui::prelude::*;
-use ui::{AnyElement, App, SharedString, TestSupportExt as _, Window};
+use ui::{AnyElement, App, SharedString, TestSupportExt as _, Window, div};
 
 /// Opens or closes the text of a file.
 pub(crate) type FileHandler = Rc<dyn Fn(BlobId, &mut Window, &mut App)>;
@@ -43,14 +43,15 @@ pub(crate) fn sent(
     on_file: Option<FileHandler>,
 ) -> Option<AnyElement> {
     let cards = turn.files.iter().enumerate().map(|(at, file)| {
-        let card = card(file, copy).id(SharedString::from(format!("sent-file-{index}-{at}")));
-        match on_file.clone() {
-            Some(open) => {
-                let blob = file.blob.clone();
-                card.on_click(move |_, window, cx| open(blob.clone(), window, cx))
-            }
-            None => card,
+        let mut card = card(file, copy).id("file");
+        if let Some(open) = on_file.clone() {
+            let blob = file.blob.clone();
+            card = card.on_click(move |_, window, cx| open(blob.clone(), window, cx));
         }
+        div()
+            .id(SharedString::from(format!("sent-file-{index}-{at}")))
+            .child(card)
+            .test_support()
     });
     (!turn.files.is_empty()).then(|| {
         h_flex()

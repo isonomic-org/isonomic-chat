@@ -49,7 +49,7 @@ pub use assistant::{
 };
 pub use bindings::{SurfaceContext, ToolBinding, ToolRegistry, ToolRow, ToolSurface, surface_id};
 pub use copy::ConversationCopy;
-pub use files::{Attachments, FilesCopy};
+pub use files::{Attachments, FileState, FilesCopy};
 pub use gates::{
     ApprovalGate, BatchGate, GateBinding, GateContext, GateRegistry, GateShape, PermissionGate,
     TypedGate,

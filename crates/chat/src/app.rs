@@ -4,27 +4,18 @@
 //! Chat as an Isonomic app: the manifest the window shows and grants, and
 //! the root view it mounts.
 
-<<<<<<< HEAD
-use conversation_host::HostError;
 use conversation_host::files::FILE_LIMIT;
-use conversation_sdk::{KeptPresets, SdkFiles, SdkHost, UserActions};
-=======
 use conversation_host::{
     ActionTarget, HostError, UserActionToken, UserActions, missing_user_action,
 };
 use conversation_model::schema::CallId;
-use conversation_sdk::{KeptPresets, SdkHost};
->>>>>>> feat/links
+use conversation_sdk::{KeptPresets, SdkFiles, SdkHost};
 use futures::FutureExt as _;
 use isonomic_app::{
     AppContext, Capabilities, Manifest, ModelAccess, Schema, SearchHit, SqlAccess, UserActionError,
 };
-<<<<<<< HEAD
-use isonomic_proto::manifest::{AgentsAccess, BlobAccess};
-=======
 use isonomic_proto::agents::CallTarget;
-use isonomic_proto::manifest::AgentsAccess;
->>>>>>> feat/links
+use isonomic_proto::manifest::{AgentsAccess, BlobAccess};
 use isonomic_proto::permissions::FILES_KIT;
 use std::rc::Rc;
 use ui::{AnyView, App, AppContext as _, Context, Entity, Global, IntoElement, Render, Window};
