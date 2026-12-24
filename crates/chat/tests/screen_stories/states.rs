@@ -118,7 +118,7 @@ fn rail() -> Vec<State> {
         state("rail.one", Live(|host| chats(host, 1)), open_rail),
         state("rail.pinned", Demo, open_rail),
         state("rail.thousand", Live(|host| chats(host, 1_000)), open_rail).long(),
-        state("rail.marks", Live(|host| asks(host)), |scene| {
+        state("rail.marks", Live(asks), |scene| {
             // The first waits for the person, the second has a new reply.
             for at in [0, 1, 2] {
                 open_chat(scene, at);
@@ -377,7 +377,7 @@ fn asks(host: &ScriptedHost) {
 fn open_chat(scene: &mut Scene, at: usize) {
     scene.settle();
     scene.shell(|shell, window, cx| {
-        let id = SharedString::from(shell.sessions()[at].id.clone());
+        let id = shell.sessions()[at].id.clone();
         shell.open_session(id.clone(), window, cx);
         if at < 2 {
             let thread = shell.thread(&id).expect("it is open").clone();

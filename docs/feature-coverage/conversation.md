@@ -15,8 +15,11 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `sidebar.untitled` | A chat with no title reads New chat | none | — |
 | `sidebar.started-before-list` | A chat started before the list arrives stays on top | none | — |
 | `sidebar.selected` | The open chat's row is highlighted | none | screenshots only |
-| `sidebar.running-dot` | A dot, and words for screen readers, while a reply is written | none | — |
-| `sidebar.row-menu` | Each row's menu: Open, Pin or Unpin, Rename, Delete | view | chat `ids.rs` |
+| `sidebar.running-dot` | A spinner, and words for screen readers, while a reply is written | view | chat `archive.rs` |
+| `sidebar.needs-you` | A dot on a chat that waits for an answer or an approval, also one left waiting at the last start; the window is told how many | view | chat `archive.rs` |
+| `sidebar.unread` | A dot on a chat whose reply came while another screen was open | view | chat `archive.rs` |
+| `sidebar.fifty` | Fifty rows, and Show more | view | chat `archive.rs` |
+| `sidebar.row-menu` | Each row's menu: Open, Pin or Unpin, Rename, Archive, Delete | view | chat `ids.rs` |
 | `sidebar.pin` | Pin and unpin, kept in Chat's schema | e2e | store `pins_are_written…`, `on_a_real_engine_pins…`; chat `app.rs` `pinning_writes_to_chats_schema` |
 | `sidebar.pin-refused` | A refused pin is undone and says so | e2e | store `a_store_the_engine_refuses_says_why`; chat `reload.rs` |
 | `sidebar.pins-unreadable` | An unreadable store keeps the pins shown | view | chat `reload.rs` |
@@ -24,7 +27,8 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `sessions.rename-refused` | A refused rename shows the host's title again | e2e | `sessions::ids_that_do_not…`; chat `reload.rs` |
 | `sessions.auto-title` | The host titles a chat after its first turn; a local title stands in until then | e2e | `sessions::the_first_turn_gives…`; chat `copy.rs` unit |
 | `sessions.archive` | Delete asks first, then archives the chat and clears its pin | e2e | `sessions::an_archived_session_leaves…`; chat `confirm.rs`, `shell.rs` |
-| `sessions.unarchive` | An archived chat can come back | e2e | `sessions::an_archived_session…can_come…` |
+| `sessions.unarchive` | An archived chat can come back: with Undo, or Restore on the Archived screen | e2e | `sessions::an_archived_session…can_come…`; chat `archive.rs`; store `on_a_real_engine…` |
+| `sidebar.archive-refused` | A refused archive brings the chat back | view | chat `archive.rs` |
 | `sidebar.delete-refused` | A refused delete brings the chat back | e2e | `sessions::ids_that_do_not…`; chat `reload.rs` |
 | `sidebar.delete-stays-deleted` | A list answer after a delete never brings it back | view | chat `reload.rs` |
 | `sidebar.delete-unnamed` | A chat deleted before the host named it is archived once named | view | chat `delete_all.rs` |

@@ -389,6 +389,14 @@ impl Store for SlowPins {
         self.kept.clear_pins()
     }
 
+    fn archived(&self) -> StoreFuture<Vec<String>> {
+        self.kept.archived()
+    }
+
+    fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()> {
+        self.kept.set_archived(session, archived)
+    }
+
     fn settings(&self) -> StoreFuture<GeneralSettings> {
         self.kept.settings()
     }

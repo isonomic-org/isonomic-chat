@@ -235,6 +235,14 @@ impl Store for Slow {
     fn clear_pins(&self) -> StoreFuture<()> {
         self.store.clear_pins()
     }
+    fn archived(&self) -> StoreFuture<Vec<String>> {
+        self.store.archived()
+    }
+
+    fn set_archived(&self, session: &str, archived: bool) -> StoreFuture<()> {
+        self.store.set_archived(session, archived)
+    }
+
     fn settings(&self) -> StoreFuture<GeneralSettings> {
         self.store.settings()
     }

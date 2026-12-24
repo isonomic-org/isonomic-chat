@@ -199,15 +199,18 @@ impl ChatShell {
                     return;
                 };
                 let noted = backend.store.archived().await;
-                let pins = backend.store.pins().await.unwrap_or_default();
                 let archived = SessionQuery {
                     archived: true,
                     ..SessionQuery::default()
                 };
-                let listed = match &noted {
-                    // Most people have none: the host need not look.
-                    Ok(noted) if noted.is_empty() => Ok(Vec::new()),
-                    _ => backend.host.list(archived).await,
+                // Most people have none: nothing more need be read.
+                let some = noted.as_ref().is_ok_and(|noted| !noted.is_empty());
+                let (listed, pins) = match some {
+                    true => (
+                        backend.host.list(archived).await,
+                        backend.store.pins().await.unwrap_or_default(),
+                    ),
+                    false => (Ok(Vec::new()), Vec::new()),
                 };
                 let again =
                     noted.as_ref().is_err_and(may_pass) || listed.as_ref().is_err_and(may_pass);
