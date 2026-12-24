@@ -192,7 +192,7 @@ pub(crate) fn models_stale() -> std::time::Duration {
 pub(crate) const PICKER_SEARCH_FROM: usize = 10;
 
 /// Polls to wait for the window to start a download Chat asked for, before
-/// offering Install again (one minute at `model_poll`).
+/// Chat stops asking after it (one minute at `model_poll`).
 pub(crate) const ASK_POLLS: u32 = 60;
 
 /// A sidebar row's height (design 0.2 `SidebarNavItem`, `SidebarSessionRow`).

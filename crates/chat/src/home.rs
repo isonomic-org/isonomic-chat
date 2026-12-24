@@ -172,7 +172,6 @@ fn picker(
 /// reply, the card that offers to install one.
 pub(crate) fn render_install(
     model: &conversation_model::ModelOption,
-    asked: bool,
     cx: &mut Context<ChatShell>,
 ) -> AnyElement {
     v_flex()
@@ -182,7 +181,7 @@ pub(crate) fn render_install(
         .justify_center()
         .px_4()
         .pb(metrics::home_lift())
-        .child(install_card(model, asked, cx))
+        .child(install_card(model, cx))
         .into_any_element()
 }
 
@@ -190,12 +189,14 @@ pub(crate) fn render_install(
 /// recommended model.
 pub(crate) fn install_card(
     model: &conversation_model::ModelOption,
-    asked: bool,
     cx: &mut Context<ChatShell>,
 ) -> impl IntoElement + use<> {
     let id = model.id.clone();
-    // Once asked, the button says the model is on its way and stands still.
-    let label = if asked {
+    // While the model downloads the button says so and stands still. Having
+    // asked is not enough: the person may have said not now, which the
+    // window doesn't tell, and asking it again is safe.
+    let downloading = model.availability == Availability::Downloading;
+    let label = if downloading {
         copy::MODEL_DOWNLOADING.to_owned()
     } else {
         copy::install_model(&model.name)
@@ -224,7 +225,7 @@ pub(crate) fn install_card(
                     .primary()
                     .icon(icons::install())
                     .label(label)
-                    .disabled(asked)
+                    .disabled(downloading)
                     .on_click(cx.listener(move |shell, _, _, cx| {
                         shell.install_model(&id, cx);
                         cx.notify();

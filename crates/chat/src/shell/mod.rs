@@ -430,12 +430,7 @@ impl ChatShell {
         }
         match self.route {
             Route::Home => match self.missing_model().cloned() {
-                Some(model) => {
-                    let asked = self
-                        .install_asked()
-                        .is_some_and(|asked| asked.as_ref() == model.id);
-                    home::render_install(&model, asked, cx)
-                }
+                Some(model) => home::render_install(&model, cx),
                 None => home::render(
                     self,
                     self.part_of_day(cx),

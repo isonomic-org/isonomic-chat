@@ -89,7 +89,7 @@ impl ChatShell {
                 self.asked_polls += 1;
             }
             if waiting && self.asked_polls > metrics::ASK_POLLS {
-                // The window never started it: offer Install again.
+                // The window never started it: stop asking.
                 self.install_asked = None;
             } else if !pending.contains(&asked.to_string()) {
                 pending.push(asked.to_string());
