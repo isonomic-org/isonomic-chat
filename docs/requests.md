@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O38 · Harness: fewer tokens for a local model's tools
+
+**To:** isonomic-harness. **Status:** to file. The `chat` preset's own tools take about 1,900 of a local model's 8,192 tokens before an app adds any; Chat's three add 280. Asked: a shorter set, or shorter descriptions, for `local:default`, so the tools together stay near 1,000.
+
 ### O37 · SDK: the in-memory engine and an app's own preset
 
 **To:** isonomic-sdk. **Status:** to file. A real engine takes `local:default` and `local:smallest` in an app's own preset as its own choice. `isonomic-testkit` looks them up among its models and refuses the session, so an app whose preset is derived from `chat` must add both to every test (`crates/chat/tests/support`). It should skip them too.

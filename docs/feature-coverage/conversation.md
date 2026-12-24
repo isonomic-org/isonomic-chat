@@ -124,3 +124,23 @@ Part of `docs/feature-coverage.md`, which says how to read the tables and sums t
 | `thread.load-failed` | A chat that cannot load says so, with Reload | view | ui `status.rs` |
 | `thread.long-message` | A long message arrives whole | e2e | `turns::a_long_message_arrives…`; stress `payloads` |
 | `thread.many-at-once` | Several chats write at once, each its own reply; a stop ends only its own | e2e-real | `load::several_chats_asking_at_once…`; stress `sessions` |
+
+## Artifacts
+
+| Id | Feature | Kind | Covered by |
+| --- | --- | --- | --- |
+| `kept.model` | The model makes one and changes it in its next turn: one version a turn | e2e | `artifacts::the_model_makes…` |
+| `kept.make` | Made with its kind, title and text | view | host `kept`; on a real database, `store` |
+| `kept.change` | Changed by edits, more at its end, or a whole new text | view | host `kept`; on a real database, `store` |
+| `kept.restore` | An older version brought back as the newest | view | host `kept`; on a real database, `store` |
+| `kept.replay` | A call made again changes nothing and has the same answer | view | host `kept`; on a real database, `store` |
+| `kept.edits` | An edit that does not fit exactly once changes nothing and says why | view | host `kept` |
+| `kept.limits` | A text over 200 KB is refused | view | host `kept` |
+| `kept.bad-input` | A call it cannot read is told what is wrong | view | host `kept` |
+| `kept.read` | A long text is read a part at a time | view | host `kept` |
+| `kept.two-windows` | A write made meanwhile is read before ours | view | host `kept` |
+| `kept.reach` | A chat reaches its own and those of the chats it was forked from | view | host `kept` |
+| `kept.lost-answer` | A write whose answer was lost is made once and told as made | view | host `kept/lost.rs` |
+| `kept.one-step` | Many changes in one step are all made, in order | view | host `kept/lost.rs` |
+| `chat.artifacts-table` | A click on a column sorts the table | view | chat `artifacts.rs` |
+| `chat.artifacts` | The card, the panel, its versions, Restore, and all of it after Chat starts again; a call left open is answered then | view | chat `artifacts.rs` |

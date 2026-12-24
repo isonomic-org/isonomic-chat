@@ -24,6 +24,7 @@
 //! it was given says so (`feature: skipped: …`) and returns.
 
 mod approvals;
+mod artifacts;
 mod ask_tools;
 mod asks;
 mod backend;
@@ -40,6 +41,8 @@ mod recovery;
 mod servers;
 mod session_tools;
 mod sessions;
+// Its test engine listens on a Unix socket.
+#[cfg(unix)]
 mod socket;
 mod steps;
 mod turns;

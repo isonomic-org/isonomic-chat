@@ -31,6 +31,7 @@ mod metrics;
 mod permission;
 mod preview;
 mod reasoning;
+mod shelf;
 mod spoken;
 mod status;
 mod tools;
@@ -57,6 +58,7 @@ pub use inference::{
 pub use permission::permission_prompt_id;
 pub use preview::{PreviewFrame, PreviewHost};
 pub use reasoning::ReasoningDisplay;
+pub use shelf::{ArtifactShelf, ShelfCopy, ShelfEvent, read_csv};
 pub use status::{STATUS_ID, StatusButton};
 pub use tools::{DecideHandler, approval_card_id, detail_button_id, tool_row_id};
 pub use view::{

@@ -95,7 +95,7 @@ impl WidgetBinding for Cards {
                 let mut item = ResultItem::new(index.to_string(), card.title.clone())
                     .action(cx.copy.pick.clone());
                 // The carousel has one quieter line: the subtitle, else the
-                // description (docs/design-diffs.md).
+                // description (docs/design-diffs-widgets.md).
                 if let Some(line) = card.subtitle.as_ref().or(card.body.as_ref()) {
                     item = item.meta(line.clone());
                 }

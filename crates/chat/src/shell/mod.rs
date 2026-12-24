@@ -9,6 +9,7 @@ mod bar;
 mod confirm;
 mod general;
 mod instructions;
+mod kept;
 mod layout;
 mod models;
 mod panes;
@@ -81,6 +82,7 @@ pub struct ChatShell {
     confirming_all: bool,
     composer: Entity<Composer>,
     backend: Option<Backend>,
+    kept: Option<kept::Kept>,
     threads: HashMap<SharedString, Entity<ConversationView>>,
     load_error: Option<SharedString>,
     fit: Option<layout::Fit>,
@@ -152,6 +154,7 @@ impl ChatShell {
             confirming: None,
             confirming_all: false,
             composer,
+            kept: backend.as_ref().map(|backend| kept::Kept::new(backend, cx)),
             backend: backend.clone(),
             threads: HashMap::new(),
             load_error: None,

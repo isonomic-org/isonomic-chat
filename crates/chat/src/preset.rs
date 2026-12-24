@@ -33,6 +33,12 @@ const HOSTED_REPLY: i64 = 4_096;
 /// How long an approval waits for the person: a day.
 const APPROVAL_TIMEOUT_MS: i64 = 86_400_000;
 
+/// When to make an artifact. Short: a local model reads it with every
+/// message.
+const ARTIFACTS: &str = "Put a document, code, a table or a page longer than about 15 lines that \
+     the person will keep in make_artifact, not in the reply. Change it with change_artifact and \
+     its id: never make a second one. Do not repeat its text in the reply.";
+
 const INSTRUCTIONS_LEAD: &str = "The person wrote these instructions for every chat. Follow them \
      unless a message asks for something else.\n\n";
 
@@ -69,19 +75,23 @@ pub fn derive(base: &str, instructions: &str) -> Result<Vec<PresetDraft>, HostEr
         preset["id"] = value(id);
         table(&mut preset, "model").insert("max_output_tokens", value(reply));
         table(&mut preset, "policy").insert("approval_timeout_ms", value(APPROVAL_TIMEOUT_MS));
+        let mut sections = vec![("artifacts", ARTIFACTS.to_owned())];
         if !instructions.is_empty() {
+            sections.push(("person", format!("{INSTRUCTIONS_LEAD}{instructions}")));
+        }
+        let prompt = preset
+            .entry("prompt")
+            .or_insert(Item::ArrayOfTables(ArrayOfTables::new()));
+        let Some(prompt) = prompt.as_array_of_tables_mut() else {
+            return Err(HostError::new(
+                "invalid_preset",
+                "`prompt` is not a list of sections",
+            ));
+        };
+        for (id, text) in sections {
             let mut section = Table::new();
-            section.insert("id", value("person"));
-            section.insert("text", value(format!("{INSTRUCTIONS_LEAD}{instructions}")));
-            let prompt = preset
-                .entry("prompt")
-                .or_insert(Item::ArrayOfTables(ArrayOfTables::new()));
-            let Some(prompt) = prompt.as_array_of_tables_mut() else {
-                return Err(HostError::new(
-                    "invalid_preset",
-                    "`prompt` is not a list of sections",
-                ));
-            };
+            section.insert("id", value(id));
+            section.insert("text", value(text));
             prompt.push(section);
         }
         Ok(PresetDraft {

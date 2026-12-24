@@ -82,6 +82,9 @@ pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SAVE_FAILED: &str = "A change couldn't be saved.";
 
+/// When a file could not be written where the person asked.
+pub const FILE_NOT_SAVED: &str = "The file couldn't be saved there.";
+
 pub const NO_MODEL: &str = "Chat needs a model before it can reply: one on this \
      computer, or a hosted one from a provider you connect in Settings.";
 /// The title of home's empty state when no chat model is installed.

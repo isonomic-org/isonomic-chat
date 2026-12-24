@@ -48,8 +48,10 @@ fn both_presets_are_the_engines_with_room_time_and_the_instructions() {
         assert_eq!(day, Some(86_400_000));
         assert_eq!(is["model"]["id"].as_str(), was["model"]["id"].as_str());
         let sections = is["prompt"].as_array_of_tables().expect("sections");
-        assert_eq!(sections.len(), 2);
-        let person = sections.get(1).expect("the person's");
+        assert_eq!(sections.len(), 3);
+        let artifacts = sections.get(1).expect("Chat's own");
+        assert_eq!(artifacts["id"].as_str(), Some("artifacts"));
+        let person = sections.get(2).expect("the person's");
         assert_eq!(person["id"].as_str(), Some("person"));
         assert!(person["text"].as_str().is_some_and(|t| t.ends_with(told)));
     }
@@ -263,8 +265,8 @@ fn the_hint_says_when_it_counts_and_what_is_left_out() {
 
 /// What a local model reads before the conversation, of its 8,192 tokens:
 /// 500 at most for the engine's own words and 400 for the person's. The
-/// tools are over the 1,000 they should have, with the engine's own; they
-/// may not grow.
+/// tools are over the 1,000 they should have: the engine's own take about
+/// 1,900 and the artifact tools 300. They may not grow.
 #[ui::test]
 fn chats_own_text_leaves_a_local_model_room(cx: &mut TestAppContext) {
     let chat = Opened::new(cx);
@@ -280,5 +282,5 @@ fn chats_own_text_leaves_a_local_model_room(cx: &mut TestAppContext) {
     assert!(own / 4 <= 500, "the engine's own words: {}", own / 4);
     let (person, tools) = (preset::tokens(person), preset::tokens(&tools));
     assert!(person <= preset::LOCAL_INSTRUCTIONS + 50, "{person}");
-    assert!(tools <= 2_000, "{} tools: {tools}", request.tools.len());
+    assert!(tools <= 2_300, "{} tools: {tools}", request.tools.len());
 }

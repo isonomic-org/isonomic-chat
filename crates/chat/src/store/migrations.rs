@@ -23,6 +23,8 @@ pub const ALL: &[&[&str]] = &[
     &[
         "create table presets (id text not null, version bigint not null, text text not null, created_at timestamptz not null default now(), primary key (id, version))",
     ],
+    // 2: the artifacts, their versions and their writes.
+    conversation_sdk::artifacts::TABLES,
 ];
 
 /// Make those this database lacks.

@@ -111,6 +111,9 @@ impl ChatShell {
         });
         match listed {
             Ok(entries) => {
+                if let Some(kept) = &mut self.kept {
+                    kept.catch_up(&entries);
+                }
                 self.show(entries, &pins);
                 self.load_error = None;
             }
