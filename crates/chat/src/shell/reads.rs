@@ -27,7 +27,7 @@ pub(super) fn may_pass(error: &HostError) -> bool {
 
 impl ChatShell {
     /// Load the chats and the pins, newest activity first, pinned on top;
-    /// again while either cannot be read yet. The chats never wait for the
+    /// again while either cannot be read yet, or was read during a write. The chats never wait for the
     /// pins, and are not listed again for them: that could undo what the
     /// person did meanwhile.
     ///
@@ -42,16 +42,25 @@ impl ChatShell {
                 let pins_missing = if unlisted {
                     // Every session: a chat's versions count in the list, so
                     // a limit could push chats out.
-                    let asked = this.update(cx, |this, _| this.archive_changes());
+                    let asked = this.update(cx, |this, _| this.writes());
                     let Ok(asked) = asked else {
                         return;
                     };
                     let listed = backend.host.list(SessionQuery::default()).await;
                     let pins = backend.store.pins().await;
-                    unlisted = listed.as_ref().is_err_and(may_pass);
-                    let missing = pins.as_ref().is_err_and(may_pass);
+                    let mut missing = pins.as_ref().is_err_and(may_pass);
                     let shown = this.update(cx, |this, cx| {
-                        let current = asked.is_some() && this.archive_changes() == asked;
+                        let current = asked.is_some() && this.writes() == asked;
+                        // From before something the person did: it would undo
+                        // it on screen, so it is asked for again.
+                        unlisted = match &listed {
+                            Ok(_) => !current,
+                            Err(error) => may_pass(error),
+                        };
+                        missing &= !unlisted;
+                        if unlisted && listed.is_ok() && this.loaded {
+                            return;
+                        }
                         if let (true, Ok(listed)) = (current, &listed) {
                             this.not_archived(listed);
                         }

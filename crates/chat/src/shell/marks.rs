@@ -166,7 +166,7 @@ impl ChatShell {
             }
         }
         cx.spawn(async move |this, cx| {
-            for tries in 0.. {
+            for tries in 0..metrics::LOOKS {
                 let heads = asked.iter().map(|(id, _)| backend.host.head(id));
                 let heads = futures::future::join_all(heads).await;
                 let mut unanswered = Vec::new();

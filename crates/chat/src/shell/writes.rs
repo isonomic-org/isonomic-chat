@@ -108,6 +108,7 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) {
         self.saving += 1;
+        self.write_begins();
         cx.spawn(async move |this, cx| {
             let result = write.await;
             let _ = this.update(cx, |this, cx| {

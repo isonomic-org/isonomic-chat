@@ -292,6 +292,8 @@ impl ChatShell {
     fn answered(&self, place: &Place) -> bool {
         match place {
             Place::Project(_) => true,
+            // One that is not listed may be archived.
+            Place::Chat(_) if !self.archive_read() => false,
             _ => self.loaded && !self.reloading && self.load_error.is_none(),
         }
     }

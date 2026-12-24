@@ -7,7 +7,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Archive** is in a chat's menus, beside Delete: the chat leaves the sidebar with everything in it, and a notice offers Undo. "Archived" at the end of the sidebar opens the archived ones, each with Restore. What the chat was doing goes on.
 - **Kept by the app:** which chats the person archived, in Chat's schema (migration 4). Delete archives in the engine too (`docs/requests.md` O36), so a deleted chat is told from an archived one there.
 - **One mark a row:** a spinner while a reply is written, a dot while the chat waits for an answer or an approval, another for a reply not seen yet. The window's rail counts the chats that wait. At the start, the twenty newest chats are asked whether one was left waiting, and so is a chat that comes back.
-- **Deleting** a chat takes its note off first, so a deleted chat is never listed there. "Delete all" and deleting a project with its chats leave the archived ones, and the first says so. A link to an archived chat opens the Archived screen.
+- **Deleting** a chat takes its note off first, one chat after another, so a deleted chat is never listed there. "Delete all" and deleting a project with its chats leave the archived ones, and the first says so. A link to an archived chat opens the Archived screen.
 - **Fifty rows** at a time, then Show more; the open chat is always among them.
 - **Not yet:** an archived chat can't be read before it is restored; a new reply's dot is not kept over a restart; no Artifacts row, since there is no list of them yet.
 - **Tests:** chat `archive.rs`, `store_engine.rs`, and four new screens at every size.

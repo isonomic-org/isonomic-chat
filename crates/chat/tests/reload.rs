@@ -100,6 +100,10 @@ fn a_reload_answered_after_a_delete_does_not_bring_the_chat_back(cx: &mut TestAp
     // The answer, from before the delete, still lists Lisbon.
     host.release_lists();
     cx.run_until_parked();
+    assert!(!listed(&shell, cx).contains(&lisbon));
+    // It is out of date, so the list is asked for once more.
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
     let (reloading, after) = shell.read_with(cx, |shell, _| {
         (shell.is_reloading(), shell.loads_finished())
     });

@@ -406,8 +406,29 @@ fn two_windows_agree_once_they_read_again(cx: &mut TestAppContext) {
     two.act(cx, |shell, _, cx| shell.restore_session(&lisbon, cx));
     let back = (strings(&["Lisbon"]), strings(&[]));
     assert_eq!(two.titles(cx), back);
-    one.act(cx, |shell, _, cx| shell.reload(cx));
+    one.act(cx, |shell, _, cx| shell.open_archived(cx));
     assert_eq!(one.titles(cx), back);
+}
+
+#[ui::test]
+fn a_restore_with_no_answer_that_was_done_shows_the_chat(cx: &mut TestAppContext) {
+    let (host, store) = (ScriptedHost::new(), Rc::default());
+    let (lisbon, porto) = (chat(&host, "Lisbon"), chat(&host, "Porto"));
+    let opened = Opened::on(cx, &host, &store);
+    opened.act(cx, |shell, window, cx| {
+        shell.archive_session(&lisbon, window, cx)
+    });
+    host.refuse_next_write(HostError::new("timed_out", "No answer."));
+    let id = conversation_model::schema::SessionId::new(lisbon.to_string());
+    opened.act(cx, |shell, window, cx| {
+        shell.restore_session(&lisbon, cx);
+        // Behind it, so the list is first read during a write.
+        shell.archive_session(&porto, window, cx);
+    });
+    block_on(host.archive(&id, false)).expect("done after all");
+    opened.act(cx, |shell, _, cx| shell.open_archived(cx));
+    let lists = (strings(&["Lisbon"]), strings(&["Porto"]));
+    assert_eq!(opened.titles(cx), lists);
 }
 
 #[ui::test]

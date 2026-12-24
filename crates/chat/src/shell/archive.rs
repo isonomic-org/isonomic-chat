@@ -32,10 +32,12 @@ pub(super) struct Archive {
     /// Those archived here since the host last listed the others.
     away: HashSet<SharedString>,
     failed: bool,
+    /// Whether they were read, or could not be, at least once.
+    read: bool,
     /// How many rows the screen shows.
     rows: usize,
-    /// How many chats were archived or restored here: an answer from
-    /// before the last of them is out of date.
+    /// How many writes were begun, of any kind: an answer asked for before
+    /// the last of them is out of date.
     changes: u64,
     /// Done once the last write is. The next waits for it, so an Undo can
     /// not pass the archiving it undoes.
@@ -57,7 +59,8 @@ impl ChatShell {
         self.rename = None;
         self.route = Route::Archived;
         self.archive.rows = metrics::ROWS;
-        self.load_archived(cx);
+        // The sidebar's too: what left one list is in the other.
+        self.reload(cx);
         cx.notify();
     }
 
@@ -84,7 +87,6 @@ impl ChatShell {
         let title = chat.title.clone();
         self.archive.chats.retain(|other| other.id != *id);
         self.archive.chats.insert(0, chat);
-        self.archive.changes += 1;
         self.archive.away.insert(id.clone());
         if self.route == Route::Session(id.clone()) {
             self.new_chat(window, cx);
@@ -177,7 +179,6 @@ impl ChatShell {
     }
 
     fn restored(&mut self, id: &SharedString, cx: &mut Context<Self>) {
-        self.archive.changes += 1;
         self.archive.away.remove(id);
         let Some(at) = self.archive.chats.iter().position(|chat| chat.id == *id) else {
             return;
@@ -202,14 +203,24 @@ impl ChatShell {
         self.archive.away.contains(id)
     }
 
+    /// A write begins: what is being read now will be out of date.
+    pub(super) fn write_begins(&mut self) {
+        self.archive.changes += 1;
+    }
+
+    /// Whether it is known by now which chats are archived, if it can be.
+    pub(super) fn archive_read(&self) -> bool {
+        self.archive.read
+    }
+
     /// Whether the archived chats could not be read.
     pub(super) fn archive_failed(&self) -> bool {
         self.archive.failed
     }
 
-    /// What tells whether a list of the host's is from after the last
-    /// change made here.
-    pub(super) fn archive_changes(&self) -> Option<u64> {
+    /// What tells whether an answer is from after the last write made
+    /// here: nothing while one is on its way.
+    pub(super) fn writes(&self) -> Option<u64> {
         (!self.is_saving()).then_some(self.archive.changes)
     }
 
@@ -289,6 +300,7 @@ impl ChatShell {
                         this.archive.chats = chats;
                         this.marks_changed(cx);
                     }
+                    this.archive.read |= !again;
                     cx.notify();
                     !again
                 });

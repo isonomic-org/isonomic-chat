@@ -287,3 +287,7 @@ pub(crate) fn project_side_width() -> Pixels {
 pub(crate) fn project_dialog_width() -> Pixels {
     px(560.)
 }
+
+/// How often a chat is asked whether its turn is open, while no answer
+/// comes.
+pub(crate) const LOOKS: u32 = 8;
