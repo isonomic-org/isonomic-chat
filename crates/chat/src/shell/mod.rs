@@ -94,7 +94,7 @@ pub struct ChatShell {
     loads: u64,
     /// A place a link names, not known yet.
     awaited: Option<links::Awaited>,
-    /// Whether a link left the keyboard to no field.
+    /// Whether a link left the keyboard to no field, and it is still so.
     rested: bool,
     /// Chats deleted here: a list answer never brings one back.
     deleted: HashSet<SharedString>,
@@ -150,6 +150,7 @@ impl ChatShell {
         };
         let focus_handle = cx.focus_handle();
         let [lost, out] = keyboard::keep(&focus_handle, window, cx);
+        let taken = cx.on_blur(&focus_handle, window, |shell, _, _| shell.rested = false);
         let mut shell = Self {
             focus_handle,
             route: Route::Home,
@@ -193,7 +194,7 @@ impl ChatShell {
             screens,
             projects: projects::Projects::default(),
             day_part: DayPart::from_hour(local_hour()),
-            _subscriptions: vec![subscription, lost, out],
+            _subscriptions: vec![subscription, lost, out, taken],
         };
         if let Some(backend) = backend {
             shell.load_settings(&backend, cx);

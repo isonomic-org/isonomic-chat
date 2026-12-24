@@ -13,8 +13,8 @@ use std::rc::Rc;
 use ui::component::WindowExt as _;
 use ui::test::TestWindowExt as _;
 use ui::{
-    AppContext as _, Bounds, Context, Entity, SharedString, TestAppContext, Window, WindowBounds,
-    WindowHandle, WindowOptions, base::Root, px, size,
+    AppContext as _, Bounds, Context, Entity, Focusable as _, SharedString, TestAppContext, Window,
+    WindowBounds, WindowHandle, WindowOptions, base::Root, px, size,
 };
 
 struct Opened {
@@ -365,6 +365,27 @@ fn an_enter_on_its_way_sends_nothing_after_any_link(cx: &mut TestAppContext) {
         thread.read(cx).composer_text(cx)
     });
     assert_eq!(typed, "", "no field took the keyboard");
+}
+
+/// chat.links-new: once the person took the keyboard back, the next link
+/// finds nobody busy, wherever the keyboard is by then.
+#[ui::test]
+fn the_keyboard_rests_only_until_it_is_taken(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let chat = Opened::new(cx, &host);
+    chat.act(cx, FIELDS[0]);
+    cx.simulate_input(chat.window.into(), "My proj");
+    assert!(chat.open(cx, "isonomic://chat/new"));
+    chat.act(cx, |shell, window, cx| shell.set_draft("a", window, cx));
+    chat.act(cx, |shell, window, cx| shell.set_draft("", window, cx));
+    // A screen without a composer: the keyboard is on Chat's frame.
+    chat.act(cx, |shell, _, cx| shell.open_settings(cx));
+    chat.act(cx, |shell, window, cx| {
+        window.focus(&shell.focus_handle(cx), cx)
+    });
+    assert!(chat.open(cx, "isonomic://chat/new?text=Plan"));
+    cx.simulate_input(chat.window.into(), "ZZ");
+    assert!(chat.draft(cx).contains("ZZ"), "{}", chat.draft(cx));
 }
 
 /// chat.links-new: with nothing begun, the person can type at once.
