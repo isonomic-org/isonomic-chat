@@ -1,0 +1,89 @@
+name: long session
+
+# Hours of chatting in the real desktop app, on free Macs: does it keep its
+# pace and its memory. `qa/in-app/README.md` says what is played. Never on a
+# pull request, which plays ten minutes of it (`in-app.yml`).
+
+on:
+  schedule:
+    - cron: "20 6 * * 6"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long to chat, at most.
+        type: number
+        default: 300
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The app's sibling repositories are public and fetched over HTTPS.
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_0: ssh://git@github.com/isonomic-org/
+  GIT_CONFIG_KEY_1: url.https://github.com/isonomic-org/.insteadOf
+  GIT_CONFIG_VALUE_1: ssh://git@github.com:22/isonomic-org/
+
+jobs:
+  session:
+    name: long session, ${{ matrix.name }}
+    if: github.repository_owner == 'isonomic-org'
+    runs-on: ${{ matrix.os }}
+    # A free machine is taken back after six hours.
+    timeout-minutes: 358
+    concurrency:
+      group: long-session-${{ matrix.os }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            os: macos-latest
+          - name: Intel
+            os: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Note the start
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      # Two folders: the app's own script puts a second checkout of this
+      # repository beside the app.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: runs/isonomic-chat
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: isonomic-org/isonomic-desktop
+          path: app/isonomic-desktop
+          # Its build number is the commit count.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./runs/isonomic-chat/.github/actions/app
+      - name: Chat for hours
+        working-directory: runs/isonomic-chat/qa/in-app
+        env:
+          WANTED: ${{ inputs.minutes || 300 }}
+        run: |
+          cargo test --locked --no-run
+          # What is left of the machine's six hours, less time to end in order.
+          left=$((335 - ($(date +%s) - STARTED) / 60))
+          export ISONOMIC_APP_MINUTES=$((WANTED < left ? WANTED : left))
+          echo "== $ISONOMIC_APP_MINUTES minutes"
+          cargo test --locked --test at_length -- --ignored --nocapture --test-threads=1 \
+            a_long_session_keeps_its_pace | tee "$RUNNER_TEMP/session.txt"
+      - name: What it showed
+        if: ${{ !cancelled() }}
+        run: grep "SUMMARY" "$RUNNER_TEMP/session.txt" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: long-session-${{ matrix.os }}
+          path: runs/isonomic-chat/target/in-app
+          retention-days: 7
+          if-no-files-found: ignore

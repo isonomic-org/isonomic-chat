@@ -5,6 +5,9 @@
 //! worked only through what the window shows: ids, names and drawn words. The
 //! same steps run headless in `crates/chat/tests/flow.rs`.
 
+mod chats;
+pub mod usage;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -60,7 +63,10 @@ impl Computer {
     /// Start the app and open Chat in it, ready to be asked.
     pub fn chat(&self) -> Outcome<Chat> {
         let app = App::start(&self.program, &self.home)?;
-        let mut chat = Chat { app };
+        let mut chat = Chat {
+            app,
+            pace: LOOK_AGAIN,
+        };
         println!("the app after {:.1} s", chat.app.started_in.as_secs_f64());
         // A hosted machine's screen is small: the window would open cut off.
         chat.call(json!({"call": "window", "size": [1280, 800]}))?;
@@ -184,6 +190,8 @@ impl Computer {
 /// Chat, open in the running app.
 pub struct Chat {
     app: App,
+    /// How long to wait between two looks for a reply's end.
+    pace: Duration,
 }
 
 impl Chat {
@@ -346,15 +354,38 @@ impl Chat {
 
     /// Wait for the whole reply of the turn at `index`, and read it.
     pub fn answered(&mut self, index: usize) -> Outcome<String> {
-        let asked = Instant::now();
-        until("a whole reply", REPLY, || {
-            if self.answers_back()? {
-                return Ok(false);
+        self.answered_within(index, REPLY)
+    }
+
+    pub fn answered_within(&mut self, index: usize, limit: Duration) -> Outcome<String> {
+        let (asked, pace) = (Instant::now(), self.pace);
+        until("a whole reply", limit, || {
+            let ended =
+                !self.answers_back()? && !self.replying()? && !self.reply(index)?.is_empty();
+            if !ended {
+                std::thread::sleep(pace.saturating_sub(LOOK_AGAIN));
             }
-            Ok(!self.replying()? && !self.reply(index)?.is_empty())
+            Ok(ended)
         })?;
         println!("a whole reply after {:.1} s", asked.elapsed().as_secs_f64());
         self.reply(index)
+    }
+
+    /// For a session of hours: looking costs the app something too.
+    pub fn look_less_often(&mut self) {
+        self.pace = LOOK_AGAIN * 5;
+    }
+
+    pub fn id(&self) -> u32 {
+        self.app.id()
+    }
+
+    /// End the reply that is being written.
+    pub fn stop(&mut self) -> Outcome {
+        if self.replying()? {
+            self.click(json!("stop"))?;
+        }
+        until("the reply's end", SOON, || Ok(!self.replying()?))
     }
 
     /// The words of the reply in the turn at `index`, a paragraph a line.
@@ -372,33 +403,6 @@ impl Chat {
             count += usize::from(copy);
         });
         Ok(count)
-    }
-
-    /// The names of the chats listed beside the open one.
-    pub fn listed(&mut self) -> Outcome<Vec<String>> {
-        let tree = self.tree()?;
-        let mut ids = Vec::new();
-        every(&tree, &mut |node| {
-            let id = node["id"].as_str().unwrap_or_default();
-            if id.starts_with("chat-row-") && !id.starts_with("chat-row-menu-") {
-                ids.push(id.to_owned());
-            }
-        });
-        Ok(ids)
-    }
-
-    /// Open the one chat in the list.
-    pub fn open_the_only_chat(&mut self) -> Outcome {
-        let mut rows = Vec::new();
-        until("one chat in the list", SOON, || {
-            rows = self.listed()?;
-            Ok(rows.len() == 1)
-        })
-        .map_err(|why| format!("{why}: {rows:?}"))?;
-        self.click(json!(rows[0]))?;
-        // The bar names the chat that is open; the turns have no element of
-        // their own, only the words in them.
-        self.shows(json!("chat-title-menu"), SOON)
     }
 
     fn quit(self) -> Outcome {
