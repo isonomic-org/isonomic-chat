@@ -1,0 +1,120 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The desk's order on the wire, on a channel that answers when told to:
+//! what waits for the tools goes after them, a stop goes behind the message
+//! it stops, and nothing waits for a desk that is gone.
+
+use conversation_host::{
+    ClientChannel, ClientOutcome, ConversationHost, HostError, HostFuture, ScriptedHost,
+    SessionTools, ToolsEvent,
+};
+use conversation_model::schema::ask::{ASK_SPECS, ask_tool_spec};
+use conversation_model::schema::{CallId, SessionId, ToolSpec};
+use futures::channel::oneshot;
+use futures::future::LocalBoxFuture;
+use futures::{FutureExt as _, StreamExt as _, poll};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+type Answer = oneshot::Sender<Result<(), HostError>>;
+
+/// Holds each registration until the test answers it.
+#[derive(Clone, Default)]
+struct Held {
+    waiting: Rc<RefCell<Vec<Answer>>>,
+    sent: Rc<RefCell<Vec<&'static str>>>,
+}
+
+impl Held {
+    fn answer(&self, answer: Result<(), HostError>) {
+        let _ = self.waiting.borrow_mut().remove(0).send(answer);
+    }
+
+    fn request(&self, name: &'static str) -> HostFuture<()> {
+        let sent = self.sent.clone();
+        async move {
+            sent.borrow_mut().push(name);
+            Ok(())
+        }
+        .boxed_local()
+    }
+}
+
+impl ClientChannel for Held {
+    fn register(&self, _: &SessionId, _: Vec<ToolSpec>) -> HostFuture<()> {
+        let (send, receive) = oneshot::channel();
+        self.waiting.borrow_mut().push(send);
+        async move { receive.await.unwrap_or(Ok(())) }.boxed_local()
+    }
+
+    fn result(&self, _: &SessionId, _: &CallId, _: ClientOutcome) -> HostFuture<()> {
+        futures::future::ready(Ok(())).boxed_local()
+    }
+}
+
+fn desk(held: &Held) -> (SessionTools, LocalBoxFuture<'static, ()>) {
+    let host: Rc<dyn ConversationHost> = Rc::new(ScriptedHost::new());
+    let never = Rc::new(|_| futures::future::pending().boxed_local());
+    let (desk, work) = SessionTools::new(host, Rc::new(held.clone()), never);
+    desk.set_asks(vec![ask_tool_spec(&ASK_SPECS[0])]);
+    (desk, work)
+}
+
+#[test]
+fn a_stop_goes_behind_the_message_that_waits_for_the_tools() {
+    futures::executor::block_on(async {
+        let held = Held::default();
+        let (desk, mut work) = desk(&held);
+        let session = SessionId::new("ses_1");
+        // Not opened before: the message opens it.
+        let mut send = desk.first(&session, held.request("send"));
+        let mut stop = desk.behind(&session, held.request("stop"));
+        assert!(poll!(&mut work).is_pending());
+        assert!(poll!(&mut send).is_pending() && poll!(&mut stop).is_pending());
+        assert!(held.sent.borrow().is_empty());
+        held.answer(Ok(()));
+        assert!(poll!(&mut work).is_pending());
+        assert!(poll!(&mut send).is_ready() && poll!(&mut stop).is_ready());
+        assert_eq!(*held.sent.borrow(), ["send", "stop"]);
+        // With nothing waiting, a stop goes at once.
+        assert!(poll!(desk.behind(&session, held.request("stop"))).is_ready());
+    });
+}
+
+#[test]
+fn nothing_waits_for_a_desk_whose_work_was_dropped() {
+    futures::executor::block_on(async {
+        let held = Held::default();
+        let (desk, mut work) = desk(&held);
+        let session = SessionId::new("ses_1");
+        let mut send = desk.first(&session, held.request("send"));
+        assert!(poll!(&mut work).is_pending());
+        assert!(poll!(&mut send).is_pending());
+        drop(work);
+        assert!(poll!(&mut send).is_ready());
+        assert!(poll!(desk.first(&session, held.request("next"))).is_ready());
+        assert_eq!(*held.sent.borrow(), ["send", "next"]);
+    });
+}
+
+#[test]
+fn tools_refused_for_good_are_told_once_and_hold_nothing_back() {
+    futures::executor::block_on(async {
+        let held = Held::default();
+        let (desk, mut work) = desk(&held);
+        let mut events = desk.events();
+        let session = SessionId::new("ses_1");
+        for _ in 0..2 {
+            let mut send = desk.first(&session, held.request("send"));
+            assert!(poll!(&mut work).is_pending());
+            held.answer(Err(HostError::new("bad_request", "No.")));
+            assert!(poll!(&mut work).is_pending());
+            assert!(poll!(&mut send).is_ready());
+        }
+        assert_eq!(*held.sent.borrow(), ["send", "send"]);
+        let told = events.next().now_or_never().flatten();
+        assert!(matches!(told, Some(ToolsEvent::Refused { .. })));
+        assert!(events.next().now_or_never().is_none());
+    });
+}

@@ -416,7 +416,7 @@ impl ConversationView {
         let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
-        let request = self.host.cancel(&session);
+        let request = self.desk.behind(&session, self.host.cancel(&session));
         self.request(request, cx);
     }
 
