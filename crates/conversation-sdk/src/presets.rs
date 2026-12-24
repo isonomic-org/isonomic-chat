@@ -161,19 +161,22 @@ impl KeptPresets {
 
     /// The preset a new session asked for on `preset` runs: the app's own
     /// for the kind of model it is on, once the engine has taken it. When it
-    /// has not, one asked for by a name of the app's own runs what the
-    /// app's others run.
+    /// has not, or the drafts have it no more, one asked for by a name of
+    /// the app's own runs what the app's others run: the engine still has
+    /// every version of one the app dropped. So all the app's presets must
+    /// be among its drafts.
     pub(crate) async fn pick(
         &self,
         preset: String,
         model: Option<&str>,
         models: Option<Models>,
     ) -> Result<String, HostError> {
-        if preset != self.0.base && !self.knows(&preset) {
-            // Another window may have made what it is derived from.
+        if preset != self.0.base {
+            // Another window may have made, changed or dropped what it is
+            // derived from.
             self.refresh();
             self.ready().await?;
-            if !self.knows(&preset) {
+            if !self.knows(&preset) && self.engines(&preset).await? {
                 return Ok(preset);
             }
         }
@@ -192,6 +195,13 @@ impl KeptPresets {
         log::warn!(target: "conversation_sdk::presets", preset = preset.as_str(); "the app's own preset is not there: the session runs without it");
         let base = &self.0.base;
         Ok(runs(base).map_or_else(|| base.clone(), |own| own.id.clone()))
+    }
+
+    /// Whether a preset is one of the engine's own.
+    async fn engines(&self, id: &str) -> Result<bool, HostError> {
+        let listed = self.0.agents.presets().await.map_err(host_error)?;
+        let mut own = listed.iter().filter(|preset| preset.owner.is_none());
+        Ok(own.any(|preset| preset.reference.id.as_str() == id))
     }
 
     fn knows(&self, asked: &str) -> bool {

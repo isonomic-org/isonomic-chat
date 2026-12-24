@@ -380,6 +380,10 @@ fn a_session_runs_the_preset_it_asks_for() {
         knows(&rig, &mut begin_as(&rig, &broken).await, Some("BANANA")).await;
         assert!(presets.refused_as(&broken));
         assert!(!presets.refused_as(&cherry) && !presets.refused());
+
+        // One the app has no more, which the engine still has.
+        app.others.borrow_mut().clear();
+        knows(&rig, &mut begin_as(&rig, &cherry).await, Some("BANANA")).await;
     });
 }
 

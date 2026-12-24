@@ -14,6 +14,9 @@ use ui::extra::labelled_field::LabelledField;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window, div};
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use crate::copy::projects as copy;
 use crate::preset::{
     PROJECT_ABOUT_LIMIT, PROJECT_INSTRUCTIONS_LIMIT, PROJECT_NAME_LIMIT, local_reads_all,
@@ -67,6 +70,8 @@ impl ChatShell {
         let first = name.clone();
         let id = project.map(|project| project.id);
         let shell = cx.entity().downgrade();
+        // Whether it was to be saved with no name.
+        let unnamed = Rc::new(Cell::new(false));
         window.open_dialog(cx, move |dialog, _, cx| {
             let (title, ok) = match &id {
                 Some(_) => (copy::RENAME_TITLE, copy::SAVE),
@@ -79,26 +84,29 @@ impl ChatShell {
                     .input(Input::new(state).id(SharedString::from(format!("{key}-field"))))
                     .error(error)
             };
-            let fields = v_flex()
-                .gap_4()
-                .child(field("project-name", copy::NAME, &name, PROJECT_NAME_LIMIT).required(true))
-                .child(
-                    field("project-about", copy::ABOUT, &about, PROJECT_ABOUT_LIMIT)
-                        .required(false),
-                );
+            let mut named = field("project-name", copy::NAME, &name, PROJECT_NAME_LIMIT);
+            if unnamed.get() && kept(&name.read(cx).value()).is_empty() {
+                named = named.error(Some(copy::NAME_NEEDED.into()));
+            }
+            let fields = v_flex().gap_4().child(named.required(true)).child(
+                field("project-about", copy::ABOUT, &about, PROJECT_ABOUT_LIMIT).required(false),
+            );
             let (shell, id) = (shell.clone(), id.clone());
             let (name, about) = (name.clone(), about.clone());
+            let unnamed = unnamed.clone();
             dialog
                 .width(metrics::confirm_width())
                 .title(title)
                 .child(fields)
                 .footer(footer(ok))
-                .on_ok(move |_, _, cx| {
+                .on_ok(move |_, window, cx| {
                     let name = kept(&name.read(cx).value());
                     let about = kept(&about.read(cx).value());
                     let fits =
                         !over(&name, PROJECT_NAME_LIMIT) && !over(&about, PROJECT_ABOUT_LIMIT);
                     if name.is_empty() || !fits {
+                        unnamed.set(name.is_empty());
+                        window.refresh();
                         return false;
                     }
                     let _ = shell.update(cx, |shell, cx| match &id {

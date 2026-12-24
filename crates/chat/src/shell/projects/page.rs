@@ -12,18 +12,17 @@ use ui::extra::media_list_row::MediaListRow;
 use ui::prelude::*;
 use ui::{AnyElement, Entity, SharedString, TestSupportExt as _, Window, div};
 
+use super::PageComposer;
 use crate::composer::{Composer, ComposerEvent};
 use crate::copy::projects as copy;
+use crate::preset::local_reads_all;
 use crate::store::projects::{Project, ProjectChange};
 use crate::{ChatShell, clock, home, metrics};
 
 impl ChatShell {
     /// A project's composer, once its page was drawn.
     pub fn project_composer(&self, id: &str) -> Option<&Entity<Composer>> {
-        self.projects
-            .composers
-            .get(id)
-            .map(|(composer, _)| composer)
+        self.projects.composers.get(id).map(|page| &page.composer)
     }
 
     fn page_composer(
@@ -40,16 +39,23 @@ impl ChatShell {
                 let ComposerEvent::Submit(text) = event;
                 this.start_session(text, Some(id.clone()), window, cx);
             });
-            let kept = (composer.clone(), sent);
-            self.projects.composers.insert(project.id.clone(), kept);
+            let page = PageComposer {
+                composer: composer.clone(),
+                name: String::new(),
+                _sent: sent,
+            };
+            self.projects.composers.insert(project.id.clone(), page);
             composer
         });
-        if std::mem::take(&mut self.projects.focus) {
-            let placeholder = copy::composer(&project.name);
+        let page = self.projects.composers.get_mut(&project.id);
+        if let Some(page) = page.filter(|page| page.name != project.name) {
+            page.name.clone_from(&project.name);
             composer.update(cx, |composer, cx| {
-                composer.set_placeholder(placeholder, window, cx);
-                composer.focus(window, cx);
+                composer.set_placeholder(copy::composer(&project.name), window, cx)
             });
+        }
+        if std::mem::take(&mut self.projects.focus) {
+            composer.update(cx, |composer, cx| composer.focus(window, cx));
         }
         composer
     }
@@ -193,6 +199,7 @@ impl ChatShell {
             false => (told.to_owned(), copy::EDIT),
         };
         let quiet = cx.theme().muted_foreground;
+        let cut = !local_reads_all(project);
         let refused = !project.archived && self.project_refused(&project.id);
         v_flex()
             .id("project-side")
@@ -211,6 +218,10 @@ impl ChatShell {
                             })),
                     ),
             )
+            .when(cut, |this| {
+                let note = div().px_2().text_sm().text_color(quiet);
+                this.child(note.child(copy::CUT))
+            })
             .when(refused, |this| {
                 this.child(
                     div()

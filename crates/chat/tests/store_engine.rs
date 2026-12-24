@@ -222,6 +222,16 @@ async fn presets_kept_once(store: &SqlStore, again: &SqlStore) {
     kept.retain(|preset| !before.contains(preset));
     assert_eq!(kept, [preset(1, "it's \"one\""), preset(2, "two")]);
 
+    // More than one answer of the database may hold.
+    let long = "x".repeat(40_000);
+    for version in 3..=62 {
+        store.keep(preset(version, &long)).await.expect("kept");
+    }
+    let mut kept = again.kept().await.expect("read in pages");
+    kept.retain(|kept| kept.id == id);
+    let versions: Vec<_> = kept.iter().map(|kept| kept.version).collect();
+    assert_eq!(versions, (1..=62).collect::<Vec<_>>());
+
     assert_eq!(store.lease("one").await, Ok(true));
     assert_eq!(store.lease("one").await, Ok(true), "its own, again");
     assert_eq!(again.lease("other").await, Ok(false));

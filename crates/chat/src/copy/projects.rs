@@ -81,6 +81,8 @@ pub const INSTRUCTIONS_HINT: &str = "Used in new chats in this project, after yo
      every chat.";
 pub const INSTRUCTIONS_CUT: &str = "Used in new chats in this project. A model on this computer reads \
      only the first part.";
+/// The page, when they are longer than that.
+pub const CUT: &str = "A model on this computer reads only the first part of these.";
 pub const DELETE_TITLE: &str = "Delete project?";
 
 /// The body of the dialog that asks before a project is deleted.

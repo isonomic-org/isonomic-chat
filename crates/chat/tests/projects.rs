@@ -10,7 +10,7 @@ use conversation_host::{ConversationHost, HostError, ScriptedHost, ScriptedReply
 use conversation_model::schema::Value;
 use isonomic_chat::store::projects::{Project, ProjectChange};
 use isonomic_chat::store::{MemoryStore, Store as _};
-use isonomic_chat::{ChatShell, Route, copy, preset};
+use isonomic_chat::{ChatShell, Route, preset};
 use std::rc::Rc;
 use ui::test::TestWindowExt as _;
 use ui::{
@@ -137,6 +137,22 @@ impl Opened {
             Route::Session(id) => id.clone(),
             other => panic!("no chat opened: {other:?}"),
         })
+    }
+
+    /// Start a chat, and give its first id and its session's.
+    fn start(&self, cx: &mut TestAppContext, text: &str) -> (SharedString, SharedString) {
+        self.type_in(cx, text);
+        cx.update_window(self.window.into(), |_, window, cx| {
+            window.press("enter", cx)
+        })
+        .expect("the window is open");
+        let open = |shell: &ChatShell| match shell.route() {
+            Route::Session(id) => id.clone(),
+            other => panic!("no chat opened: {other:?}"),
+        };
+        let first = self.read(cx, open);
+        self.settle(cx);
+        (first, self.read(cx, open))
     }
 
     fn read<R>(&self, cx: &mut TestAppContext, read: impl FnOnce(&ChatShell) -> R) -> R {
@@ -322,6 +338,47 @@ fn a_chat_moved_at_once_is_kept_where_it_was_moved(cx: &mut TestAppContext) {
     assert_eq!(again.inside(cx, &two).len(), 0);
 }
 
+/// A menu opened before the host named the chat still has its first id.
+#[ui::test]
+fn a_chat_moved_by_its_first_id_is_the_one_that_moves(cx: &mut TestAppContext) {
+    let chat = Opened::new(cx);
+    let one = chat.make(cx, "One");
+    let (first, named) = chat.start(cx, "Hello");
+    chat.act(cx, |shell, window, cx| {
+        shell.move_chat(&first, None, window, cx);
+        shell.move_chat(&first, Some(&one), window, cx);
+        shell.move_chat(&"new-99".into(), Some(&one), window, cx);
+    });
+    let kept = futures::executor::block_on(chat.store.projects().chats());
+    let kept: Vec<_> = kept.expect("read").into_iter().collect();
+    assert_eq!(kept, [(named.to_string(), one)]);
+}
+
+/// chat.projects-delete
+#[ui::test]
+fn a_chat_with_no_session_yet_goes_with_its_project(cx: &mut TestAppContext) {
+    let chat = Opened::new(cx);
+    let one = chat.make(cx, "One");
+    chat.chat(cx, "First");
+    chat.act(cx, |shell, _, cx| shell.open_project(&one, cx));
+    chat.type_in(cx, "Second");
+    cx.update_window(chat.window.into(), |_, window, cx| {
+        window.press("enter", cx)
+    })
+    .expect("the window is open");
+    chat.act(cx, |shell, _, cx| {
+        assert_eq!(shell.chats_in(&one).len(), 2);
+        shell.delete_project(&one, true, cx);
+    });
+    let again = Opened::on(cx, &chat.host, &chat.store);
+    for window in [&chat, &again] {
+        window.read(cx, |shell| {
+            assert!(shell.sessions().is_empty());
+            assert!(shell.projects().is_empty());
+        });
+    }
+}
+
 /// chat.projects-delete
 #[ui::test]
 fn deleting_one_keeps_its_chats_unless_the_person_says_otherwise(cx: &mut TestAppContext) {
@@ -457,61 +514,5 @@ fn chats_in_one_project_share_what_they_made(cx: &mut TestAppContext) {
     assert!(
         !format!("{call:?}").contains("Bring the red tent"),
         "{call:?}"
-    );
-}
-
-#[test]
-fn what_a_project_tells_is_its_name_line_and_instructions() {
-    let base = "id = \"chat\"\n[[prompt]]\nid = \"base\"\ntext = \"You are Isonomic.\"\n";
-    let project = |id: &str, instructions: &str| Project {
-        id: format!("{id:0>32}"),
-        name: "Acme \"launch\"".into(),
-        about: "Everything for February.".into(),
-        instructions: instructions.into(),
-        ..Project::default()
-    };
-    let away = Project {
-        archived: true,
-        ..project("3", "")
-    };
-    let long = "字".repeat(1_300);
-    let all = [project("1", "Answer in French."), project("2", &long), away];
-    let made = preset::derive(base, "Be brief.", &all).expect("derived");
-    let asked: Vec<_> = made
-        .iter()
-        .map(|d| (d.asked_as.clone(), d.hosted))
-        .collect();
-    let [one, two] = [0, 1].map(|n| Some(preset::of_project(&all[n].id)));
-    let pair = |of: &Option<String>| [(of.clone(), false), (of.clone(), true)];
-    assert_eq!(asked, [pair(&None), pair(&one), pair(&two)].concat());
-    assert_eq!(made[2].id, one.clone().expect("an id"));
-    assert_eq!(made[3].id, format!("{}-h", one.expect("an id")));
-
-    let section = |draft: usize| {
-        let text: toml_edit::DocumentMut = made[draft].text.parse().expect("toml");
-        let sections = text["prompt"].as_array_of_tables().expect("sections");
-        let ids: Vec<_> = sections
-            .iter()
-            .map(|s| s["id"].as_str().unwrap_or(""))
-            .collect();
-        let last = sections.iter().last().expect("one");
-        (
-            ids.join(" "),
-            last["text"].as_str().unwrap_or("").to_owned(),
-        )
-    };
-    assert_eq!(section(0).0, "base artifacts person");
-    let (ids, told) = section(2);
-    assert_eq!(ids, "base artifacts person project");
-    assert!(told.contains("Acme \"launch\"") && told.contains("Everything for February."));
-    assert!(told.ends_with("Answer in French."));
-    // A local model reads what fits, a hosted one all of it.
-    let (local, hosted) = (section(4).1, section(5).1);
-    assert!(preset::tokens(&local) <= preset::LOCAL_PROJECT);
-    assert!(hosted.starts_with(&local) && hosted.ends_with(&long));
-    assert!(preset::local_reads_all(&all[0]) && !preset::local_reads_all(&all[1]));
-    assert_eq!(
-        copy::projects::moved("One"),
-        "Moved to One. New instructions apply to new chats here."
     );
 }

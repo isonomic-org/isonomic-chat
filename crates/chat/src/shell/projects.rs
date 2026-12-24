@@ -23,12 +23,20 @@ use ui::component::notification::Notification;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task, Window};
 
+use super::writes::Change;
 use super::{ChatShell, Route, reads};
 use crate::composer::Composer;
 use crate::copy::projects as copy;
 use crate::demo::SessionSummary;
 use crate::metrics;
 use crate::store::projects::{Project, ProjectChange};
+
+/// A project's own composer, and the project's name as it says it.
+struct PageComposer {
+    composer: Entity<Composer>,
+    name: String,
+    _sent: Subscription,
+}
 
 /// The projects, as last read, and the state of their screens.
 #[derive(Default)]
@@ -44,7 +52,10 @@ pub(super) struct Projects {
     by_name: bool,
     archived_shown: bool,
     /// Each project's own composer, with what was typed in it.
-    composers: HashMap<String, (Entity<Composer>, Subscription)>,
+    composers: HashMap<String, PageComposer>,
+    /// The sessions of the chats begun here, by their local ids: a menu
+    /// opened before a chat had one still names it so.
+    named: HashMap<SharedString, SharedString>,
     /// Focus the open page's composer when it is next drawn.
     focus: bool,
     /// Whether the delete dialog's choice is to remove the chats too.
@@ -103,7 +114,8 @@ impl ChatShell {
         let store = backend.store.projects();
         self.projects._load = Some(cx.spawn(async move |this, cx| {
             for tries in 0.. {
-                let Ok(changes) = this.read_with(cx, |this, _| this.projects.changes) else {
+                let from = |this: &Self, _: &_| (this.projects.changes, this.is_saving());
+                let Ok((changes, saving)) = this.read_with(cx, from) else {
                     return;
                 };
                 let read = match store.all().await {
@@ -111,7 +123,9 @@ impl ChatShell {
                     Err(error) => Err(error),
                 };
                 let done = this.update(cx, |this, cx| match read {
-                    Ok(_) if this.is_saving() || this.projects.changes != changes => false,
+                    Ok(_) if saving || this.is_saving() || this.projects.changes != changes => {
+                        false
+                    }
                     Ok((all, chats)) => {
                         this.projects_read(all, chats, cx);
                         true
@@ -235,15 +249,17 @@ impl ChatShell {
             true => self.chats_in(id).iter().map(|s| s.id.clone()).collect(),
             false => Vec::new(),
         };
+        // One with no session yet goes once the host took the others.
+        let (unnamed, named): (Vec<_>, Vec<_>) =
+            (inside.iter().cloned()).partition(|chat| self.unnamed.contains(chat));
         let Some(backend) = self.backend.clone().filter(|_| !inside.is_empty()) else {
             return self.change_project(id, ProjectChange::Delete, cx);
         };
-        self.sessions
-            .retain(|session| !inside.contains(&session.id));
-        self.deleted.extend(inside.iter().cloned());
-        let named: Vec<_> = (inside.into_iter())
-            .filter(|chat| self.drop_thread(chat))
-            .collect();
+        self.sessions.retain(|session| !named.contains(&session.id));
+        self.deleted.extend(named.iter().cloned());
+        for chat in &named {
+            self.drop_thread(chat);
+        }
         let sessions: Vec<_> = (named.iter())
             .map(|chat| SessionId::new(chat.to_string()))
             .collect();
@@ -259,7 +275,17 @@ impl ChatShell {
                 }
                 Ok(())
             },
-            move |this, cx| this.change_project(&project, ProjectChange::Delete, cx),
+            move |this, cx| {
+                for chat in &unnamed {
+                    let chat = this.now_named(chat);
+                    this.sessions.retain(|session| session.id != chat);
+                    this.deleted.insert(chat.clone());
+                    if this.drop_thread(&chat) {
+                        this.sync(&chat, Change::Delete, cx);
+                    }
+                }
+                this.change_project(&project, ProjectChange::Delete, cx);
+            },
             cx,
         );
         cx.notify();
@@ -273,8 +299,10 @@ impl ChatShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let chat = &self.now_named(chat);
         let place = project.and_then(|id| self.projects.get(id)).cloned();
-        if place.is_none() && project.is_some() {
+        let gone = !self.sessions.iter().any(|session| session.id == *chat);
+        if gone || (place.is_none() && project.is_some()) {
             return;
         }
         self.projects.changes += 1;
@@ -298,11 +326,17 @@ impl ChatShell {
         named: &SharedString,
         cx: &mut Context<Self>,
     ) {
+        (self.projects.named).insert(local.clone(), named.clone());
         if let Some(project) = self.projects.chats.remove(local.as_ref()) {
             (self.projects.chats).insert(named.to_string(), project.clone());
             self.projects.changes += 1;
             self.keep_place(named, Some(&project), cx);
         }
+    }
+
+    /// A chat's id now, for one it had before the host named its session.
+    fn now_named(&self, chat: &SharedString) -> SharedString {
+        self.projects.named.get(chat).unwrap_or(chat).clone()
     }
 
     fn keep_place(&mut self, chat: &SharedString, project: Option<&str>, cx: &mut Context<Self>) {

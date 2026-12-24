@@ -43,8 +43,8 @@ struct Sort {
 /// one comes first, or counts as 0 where the column is totalled.
 pub(crate) fn one_order(columns: &[TableColumn], rows: &mut [TableRow]) {
     for (index, column) in columns.iter().enumerate() {
-        let mut cells = rows.iter().filter_map(|row| row.values.get(index));
-        if !column.numeric && cells.all(Option::is_some) {
+        let mut cells = rows.iter().filter_map(|row| row.cells.get(index));
+        if !column.numeric && cells.all(|cell| is_number(cell)) {
             continue;
         }
         let none = if column.total { 0. } else { f64::MIN };
@@ -52,6 +52,15 @@ pub(crate) fn one_order(columns: &[TableColumn], rows: &mut [TableRow]) {
             *value = column.numeric.then(|| value.unwrap_or(none));
         }
     }
+}
+
+/// Whether a cell is a number and nothing else but its sign, its commas
+/// and a mark before or after it. "Q1 2026" has digits and is text.
+fn is_number(cell: &str) -> bool {
+    let bare = cell.trim().trim_start_matches(['-', '+', '$', '€', '£']);
+    let bare = bare.trim_end_matches('%').trim().replace(',', "");
+    let digits = bare.chars().all(|c| c.is_ascii_digit() || c == '.');
+    digits && bare.parse::<f64>().is_ok()
 }
 
 /// The table's props.
@@ -159,6 +168,9 @@ mod tests {
         let number = || TableColumn::number("n");
         assert_eq!(ordered(text(), &["10", "1", "2"]), [ten, one, two]);
         assert_eq!(ordered(text(), &["10", "none", "2"]), [None; 3]);
+        assert_eq!(ordered(text(), &["Q1 2026", "Q4 2025"]), [None; 2]);
+        let money = ["$1,200", "-3%"];
+        assert_eq!(ordered(text(), &money), [Some(1_200.), Some(-3.)]);
         assert_eq!(ordered(number(), &["10", "none"]), [ten, Some(f64::MIN)]);
         let totalled = number().totalled();
         assert_eq!(ordered(totalled, &["10", "none"]), [ten, Some(0.)]);

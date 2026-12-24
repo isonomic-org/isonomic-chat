@@ -8,6 +8,7 @@
 use conversation_host::{HostError, HostFuture};
 use conversation_sdk::host_error;
 use futures::FutureExt as _;
+use futures::lock::Mutex;
 use isonomic_client::Sql;
 use isonomic_proto::{Rows, SqlValue};
 use std::cell::{Cell, RefCell};
@@ -111,6 +112,8 @@ pub trait ProjectStore {
 #[derive(Clone)]
 pub struct SqlProjects {
     sql: Sql,
+    /// One request at a time, so a read answers with the writes before it.
+    turn: Rc<Mutex<()>>,
     ready: Rc<Cell<bool>>,
 }
 
@@ -118,6 +121,7 @@ impl SqlProjects {
     pub(super) fn new(sql: Sql) -> Self {
         Self {
             sql,
+            turn: Rc::default(),
             ready: Rc::default(),
         }
     }
@@ -137,6 +141,7 @@ impl SqlProjects {
     ) -> HostFuture<Vec<T>> {
         let store = self.clone();
         async move {
+            let _turn = store.turn.lock().await;
             store.ready().await?;
             let rows = store.sql.query(statement, Vec::new()).await;
             let rows = rows.map_err(host_error)?;
@@ -151,6 +156,7 @@ impl SqlProjects {
         let params = params.iter().map(|text| SqlValue::Text((*text).to_owned()));
         let params = params.collect();
         async move {
+            let _turn = store.turn.lock().await;
             store.ready().await?;
             let done = store.sql.execute(statement, params).await;
             done.map(|_| ()).map_err(host_error)
