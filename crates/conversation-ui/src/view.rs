@@ -96,6 +96,9 @@ pub struct ConversationView {
     /// before the last one is not shown on what it loaded.
     loads: u64,
     _load: Option<Task<()>>,
+    /// The message the host has not been given yet, while it is on its way
+    /// there: set once the person stops it.
+    stopped_early: std::rc::Weak<std::cell::Cell<bool>>,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
     /// Each session shown, with the index of its first own turn.
@@ -214,6 +217,7 @@ impl ConversationView {
             _follow: None,
             requests: Requests::default(),
             loads: 0,
+            stopped_early: std::rc::Weak::new(),
             _load: None,
             slots: Vec::new(),
             owners: Vec::new(),

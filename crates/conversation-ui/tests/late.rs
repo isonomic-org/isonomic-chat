@@ -28,13 +28,14 @@ type Events = Rc<RefCell<Vec<ConversationEvent>>>;
 
 /// The scripted host, but while `hold` is set its sends, forks,
 /// continues, decisions and replies are refused, and while `hold_create`
-/// is set a new session is made; either answer arrives only at
+/// is set a new session is made, and refused with `refuse_create`; any answer arrives only at
 /// [`Late::release`]. With `no_stop`, a stop gets no answer. The sessions sent to are kept in `sent`.
 #[derive(Clone, Default)]
 struct Late {
     host: ScriptedHost,
     hold: Rc<Cell<bool>>,
     hold_create: Rc<Cell<bool>>,
+    refuse_create: Rc<Cell<bool>>,
     no_stop: Rc<Cell<bool>>,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
     sent: Rc<RefCell<Vec<SessionId>>>,
@@ -68,6 +69,9 @@ impl Late {
 
 impl ConversationHost for Late {
     fn create(&self, request: NewSession) -> HostFuture<SessionId> {
+        if self.refuse_create.get() {
+            return self.refused();
+        }
         let answer = self.host.create(request);
         if self.hold_create.get() {
             return self.after(answer);
@@ -222,6 +226,8 @@ fn last(cx: &mut TestAppContext, view: &Entity<ConversationView>) -> Option<(Str
     })
 }
 
+#[path = "late/early_stop.rs"]
+mod early_stop;
 #[path = "late/returned.rs"]
 mod returned;
 

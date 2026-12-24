@@ -8,6 +8,7 @@ use super::{ConversationEvent, ConversationView};
 use conversation_host::{FileStore, HostError, HostFuture, NewSession};
 use conversation_model::Prompt;
 use conversation_model::schema::{Attachment, BlobId};
+use std::cell::Cell;
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{App, Entity};
@@ -172,6 +173,9 @@ impl ConversationView {
             self.opening = None;
         }
         let opening = self.opening.clone();
+        // Dropped when the host is given the message, or never will be.
+        let early = Rc::new(Cell::new(false));
+        self.stopped_early = Rc::downgrade(&early);
         self.spawn_request(cx, async move |this, cx| {
             let first = match asked(&opening).await {
                 Ok(first) => first,
@@ -261,18 +265,29 @@ impl ConversationView {
             let mut prompt = prompt;
             prompt.files.splice(0..0, first);
             let send = host.send(&session, prompt.blocks());
+            let stopped = early.get();
+            drop(early);
             let sent = desk.first(&session, send).await;
             if sent.is_ok() {
                 let _ = this.update(cx, |this, _| this.opening = None);
             }
+            let mut taken = true;
             if let Err(error) = sent {
+                taken = !NOT_TAKEN.contains(&error.code.as_str());
                 let _ = this.update(cx, |this, cx| {
-                    if NOT_TAKEN.contains(&error.code.as_str()) {
+                    if !taken {
                         this.let_opening_go(opened, cx);
                         this.take_back(handed);
                     }
                     this.refused_during(loads, error, cx);
                 });
+            }
+            // Stopped before the host had it: there is a reply to stop now.
+            if stopped
+                && taken
+                && let Err(error) = host.cancel(&session).await
+            {
+                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
             }
         });
     }
@@ -295,9 +310,17 @@ impl ConversationView {
         self.reconnecting
     }
 
-    /// Stop the reply being written. The partial reply is kept.
+    /// Stop the reply being written. The partial reply is kept. A message
+    /// the host has not been given yet is stopped as soon as it has it.
     pub fn stop(&mut self, cx: &mut Context<Self>) {
-        let Some(session) = self.session().filter(|_| !self.read_only) else {
+        if self.read_only {
+            return;
+        }
+        if let Some(early) = self.stopped_early.upgrade() {
+            early.set(true);
+            return;
+        }
+        let Some(session) = self.session() else {
             return;
         };
         let request = self.desk.behind(&session, self.host.cancel(&session));
