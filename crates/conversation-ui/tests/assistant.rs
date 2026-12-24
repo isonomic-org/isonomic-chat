@@ -170,10 +170,9 @@ fn a_client_call_runs_in_the_app_and_its_answer_goes_back(cx: &mut TestAppContex
     assert!(h.shows(cx, head));
     // The tool was offered in the session before the prompt went out.
     let session = turn_session(cx, &h);
-    assert_eq!(
-        h.host.registered(),
-        [(session.clone(), vec!["add_note".into()])]
-    );
+    let mut offered = h.host.registered();
+    offered.dedup();
+    assert_eq!(offered, [(session.clone(), vec!["add_note".into()])]);
     let results = h.host.results();
     assert_eq!(results.len(), 1, "answered once");
     assert_eq!(results[0].0, session);
@@ -200,11 +199,15 @@ fn each_call_runs_once_however_often_the_thread_changes(cx: &mut TestAppContext)
     h.send(cx, "Add one");
     h.host.script(note_call("Two"));
     h.send(cx, "Add two");
-    // Redraws and a second registration attempt change nothing.
+    // Redraws and offering the tools again change nothing.
     assert!(h.shows(cx, assistant_part_id("new")));
     assert_eq!(*h.notes.borrow(), ["One", "Two"]);
     assert_eq!(h.host.results().len(), 2);
-    assert_eq!(h.host.registered().len(), 1, "registered once per session");
+    // Offered as the session opens, and again before each message: an
+    // engine that came back in between has none.
+    let offered = h.host.registered();
+    assert_eq!(offered.len(), 3);
+    assert!(offered.iter().all(|(_, tools)| *tools == ["add_note"]));
 }
 
 #[ui::test]
@@ -353,7 +356,8 @@ fn new_conversation_and_close(cx: &mut TestAppContext) {
     h.send(cx, "Add second");
     let after = turn_session(cx, &h);
     assert_ne!(before, after);
-    let sessions: Vec<_> = h.host.registered().into_iter().map(|(s, _)| s).collect();
+    let mut sessions: Vec<_> = h.host.registered().into_iter().map(|(s, _)| s).collect();
+    sessions.dedup();
     assert_eq!(
         sessions,
         [before, after],

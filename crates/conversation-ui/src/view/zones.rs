@@ -131,7 +131,7 @@ impl ConversationView {
             self.asks
                 .names()
                 .into_iter()
-                .filter(|name| self.ask_tools.iter().any(|spec| spec.name == *name)),
+                .filter(|name| self.desk.asks(name)),
         );
         conversation_model::components(&drawn, |name| self.host.offer(name))
     }

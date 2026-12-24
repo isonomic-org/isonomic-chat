@@ -13,6 +13,25 @@ The older entries of `promotions.md`, newest first, moved here to keep that file
 | `ScriptedArtifact`, `ScriptedTool::writes`, `ScriptedHost::artifact_reads` | `crates/conversation-host` `scripted/artifacts.rs` | Kit | Demo and test hosts only |
 | `ui::views` | `crates/ui` | The one re-export | Views draws with Isonomic UI, so only `crates/ui` names it |
 
+## 2026-12-04 · Follow-ups
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `ConversationView::set_read_only` | `crates/conversation-ui` `view/read_only.rs` | Kit | Agents and the Activity tab show sessions someone else runs; nothing in it names a worker |
+| The unsent-message notice and `composer_text` | `crates/conversation-ui` `view/notice.rs` | Kit | Any surface that starts a session on its first send has the same race |
+| `MissingField`, `inference::NAME` | `crates/conversation-host` `inference.rs` | Kit | Every surface that saves an endpoint names the missing field the same way |
+| Deleting an empty session | the host | Host | The kit archives it; a delete is the host's policy (no `ConversationHost` call) |
+
+## 2026-12-04 · Inference settings and the coordinator's view
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `InferenceSource`, `ApiKey`, `Platform`, `CredentialField`, `Endpoint`, `EndpointDraft`, `MemoryInference` | `crates/conversation-host` `inference.rs` | Kit | Agents and an in-app assistant pick models from the same endpoints. Storage and secrets stay the host's: the kit hands a key over once and only learns that it is set |
+| `WorkerSource`, `Workspace`, `Repository`, `Worker`, `Cell`, `WorkerControl`, `MemoryWorkers` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show the same work; "workspace" because kit names carry no product terms |
+| `InferenceSettings`, `WorkersView` and their copy | `crates/conversation-ui` | Kit | Built only from Isonomic UI (cards, labelled fields, inputs, buttons, tags, status badges, the dashboard); the app supplies the words |
+| The platforms offered natively, and their credential fields | the source (the engine's gateway) | Host | The kit and Chat name no platform; the gateway says what it can reach |
+| Settings, Projects and the transcript route; the example sources | `crates/chat` `shell/screens.rs`, `demo.rs` | Chat | Chat's navigation and words only |
+
 ## 2026-11-27 · The gallery
 
 | Piece | Where | Verdict | Why |

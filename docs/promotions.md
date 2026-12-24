@@ -1,6 +1,15 @@
 # Promotions
 
-Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Entries before 27 November 2026 are in `promotions-archive.md`.
+Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
+
+## 2026-12-23 · One tool desk
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `SessionTools`, `AppTool`, `ClientChannel`, `ClientOutcome`, `HostChannel` | `crates/conversation-host` `tools.rs`, again from `conversation-sdk` | Kit | Every app whose model calls its own tools needs one registration a session and one answer a call. In `conversation-host`, not the SDK crate, because the view and the panel use it and depend on no SDK |
+| `SessionHead`, `ConversationHost::{head, tool_result}` | `crates/conversation-host` | Kit | Mirrors `sessions.open` and `tools.result`; whoever acts on a log must know when it has read all of it |
+| `SdkChannel` | `crates/conversation-sdk` `channel.rs` | Kit | The same two calls for every app on the SDK |
+| `session_tools`, `ConversationView::{set_session_tools, set_client_tools}` | `crates/conversation-ui` `view/ask_tools.rs` | Kit | Runs the desk on the app's foreground; a view adds tools and their rows, and registers nothing itself |
 
 ## 2026-12-23 · Chats back after a restart
 
@@ -71,7 +80,7 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | Piece | Where | Verdict | Why |
 | --- | --- | --- | --- |
 | `AssistantPanel`, `AssistantCopy`, `AssistantEvent` | `crates/conversation-ui` `assistant.rs`, `assistant/render.rs` | Kit | The in-app assistants in Docs, Tables and Canvas mount it; built from Isonomic UI and the kit's own view, with the app's words |
-| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. It lives beside the panel so the host trait stays as it is; it may move to `conversation-host` with the SDK adapter |
+| `ClientTool`, `ClientOutcome`, `ClientChannel` | `crates/conversation-ui` `assistant.rs`, `assistant/client.rs` | Kit | Any app whose model calls its own tools; the channel mirrors the SDK's `tools.register_client` and `tools.result`. The last two moved to `conversation-host` on 23 December |
 
 ## 2026-12-05 · Dashboard words and actions; several repositories
 
@@ -103,25 +112,6 @@ Every decision about where a type, helper, binding or screen lives: the kit (`cr
 | The new-worker form, `StartField`, live following | `crates/conversation-ui` `workers/start.rs`, `live.rs`, `render.rs` | Kit | Built only from Isonomic UI; the app supplies the words |
 | Which remote cell a worker gets; when a worker's dependencies let it start | the coordinator | Host | Placement and scheduling are the coordinator's; the kit asks only local or remote, and names the workers to start after |
 | The project words and the `Started` event | `crates/chat` `copy.rs`, `shell/screens.rs` | Chat | Chat's words only |
-
-## 2026-12-04 · Follow-ups
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `ConversationView::set_read_only` | `crates/conversation-ui` `view/read_only.rs` | Kit | Agents and the Activity tab show sessions someone else runs; nothing in it names a worker |
-| The unsent-message notice and `composer_text` | `crates/conversation-ui` `view/notice.rs` | Kit | Any surface that starts a session on its first send has the same race |
-| `MissingField`, `inference::NAME` | `crates/conversation-host` `inference.rs` | Kit | Every surface that saves an endpoint names the missing field the same way |
-| Deleting an empty session | the host | Host | The kit archives it; a delete is the host's policy (no `ConversationHost` call) |
-
-## 2026-12-04 · Inference settings and the coordinator's view
-
-| Piece | Where | Verdict | Why |
-| --- | --- | --- | --- |
-| `InferenceSource`, `ApiKey`, `Platform`, `CredentialField`, `Endpoint`, `EndpointDraft`, `MemoryInference` | `crates/conversation-host` `inference.rs` | Kit | Agents and an in-app assistant pick models from the same endpoints. Storage and secrets stay the host's: the kit hands a key over once and only learns that it is set |
-| `WorkerSource`, `Workspace`, `Repository`, `Worker`, `Cell`, `WorkerControl`, `MemoryWorkers` | `crates/conversation-host` `workers.rs` | Kit | Agents and the Activity tab show the same work; "workspace" because kit names carry no product terms |
-| `InferenceSettings`, `WorkersView` and their copy | `crates/conversation-ui` | Kit | Built only from Isonomic UI (cards, labelled fields, inputs, buttons, tags, status badges, the dashboard); the app supplies the words |
-| The platforms offered natively, and their credential fields | the source (the engine's gateway) | Host | The kit and Chat name no platform; the gateway says what it can reach |
-| Settings, Projects and the transcript route; the example sources | `crates/chat` `shell/screens.rs`, `demo.rs` | Chat | Chat's navigation and words only |
 
 ## Inventory of existing Chat code in isonomic-desktop
 

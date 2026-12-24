@@ -70,6 +70,7 @@ impl ConversationView {
             (Some(_), _, _) => return,
             (None, _, _) => self.host.answer(&session, &ask.id, reply),
         };
+        let request = self.desk.first(&session, request);
         self.answering.push(ask.id.clone());
         self.rows_changed(cx);
         let id = ask.id.clone();

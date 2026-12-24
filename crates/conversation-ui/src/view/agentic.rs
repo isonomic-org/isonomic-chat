@@ -64,7 +64,7 @@ impl ConversationView {
         self.thread.borrow_mut().begin_send(action.text.clone());
         self.rows_changed(cx);
         let loads = self.loads;
-        let request = self.host.act(&session, action);
+        let request = self.desk.first(&session, self.host.act(&session, action));
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {

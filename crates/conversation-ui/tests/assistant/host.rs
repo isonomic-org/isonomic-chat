@@ -8,8 +8,8 @@
 //! answer's text.
 
 use conversation_host::{
-    ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionQuery,
-    UpdateStream,
+    ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionHead,
+    SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     AppId, ApprovalDecision, ApprovalId, ApprovalRequest, ApprovalRule, Assistant, Basis, Block,
@@ -360,6 +360,17 @@ impl ConversationHost for FakeHost {
 
     fn answer(&self, _: &SessionId, _: &QuestionId, _: Reply) -> HostFuture<()> {
         ready(Err(HostError::new("not_found", "No question waits.")))
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        let inner = self.inner.borrow();
+        let Some(state) = inner.sessions.get(session) else {
+            return ready(Err(missing()));
+        };
+        ready(Ok(SessionHead {
+            seq: state.log.last().map_or(0, |event| event.seq),
+            turn_open: state.waiting.is_some(),
+        }))
     }
 
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {

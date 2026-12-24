@@ -13,9 +13,10 @@
 //! whether they share their location, comes from a
 //! [`TurnContext`] the app hands over with [`SdkHost::with_turn_context`].
 
+pub use conversation_host::{AppTool, SessionTools, ToolsEvent};
 use conversation_host::{
-    ConversationHost, ForkAt, HostError, HostFuture, NewSession, SessionEntry, SessionQuery,
-    UpdateStream,
+    ClientChannel as _, ClientOutcome, ConversationHost, ForkAt, HostError, HostFuture, NewSession,
+    SessionEntry, SessionHead, SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     ApprovalId, ArtifactId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq,
@@ -35,9 +36,11 @@ use isonomic_proto::agents::{
 use std::rc::Rc;
 pub use wire::cross;
 
+mod channel;
 mod errors;
 mod next;
 mod wire;
+pub use channel::SdkChannel;
 pub use next::{Next, next};
 
 /// The SDK's revision of the session event schema.
@@ -418,14 +421,16 @@ impl ConversationHost for SdkHost {
     }
 
     fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
-        let (agents, session) = (self.agents.clone(), session.clone());
-        async move {
-            agents
-                .register_client_tools(&cross(&session)?, cross(&specs)?)
-                .await
-                .map_err(host_error)
-        }
-        .boxed_local()
+        SdkChannel::new(self.agents.clone()).register(session, specs)
+    }
+
+    fn tool_result(
+        &self,
+        session: &SessionId,
+        call: &CallId,
+        outcome: ClientOutcome,
+    ) -> HostFuture<()> {
+        SdkChannel::new(self.agents.clone()).result(session, call, outcome)
     }
 
     fn answer_call(&self, session: &SessionId, call: &CallId, answer: Value) -> HostFuture<()> {
@@ -442,6 +447,18 @@ impl ConversationHost for SdkHost {
                 error: None,
             };
             agents.tool_result(result).await.map_err(host_error)
+        }
+        .boxed_local()
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        let (agents, session) = (self.agents.clone(), session.clone());
+        async move {
+            let now = agents.open(&cross(&session)?).await.map_err(host_error)?;
+            Ok(SessionHead {
+                seq: now.summary.last_seq,
+                turn_open: now.turn_open.is_some(),
+            })
         }
         .boxed_local()
     }

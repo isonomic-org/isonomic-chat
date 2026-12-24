@@ -11,7 +11,7 @@ extern crate ui as gpui;
 
 use conversation_host::{
     ConversationHost, ForkAt, HostError, HostFuture, NewSession, ScriptedHost, ScriptedReply,
-    ScriptedTool, SessionEntry, SessionQuery, UpdateStream,
+    ScriptedTool, SessionEntry, SessionHead, SessionQuery, UpdateStream,
 };
 use conversation_model::schema::{
     ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
@@ -130,6 +130,9 @@ impl ConversationHost for Late {
             return self.refused();
         }
         self.host.answer(s, q, reply)
+    }
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        self.host.head(session)
     }
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
         self.host.subscribe(session, from_seq)

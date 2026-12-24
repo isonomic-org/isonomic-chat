@@ -5,11 +5,12 @@
 //! it wraps, as it was asked, with no trait default answering instead.
 
 use conversation_host::{
-    ConversationHost, ForkAt, HostFuture, MemoryWorkers, NewSession, SessionEntry, SessionQuery,
-    UpdateStream, WorkerSource,
+    ClientOutcome, ConversationHost, ForkAt, HostFuture, MemoryWorkers, NewSession, SessionEntry,
+    SessionHead, SessionQuery, UpdateStream, WorkerSource,
 };
 use conversation_model::schema::{
-    ApprovalId, Block, Decision, ForkReason, QuestionId, Remember, Seq, SessionId, TurnId,
+    ApprovalId, Block, CallId, Decision, ForkReason, QuestionId, Remember, Seq, SessionId,
+    ToolSpec, TurnId, Value,
 };
 use conversation_model::{Availability, ModelCatalog, Reply};
 use futures::executor::block_on;
@@ -99,6 +100,26 @@ impl ConversationHost for Recording {
         self.ok(format!("answer {session} {question}"), ())
     }
 
+    fn answer_call(&self, session: &SessionId, call: &CallId, _: Value) -> HostFuture<()> {
+        self.ok(format!("answer_call {session} {call}"), ())
+    }
+
+    fn register_tools(&self, session: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
+        self.ok(format!("register_tools {session} {}", specs.len()), ())
+    }
+
+    fn tool_result(&self, session: &SessionId, call: &CallId, _: ClientOutcome) -> HostFuture<()> {
+        self.ok(format!("tool_result {session} {call}"), ())
+    }
+
+    fn head(&self, session: &SessionId) -> HostFuture<SessionHead> {
+        let head = SessionHead {
+            seq: 9,
+            turn_open: true,
+        };
+        self.ok(format!("head {session}"), head)
+    }
+
     fn subscribe(&self, session: &SessionId, from_seq: Seq) -> HostFuture<UpdateStream> {
         let stream = futures::stream::empty().boxed_local();
         self.ok(format!("subscribe {session} {from_seq}"), stream)
@@ -139,6 +160,11 @@ fn every_request_reaches_the_wrapped_host_as_asked() {
     let remember = Some(Remember::Session);
     block_on(t.decide_remembering(&s, &approval, Decision::Allow, remember)).unwrap();
     block_on(t.answer(&s, &question, Reply::Skipped)).unwrap();
+    let call = CallId::new("cal_1");
+    block_on(t.answer_call(&s, &call, Value::Null)).unwrap();
+    block_on(t.register_tools(&s, Vec::new())).unwrap();
+    block_on(t.tool_result(&s, &call, Ok(Vec::new()))).unwrap();
+    assert_eq!(block_on(t.head(&s)).unwrap().seq, 9);
     let _stream = block_on(t.subscribe(&s, 4)).unwrap();
     let calls = host.calls.borrow();
     assert_eq!(
@@ -157,6 +183,10 @@ fn every_request_reaches_the_wrapped_host_as_asked() {
             "decide ses_1 apr_1 Deny",
             "decide_remembering ses_1 apr_1 Allow Some(Session)",
             "answer ses_1 qst_1",
+            "answer_call ses_1 cal_1",
+            "register_tools ses_1 0",
+            "tool_result ses_1 cal_1",
+            "head ses_1",
             "subscribe ses_1 4",
         ]
     );
