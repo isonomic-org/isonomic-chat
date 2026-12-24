@@ -2,6 +2,20 @@
 
 Older entries of `status.md`, newest first. Earlier ones are in `status-archive-6.md`.
 
+## 2026-12-23 · Hosted models beside local ones
+
+- **What:** Chat's manifest asks for hosted models too (`ModelAccess::remote`). A provider the person connects in the window lists its models in home's picker, noted Hosted with the provider's id, and in General › Default model. New chats stay on a local model until a hosted one is picked; with none installed, a connected provider is enough to start. A hosted model never stands in for a local one that crashed or could not be read (`ModelCatalog::choose`).
+- **Current without a restart:** home and the settings ask for the list again when they are drawn and it is over five seconds old, since the SDK has no models watch. The list on screen stays if that fails.
+- **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
+- **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
+- **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
+
+## 2026-12-23 · Chats back after a restart
+
+- **The fault:** Chat read its chats, pins, settings and models once when it opened. The engine takes calls before its database is up, so right after a restart the pins and settings could fail to load, and stayed unpinned and at their defaults until the next start; with the engine itself still away, the chats stayed missing until Try again.
+- **The fix:** a read the engine could not answer yet (`disconnected`, `timed_out`, `internal`) is made again, after a quarter second, then longer, at most every eight seconds (`shell/reads.rs`). The chats never wait for the pins, the words and Try again stay meanwhile, any other refusal is final, and a model picked before the settings arrive stays picked. Chat's store now keeps the engine's error code.
+- **Tests:** `chat/tests/restart.rs`: Chat closed and opened again before the engine and before its database, with the chat, its history, its pin, the settings and the models back. The chats on disk across a restart of a real engine are `recovery::after_the_engine_restarts…`, not run here.
+
 ## 2026-12-23 · Every component's stories, played on each pull request
 
 - **The stories:** 1,350, for all 32 catalog entries and the rules across them, in `conversation-ui/tests/stories`; how they are told and played, and the 18 known gaps, in `docs/component-stories.md`. They run in the workspace tests, so in the required check, in about 20 seconds and with no model.
@@ -70,23 +84,3 @@ Older entries of `status.md`, newest first. Earlier ones are in `status-archive-
 - **What:** a turn's `artifact` events are kept on the turn (`Turn::artifacts`, each at its latest version). A view document (`application/vnd.isonomic.view`) is drawn live under the reply of the turn that last wrote it, in a frame with the word Preview and its title. Its body is read from the host (`ConversationHost::artifact`, `artifacts.get` through the SDK). A new version replaces the source of the same pane, so the state of nodes still there is kept. The view's host refuses everything but the clock (data, queries, calls, links, images, slots, notices, questions, dialogs), and its popups stay inside the frame; the frame says what kind of request was refused (never the names the view wrote) and how many problems the document has. A read that fails says so, and Show preview tries it again. At most four previews draw live in a conversation; the older ones offer Show preview. Views is linked at `v1.0.0-rc.5` through `ui::views`; it needs nothing newer of Isonomic UI than `UI_REF`, and `Cargo.lock` holds one `isonomic-ui`.
 - **Not yet:** no engine writes view documents yet, so this runs against the scripted host only. Choosing between variants of a view waits on an ask the engine does not offer yet. Views are drawn once their call ends, not while they are written. The clock is in UTC.
 - **Tests:** `crates/conversation-ui/tests/previews.rs`: a view drawn in its frame, a new version keeping the view's state, nothing reached outside the frame (the view's own button is refused and nothing opens), a broken document's problems, the live cap and Show preview, and the conversation opened again reading only the newest version, a failed read tried again when asked. 418 pass, 14 ignored (with the gap tests above).
-
-## 2026-12-10 · A turn with events passed over is marked incomplete
-
-- **What:** when the host passes over an event it can never deliver (too large to send, or malformed), the kit now gets a gap update in its place instead of nothing. The thread marks the turn open at that point as incomplete, and the turn shows a note that part of the response couldn't be loaded. Following again starts after the gap. A lost `turn.end` is closed by the next turn's start, and a lost `turn.start` is made up for by the turn's own events, adopting a prompt that was waiting, so the composer is not left busy. Text that streamed for a reply whose `assistant` event was passed over stays on show. A tool card with no result once its turn has ended now says no result came back, and a question still open when its turn ended shows as not answered.
-- **Lost starts:** a lost `turn.start` is taken as the start of a prompt waiting to be confirmed; else, when the last turn can be continued and the first event seen is not a prompt, as its continuation; else as a new turn with no prompt yet. A version read fails, as before, only when the events at and just after its fork point were never sent.
-- **Breaking:** `Update` has a new kind, `Gap`, and is now open for later kinds: a `match` on it outside the kit needs a `_` arm.
-- **Known limits:** a lost `turn.end` on the last turn, with no turn after it, still leaves that turn running: nothing in the log says the turn is over. A gap reported live only once the next event came may mark a prompt just sent as incomplete. A lost start of a woken or delegated turn while a prompt waits is taken as that prompt's turn.
-- **Tests:** `crates/conversation-model/tests/gaps.rs` folds fixture logs with one event passed over (a reply, a tool result, a turn's start and end). `crates/conversation-ui/tests/gaps.rs` reopens conversations through the scripted host, which can now pass over events on a read, including a continued reply whose start was lost and version reads with a gap before or at their fork point. 411 pass, 14 ignored.
-
-## 2026-12-09 · SDK and harness moved
-
-- **What:** `SDK_REF` moved to `73d0aae` and the harness pins to `2a3109c`; the shared checks to `6fb5f4d`. `UI_REF` and the editor pin are unchanged.
-- **Errors:** the SDK's error kinds are open to additions now. The new ones (a value the wire cannot carry, a request over the frame limit, no answer in time, an overflowed stream) each have their own code; a later kind shows its own text under `client`.
-- **A stream that falls behind:** the SDK closes a session stream that holds as much as it keeps unread and says where it stopped. `SdkHost` opens it again from there at once, so the view misses no event and shows no reconnect. If that subscribe fails, the stream ends and the view follows again as after a dropped connection. `tests/behind.rs` covers it with 150 long turns on an unread stream.
-- **Timeouts:** the SDK now gives up on a call that goes unanswered. A follow that times out is tried again, as after a dropped connection, rather than shown as a refusal.
-- **Tests:** 393 pass, 14 ignored (the known stress breakages).
-
-## 2026-12-09 · Isonomic UI renames
-
-- **What:** `UI_REF` moved to `c10e09e`. The copy control is now `CopyButton` (was `Clipboard`); `turn.rs` uses it for the prompt and code-block copy actions. Chat links no key-hint or drawer component, so nothing else changed. `Cargo.lock` is unchanged (Isonomic UI is a path dependency) and holds one `isonomic-ui`; the editor patch still builds. No visual change.

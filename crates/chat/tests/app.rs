@@ -52,6 +52,9 @@ fn the_manifest_asks_for_agents_with_files_any_model_and_its_own_schema() {
     let wanted = isonomic_app::Capabilities {
         agents: manifest.capabilities.agents.clone(),
         sql: Some(isonomic_app::SqlAccess::default()),
+        blobs: Some(isonomic_proto::manifest::BlobAccess {
+            max_bytes: Some(32 << 20),
+        }),
         models: Some(isonomic_app::ModelAccess {
             any: true,
             remote: true,

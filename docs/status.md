@@ -8,6 +8,16 @@ Newest first. Every deviation from the plan is recorded here.
 - **Now:** it says Downloading only while the model is, and can be pressed again at once otherwise.
 - **Tests:** `chat/tests/shell.rs`.
 
+## 2026-12-24 · Files in a message
+
+- **What:** files picked with the plus, dropped or pasted go with a message, from home, a project's page or a chat, with words or alone. Text, Markdown, code, CSV, JSON, HTML and `.docx` files are read; a PDF, a picture, a folder or an empty file says why it can't go.
+- **How:** read off the main thread, three at a time, then kept in Chat's own blobs (the manifest now asks for `blobs`, up to 32 MB each: Desktop shows this when it pins). One still being read after a minute fails, with those behind it, and can be tried again, so Send is never stuck. One taken off, or never sent when the chat's view goes, is let go; one on a draft when Chat quits is not. 50 files a message.
+- **Room:** the files of a message share 6,000 characters on a local model and 240,000 on a hosted one. A longer one is cut at the end of a line, or inside a first line longer than its room, and both the chip and the text the model reads say so.
+- **In the chat:** chips over the message; one opens the text beside it (200 lines, then the rest when asked), from the session's log, so also after a restart. Editing or trying again keeps them.
+- **Not yet:** files of a project; PDFs and pictures (the engine). Files on a draft are not kept when Chat closes.
+- **On a real engine:** both the pinned one and its newer `main` take the files; a 2B local model finds one row of a 200-line table on each, and the file reads back from the log.
+- **Tests:** `conversation-ui/tests/files.rs`, `chat/tests/files.rs`, `features/files.rs`, host `files`, and three new screens.
+
 ## 2026-12-24 · Time on the app's clock
 
 - **What:** every time Chat shows (the greeting, how long ago a chat was active, a project's days, a worker's last report) is read from Isonomic UI's clock, which a UI test of the running app can stop and move. What is kept is still stamped with the computer's own.
@@ -131,10 +141,4 @@ Newest first. Every deviation from the plan is recorded here.
 
 - **Passed:** a local model and a stand-in hosted one both answered, and Chat's own window, opened while the engine was away, showed its chat, history, pin, settings and models once it was back (`chat/tests/restart_engine.rs`), after an orderly stop and after a kill. A real hosted provider has not been run. Detail in `docs/real-engine-run.md`.
 
-## 2026-12-23 · Hosted models beside local ones
-
-- **What:** Chat's manifest asks for hosted models too (`ModelAccess::remote`). A provider the person connects in the window lists its models in home's picker, noted Hosted with the provider's id, and in General › Default model. New chats stay on a local model until a hosted one is picked; with none installed, a connected provider is enough to start. A hosted model never stands in for a local one that crashed or could not be read (`ModelCatalog::choose`).
-- **Current without a restart:** home and the settings ask for the list again when they are drawn and it is over five seconds old, since the SDK has no models watch. The list on screen stays if that fails.
-- **The next chat's model** is the one home shows (`ChatShell::model_for_new_chat`): a pick whose provider was removed no longer reaches the engine and fails.
-- **Long lists:** the picker has a search field past 10 models; its menu does not scroll yet (`docs/requests.md` O35). `SdkHost` does not ask for each hosted model's state: a listed one is ready.
-- **Tests:** `chat/tests/hosted.rs` and the `providers` scenario, which also runs on a real engine. 575 pass, 14 ignored.
+Older entries are in `status-history.md`.

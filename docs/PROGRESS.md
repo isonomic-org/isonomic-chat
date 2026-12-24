@@ -122,7 +122,7 @@ The platform pins are at their latest (SDK `743bdb1`, Isonomic UI Kit `7c2f54f`,
 | Gap 18: the performance gate's measures (`conversation-ui/tests/perf.rs`); waiting updates folded in together | `task/push-v1-batch` | done here; the reference Mac's numbers to come |
 | The reference Mac's numbers: run `PERF_GATE=1 cargo test -p conversation-ui --release --features test-support --test perf` on the 2020 13-inch reference Intel Mac and record the four `perf:` lines | the reference Intel Mac | waiting |
 | Gaps 1–4 (O22, O24), 11–16 | other repositories first | waiting |
-| Gap 9 (text attachments) | product decision | waiting |
+| Gap 9 (text attachments) | `feat/files` | done; PDFs and pictures wait for the engine |
 | Gap 19: Settings compared with its new frame (design-diffs S1 to S8); Projects and the new worker form still have none | the design | part done; the rest waiting |
 | Second round: Isonomic UI at main through `UI_REF` (`07898bc`), workers on `MultiAgentDashboard`, no Style setting, deletes of unnamed chats, pins after a refused delete all, every row measured on a display change | `task/push-v1-batch` | committed |
 | To file: O23 (dashboard words and actions), O26 (Settings as designed) on isonomic-ui; O25 (response style), O27 (move `UI_REF`, then delete Chat's own) on isonomic-sdk | `docs/requests.md` | to file |

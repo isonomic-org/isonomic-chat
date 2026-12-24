@@ -101,18 +101,29 @@ impl ConversationView {
     }
 
     /// A message sent while a question is open: the question goes back as
-    /// moved on, and the message is sent once the turn has ended.
-    pub(super) fn move_on(&mut self, text: String, cx: &mut Context<Self>) {
-        self.queued = Some(text);
+    /// moved on, and the message is sent once the turn has ended. Another
+    /// one sent before that goes with it.
+    pub(super) fn move_on(&mut self, prompt: conversation_model::Prompt, cx: &mut Context<Self>) {
+        self.queued = Some(match self.queued.take() {
+            Some(earlier) => {
+                let mut both = earlier.and(prompt);
+                if let Some(files) = &self.files {
+                    // Each was cut to fill the room there is by itself.
+                    files.read(cx).fit_again(&mut both.files);
+                }
+                both
+            }
+            None => prompt,
+        });
         self.answer(Reply::MovedOn, cx);
     }
 
     /// Send a message held for the end of the turn, once it can go.
     pub(super) fn flush_queued(&mut self, cx: &mut Context<Self>) {
         if self.input_state().can_send()
-            && let Some(text) = self.queued.take()
+            && let Some(prompt) = self.queued.take()
         {
-            self.send(text, cx);
+            self.send_again(prompt, cx);
         }
     }
 

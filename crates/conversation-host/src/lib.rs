@@ -11,6 +11,7 @@
 //! [`FixtureHost`] plays a recorded log, for the gallery.
 
 mod actions;
+pub mod files;
 mod fixture;
 pub mod inference;
 pub mod kept;
@@ -19,6 +20,7 @@ mod tools;
 pub mod workers;
 
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
+pub use files::{FileStore, MemoryFiles};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
 pub use kept::{

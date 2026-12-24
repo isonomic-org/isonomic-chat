@@ -2,6 +2,16 @@
 
 Every decision about where a type, helper, binding or screen lives: the kit (`crates/conversation-*`), Chat (`crates/chat`), or neither (a request to the host). The test: could Agents, an in-app assistant or the Activity tab use it? Newest first. Older entries are in `promotions-archive.md`.
 
+## 2026-12-24 · Files in a message
+
+| Piece | Where | Verdict | Why |
+| --- | --- | --- | --- |
+| `Prompt` (words and files) | `crates/conversation-model` | Kit | What any conversation sends |
+| `FileStore`, `read_file`, `fit` | `crates/conversation-host` `files` | Kit | Reading and cutting a file has nothing of an app in it; the store is a slot |
+| `Attachments`, the chips and the opened text | `crates/conversation-ui` `files.rs` | Kit | Works on any prompt composer |
+| `SdkFiles` | `crates/conversation-sdk` | Kit | The app's own blobs, whatever the app |
+| Which chat's model decides the room | `crates/chat` `shell/files.rs` | Chat | Only the shell knows a chat's model before it opens |
+
 ## 2026-12-24 · Links
 
 | Piece | Where | Verdict | Why |

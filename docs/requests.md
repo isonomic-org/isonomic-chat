@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O41 · Isonomic UI Kit: line numbers and refused files
+
+**To:** isonomic-ui-kit. **Status:** to file. `CodeBlock`'s line numbers are 2.3 to 1 on white, so an attached file's text is shown without them. `PromptComposer`'s chips have no failed state with a reason and Try again, so those files sit above the field on `Attachment` cards.
+
 ### O40 · SDK and Desktop: link a folder to something of the app's
 
 **To:** isonomic-sdk and isonomic-desktop. **Status:** to file. A project in Chat should have a folder its chats may read. No window request lets an app ask the person for one and keep the answer. Asked: a `WindowRequest` that shows the folder picker and gives the app a grant it can name when it creates a session, still valid after a restart and one the person can take back.

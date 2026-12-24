@@ -6,13 +6,22 @@
 //! told of the components the view draws.
 
 use super::ConversationView;
-use conversation_model::schema::CallId;
+use conversation_model::schema::{BlobId, CallId};
 use conversation_model::{Zone, Zones, resolve};
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{AnyElement, App, TestSupportExt as _, WeakEntity, Window};
 
 use crate::{ConversationEvent, ToolSurface};
+
+/// What the person opened beside the conversation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Opened {
+    /// A call's detail.
+    Call(CallId),
+    /// The text of a file that went with a message.
+    File(BlobId),
+}
 
 impl ConversationView {
     /// Say which zones the app's layout has around this view: a panel
@@ -60,9 +69,19 @@ impl ConversationView {
     /// Open a call's detail, or close it if it is the one open. Only the
     /// person does this: nothing the model or the host sends opens one.
     pub fn toggle_detail(&mut self, call: CallId, cx: &mut Context<Self>) {
+        self.toggle(Opened::Call(call), cx);
+    }
+
+    /// Open the text of a file that went with a message, as the model reads
+    /// it, or close it if it is the one open.
+    pub fn toggle_file(&mut self, file: BlobId, cx: &mut Context<Self>) {
+        self.toggle(Opened::File(file), cx);
+    }
+
+    fn toggle(&mut self, opened: Opened, cx: &mut Context<Self>) {
         self.opened = match &self.opened {
-            Some(open) if *open == call => None,
-            _ => Some(call),
+            Some(open) if *open == opened => None,
+            _ => Some(opened),
         };
         self.rows_changed_from(0, cx);
         cx.emit(ConversationEvent::DetailChanged);
@@ -78,7 +97,18 @@ impl ConversationView {
 
     /// The call whose detail is open.
     pub fn opened_detail(&self) -> Option<&CallId> {
-        self.opened.as_ref()
+        match &self.opened {
+            Some(Opened::Call(call)) => Some(call),
+            _ => None,
+        }
+    }
+
+    /// The file whose text is open.
+    pub fn opened_file(&self) -> Option<&BlobId> {
+        match &self.opened {
+            Some(Opened::File(file)) => Some(file),
+            _ => None,
+        }
     }
 
     /// The detail the person opened, for the app's panel or sheet, with the
@@ -86,8 +116,15 @@ impl ConversationView {
     /// binding is gone.
     pub fn detail(&self, cx: &App) -> Option<(Zone, AnyElement)> {
         let zone = self.detail_zone().filter(|_| self.detail_opens())?;
-        let call = self.opened.as_ref()?;
         let thread = self.thread.borrow();
+        let call = match self.opened.as_ref()? {
+            Opened::Call(call) => call,
+            Opened::File(blob) => {
+                let mut files = thread.turns().iter().flat_map(|turn| &turn.files);
+                let file = files.find(|file| &file.blob == blob)?;
+                return Some((zone, crate::files::text(file, &self.copy.files)));
+            }
+        };
         let tool = thread
             .turns()
             .iter()
@@ -113,6 +150,16 @@ impl ConversationView {
             Rc::new(move |call, _: &mut Window, cx: &mut App| {
                 let _ = view.update(cx, |view, cx| view.toggle_detail(call, cx));
             }) as crate::tools::DetailHandler
+        })
+    }
+
+    /// The handler the files in a message call to open their text.
+    pub(super) fn on_file(&self, view: &WeakEntity<Self>) -> Option<crate::files::FileHandler> {
+        let view = view.clone();
+        self.detail_opens().then(|| {
+            Rc::new(move |file, _: &mut Window, cx: &mut App| {
+                let _ = view.update(cx, |view, cx| view.toggle_file(file, cx));
+            }) as crate::files::FileHandler
         })
     }
 

@@ -88,7 +88,7 @@ impl ConversationView {
         let message = ending(turn, copy)?;
         let can_continue = thread.input_state().can_continue();
         let can_retry = turn.state.can_retry()
-            && !turn.prompt.is_empty()
+            && turn.has_prompt()
             && turn.error_code.as_deref() != Some(conversation_model::TOO_LARGE);
         let state = turn.state.clone();
         drop(thread);
@@ -373,6 +373,7 @@ fn controls(view: &WeakEntity<ConversationView>, index: usize, cx: &App) -> Repl
         gates: this.gates(),
         spot: this.spot(),
         on_detail: this.on_detail(view),
+        on_file: this.on_file(view),
         opened: this.opened_detail().cloned(),
         widgets: Some(this.shelf(view)),
         previews: this.preview_rows(index, view, cx),

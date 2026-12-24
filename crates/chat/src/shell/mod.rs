@@ -8,6 +8,7 @@
 mod bar;
 mod confirm;
 mod facts;
+mod files;
 mod general;
 mod instructions;
 mod kept;
@@ -38,8 +39,10 @@ use ui::{
     AnyElement, App, Entity, FocusHandle, Focusable, SharedString, Subscription, Window, div,
 };
 
+use conversation_model::Prompt;
 use conversation_ui::ConversationView;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::composer::{Composer, ComposerEvent};
 use crate::copy::{self, DayPart};
@@ -123,6 +126,8 @@ pub struct ChatShell {
     save_error: Option<SharedString>,
     _load: Option<ui::Task<()>>,
     rename: Option<rename::Rename>,
+    /// Where the files of messages are kept, once Chat was told.
+    files: Option<Rc<dyn conversation_host::FileStore>>,
     screens: screens::Screens,
     projects: projects::Projects,
     /// The greeting's part of the day, where a picture needs one.
@@ -141,7 +146,9 @@ impl ChatShell {
                 &composer,
                 window,
                 |this, _, event, window, cx| match event {
-                    ComposerEvent::Submit(text) => this.start_session(text, None, window, cx),
+                    ComposerEvent::Submit(prompt) => {
+                        this.start_session(prompt.clone(), None, window, cx)
+                    }
                 },
             );
         let screens = screens::Screens::new(backend.is_none(), window, cx);
@@ -192,6 +199,7 @@ impl ChatShell {
             save_error: None,
             _load: None,
             rename: None,
+            files: None,
             screens,
             projects: projects::Projects::default(),
             day_part: None,
@@ -299,7 +307,7 @@ impl ChatShell {
     /// from the text, opens its conversation and sends the text to the host.
     fn start_session(
         &mut self,
-        text: &str,
+        prompt: Prompt,
         project: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -313,7 +321,12 @@ impl ChatShell {
         }
         let id: SharedString = format!("new-{}", self.next_id).into();
         self.next_id += 1;
-        let title = copy::title_from(text, metrics::TITLE_MAX_CHARS);
+        // Files sent alone name it.
+        let named = match prompt.files.first() {
+            Some(file) if prompt.text.is_empty() => &file.name,
+            _ => &prompt.text,
+        };
+        let title = copy::title_from(named, metrics::TITLE_MAX_CHARS);
         let at = self.sessions.iter().take_while(|s| s.pinned).count();
         self.sessions.insert(
             at,
@@ -333,8 +346,7 @@ impl ChatShell {
             self.projects.begin(id.to_string(), project);
         }
         let thread = self.new_thread(id.clone(), backend.host, preset, window, cx);
-        let text = text.to_owned();
-        thread.update(cx, |thread, cx| thread.send(text, cx));
+        thread.update(cx, |thread, cx| thread.send_prompt(prompt, cx));
         thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
         self.open_session(id, window, cx);
     }
@@ -418,6 +430,7 @@ impl ChatShell {
     }
 
     fn render_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        self.budget_files(cx);
         if matches!(
             self.route,
             Route::Home | Route::Settings | Route::Project(_)

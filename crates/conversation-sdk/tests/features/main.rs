@@ -30,6 +30,7 @@ mod asks;
 mod backend;
 mod connectors;
 mod context;
+mod files;
 mod install;
 mod load;
 #[path = "../mint/mod.rs"]

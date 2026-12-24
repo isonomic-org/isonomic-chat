@@ -13,6 +13,8 @@
 
 extern crate ui as gpui;
 
+#[path = "screen_stories/files.rs"]
+mod files;
 #[path = "screen_stories/inventory.rs"]
 mod inventory;
 #[path = "screen_stories/looks.rs"]

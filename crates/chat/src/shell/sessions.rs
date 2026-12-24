@@ -266,6 +266,7 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) {
         self.dress(thread, cx);
+        self.give_thread_files(thread, cx);
         // The kit's ask cards and Chat's own tools. An ask left open when
         // Chat went away can be answered again.
         if let Some(kept) = &self.kept {

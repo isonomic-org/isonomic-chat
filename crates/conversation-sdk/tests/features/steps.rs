@@ -122,8 +122,19 @@ impl Rig {
         updates: &mut UpdateStream,
         prompt: &str,
     ) {
+        self.turn_of(session, thread, updates, text(prompt)).await;
+    }
+
+    /// The same for a message that is more than words.
+    pub async fn turn_of(
+        &self,
+        session: &SessionId,
+        thread: &mut Thread,
+        updates: &mut UpdateStream,
+        content: Vec<Block>,
+    ) {
         let index = thread.turns().len();
-        within(self.wait(), self.sdk.send(session, text(prompt)))
+        within(self.wait(), self.sdk.send(session, content))
             .await
             .expect("send");
         let asked = |t: &Thread| t.turns().get(index)?.open_ask().map(|ask| ask.id.clone());
