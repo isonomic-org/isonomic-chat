@@ -30,6 +30,7 @@ mod search;
 mod sessions;
 mod sidebar;
 mod writes;
+mod written;
 mod zones;
 
 pub use artifacts::ArtifactTab;

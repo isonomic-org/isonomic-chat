@@ -17,7 +17,7 @@ use ui::prelude::*;
 use ui::{Entity, SharedString, Window, div};
 
 use super::projects::Places;
-use super::{ChatShell, Route, marks};
+use super::{ChatShell, Route, marks, written};
 use crate::demo::SessionSummary;
 use crate::{NewChat, SearchChats, copy, icons, metrics};
 
@@ -156,6 +156,7 @@ fn group(
         let id = session.id.clone();
         let mark = shell.mark(&session.id, cx);
         let archive = shell.may_archive(&session.id);
+        let write = shell.may_write_out(&session.id);
         let (view, row, pinned) = (cx.entity(), session.id.clone(), session.pinned);
         let title = session.title.clone();
         let name = marks::name(mark, &title);
@@ -172,7 +173,7 @@ fn group(
                         row.clone(),
                         title.clone(),
                         pinned,
-                        archive,
+                        (archive, write),
                         places.clone(),
                     ))
             })
@@ -193,14 +194,14 @@ fn row_padding(item: SidebarMenuItem) -> SidebarMenuItem {
         .focusable(true)
 }
 
-/// A row's menu: open, pin or unpin, rename, move to a project, archive,
-/// delete.
+/// A row's menu: open, pin or unpin, rename, move to a project, copy, save,
+/// archive, delete.
 fn row_menu(
     view: Entity<ChatShell>,
     id: SharedString,
     title: SharedString,
     pinned: bool,
-    may_archive: bool,
+    (may_archive, may_write): (bool, Option<bool>),
     places: Places,
 ) -> impl IntoElement {
     Button::new(SharedString::from(format!("chat-row-menu-{id}")))
@@ -250,7 +251,9 @@ fn row_menu(
                             })
                         }),
                 );
-            let menu = places.add(menu, &id, &view, window, cx).item(archive_item(
+            let menu = places.add(menu, &id, &view, window, cx);
+            let ids = format!("chat-row-menu-{id}");
+            let menu = written::add_items(menu, &ids, &id, &view, may_write).item(archive_item(
                 format!("chat-row-menu-{id}-archive"),
                 &id,
                 &view,

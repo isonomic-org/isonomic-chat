@@ -123,7 +123,12 @@ impl ChatShell {
     }
 
     /// Ask the person where, and write the file there.
-    fn save_file(&mut self, name: SharedString, text: SharedString, cx: &mut Context<Self>) {
+    pub(super) fn save_file(
+        &mut self,
+        name: SharedString,
+        text: SharedString,
+        cx: &mut Context<Self>,
+    ) {
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
         let home = home.map(PathBuf::from).unwrap_or_default();
         let asked = cx.prompt_for_new_path(&home, Some(&name));

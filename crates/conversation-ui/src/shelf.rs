@@ -17,6 +17,7 @@ mod table;
 
 pub use copy::ShelfCopy;
 pub use editing::EditState;
+pub use panel::file_name;
 pub use table::read_csv;
 
 use conversation_host::HostError;

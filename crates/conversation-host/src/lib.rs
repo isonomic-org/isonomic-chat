@@ -17,6 +17,7 @@ pub mod found;
 pub mod inference;
 pub mod kept;
 pub mod library;
+mod read;
 mod scripted;
 mod tools;
 pub mod unsent;
@@ -29,6 +30,7 @@ pub use inference::{InferenceSource, MemoryInference};
 pub use kept::{
     ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, every_session, forks_reach, origins,
 };
+pub use read::read_conversation;
 pub use tools::{
     AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
     Wait,

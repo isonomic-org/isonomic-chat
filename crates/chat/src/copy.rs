@@ -6,6 +6,7 @@
 pub mod archive;
 pub mod artifacts;
 pub mod projects;
+pub mod written;
 
 /// The title of a chat before it has one, and the sidebar's new-chat entry.
 pub const NEW_CHAT: &str = "New chat";

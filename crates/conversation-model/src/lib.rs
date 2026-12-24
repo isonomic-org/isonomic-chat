@@ -27,6 +27,7 @@ mod tools;
 mod turn;
 mod versions;
 mod writing;
+mod written;
 
 pub use actions::ComponentAction;
 pub use artifacts::{ArtifactRef, VIEW_MEDIA_TYPE};
@@ -46,6 +47,7 @@ pub use tools::{Approval, Target, ToolUse, pretty, summary_lines};
 pub use turn::{Notice, Turn, TurnState};
 pub use versions::{Branch, Path, Slot, newest_first, plan};
 pub use writing::{WRITING_MAX, Writing, partial_input};
+pub use written::{Sides, written};
 
 use schema::{LiveDelta, SessionEvent};
 

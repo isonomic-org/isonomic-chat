@@ -60,6 +60,7 @@ impl ConversationView {
         self.load_failed = None;
         self.notice = None;
         self.loads += 1;
+        self.loaded = false;
         self.stopped_early = std::rc::Weak::new();
         self.turns_gone();
         self.reply_runs(false);
@@ -105,6 +106,7 @@ impl ConversationView {
                 }
                 let leaf = thread.session().cloned();
                 *this.thread.borrow_mut() = thread;
+                this.loaded = true;
                 this.rows_changed(cx);
                 if let Some(leaf) = leaf {
                     this.follow(leaf, cx);
@@ -117,6 +119,12 @@ impl ConversationView {
     /// stalled); the status bar offers Try again.
     pub fn load_failed(&self) -> bool {
         self.load_failed.is_some()
+    }
+
+    /// The last session of the version on show; `None` until that is known.
+    pub fn shown_session(&self) -> Option<SessionId> {
+        let session = self.thread.borrow().session().cloned();
+        session.filter(|_| self.loaded)
     }
 
     /// Load the conversation again after a failure.

@@ -16,9 +16,10 @@ pub use memory::MemoryTexts;
 pub use read::{Read, read_turns, said};
 pub use words::{folded, holds, line, within, words};
 
+use crate::read::branches;
 use crate::{ConversationHost, HostError, HostFuture, SessionEntry};
+use conversation_model::plan;
 use conversation_model::schema::{Seq, SessionId};
-use conversation_model::{Branch, plan};
 use futures::future::{Either, LocalBoxFuture, select};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -128,15 +129,7 @@ impl Places {
     /// Those of the conversations that begin with `roots`, among every
     /// session the host lists.
     pub fn new(roots: &[SessionId], sessions: &[SessionEntry]) -> Self {
-        let branches: Vec<Branch> = sessions
-            .iter()
-            .map(|entry| Branch {
-                id: entry.id.clone(),
-                forked_from: entry.forked_from.clone(),
-                created_at: entry.created_at,
-                updated_at: entry.updated_at,
-            })
-            .collect();
+        let branches = branches(sessions);
         let forks = branches.iter().filter_map(|b| b.forked_from.as_ref());
         let forked: HashSet<&SessionId> = forks.map(|(parent, _)| parent).collect();
         let changed: HashMap<&SessionId, u64> =
