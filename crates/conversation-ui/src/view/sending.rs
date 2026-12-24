@@ -59,6 +59,13 @@ impl ConversationView {
         self.unsent.extract_if(.., theirs).collect()
     }
 
+    /// The files of a try that was surely refused are this view's again,
+    /// unless another try carried them since.
+    fn take_back(&mut self, handed: Vec<BlobId>) {
+        let alone = handed.into_iter().filter(|b| !self.shared.contains(b));
+        self.unsent.extend(alone);
+    }
+
     /// The files of the message being written, once the app keeps files.
     pub fn files(&self) -> Option<&Entity<crate::Attachments>> {
         self.files.as_ref()
@@ -103,6 +110,9 @@ impl ConversationView {
             return;
         }
         let handed = self.hand_over(&prompt);
+        let others = prompt.files.iter().map(|file| &file.blob);
+        let others = others.filter(|blob| !handed.contains(blob)).cloned();
+        self.shared.extend(others);
         self.thread.borrow_mut().begin_send(prompt.clone());
         self.rows_changed(cx);
         let (host, desk) = (self.host.clone(), self.desk.clone());
@@ -148,7 +158,7 @@ impl ConversationView {
                         }
                         Err(error) => {
                             let _ = this.update(cx, |this, cx| {
-                                this.unsent.extend(handed);
+                                this.take_back(handed);
                                 this.refused_during(loads, error, cx);
                             });
                             return;
@@ -160,7 +170,7 @@ impl ConversationView {
             if let Err(error) = desk.first(&session, send).await {
                 let _ = this.update(cx, |this, cx| {
                     if NOT_TAKEN.contains(&error.code.as_str()) {
-                        this.unsent.extend(handed);
+                        this.take_back(handed);
                     }
                     this.refused_during(loads, error, cx);
                 });
