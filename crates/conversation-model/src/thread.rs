@@ -5,6 +5,7 @@
 
 use crate::Update;
 use crate::input::InputState;
+use crate::prompt::Prompt;
 use crate::schema::{
     AttemptOutcome, Block, Cause, DeltaKind, Event, LiveDelta, Purpose, Seq, SessionEvent,
     SessionId, Status, StepId, StopReason, TurnId, TurnStop,
@@ -123,9 +124,11 @@ impl Thread {
 
     /// Show a prompt at once, before the host confirms it (an optimistic
     /// send). The host's `turn.start` and `user` events adopt it.
-    pub fn begin_send(&mut self, prompt: impl Into<String>) {
-        self.turns
-            .push(Turn::new(None, prompt.into(), TurnState::Sending));
+    pub fn begin_send(&mut self, prompt: impl Into<Prompt>) {
+        let prompt = prompt.into();
+        let mut turn = Turn::new(None, prompt.text, TurnState::Sending);
+        turn.files = prompt.files;
+        self.turns.push(turn);
         self.touch_last();
     }
 
@@ -142,19 +145,19 @@ impl Thread {
     /// The prompt to send again for the last turn, if it failed or was
     /// rejected. A rejected send was never opened by the host, so it is
     /// dropped here; a failed turn stays in the log and in the thread.
-    pub fn take_retry(&mut self) -> Option<String> {
+    pub fn take_retry(&mut self) -> Option<Prompt> {
         let turn = self.turns.last()?;
         // The same prompt cannot fit a conversation that is too large.
-        if turn.prompt.is_empty() || turn.error_code.as_deref() == Some(TOO_LARGE) {
+        if !turn.has_prompt() || turn.error_code.as_deref() == Some(TOO_LARGE) {
             return None;
         }
         match turn.state {
             TurnState::Rejected(_) if turn.ids.is_empty() => {
-                let prompt = self.turns.pop().map(|t| t.prompt);
+                let prompt = self.turns.pop().map(|t| t.sent());
                 self.revision += 1;
                 prompt
             }
-            TurnState::Failed(_) | TurnState::Rejected(_) => Some(turn.prompt.clone()),
+            TurnState::Failed(_) | TurnState::Rejected(_) => Some(turn.sent()),
             _ => None,
         }
     }
@@ -276,6 +279,7 @@ impl Thread {
             Event::User(user) => {
                 if let Some(index) = event.turn.as_ref().and_then(|t| self.turn_index(t)) {
                     self.turns[index].prompt = text_of(&user.content);
+                    self.turns[index].files = crate::prompt::files_of(&user.content);
                     self.turns[index].action = crate::ComponentAction::of(&user.content);
                     self.touch(index);
                 }
