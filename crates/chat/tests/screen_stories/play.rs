@@ -119,6 +119,15 @@ pub fn play(state: &State, row: &'static Row) -> Played {
     stage.scene.frame();
     (state.setup)(&mut stage.scene);
     stage.settle();
+    if let Some(sheet) = state.sheet {
+        let open = stage
+            .scene
+            .cx
+            .update_window(handle, |_, window, _| window.try_find(sheet).is_some());
+        if open.expect("the window is open") {
+            stage.within = Some(sheet);
+        }
+    }
     let (stops, tabs) = match state.long {
         true => (LONG_STOPS, LONG_TABS),
         false => (STOPS, TABS),

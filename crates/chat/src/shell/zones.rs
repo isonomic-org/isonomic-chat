@@ -14,7 +14,7 @@ use ui::prelude::*;
 use ui::{AnyElement, Entity, TestSupportExt as _, Window, div};
 
 use super::{ChatShell, Route};
-use crate::copy;
+use crate::{copy, metrics};
 
 impl ChatShell {
     /// The zones a conversation has in the window as it is now.
@@ -36,7 +36,7 @@ impl ChatShell {
     }
 
     /// The conversation on screen, if one is.
-    fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
+    pub(super) fn shown_thread(&self) -> Option<&Entity<ConversationView>> {
         match &self.route {
             Route::Session(id) => self.threads.get(id),
             _ => None,
@@ -50,6 +50,9 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        if let Some(shelf) = self.shelf().cloned() {
+            shelf.update(cx, |shelf, cx| shelf.forget(cx));
+        }
         let panel = thread
             .read(cx)
             .detail(cx)
@@ -90,6 +93,7 @@ impl ChatShell {
         let close = thread.downgrade();
         let sheet = Drawer::new(window, cx)
             .title(copy::DETAIL_TITLE)
+            .size(metrics::sheet_width().min(window.viewport_size().width))
             .on_close(move |_, _, cx| {
                 let _ = close.update(cx, |view, cx| view.close_detail(cx));
             })

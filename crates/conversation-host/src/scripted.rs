@@ -243,6 +243,13 @@ impl ScriptedHost {
         self.is_busy()
     }
 
+    /// From now on, what happens is at `ms` (since the epoch) and after.
+    /// Never sets it back.
+    pub fn set_time(&self, ms: u64) {
+        let mut inner = self.inner.borrow_mut();
+        inner.clock = inner.clock.max(ms.saturating_sub(EPOCH_MS));
+    }
+
     /// Stream every open reply to its end.
     /// A reply that waits for an approval stays open until it is decided.
     pub fn finish(&self) {

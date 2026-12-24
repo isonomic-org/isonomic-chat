@@ -96,6 +96,31 @@ impl Scene<'_> {
         self.cx.run_until_parked();
     }
 
+    /// Open what the last call of the open conversation made.
+    pub(crate) fn open_detail(&mut self) {
+        let shell = self.shell.clone();
+        self.shell(|_, _, cx| {
+            cx.defer(move |cx| {
+                let Route::Session(id) = shell.read(cx).route().clone() else {
+                    return;
+                };
+                let Some(thread) = shell.read(cx).thread(&id).cloned() else {
+                    return;
+                };
+                thread.update(cx, |view, cx| {
+                    let call = {
+                        let shown = view.thread();
+                        let turn = shown.turns().last();
+                        turn.and_then(|turn| Some(turn.tools.last()?.call.clone()))
+                    };
+                    if let Some(call) = call {
+                        view.toggle_detail(call, cx);
+                    }
+                });
+            });
+        });
+    }
+
     pub(crate) fn host(&self) -> &ScriptedHost {
         self.host.as_ref().expect("a live state")
     }

@@ -26,7 +26,7 @@
 mod serve;
 
 use crate::{ConversationHost, HostError, HostFuture, SessionQuery};
-use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolSpec};
+use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolSpec, TurnId};
 use conversation_model::{ASK_TOOLS, ToolUse, Turn};
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures::channel::oneshot;
@@ -57,6 +57,23 @@ pub trait AppTool {
     /// app stopped runs again at the next start, so a tool that writes keys
     /// what it writes on [`ToolUse::call`].
     fn run(&self, session: &SessionId, call: &ToolUse) -> LocalBoxFuture<'static, ClientOutcome>;
+    /// The same, for a tool that needs to know which turn the call is in.
+    /// The desk calls this one.
+    fn run_in_turn(
+        &self,
+        session: &SessionId,
+        turn: Option<&TurnId>,
+        call: &ToolUse,
+    ) -> LocalBoxFuture<'static, ClientOutcome> {
+        let _ = turn;
+        self.run(session, call)
+    }
+    /// Whether a call run again does nothing twice, as its writes are keyed
+    /// on it. The desk then runs it again when it ends without knowing what
+    /// became of a request, instead of telling the model it failed.
+    fn runs_again(&self) -> bool {
+        false
+    }
 }
 
 /// The host's side of client tools: the SDK's `tools.register_client` and
@@ -177,12 +194,17 @@ pub struct SessionTools(Rc<Inner>);
 
 /// A dropped connection, a call that went unanswered, an engine whose
 /// database is not up yet, or updates read too slowly: tried again.
-fn transient(error: &HostError) -> bool {
+fn transient(code: &str) -> bool {
     matches!(
-        error.code.as_str(),
+        code,
         "disconnected" | "timed_out" | "internal" | "overflowed"
     )
 }
+
+/// How often a call that [runs again](AppTool::runs_again) does so while the
+/// host is there but does not answer: about half a minute. While it is away
+/// the model could not be told anyway.
+const RUNS: u32 = 8;
 
 /// A quarter second, doubling with each try, at most eight seconds.
 fn backoff(tries: u32) -> Duration {
@@ -343,21 +365,28 @@ impl SessionTools {
         self.spawn(async move {
             let host = desk.0.host.clone();
             let listed = desk.retried(|| host.list(SessionQuery::default())).await;
-            let sessions = match listed {
-                Ok(sessions) => sessions,
-                Err(error) => return desk.refused(None, error),
-            };
-            for entry in sessions.into_iter().filter(|s| s.updated_at >= since) {
-                let (desk, host) = (desk.clone(), host.clone());
-                desk.clone().spawn(async move {
-                    match desk.retried(|| host.head(&entry.id)).await {
-                        Ok(head) if head.turn_open => desk.open(&entry.id),
-                        Ok(_) => {}
-                        Err(error) => desk.refused(Some(&entry.id), error),
-                    }
-                });
+            match listed {
+                Ok(sessions) => {
+                    let recent = sessions.into_iter().filter(|s| s.updated_at >= since);
+                    desk.catch_up_on(recent.map(|s| s.id));
+                }
+                Err(error) => desk.refused(None, error),
             }
         });
+    }
+
+    /// The same for `sessions`, which the app has listed already.
+    pub fn catch_up_on(&self, sessions: impl IntoIterator<Item = SessionId>) {
+        for id in sessions {
+            let (desk, host) = (self.clone(), self.0.host.clone());
+            self.spawn(async move {
+                match desk.retried(|| host.head(&id)).await {
+                    Ok(head) if head.turn_open => desk.open(&id),
+                    Ok(_) => {}
+                    Err(error) => desk.refused(Some(&id), error),
+                }
+            });
+        }
     }
 
     /// What happens from now on.
@@ -400,7 +429,7 @@ impl SessionTools {
         let mut tries = 0;
         loop {
             match ask().await {
-                Err(error) if transient(&error) => {
+                Err(error) if transient(&error.code) => {
                     (self.0.wait)(backoff(tries)).await;
                     tries += 1;
                 }

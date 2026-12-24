@@ -32,6 +32,10 @@
 - {"id": "thread.short", "design": "thread"}
 - {"id": "thread.long", "design": "thread"}
 - {"id": "thread.second_pane", "design": "app-shell"}
+- {"id": "thread.artifact", "design": "agent-work-and-side-panel"}
+- {"id": "thread.artifact_code", "design": "agent-work-and-side-panel", "not_here": "The kit's line numbers are too pale (2.3 to 1), not on file yet."}
+- {"id": "thread.artifact_table", "design": "agent-work-and-side-panel"}
+- {"id": "thread.artifact_page", "design": "agent-work-and-side-panel", "not_here": "The kit's line numbers are too pale (2.3 to 1), not on file yet."}
 - {"id": "thread.rename", "design": "app-shell"}
 - {"id": "thread.title_menu", "design": "app-shell"}
 - {"id": "thread.thinking", "design": "thread-states"}

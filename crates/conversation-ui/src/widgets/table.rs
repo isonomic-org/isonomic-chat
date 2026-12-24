@@ -37,6 +37,19 @@ struct Sort {
 }
 
 /// The table's props.
+/// Make every column sort one way: the table's order goes by number where
+/// two cells have one and by text otherwise, and a column that mixes the
+/// two has no order, which a sort may panic on. A text column keeps no
+/// numbers; in a number column a cell without one comes first.
+pub(crate) fn one_order(columns: &[TableColumn], rows: &mut [TableRow]) {
+    for row in rows {
+        for (column, value) in columns.iter().zip(&mut row.values) {
+            let none = if column.total { 0. } else { f64::MIN };
+            *value = column.numeric.then(|| value.unwrap_or(none));
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableProps {
     /// Its title.
@@ -68,7 +81,7 @@ impl WidgetBinding for Table {
         if input.sort.as_ref().is_some_and(|sort| sort.column >= count) {
             return Err(BindError("sort.column is past the last column".into()));
         }
-        let columns = input
+        let columns: Vec<TableColumn> = input
             .columns
             .iter()
             .map(|column| {
@@ -84,7 +97,7 @@ impl WidgetBinding for Table {
                 out
             })
             .collect();
-        let rows = input
+        let mut rows: Vec<TableRow> = input
             .rows
             .iter()
             .enumerate()
@@ -95,6 +108,7 @@ impl WidgetBinding for Table {
                 )
             })
             .collect();
+        one_order(&columns, &mut rows);
         Ok(WidgetProps::new(TableProps {
             title: input.title,
             columns,

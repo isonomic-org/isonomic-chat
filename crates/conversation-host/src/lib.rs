@@ -13,6 +13,7 @@
 mod actions;
 mod fixture;
 pub mod inference;
+pub mod kept;
 mod scripted;
 mod tools;
 pub mod workers;
@@ -20,6 +21,7 @@ pub mod workers;
 pub use actions::{ActionTarget, UserActionToken, UserActions, missing_user_action};
 pub use fixture::FixtureHost;
 pub use inference::{InferenceSource, MemoryInference};
+pub use kept::{ArtifactKind, ArtifactStore, Artifacts, MemoryArtifacts, forks_reach};
 pub use tools::{
     AppTool, ClientChannel, ClientOutcome, HostChannel, SessionTools, ToolsEvent, UNKNOWN_TOOL,
     Wait,

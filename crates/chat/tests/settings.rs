@@ -218,6 +218,10 @@ struct Slow {
 }
 
 impl Store for Slow {
+    fn artifacts(&self) -> Rc<dyn conversation_host::ArtifactStore> {
+        self.store.artifacts()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         self.store.pins()
     }

@@ -33,6 +33,8 @@ pub struct State {
     pub setup: Box<dyn Fn(&mut Scene) + Send + Sync>,
     /// What is open over the rest of the screen, if anything is.
     pub within: Option<&'static str>,
+    /// What is over the rest where the window has no room for it beside.
+    pub sheet: Option<&'static str>,
     /// Too long to go all the way through at every size.
     pub long: bool,
 }
@@ -47,6 +49,7 @@ pub fn state(
         world,
         setup: Box::new(setup),
         within: None,
+        sheet: None,
         long: false,
     }
 }
@@ -55,6 +58,13 @@ impl State {
     fn within(self, id: &'static str) -> Self {
         Self {
             within: Some(id),
+            ..self
+        }
+    }
+
+    fn or_sheet(self) -> Self {
+        Self {
+            sheet: Some("drawer-content"),
             ..self
         }
     }
@@ -152,6 +162,12 @@ fn thread() -> Vec<State> {
                 shell.set_second_pane_open(true, cx);
             })
         }),
+        state("thread.artifact", Live(nothing), scenes::artifact).or_sheet(),
+        state("thread.artifact_table", Live(nothing), |scene| {
+            let text = "Item,Cost,Paid by\n".to_owned() + &"Hall hire,300,The club\n".repeat(40);
+            scenes::made(scene, "table", "Costs of the launch", &text);
+        })
+        .or_sheet(),
         state("thread.rename", Demo, |scene| {
             scene.shell(|shell, window, cx| {
                 shell.open_session("s2".into(), window, cx);

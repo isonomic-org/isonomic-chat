@@ -372,6 +372,13 @@ mod screenshots {
             setup: settings_not_offered,
         },
         State {
+            name: "artifact",
+            width: FULL,
+            live: true,
+            before: nothing,
+            setup: artifact,
+        },
+        State {
             name: "home-install-model",
             width: WIDE,
             live: true,

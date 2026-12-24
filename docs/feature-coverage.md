@@ -17,14 +17,14 @@ Places: a bare `module::scenario` is in `crates/conversation-sdk/tests/features`
 
 | | Features |
 | --- | --- |
-| Listed | 168 |
-| End to end, run here on the in-memory engine (e2e, e2e-mem) | 85 |
+| Listed | 183 |
+| End to end, run here on the in-memory engine (e2e, e2e-mem) | 86 |
 | End to end, written for a real engine only (e2e-real) | 15 |
-| View and shell tests only (view) | 48 |
+| View and shell tests only (view) | 62 |
 | No test (none) | 10 |
 | Not offered on a backend (n/a) | 10 |
 
-End to end through the SDK: 100 of the 158 features offered on a backend have a scenario; 85 of them run in every workspace test run, on the in-memory engine. With the view tests, 148 of 168 features are covered by a test.
+End to end through the SDK: 101 of the 173 features offered on a backend have a scenario; 86 of them run in every workspace test run, on the in-memory engine. With the view tests, 163 of 183 features are covered by a test.
 
 On a real engine (2026-12-07, `docs/real-engine-run.md`): the 66 e2e and e2e-real features ran, and **61 passed**. The 5 that failed were engine faults: `approvals.allow` (isonomic-capsule #117) and the four `asks.*` (isonomic-capsule #118). Both are fixed on the engine's `main`, and their known-failure marks are gone (2026-12-13): the next real-engine run checks them as usual. The e2e-mem features need a scripted model and ran in memory only.
 
@@ -32,7 +32,7 @@ On a real engine (2026-12-07, `docs/real-engine-run.md`): the 66 e2e and e2e-rea
 
 The tables, one row per feature, are in two parts:
 
-- `docs/feature-coverage/conversation.md`: sessions and the sidebar, Home and the composer, the thread.
+- `docs/feature-coverage/conversation.md`: sessions and the sidebar, Home and the composer, the thread, artifacts.
 - `docs/feature-coverage/app.md`: models, Settings, Projects, the shell and keys, persistence and restarts, tool server connections.
 
 ## Running on a real engine

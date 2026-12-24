@@ -21,7 +21,7 @@ The agent loop, tools, policy, approvals and storage run in the engine's host (i
 | `crates/conversation-*` | The kit (lands in later pull requests) |
 | `examples/dev` | Chat in a standalone window |
 | `xtask` | Screenshots, report, product-term lint, boundary check |
-| `docs/` | `spec.md`, `status.md`, `PROGRESS.md`, `promotions.md`, `name-map.md`, `design-diffs.md`, `requests.md` |
+| `docs/` | `spec.md`, `status.md`, `PROGRESS.md`, `promotions.md`, `name-map.md`, `design-diffs.md`, `design-diffs-widgets.md`, `requests.md` |
 
 ## Develop
 

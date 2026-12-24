@@ -4,11 +4,15 @@
 //! What the desk does in each session: offering the tools, following the
 //! log, running the calls and sending the answers.
 
-use super::{ClientOutcome, SessionTools, ToolsEvent, UNKNOWN_TOOL, backoff, transient};
+use super::{
+    AppTool, ClientOutcome, RUNS, SessionTools, ToolsEvent, UNKNOWN_TOOL, backoff, transient,
+};
 use crate::HostError;
-use conversation_model::schema::{CallId, ErrorInfo, SessionId, ToolKind};
+use conversation_model::schema::{CallId, ErrorInfo, SessionId, ToolKind, TurnId};
 use conversation_model::{InputState, Thread, ToolUse};
+use futures::future::LocalBoxFuture;
 use futures::{FutureExt as _, StreamExt as _};
+use std::rc::Rc;
 
 /// How many waiting updates are folded in together.
 const BATCH: usize = 512;
@@ -91,7 +95,7 @@ impl SessionTools {
                 return;
             }
             match answer {
-                Err(error) if transient(&error) => {
+                Err(error) if transient(&error.code) => {
                     (desk.0.wait)(backoff(tries)).await;
                     if desk.last_offer(&id) == Some(this) {
                         desk.offer(&id, tries.saturating_add(1));
@@ -132,7 +136,7 @@ impl SessionTools {
                 false => (false, std::mem::take(&mut session.waiting)),
             }
         };
-        let away = answer.as_ref().err().filter(|error| transient(error));
+        let away = answer.as_ref().err().filter(|error| transient(&error.code));
         for request in waiting {
             let _ = request.send(away.cloned().map_or(Ok(()), Err));
         }
@@ -174,7 +178,7 @@ impl SessionTools {
         let mut tries = 0;
         loop {
             match self.read(&id, &mut thread, &mut tries).await {
-                Err(error) if !transient(&error) => {
+                Err(error) if !transient(&error.code) => {
                     self.close(&id);
                     self.refused(Some(&id), error);
                     return;
@@ -251,12 +255,14 @@ impl SessionTools {
                 .cloned()
                 .collect()
         };
+        // A turn carried on after its limit is still the same one.
+        let exchange = turn.ids.first();
         for call in ready {
-            self.run(id.clone(), call);
+            self.run(id.clone(), exchange, call);
         }
     }
 
-    fn run(&self, id: SessionId, call: ToolUse) {
+    fn run(&self, id: SessionId, turn: Option<&TurnId>, call: ToolUse) {
         let (tool, unknown) = {
             let mut state = self.0.state.borrow_mut();
             state.running += 1;
@@ -267,7 +273,7 @@ impl SessionTools {
             (tool, state.unknown_tool.clone())
         };
         let work = match tool {
-            Some(tool) => tool.run(&id, &call),
+            Some(tool) => self.work(tool, &id, turn, &call),
             None => {
                 futures::future::ready(Err(ErrorInfo::new(UNKNOWN_TOOL, unknown))).boxed_local()
             }
@@ -285,6 +291,42 @@ impl SessionTools {
         });
     }
 
+    /// Run a call, and run it again while it cannot know what it did.
+    fn work(
+        &self,
+        tool: Rc<dyn AppTool>,
+        id: &SessionId,
+        turn: Option<&TurnId>,
+        call: &ToolUse,
+    ) -> LocalBoxFuture<'static, ClientOutcome> {
+        let first = tool.run_in_turn(id, turn, call);
+        if !tool.runs_again() {
+            return first;
+        }
+        let (desk, id, turn, call) = (self.clone(), id.clone(), turn.cloned(), call.clone());
+        async move {
+            let mut outcome = first.await;
+            let (mut tries, mut unanswered) = (0, 0);
+            while let Err(error) = &outcome {
+                // Only runs the host was there for count: after a long
+                // absence it may take a while to answer again.
+                unanswered += u32::from(error.code != "disconnected");
+                if !transient(&error.code) || unanswered > RUNS {
+                    break;
+                }
+                (desk.0.wait)(backoff(tries)).await;
+                tries += 1;
+                // A stop ended the turn: nobody waits for it any more.
+                if matches!(desk.0.host.head(&id).await, Ok(head) if !head.turn_open) {
+                    break;
+                }
+                outcome = tool.run_in_turn(&id, turn.as_ref(), &call).await;
+            }
+            outcome
+        }
+        .boxed_local()
+    }
+
     /// Send a call's answer until the host has it. A try that went
     /// unanswered may have arrived: a later one then finds no such call,
     /// and the answer is there.
@@ -297,7 +339,7 @@ impl SessionTools {
         let mut tries = 0;
         loop {
             match self.0.channel.result(id, call, outcome.clone()).await {
-                Err(error) if transient(&error) => {
+                Err(error) if transient(&error.code) => {
                     (self.0.wait)(backoff(tries)).await;
                     tries += 1;
                 }
