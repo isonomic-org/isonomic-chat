@@ -114,8 +114,8 @@ pub struct ConversationView {
     answering: Vec<conversation_model::schema::QuestionId>,
     /// A message sent while a question was open, held for the turn's end.
     queued: Option<Prompt>,
-    /// Whether the host surely never had the last message it refused.
-    surely_unsent: bool,
+    /// Files of messages that surely never went: this view alone holds them.
+    unsent: Vec<conversation_model::schema::BlobId>,
     /// The ask tools' cards.
     asks: Rc<crate::AskRegistry>,
     /// The gates' cards.
@@ -219,7 +219,7 @@ impl ConversationView {
             ask_card: None,
             answering: Vec::new(),
             queued: None,
-            surely_unsent: false,
+            unsent: Vec::new(),
             asks: Rc::new(crate::AskRegistry::standard()),
             gates: Rc::new(crate::GateRegistry::standard()),
             zones: conversation_model::Zones::CONVERSATION,

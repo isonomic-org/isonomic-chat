@@ -222,7 +222,7 @@ impl ConversationView {
                     *this.thread.borrow_mut() = Thread::with_turns(child.clone(), before);
                     this.rows_changed(cx);
                     this.follow(child, cx);
-                    this.send_prompt(prompt, cx);
+                    this.send_again(prompt, cx);
                 });
             }
             Err(error) => {

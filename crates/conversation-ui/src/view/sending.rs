@@ -7,9 +7,28 @@
 use super::{ConversationEvent, ConversationView};
 use conversation_host::{FileStore, HostError, NewSession};
 use conversation_model::Prompt;
+use conversation_model::schema::BlobId;
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{App, Entity};
+
+/// Refusals made before a message is taken. After any other error the host
+/// may have it, and its files are left alone.
+const NOT_TAKEN: &[&str] = &[
+    "bad_request",
+    "busy",
+    "capability_denied",
+    "insufficient_memory",
+    "invalid_input",
+    "missing_user_action",
+    "model_unavailable",
+    "remote_disabled",
+    "too_large",
+    "unencodable",
+    "unknown_blob",
+    "unknown_model",
+    "unsupported",
+];
 
 impl ConversationView {
     /// Let messages carry files, kept in `store`.
@@ -27,15 +46,17 @@ impl ConversationView {
         let Some(files) = self.files.clone() else {
             return;
         };
-        let held = self.queued.take().into_iter().chain(self.returned.take());
-        let mut unsent: Vec<_> = held.flat_map(|prompt| prompt.files).collect();
-        if self.surely_unsent {
-            let thread = self.thread.borrow();
-            let refused = thread.turns().last().filter(|turn| turn.was_never_opened());
-            unsent.extend(refused.into_iter().flat_map(|turn| turn.files.clone()));
-        }
-        let blobs: Vec<_> = unsent.into_iter().map(|file| file.blob).collect();
-        files.update(cx, |files, cx| files.let_go(blobs, cx));
+        let mut unsent = std::mem::take(&mut self.unsent);
+        let returned = self.returned.take().map(|prompt| prompt.files);
+        unsent.extend(returned.into_iter().flatten().map(|file| file.blob));
+        files.update(cx, |files, cx| files.let_go(unsent, cx));
+    }
+
+    /// Take the files of `prompt` that this view alone holds: they are the
+    /// host's too from here on, or the composer's.
+    pub(super) fn hand_over(&mut self, prompt: &Prompt) -> Vec<BlobId> {
+        let theirs = |blob: &mut BlobId| prompt.files.iter().any(|file| file.blob == *blob);
+        self.unsent.extract_if(.., theirs).collect()
     }
 
     /// The files of the message being written, once the app keeps files.
@@ -61,8 +82,16 @@ impl ConversationView {
         self.send_prompt(text.into(), cx);
     }
 
-    /// Send a message, with its files.
+    /// Send a new message, with its files: kept for it, in the store given
+    /// to [`Self::set_files`], and deleted with the view if it never goes.
     pub fn send_prompt(&mut self, prompt: Prompt, cx: &mut Context<Self>) {
+        let blobs = prompt.files.iter().map(|file| file.blob.clone());
+        self.unsent.extend(blobs);
+        self.send_again(prompt, cx);
+    }
+
+    /// Send a message whose files an earlier one may carry.
+    pub(super) fn send_again(&mut self, prompt: Prompt, cx: &mut Context<Self>) {
         if prompt.is_empty() || self.read_only {
             return;
         }
@@ -73,6 +102,7 @@ impl ConversationView {
             }
             return;
         }
+        let handed = self.hand_over(&prompt);
         self.thread.borrow_mut().begin_send(prompt.clone());
         self.rows_changed(cx);
         let (host, desk) = (self.host.clone(), self.desk.clone());
@@ -117,8 +147,10 @@ impl ConversationView {
                             session
                         }
                         Err(error) => {
-                            let _ =
-                                this.update(cx, |this, cx| this.refused_during(loads, error, cx));
+                            let _ = this.update(cx, |this, cx| {
+                                this.unsent.extend(handed);
+                                this.refused_during(loads, error, cx);
+                            });
                             return;
                         }
                     }
@@ -126,7 +158,12 @@ impl ConversationView {
             };
             let send = host.send(&session, prompt.blocks());
             if let Err(error) = desk.first(&session, send).await {
-                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
+                let _ = this.update(cx, |this, cx| {
+                    if NOT_TAKEN.contains(&error.code.as_str()) {
+                        this.unsent.extend(handed);
+                    }
+                    this.refused_during(loads, error, cx);
+                });
             }
         });
     }
@@ -140,7 +177,7 @@ impl ConversationView {
         let prompt = self.thread.borrow_mut().take_retry();
         if let Some(prompt) = prompt {
             self.rows_changed(cx);
-            self.send_prompt(prompt, cx);
+            self.send_again(prompt, cx);
         }
     }
 
@@ -214,10 +251,6 @@ impl ConversationView {
             _ => error.message.clone(),
         };
         if pending {
-            // One that got no answer may have been taken.
-            let unclear = ["disconnected", "timed_out", "internal"];
-            self.surely_unsent =
-                self.session().is_none() || !unclear.contains(&error.code.as_str());
             self.thread.borrow_mut().fail_send(message.clone());
             self.rows_changed(cx);
         }

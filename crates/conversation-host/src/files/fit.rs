@@ -72,6 +72,8 @@ fn split_note(text: &str) -> Option<(&str, Cut)> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileText {
     head: String,
+    /// Whether `head`, cut before, ends inside its first line.
+    inside: bool,
     /// The characters in `head`.
     held: usize,
     /// Whether that is the whole text.
@@ -89,6 +91,7 @@ impl FileText {
         let head = &text[..end.map_or(text.len(), |(at, _)| at)];
         Self {
             head: head.to_owned(),
+            inside: false,
             held: head.chars().count(),
             whole: end.is_none(),
             chars: Some(text.chars().count()),
@@ -108,6 +111,7 @@ impl FileText {
         };
         Self {
             head: body.to_owned(),
+            inside: matches!(cut, Cut::Lines { kept: 0, .. }),
             held: body.chars().count(),
             whole: false,
             chars,
@@ -145,7 +149,7 @@ impl FileText {
         let end = end.map_or(self.head.len(), |(at, _)| at);
         let kept = &self.head[..end];
         // What was cut at a line before still ends at one.
-        let ends_a_line = end == self.head.len() && self.chars.is_none();
+        let ends_a_line = end == self.head.len() && self.chars.is_none() && !self.inside;
         let line_end = match ends_a_line {
             true => Some(end),
             false => kept.rfind('\n'),
@@ -299,6 +303,20 @@ mod tests {
         let (sent, cut) = fit(&[&line], LOCAL_BUDGET).remove(0);
         let back = FileText::again(&sent);
         assert_eq!(super::fit(&[&back], LOCAL_BUDGET), [(sent, cut)]);
+    }
+
+    #[test]
+    fn a_text_cut_three_times_still_says_part_of_a_line() {
+        let lines = "y".repeat(3_000) + &"\nmore".repeat(12);
+        let mut text = FileText::new(&lines);
+        for (budget, whole) in [(3_060, true), (2_000, false), (1_000, false)] {
+            let (cut, how) = super::fit(&[&text], budget).remove(0);
+            let Some(Cut::Lines { kept, of: 13 }) = how else {
+                panic!("{how:?}");
+            };
+            assert_eq!(kept > 0, whole, "{budget}");
+            text = FileText::again(&cut);
+        }
     }
 
     #[test]

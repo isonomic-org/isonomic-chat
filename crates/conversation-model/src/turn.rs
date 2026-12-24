@@ -122,11 +122,6 @@ pub struct Turn {
 }
 
 impl Turn {
-    /// Whether the host refused it before it opened a turn for it.
-    pub fn was_never_opened(&self) -> bool {
-        matches!(self.state, TurnState::Rejected(_)) && self.ids.is_empty()
-    }
-
     /// Whether the person sent anything: words, or files alone.
     pub fn has_prompt(&self) -> bool {
         !self.prompt.is_empty() || !self.files.is_empty()

@@ -70,6 +70,8 @@ struct Item {
     name: String,
     path: PathBuf,
     state: State,
+    /// When it was added or asked for again, against `Attachments::next`.
+    since: u64,
     /// How often it was tried: an answer to an earlier try is dropped.
     attempt: u32,
 }
@@ -82,6 +84,8 @@ pub struct Attachments {
     items: Vec<Item>,
     budget: usize,
     next: u64,
+    /// How many attempts have come to an end.
+    ended: u64,
     /// The attempts being made, until they end or are given up on.
     running: Vec<(u64, u32)>,
     _composer_events: Subscription,
@@ -133,6 +137,7 @@ impl Attachments {
                 items: Vec::new(),
                 budget: LOCAL_BUDGET,
                 next: 1,
+                ended: 0,
                 running: Vec::new(),
                 _composer_events: events,
             }
@@ -176,7 +181,7 @@ impl Attachments {
         for path in paths {
             let name = path.file_name().unwrap_or(path.as_os_str());
             let name = one_line(&name.to_string_lossy());
-            let full = self.items.iter().filter(|item| !item.is_trouble()).count() >= COUNT_LIMIT;
+            let full = self.items.iter().filter(|item| !item.is_refused()).count() >= COUNT_LIMIT;
             self.push(name, path);
             if let Some(item) = self.items.last_mut().filter(|_| full) {
                 item.state = State::Refused(Refusal::TooMany);
@@ -189,6 +194,7 @@ impl Attachments {
     fn push(&mut self, name: String, path: PathBuf) {
         self.items.push(Item {
             id: self.next,
+            since: self.next,
             name,
             path,
             state: State::Waiting,
@@ -213,6 +219,8 @@ impl Attachments {
         let item = self.items.iter_mut().find(|item| item.id == id);
         if let Some(item) = item.filter(|item| matches!(item.state, State::Failed)) {
             item.state = State::Waiting;
+            item.since = self.next;
+            self.next += 1;
             self.pump(cx);
             self.changed(cx);
         }
@@ -276,6 +284,17 @@ impl Attachments {
         self.changed(cx);
     }
 
+    /// Cut the texts of `files`, already cut once, to the budget together.
+    pub(crate) fn fit_again(&self, files: &mut [Attachment]) {
+        let texts = files.iter_mut().filter_map(|file| file.text.as_mut());
+        let mut texts: Vec<_> = texts.collect();
+        let whole: Vec<_> = texts.iter().map(|text| FileText::again(text)).collect();
+        let fitted = fit(&whole.iter().collect::<Vec<_>>(), self.budget);
+        for (text, (cut, _)) in texts.iter_mut().zip(fitted) {
+            **text = cut;
+        }
+    }
+
     /// The texts of the files that are ready, cut to the budget.
     fn fitted(&self) -> Vec<(String, Option<Cut>)> {
         let ready = self.items.iter().filter_map(|item| match &item.state {
@@ -297,17 +316,21 @@ impl Attachments {
             let (id, attempt) = (item.id, item.attempt);
             self.running.push((id, attempt));
             let (name, path, store) = (item.name.clone(), item.path.clone(), self.store.clone());
+            let (next, ended) = (self.next, self.ended);
             let late = cx.background_executor().timer(PATIENCE);
             let patience = cx.spawn(async move |this, cx| {
                 late.await;
                 let _ = this.update(cx, |this, cx| {
                     this.settle(id, attempt, State::Failed);
-                    // The rest would each hold the message as long.
+                    // Nothing came of any file in that time: those that
+                    // waited through it would each hold the message as long.
+                    let stuck = this.ended == ended;
                     for item in &mut this.items {
-                        if matches!(item.state, State::Waiting) {
+                        if stuck && item.since < next && matches!(item.state, State::Waiting) {
                             item.state = State::Failed;
                         }
                     }
+                    this.pump(cx);
                     this.changed(cx);
                 });
             });
@@ -321,6 +344,7 @@ impl Attachments {
                 };
                 let wanted = this.update(cx, |this, cx| {
                     drop(patience);
+                    this.ended += 1;
                     let wanted = this.settle(id, attempt, kept);
                     this.pump(cx);
                     this.changed(cx);
@@ -396,6 +420,10 @@ impl Attachments {
 }
 
 impl Item {
+    fn is_refused(&self) -> bool {
+        matches!(self.state, State::Refused(_))
+    }
+
     fn is_trouble(&self) -> bool {
         matches!(self.state, State::Refused(_) | State::Failed)
     }
