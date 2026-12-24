@@ -13,8 +13,8 @@ Newest first. Every deviation from the plan is recorded here.
 - **Limits:** a name of 80 characters, a line of 220, instructions of 1,300. A local model reads the first 400 tokens of them, and the page says so when there are more. Every version of a preset is kept and none is taken away; they are read a page at a time. The projects are read in one answer of at most 1 MiB: several hundred with full instructions.
 - **The workers' dashboard** shows only when an app gives Chat a worker source; until now the Projects entry said projects were not offered.
 - **Not yet:** files of a project's own (they come with files in a message), and a folder linked to one (`docs/requests.md` O39).
-- **Fixed on the way:** leaving a screen whose field had the keyboard left Tab reaching nothing; Chat now takes the focus back.
-- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 664 pass, 14 ignored. Its eight screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
+- **Fixed on the way:** leaving a screen whose field had the keyboard, or deleting a chat from its menu with the keys, left Tab reaching nothing; Chat now takes the focus back (`chat/tests/focus.rs`).
+- **Tests:** chat `projects.rs`, `store_engine.rs`; the `presets` scenarios, with two presets that tell the model different things. On two real engines each session answered from its own, a new one also after a restart, and both databases pass the same steps. 668 pass, 14 ignored. Its eight screens hold at the seven sizes of `docs/screen-stories.md`. Not compared with a design yet.
 
 ## 2026-12-24 · Artifacts: documents, code, tables and pages kept beside a chat
 

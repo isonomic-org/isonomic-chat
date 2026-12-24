@@ -221,10 +221,11 @@ impl ChatShell {
                 .ok_text(crate::copy::DELETE)
                 .ok_variant(ButtonVariant::Danger)
                 .close_button(true)
-                .on_ok(move |_, _, cx| {
+                .on_ok(move |_, window, cx| {
                     let _ = delete.update(cx, |shell, cx| {
                         let chats = shell.projects.remove_chats;
-                        shell.delete_project(&id, chats, cx)
+                        shell.delete_project(&id, chats, cx);
+                        shell.focus_back(window, cx);
                     });
                     true
                 })

@@ -63,8 +63,6 @@ pub enum Route {
 /// Chat's root view.
 pub struct ChatShell {
     focus_handle: FocusHandle,
-    /// Whether the keyboard was in Chat when it was last drawn.
-    had_focus: bool,
     route: Route,
     sessions: Vec<SessionSummary>,
     next_id: usize,
@@ -137,9 +135,10 @@ impl ChatShell {
                 },
             );
         // A screen that goes takes the focus with it, and with no focus Tab
-        // reaches nothing: Chat takes it back, when it was Chat's.
+        // reaches nothing: Chat takes it back, if it is on screen still.
         let lost = cx.on_focus_lost(window, |this, window, cx| {
-            if std::mem::take(&mut this.had_focus) {
+            let left = window.focus_lost_restore_target(cx);
+            if left.is_some_and(|left| this.focus_handle.contains(&left, window)) {
                 window.focus(&this.focus_handle, cx);
             }
         });
@@ -150,7 +149,6 @@ impl ChatShell {
         };
         let mut shell = Self {
             focus_handle: cx.focus_handle(),
-            had_focus: false,
             route: Route::Home,
             sessions,
             next_id: 1,
