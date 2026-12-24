@@ -57,7 +57,7 @@ fn a_stop_while_a_call_waits_denies_it_and_queued_messages_follow_in_order() {
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "act").await;
+        rig.offer(&session, &["act"]).await;
         let calls: Vec<(&str, &str)> = (0..20).map(|_| ("act", r#"{"operation":"x"}"#)).collect();
         rig.agents().with(|memory| memory.model.calls(&calls));
         within(30, rig.sdk.send(&session, text("Do all of it")))

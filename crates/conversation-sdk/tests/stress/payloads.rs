@@ -57,7 +57,7 @@ fn long_replies_and_long_tool_results_arrive_whole() {
             .await;
         assert_eq!(thread.turns()[0].reply().len(), long.len());
 
-        rig.offer(&session, "act").await;
+        rig.offer(&session, &["act"]).await;
         rig.agents().with(|memory| {
             memory.model.calls(&[("act", "{}")]);
             memory.model.text("Read it.");

@@ -181,11 +181,11 @@ impl Rig {
         until(30, thread, updates, |t| over(t, index)).await;
     }
 
-    /// Offer `session` one client tool that acts outward, so each call to
-    /// it asks the person first.
-    pub async fn offer(&self, session: &SessionId, tool: &str) {
-        let spec = ToolSpec {
-            name: tool.into(),
+    /// Offer `session` these client tools and no others. They act outward,
+    /// so a call to one asks the person first.
+    pub async fn offer(&self, session: &SessionId, tools: &[&str]) {
+        let spec = |tool: &&str| ToolSpec {
+            name: (*tool).into(),
             description: "Runs an operation through a connection.".into(),
             input_schema: Value::object([("type", Value::from("object"))]),
             kind: ToolKind::Client,
@@ -193,10 +193,10 @@ impl Rig {
             concurrency: Concurrency::Serial,
             scope: None,
         };
+        let specs = tools.iter().map(spec).collect();
         within(
             30,
-            self.calls()
-                .register_client_tools(&cross(session), vec![spec]),
+            self.calls().register_client_tools(&cross(session), specs),
         )
         .await
         .expect("register");

@@ -80,7 +80,7 @@ fn a_call_asked_before_a_drop_is_answered_after_it() {
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "act").await;
+        rig.offer(&session, &["act"]).await;
         rig.agents().with(|memory| {
             memory.model.calls(&[("act", "{}")]);
             memory.model.text("Done.");
