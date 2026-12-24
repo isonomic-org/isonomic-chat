@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O44 · SDK and Desktop: Chat's page in Settings
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Chat hands over its page (SDK `7f50671`). Asked of the window: start the settings over its own store, draw `page_data()`, ask an act's question, and open the asking app's page. Of the SDK: a way for an app to say that an act is off (nothing to delete); Chat says so in the row's line.
+
 ### O43 · SDK and Desktop: connect a provider, and a model's size
 
 **To:** isonomic-sdk and isonomic-desktop. **Status:** to file. Home without a model offers to install one, and can only say that a provider is connected in Settings. Asked: a `WindowRequest` that opens the window's page for providers, the size of a model's file in `ModelInfo`, and a provider's name as a person writes it.

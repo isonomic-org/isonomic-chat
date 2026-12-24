@@ -137,9 +137,13 @@ impl ChatShell {
                 self.find_open_turns(&entries, cx);
                 self.show(entries, &pins);
                 self.load_error = None;
+                if let Some(due) = self.screens.general.delete_all_due.take() {
+                    let _ = due.send(());
+                }
             }
             Err(error) => {
                 if !may_pass(&error) {
+                    self.screens.general.delete_all_due = None;
                     self.link_refused(super::links::Listing::Chats);
                 }
                 self.load_error = Some(error.message.into());

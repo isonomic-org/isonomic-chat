@@ -31,6 +31,7 @@ use ui::{AnyElement, Entity, SharedString, Subscription, Window, div};
 
 use super::general::{General, SettingsPage};
 use super::{ChatShell, Route};
+use crate::settings::REASONING;
 use crate::{copy, demo, icons, metrics};
 
 /// The screens' views, made once and kept while Chat is open.
@@ -206,7 +207,7 @@ impl ChatShell {
             return;
         };
         let id = SharedString::from(session.as_str().to_string());
-        let reasoning = self.general_settings().reasoning;
+        let reasoning = REASONING.get(cx).into();
         let view = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::conversation(), window, cx);
             view.set_model_menu(false, cx);
@@ -233,7 +234,7 @@ impl ChatShell {
             return;
         };
         let id = SharedString::from(session.as_str().to_string());
-        let reasoning = self.general_settings().reasoning;
+        let reasoning = REASONING.get(cx).into();
         let view = cx.new(|cx| {
             let mut view = ConversationView::open(host, session, copy::thread(), window, cx);
             view.set_model_menu(false, cx);

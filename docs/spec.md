@@ -28,7 +28,7 @@ The product's specification for Milestone 0 (14 Nov 2026): what Isonomic Chat an
 | Home | Kit `PromptComposer`; a chip row | Greeting, starter suggestions, empty state |
 | Thread | Kit `ConversationView` and default renderers | Wiring and registered message actions |
 | Context panel | Kit `ContextItem` | Panel layout and when it opens |
-| Settings | Isonomic UI form components | Default model, reasoning display, opt-in location, delete all chats; styles once the SDK carries them (requests O25) |
+| Settings | Isonomic UI form components | Default model, instructions, reasoning display, delete all chats, on Chat's page in the window's Settings; styles once the SDK carries them (requests O25) |
 | Preset | Harness preset schema | Chat's production preset, registered at install |
 
 ## Milestone 0 stories

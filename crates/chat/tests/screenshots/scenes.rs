@@ -380,19 +380,16 @@ pub(crate) fn settings_not_offered(scene: &mut Scene) {
 }
 
 /// Settings, General, on a backend with models: a default model picked,
-/// reasoning open, concise replies and the location shared.
+/// reasoning open and instructions written.
 pub(crate) fn general_settings(scene: &mut Scene) {
     use isonomic_chat::settings::GeneralSettings;
     scene.shell(|shell, _, cx| {
-        shell.set_general_settings(
-            GeneralSettings {
-                default_model: Some("medium".into()),
-                reasoning: conversation_ui::ReasoningDisplay::Expanded,
-                share_location: true,
-                instructions: "Keep answers short. Use metric units.".into(),
-            },
-            cx,
-        );
+        GeneralSettings {
+            default_model: Some("medium".into()),
+            reasoning: conversation_ui::ReasoningDisplay::Expanded,
+            instructions: "Keep answers short. Use metric units.".into(),
+        }
+        .keep(cx);
         shell.open_settings_page(isonomic_chat::SettingsPage::General, cx);
     });
     scene.settle();
