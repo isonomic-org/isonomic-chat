@@ -91,6 +91,8 @@ struct App {
     store: Rc<Kept>,
     word: Rc<RefCell<String>>,
     id: String,
+    /// Those sessions ask for by a name of the app's own, and their words.
+    others: Rc<RefCell<Vec<(String, String)>>>,
 }
 
 impl App {
@@ -106,6 +108,7 @@ impl App {
             store: Rc::default(),
             word: Rc::default(),
             id: format!("features-{name}-{at}"),
+            others: Rc::default(),
         }
     }
 
@@ -113,24 +116,19 @@ impl App {
     /// word `BROKEN` makes one that no engine takes.
     fn presets(&self, rig: &Rig) -> KeptPresets {
         let (word, id) = (self.word.clone(), self.id.clone());
+        let others = self.others.clone();
         let drafts = move |base: String| {
-            let word = word.borrow().clone();
-            let mut text = base.replacen("id = \"chat\"", &format!("id = \"{id}\""), 1);
-            // A small model asks the name back even when it was told it.
-            text = text.replacen("\"ask_user\", ", "", 1);
-            if !word.is_empty() {
-                let told = format!("The person has a dog. Their dog is called {word}.");
-                text += &format!("\n[[prompt]]\nid = \"person\"\ntext = \"{told}\"\n");
-            }
-            if word == "BROKEN" {
-                text = text.replacen("class = \"interactive\"", "class = \"no such class\"", 1);
-            }
-            let id = id.clone();
-            now(Ok(vec![PresetDraft {
-                id,
-                text,
+            let draft = |id: &str, word: &str, asked_as: Option<&str>| PresetDraft {
+                id: id.to_owned(),
+                text: told(&base, id, word),
                 hosted: false,
-            }]))
+                asked_as: asked_as.map(str::to_owned),
+            };
+            let mut drafts = vec![draft(&id, &word.borrow(), None)];
+            for (id, word) in others.borrow().iter() {
+                drafts.push(draft(id, word, Some(id)));
+            }
+            now(Ok(drafts))
         };
         let wait = |time| tokio::time::sleep(time).boxed_local();
         let store = self.store.clone();
@@ -142,17 +140,37 @@ impl App {
             .presets
             .borrow()
             .iter()
+            .filter(|p| p.id == self.id)
             .map(|p| p.version)
             .collect()
     }
+}
+
+/// `chat` under another id, with the word.
+fn told(base: &str, id: &str, word: &str) -> String {
+    let mut text = base.replacen("id = \"chat\"", &format!("id = \"{id}\""), 1);
+    // A small model asks the name back even when it was told it.
+    text = text.replacen("\"ask_user\", ", "", 1);
+    if !word.is_empty() {
+        let told = format!("The person has a dog. Their dog is called {word}.");
+        text += &format!("\n[[prompt]]\nid = \"person\"\ntext = \"{told}\"\n");
+    }
+    if word == "BROKEN" {
+        text = text.replacen("class = \"interactive\"", "class = \"no such class\"", 1);
+    }
+    text
 }
 
 /// A session begun on the app's presets, and how many turns it has had.
 struct Begun(SessionId, usize);
 
 async fn begin(rig: &Rig) -> Begun {
+    begin_as(rig, "chat").await
+}
+
+async fn begin_as(rig: &Rig, preset: &str) -> Begun {
     let request = NewSession {
-        preset: "chat".into(),
+        preset: preset.into(),
         ..NewSession::default()
     };
     let created = within(rig.wait(), rig.sdk.create(request)).await;
@@ -242,6 +260,9 @@ fn a_session_keeps_the_instructions_it_began_with_also_after_a_restart() {
         knows(&rig, &mut cleared, None).await;
         assert_eq!(app.versions(), [1, 2, 3], "one version a change");
         assert!(!presets.refused());
+        let other = format!("{}-other", app.id);
+        (app.others.borrow_mut()).push((other.clone(), "MANGO".to_owned()));
+        knows(&rig, &mut begin_as(&rig, &other).await, Some("MANGO")).await;
 
         let Some(restart) = setting(env::RESTART).filter(|_| !rig.in_memory()) else {
             return;
@@ -256,6 +277,7 @@ fn a_session_keeps_the_instructions_it_began_with_also_after_a_restart() {
         let stored = listed.any(|p| p.reference.id.as_str() == app.id);
         let mut cleared = begin(&rig).await;
         knows(&rig, &mut cleared, None).await;
+        knows(&rig, &mut begin_as(&rig, &other).await, Some("MANGO")).await;
         knows(&rig, &mut unasked, Some("BANANA")).await;
         knows(&rig, &mut greeted, Some("CHERRY")).await;
         assert_eq!(app.versions(), [1, 2, 3], "nothing new was kept");
@@ -333,6 +355,35 @@ fn a_preset_the_engine_refuses_is_offered_once_and_stops_no_session() {
         knows(&rig, &mut begin(&rig).await, Some("BANANA")).await;
         assert!(!presets.refused());
         assert_eq!(app.versions(), [1, 2]);
+    });
+}
+
+/// presets.asked-as: a session gets the preset it asks for by a name of the
+/// app's own, also one another window just made, and the app's usual one
+/// when the engine refused it.
+#[test]
+fn a_session_runs_the_preset_it_asks_for() {
+    let mut rig = Rig::new();
+    let app = App::new("asked", &rig);
+    let presets = app.presets(&rig);
+    rig.sdk = rig.sdk.clone().with_presets(presets.clone());
+    let [cherry, broken] = ["cherry", "broken"].map(|name| format!("{}-{name}", app.id));
+    rig.run(async {
+        *app.word.borrow_mut() = "BANANA".to_owned();
+        presets.ready().await.expect("ready");
+        // Nothing here was told that there is another.
+        (app.others.borrow_mut()).push((cherry.clone(), "CHERRY".to_owned()));
+        knows(&rig, &mut begin_as(&rig, &cherry).await, Some("CHERRY")).await;
+        knows(&rig, &mut begin(&rig).await, Some("BANANA")).await;
+
+        (app.others.borrow_mut()).push((broken.clone(), "BROKEN".to_owned()));
+        knows(&rig, &mut begin_as(&rig, &broken).await, Some("BANANA")).await;
+        assert!(presets.refused_as(&broken));
+        assert!(!presets.refused_as(&cherry) && !presets.refused());
+
+        // One the app has no more, which the engine still has.
+        app.others.borrow_mut().clear();
+        knows(&rig, &mut begin_as(&rig, &cherry).await, Some("BANANA")).await;
     });
 }
 

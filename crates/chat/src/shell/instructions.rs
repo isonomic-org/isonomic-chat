@@ -53,10 +53,24 @@ impl ChatShell {
         let changed = state.given.as_ref() != Some(&text);
         state.given = Some(text);
         // What was only read is what the presets are derived from anyway.
-        if let (true, false, Some(presets)) = (changed, read, &state.presets) {
+        if changed && !read {
+            self.refresh_presets(cx);
+        }
+    }
+
+    /// What the presets are derived from changed: derive them again.
+    pub(super) fn refresh_presets(&self, cx: &mut Context<Self>) {
+        if let Some(presets) = &self.screens.general.instructions.presets {
             presets.refresh();
             self.give_presets(cx);
         }
+    }
+
+    /// Whether the engine did not take the presets of the chats in a
+    /// project.
+    pub(super) fn project_refused(&self, id: &str) -> bool {
+        let presets = self.screens.general.instructions.presets.as_ref();
+        presets.is_some_and(|presets| presets.refused_as(&preset::of_project(id)))
     }
 
     /// Have the engine take the presets now, and say if it did not.

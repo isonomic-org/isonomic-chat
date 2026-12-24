@@ -166,12 +166,14 @@ impl ChatShell {
         cx.notify();
     }
 
-    /// Open Projects, reading its workers again.
+    /// Open Projects, reading them again. The demo's lists workers.
     pub fn open_projects(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
         self.route = Route::Projects;
-        if let Some((view, _)) = &self.screens.workers {
-            view.update(cx, |view, cx| view.reload(cx));
+        match &self.screens.workers {
+            Some((view, _)) => view.update(cx, |view, cx| view.reload(cx)),
+            // Another window may have changed them.
+            None => self.load_projects(cx),
         }
         cx.notify();
     }
@@ -244,13 +246,21 @@ impl ChatShell {
         cx.notify();
     }
 
-    pub(super) fn render_screen(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_screen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         match &self.route {
             Route::Settings => Some(self.render_settings(cx)),
             Route::Projects => Some(page(match &self.screens.workers {
                 Some((view, _)) => view.clone().into_any_element(),
-                None => not_offered(copy::PROJECTS_NOT_OFFERED),
+                None => self.render_projects(window, cx),
             })),
+            Route::Project(id) => {
+                let id = id.clone();
+                Some(page(self.render_project(&id, window, cx)))
+            }
             Route::Transcript(id) => {
                 Some(self.render_opened("transcript", &self.screens.transcript, id, cx))
             }

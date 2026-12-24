@@ -9,6 +9,7 @@ use conversation_host::{
 };
 use conversation_model::schema::SessionEvent;
 use conversation_model::{Availability, ModelCatalog, ModelOption};
+use isonomic_chat::store::projects::ProjectChange;
 use isonomic_chat::{Route, SettingsPage};
 use ui::test::TestWindowExt as _;
 use ui::{ElementId, SharedString};
@@ -245,11 +246,72 @@ fn projects() -> Vec<State> {
     let open = |scene: &mut Scene| scene.shell(|shell, _, cx| shell.open_projects(cx));
     vec![
         state("projects.list", Demo, open),
-        state("projects.not_offered", Live(nothing), open),
+        state("projects.empty", Live(nothing), open),
+        state("projects.cards", Live(nothing), |scene| {
+            some_projects(scene);
+            scene.shell(|shell, _, cx| shell.open_projects(cx));
+            scene.frame();
+            click(scene, "projects-archived");
+        }),
+        state("projects.page", Live(nothing), |scene| {
+            some_projects(scene);
+        }),
+        state("projects.page_archived", Live(nothing), |scene| {
+            let id = some_projects(scene);
+            let away = ProjectChange::Archive(true);
+            scene.shell(|shell, _, cx| shell.change_project(&id, away, cx));
+        }),
+        state("projects.new", Live(nothing), |scene| {
+            scene.shell(|shell, window, cx| shell.ask_new_project(window, cx));
+            scene.frame();
+            click(scene, "project-ok");
+        })
+        .within("dialog"),
+        state("projects.instructions", Live(nothing), |scene| {
+            let id = some_projects(scene);
+            scene.shell(|shell, window, cx| shell.ask_instructions(&id, window, cx));
+        })
+        .within("dialog"),
+        state("projects.delete", Live(nothing), |scene| {
+            let id = some_projects(scene);
+            scene.shell(|shell, window, cx| shell.confirm_delete_project(&id, window, cx));
+        })
+        .within("dialog"),
         state("projects.new_worker", Demo, scenes::new_worker),
         state("projects.question", Demo, scenes::worker_question),
         state("projects.thread", Demo, scenes::coordinator_thread),
     ]
+}
+
+/// Three projects, one put away and one with a chat, whose page is open.
+fn some_projects(scene: &mut Scene) -> String {
+    let about = "Everything for the launch in February, and what is left to settle";
+    let mut make = |name: &str, about: &str| {
+        scene.shell(|shell, _, cx| shell.make_project(name, about, cx));
+        scene.settle();
+        let mut id = String::new();
+        scene.shell(|shell, _, _| id.clone_from(&shell.projects().last().expect("made").id));
+        id
+    };
+    let away = make("Taxes", "");
+    make("Garden", "What to plant, and when");
+    let id = make("Acme launch in three countries", about);
+    let told = "Answer in metric units. ".repeat(50);
+    scene.shell(|shell, _, cx| {
+        shell.change_project(&away, ProjectChange::Archive(true), cx);
+        shell.change_project(&id, ProjectChange::Pin(true), cx);
+        shell.change_project(&id, ProjectChange::Instruct(told), cx);
+    });
+    scene.settle();
+    scene.frame();
+    scene.type_in("Plan the launch");
+    let sent = scene
+        .cx
+        .update_window(scene.handle, |_, window, cx| window.press("enter", cx));
+    sent.expect("the window is open");
+    scene.settle();
+    scene.shell(|shell, _, cx| shell.open_project(&id, cx));
+    id
 }
 
 const LONG: &str = "Compare the three plans we looked at last week, line by line, and say \

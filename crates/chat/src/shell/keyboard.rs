@@ -12,8 +12,16 @@ pub(super) fn keep(
     focus: &FocusHandle,
     window: &mut Window,
     cx: &mut Context<ChatShell>,
-) -> Subscription {
-    cx.on_focus_out(focus, window, |shell, left, window, cx| {
+) -> [Subscription; 2] {
+    // What had the keyboard was not drawn again, also in a window behind
+    // another: nothing says so once that window is in front.
+    let lost = cx.on_focus_lost(window, |shell, window, cx| {
+        let left = window.focus_lost_restore_target(cx);
+        if left.is_some_and(|left| shell.focus_handle.contains(&left, window)) {
+            shell.take_keyboard(window, cx);
+        }
+    });
+    let out = cx.on_focus_out(focus, window, |shell, left, window, cx| {
         // The window still names a control that is gone; one that left for
         // another names the other. Behind another window, nothing is lost.
         let now = window.focused(cx);
@@ -21,7 +29,8 @@ pub(super) fn keep(
         if gone && window.is_window_active() {
             shell.take_keyboard(window, cx);
         }
-    })
+    });
+    [lost, out]
 }
 
 impl ChatShell {

@@ -4,6 +4,10 @@ What this repository needs from others, and what others asked of it. Newest firs
 
 ## Out
 
+### O40 · SDK and Desktop: link a folder to something of the app's
+
+**To:** isonomic-sdk and isonomic-desktop. **Status:** to file. A project in Chat should have a folder its chats may read. No window request lets an app ask the person for one and keep the answer. Asked: a `WindowRequest` that shows the folder picker and gives the app a grant it can name when it creates a session, still valid after a restart and one the person can take back.
+
 ### O39 · Harness and SDK: a reply joined in its middle
 
 **To:** isonomic-harness and isonomic-sdk. **Status:** to file. An app that follows a session while a reply is being written gets only the live pieces from then on: Chat opened again mid-reply shows it without its beginning until it ends. Asked: following starts with what the open step has written so far. `chat/tests/flow.rs` holds what happens now, and fails once this lands.

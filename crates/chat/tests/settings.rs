@@ -222,6 +222,10 @@ impl Store for Slow {
         self.store.artifacts()
     }
 
+    fn projects(&self) -> Rc<dyn isonomic_chat::store::projects::ProjectStore> {
+        self.store.projects()
+    }
+
     fn pins(&self) -> StoreFuture<Vec<String>> {
         self.store.pins()
     }

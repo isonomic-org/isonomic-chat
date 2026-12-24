@@ -3,6 +3,8 @@
 
 //! Everything Chat says on screen, in one place.
 
+pub mod projects;
+
 /// The title of a chat before it has one, and the sidebar's new-chat entry.
 pub const NEW_CHAT: &str = "New chat";
 /// The product's name in the wordmark, after "Isonomic".
@@ -315,8 +317,6 @@ pub const BACK_TO_PROJECTS: &str = "Back to projects";
 /// Settings › Inference on a backend whose host offers no inference
 /// settings yet.
 pub const INFERENCE_NOT_OFFERED: &str = "This connection does not offer inference settings yet.";
-/// Projects on a backend whose host offers no projects yet.
-pub const PROJECTS_NOT_OFFERED: &str = "This connection does not offer projects yet.";
 
 /// Chat's words for the kit's inference settings.
 pub fn inference() -> conversation_ui::InferenceCopy {

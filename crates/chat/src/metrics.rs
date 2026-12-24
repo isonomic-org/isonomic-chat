@@ -254,3 +254,29 @@ pub(crate) fn greeting_size() -> Pixels {
 pub(crate) fn greeting_line() -> Pixels {
     px(42.)
 }
+
+/// Width of Projects and of a project's page.
+pub(crate) fn projects_width() -> Pixels {
+    px(960.)
+}
+
+/// Width of a project's card: three to a row at full width.
+pub(crate) fn project_card_width() -> Pixels {
+    px(309.)
+}
+
+/// Width a project's composer and chats start from; they take what is
+/// left, and the column beside them goes under when it does not fit.
+pub(crate) fn project_middle_width() -> Pixels {
+    px(400.)
+}
+
+/// Width of the column beside a project's chats.
+pub(crate) fn project_side_width() -> Pixels {
+    px(260.)
+}
+
+/// Width of the dialog a project's instructions are written in.
+pub(crate) fn project_dialog_width() -> Pixels {
+    px(560.)
+}
