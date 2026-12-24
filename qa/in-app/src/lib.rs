@@ -110,6 +110,11 @@ impl Computer {
         }
         match chat.tree() {
             Ok(tree) => {
+                // In the run's log as well, where it is read first.
+                let texts = tree["texts"].as_array().into_iter().flatten();
+                let seen = texts.filter(|text| text["visible"] == true);
+                let words: Vec<_> = seen.filter_map(|text| text["text"].as_str()).collect();
+                println!("the window read: {}", words.join(" | "));
                 let _ = std::fs::write(self.left.join("tree.json"), format!("{tree:#}"));
             }
             Err(e) => println!("no tree of the window: {e}"),
@@ -186,7 +191,10 @@ impl Chat {
         self.write(words)?;
         until("a Send that can be pressed", SOON, || {
             let found = self.call(json!({"call": "find", "target": "send"}))?;
-            Ok(first(&found, &|node| node["state"]["disabled"] == false).is_some())
+            Ok(first(&found, &|node| {
+                node["state"]["visible"] == true && node["state"]["disabled"] != true
+            })
+            .is_some())
         })?;
         self.call(json!({"call": "key", "keys": "enter"}))?;
         until("an empty message box", SOON, || {
