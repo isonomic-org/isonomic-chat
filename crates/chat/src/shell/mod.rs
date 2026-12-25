@@ -7,12 +7,12 @@
 
 mod archive;
 mod artifacts;
-mod bar;
 mod confirm;
 mod facts;
 mod files;
 mod found;
 mod general;
+mod header;
 mod instructions;
 mod kept;
 mod keyboard;
@@ -22,7 +22,6 @@ mod marks;
 mod models;
 mod panes;
 mod projects;
-mod rail;
 mod reads;
 mod rename;
 mod screens;
@@ -90,7 +89,6 @@ pub struct ChatShell {
     /// Whether the second pane is open.
     second_pane: bool,
     /// The window, when it hosts Chat with its shell header on the rail.
-    window_shell: Option<isonomic_app::AppContext>,
     search: Option<search::Search>,
     /// The chat whose delete the confirm dialog is asking about.
     confirming: Option<SharedString>,
@@ -183,7 +181,6 @@ impl ChatShell {
             next_id: 1,
             sidebar_collapsed: false,
             second_pane: false,
-            window_shell: None,
             search: None,
             confirming: None,
             confirming_all: false,
@@ -276,14 +273,6 @@ impl ChatShell {
     /// The composer's text.
     pub fn draft(&self, cx: &App) -> SharedString {
         self.composer.read(cx).text(cx)
-    }
-
-    /// Place the window's shell header at the top of the rail, in place of
-    /// Chat's own icon.
-    pub fn host_shell_header(&mut self, app: isonomic_app::AppContext, cx: &mut Context<Self>) {
-        app.set_sidebar(isonomic_app::Sidebar::Collapsed);
-        self.window_shell = Some(app);
-        cx.notify();
     }
 
     /// Opens or closes the sidebar.

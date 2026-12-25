@@ -1,16 +1,18 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The shell's frame: the bar, then the rail and two rounded panels. The
-//! first panel joins the sidebar and the conversation; the second pane has
-//! its own panel beside it, when open. The search palette opens over all.
+//! The shell's frame: rounded panels on the window's ground, under the
+//! window's top bar. The first panel joins the sidebar and the
+//! conversation, each pane with its header; the second pane has its own
+//! panel beside it, when open. The search palette opens over all.
 
 use ui::component::empty::{Empty, EmptyDescription, EmptyHeader, EmptyTitle};
+use ui::component::look::surface;
 use ui::component::{ActiveTheme as _, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{AnyElement, Div, Pixels, TestSupportExt as _, Window, div, px};
 
-use super::{ChatShell, bar, rail, sidebar};
+use super::{ChatShell, header, sidebar};
 use crate::{KEY_CONTEXT, ToggleSecondPane, copy, metrics};
 
 impl ChatShell {
@@ -30,13 +32,8 @@ impl ChatShell {
         self.set_second_pane_open(!self.second_pane, cx);
     }
 
-    /// The second pane's content: the detail the person opened from the
-    /// conversation on screen, else a placeholder that says nothing is
-    /// open.
-    fn render_second_pane(&self, cx: &mut Context<Self>) -> AnyElement {
-        if let Some(detail) = self.panel_detail(cx) {
-            return detail;
-        }
+    /// The second pane's content when no detail is open.
+    fn render_second_pane(&self, _cx: &mut Context<Self>) -> AnyElement {
         div()
             .id("second_pane")
             .test_support()
@@ -56,23 +53,24 @@ impl ChatShell {
     }
 }
 
-/// A rounded, bordered panel on the window's ground. Panels share the
-/// width left after their borders and `fixed`, so the first, which starts
-/// from its sidebar, gives the conversation as much as the second pane
-/// gets.
-fn panel(fixed: Pixels, cx: &Context<ChatShell>) -> Div {
+/// A panel on the window's ground: the kit's resting surface, which has
+/// no border.
+fn panel(cx: &Context<ChatShell>) -> Div {
     let theme = cx.theme();
     div()
-        .flex_grow(1.)
-        .flex_shrink(1.)
-        .flex_basis(fixed + metrics::panel_border() * 2.)
         .min_w_0()
         .h_full()
         .overflow_hidden()
         .rounded(theme.radius_tokens().xl)
-        .border_1()
-        .border_color(theme.border)
+        .shadow(surface::resting(cx))
         .bg(theme.background)
+}
+
+/// The panels share the width left after `fixed`, so the first, which
+/// starts from its sidebar, gives the conversation as much as a detail in
+/// the second pane gets.
+fn shared(panel: Div, fixed: Pixels) -> Div {
+    panel.flex_grow(1.).flex_shrink(1.).flex_basis(fixed)
 }
 
 impl Render for ChatShell {
@@ -87,25 +85,40 @@ impl Render for ChatShell {
         } else {
             px(0.)
         };
-        let first = panel(sidebar_width, cx)
+        let first = shared(panel(cx), sidebar_width)
             .id("chat_panel")
+            .test_support()
             .flex()
             .flex_row()
             .when(self.sidebar_open(), |this| {
                 this.child(sidebar::render(self, window, cx))
             })
             .child(
-                div()
+                v_flex()
                     .id("conversation_pane")
                     .test_support()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(body),
+                    .child(header::conversation(self, cx))
+                    .child(div().flex_1().min_h_0().child(body)),
             );
-        let second = self
-            .second_pane
-            .then(|| panel(px(0.), cx).child(self.render_second_pane(cx)));
+        let second = self.second_pane.then(|| match self.panel_detail(cx) {
+            // A detail shares the width.
+            Some((detail, true)) => shared(panel(cx), px(0.)).child(detail),
+            Some((detail, false)) => shared(panel(cx), px(0.))
+                .flex()
+                .flex_col()
+                .child(header::second_pane())
+                .child(div().flex_1().min_h_0().child(detail)),
+            None => panel(cx)
+                .flex_none()
+                .w(metrics::second_pane_width())
+                .flex()
+                .flex_col()
+                .child(header::second_pane())
+                .child(div().flex_1().min_h_0().child(self.render_second_pane(cx))),
+        });
         let sheet = self.render_sheet(window, cx);
         let theme = cx.theme();
         v_flex()
@@ -123,27 +136,16 @@ impl Render for ChatShell {
             .bg(theme.tokens.sidebar)
             .text_color(theme.foreground)
             .relative()
-            .child(bar::render(self, cx))
             .child(
                 h_flex()
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .items_start()
-                    .pr(metrics::panel_gap())
+                    .px(metrics::panel_gap())
                     .pb(metrics::panel_gap())
-                    .child(rail::render(self, window, cx))
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .pl(metrics::panel_inset())
-                            .pt(metrics::panel_inset())
-                            .gap(metrics::panel_gap())
-                            .child(first)
-                            .children(second),
-                    ),
+                    .gap(metrics::panel_gap())
+                    .child(first)
+                    .children(second),
             )
             .children(self.render_search(cx))
             .children(sheet)

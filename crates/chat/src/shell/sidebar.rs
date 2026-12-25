@@ -1,11 +1,12 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The sidebar, in the first panel beside the conversation: New chat and
-//! the search button, the nav (Projects, Artifacts), then the Pinned and Recents
+//! The sidebar, in the first panel beside the conversation: Search, then
+//! the nav (New chat, Projects, Artifacts), then the Pinned and Recents
 //! groups of chats, the newest of them first, and the archived ones behind
-//! the last row. Closed, it leaves the panel to the conversation; the
-//! rail and the bar's toggle stay.
+//! the last row; Settings at the foot, until the window's own Settings
+//! shows Chat's page. Every row is the kit's, at its defaults. Closed, it leaves
+//! the panel to the conversation; the window's top bar keeps the toggle.
 
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -28,62 +29,40 @@ pub(super) fn render(
 ) -> impl IntoElement {
     // New chat stays selected on home, under the palette too.
     let home = shell.route() == &Route::Home;
-    let new_chat = SidebarMenu::new().child(
-        row_padding(SidebarMenuItem::new(copy::NEW_CHAT))
-            .icon(icons::new_chat())
-            .active(home)
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(NewChat), cx)),
-    );
-    let search = Button::new("chat-search")
-        .ghost()
-        .small()
-        .size(metrics::icon_button())
-        .icon(icons::search())
-        .tooltip(copy::SEARCH)
-        .accessibility_label(copy::SEARCH)
-        .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx));
     let nav = SidebarMenu::new()
-        .gap(metrics::row_gap())
         .child(
-            row_padding(SidebarMenuItem::new(copy::PROJECTS))
+            row(copy::SEARCH)
+                .id("chat-search")
+                .icon(icons::search())
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx)),
+        )
+        .child(
+            row(copy::NEW_CHAT)
+                .id("chat-new")
+                .icon(icons::new_chat())
+                .active(home)
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(NewChat), cx)),
+        )
+        .child(
+            row(copy::PROJECTS)
                 .id("chat-projects")
                 .icon(icons::projects())
                 .active(shell.in_projects())
                 .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
         )
         .child(
-            row_padding(SidebarMenuItem::new(copy::artifacts::ARTIFACTS))
+            row(copy::artifacts::ARTIFACTS)
                 .id("chat-artifacts")
                 .icon(icons::artifacts())
                 .active(shell.route() == &Route::Artifacts)
                 .on_click(cx.listener(|shell, _, _, cx| shell.open_artifacts(cx))),
         );
-    let header = v_flex()
-        .w_full()
-        .gap(metrics::row_gap())
-        .child(
-            h_flex()
-                .w_full()
-                .gap_2()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(new_chat.render("chat-new", window, cx)),
-                )
-                .child(search),
-        )
-        .child(nav.render("chat-nav", window, cx));
 
     let mut sidebar = Sidebar::new("chat_sidebar")
         .collapsible(SidebarCollapsible::None)
         .w(metrics::sidebar_width())
         .h_full()
-        .header_padding(metrics::header_padding())
-        .content_padding(metrics::content_padding())
-        .footer_padding(metrics::content_padding())
-        .content_gap(metrics::row_gap())
-        .header(header);
+        .header(nav.render("chat-nav", window, cx));
     let (pinned, recents): (Vec<_>, Vec<_>) =
         shell.sessions().iter().partition(|session| session.pinned);
     if !pinned.is_empty() {
@@ -105,7 +84,7 @@ pub(super) fn render(
     if more || archived {
         sidebar = sidebar.child(last_rows(more.then_some(rows), archived, shell, cx));
     }
-    sidebar.footer(status(shell, cx))
+    sidebar.footer(status(shell, window, cx))
 }
 
 /// What ends the list: the next chats, and the archived ones.
@@ -116,7 +95,7 @@ fn last_rows(
     cx: &mut Context<ChatShell>,
 ) -> SidebarGroup<SidebarMenu> {
     let more = more_after.map(|rows| {
-        row_padding(SidebarMenuItem::new(copy::archive::SHOW_MORE))
+        row(copy::archive::SHOW_MORE)
             .id("chats-more")
             .on_click(cx.listener(move |shell, _, _, cx| {
                 shell.rows = rows + metrics::ROWS;
@@ -124,19 +103,13 @@ fn last_rows(
             }))
     });
     let archived = archived.then(|| {
-        row_padding(SidebarMenuItem::new(copy::archive::ARCHIVED))
+        row(copy::archive::ARCHIVED)
             .id("chats-archived")
             .icon(icons::archive())
             .active(shell.route() == &Route::Archived)
             .on_click(cx.listener(|shell, _, _, cx| shell.open_archived(cx)))
     });
-    SidebarGroup::new("")
-        .padding(metrics::group_padding())
-        .child(
-            SidebarMenu::new()
-                .gap(metrics::row_gap())
-                .children(more.into_iter().chain(archived)),
-        )
+    SidebarGroup::new("").child(SidebarMenu::new().children(more.into_iter().chain(archived)))
 }
 
 /// One group of chat rows.
@@ -157,11 +130,12 @@ fn group(
         let mark = shell.mark(&session.id, cx);
         let archive = shell.may_archive(&session.id);
         let write = shell.may_write_out(&session.id);
-        let (view, row, pinned) = (cx.entity(), session.id.clone(), session.pinned);
+        let (view, menu_id, pinned) = (cx.entity(), session.id.clone(), session.pinned);
         let title = session.title.clone();
         let name = marks::name(mark, &title);
-        row_padding(SidebarMenuItem::new(session.title.clone()))
+        row(session.title.clone())
             .id(SharedString::from(format!("chat-row-{}", session.id)))
+            .icon(icons::chat())
             .accessibility_label(name)
             .active(selected.as_ref() == Some(&session.id))
             .suffix(move |_, cx| {
@@ -170,7 +144,7 @@ fn group(
                     .children(mark.map(|mark| marks::render(mark, cx)))
                     .child(row_menu(
                         view.clone(),
-                        row.clone(),
+                        menu_id.clone(),
                         title.clone(),
                         pinned,
                         (archive, write),
@@ -181,17 +155,7 @@ fn group(
                 cx.listener(move |shell, _, window, cx| shell.open_session(id.clone(), window, cx)),
             )
     });
-    SidebarGroup::new(label)
-        .padding(metrics::group_padding())
-        .child(SidebarMenu::new().gap(metrics::row_gap()).children(rows))
-}
-
-/// A row's padding: 8 at the sides, 8 between icon and label.
-fn row_padding(item: SidebarMenuItem) -> SidebarMenuItem {
-    item.px_2()
-        .gap_x_2()
-        .height(metrics::row_height())
-        .focusable(true)
+    SidebarGroup::new(label).child(SidebarMenu::new().children(rows))
 }
 
 /// A row's menu: open, pin or unpin, rename, move to a project, copy, save,
@@ -288,9 +252,9 @@ pub(super) fn archive_item(
         })
 }
 
-/// The foot of the sidebar: an empty list, a failed list, or a
-/// failed write, in words.
-fn status(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
+/// The foot of the sidebar: a failed list or a failed write, in words,
+/// then Settings. An empty list shows nothing under the nav.
+fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -> impl IntoElement {
     let muted = cx.theme().muted_foreground;
     let note = |id: &'static str, text: SharedString| {
         div()
@@ -301,34 +265,45 @@ fn status(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
             .text_color(muted)
             .child(text)
     };
-    let list = if let Some(error) = shell.load_error() {
-        Some(
-            v_flex()
-                .gap_2()
-                .child(note(
-                    "chats-failed",
-                    format!("{} {error}", copy::LIST_FAILED).into(),
-                ))
-                .child(
-                    h_flex().px_2().child(
-                        Button::new("chats-retry")
-                            .outline()
-                            .small()
-                            .label(copy::TRY_AGAIN)
-                            .accessibility_label(copy::RETRY_CHATS)
-                            .on_click(cx.listener(|shell, _, _, cx| shell.reload(cx))),
-                    ),
-                )
-                .into_any_element(),
+    let list = shell.load_error().map(|error| {
+        v_flex()
+            .gap_2()
+            .child(note(
+                "chats-failed",
+                format!("{} {error}", copy::LIST_FAILED).into(),
+            ))
+            .child(
+                h_flex().px_2().child(
+                    Button::new("chats-retry")
+                        .outline()
+                        .small()
+                        .label(copy::TRY_AGAIN)
+                        .accessibility_label(copy::RETRY_CHATS)
+                        .on_click(cx.listener(|shell, _, _, cx| shell.reload(cx))),
+                ),
+            )
+            .into_any_element()
+    });
+    let settings = SidebarMenu::new().child(
+        row(copy::SETTINGS)
+            .id("chat-settings")
+            .icon(icons::settings())
+            .active(shell.route() == &Route::Settings)
+            .on_click(cx.listener(|shell, _, _, cx| shell.open_settings(cx))),
+    );
+    v_flex()
+        .w_full()
+        .gap_2()
+        .children(list)
+        .children(
+            shell
+                .save_error()
+                .map(|_| note("save-failed", copy::SAVE_FAILED.into())),
         )
-    } else if shell.is_loaded() && shell.sessions().is_empty() {
-        Some(note("chats-empty", copy::NO_CHATS.into()).into_any_element())
-    } else {
-        None
-    };
-    v_flex().w_full().gap_2().children(list).children(
-        shell
-            .save_error()
-            .map(|_| note("save-failed", copy::SAVE_FAILED.into())),
-    )
+        .child(settings.render("chat-foot", window, cx))
+}
+
+/// A row the keyboard reaches: Tab stops on it, Up and Down move along.
+fn row(label: impl Into<SharedString>) -> SidebarMenuItem {
+    SidebarMenuItem::new(label).focusable(true)
 }

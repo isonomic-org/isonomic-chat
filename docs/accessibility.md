@@ -61,18 +61,18 @@ The four asks from the audit (focusable sidebar rows, focus held in the palette,
 
 ## Test ids
 
-Stable ids for automated tests. Found with the test window's `try_find`; tested in `crates/chat/tests/ids.rs`, `panes.rs`, `rail.rs` and `frame.rs`.
+Stable ids for automated tests. Found with the test window's `try_find`; tested in `crates/chat/tests/ids.rs`, `panes.rs` and `frame.rs`.
 
 | Id | Control | Set by |
 | --- | --- | --- |
 | `chat-row-<session id>` | A chat row in the sidebar | Chat (`SidebarMenuItem::id`) |
 | `chat-row-menu-<session id>` | A chat row's More button | Chat |
 | `chat-row-menu-<session id>-open`, `-pin`, `-rename`, `-delete` | The row menu's items (`-pin` is Pin or Unpin) | Chat (`PopupMenuItem::id`) |
-| `chat-title`, `chat-title-menu`, `chat-title-rename` | The open chat's title in the bar, its More button, the rename field | Chat |
+| `chat-title`, `chat-title-menu`, `chat-title-rename` | The open chat's title in the conversation's header, the title's button with its chevron that opens the menu, the rename field | Chat |
 | `chat-title-menu-pin`, `-rename`, `-delete` | The title menu's items (`-pin` is Pin or Unpin) | Chat (`PopupMenuItem::id`) |
-| `second-pane-toggle`, `second-pane-close`, `rail-settings`, `rail-app` | The second pane's toggle and its tab's close button; Settings and the shell header's box on the rail | Chat |
-| `rail-new-chat`, `rail-search`, `rail-projects` | The rail's buttons while the sidebar is closed | Chat |
-| `chat-projects`, `chat_header`, `second_pane_header` | The sidebar's Projects row; the bar's columns over the conversation and the second pane | Chat |
+| `second-pane-toggle`, `second-pane-close`, `sidebar-toggle` | The second pane's toggle and its close button; the button that opens a closed sidebar | Chat |
+| `chat-search`, `chat-new`, `chat-projects`, `chat-artifacts`, `chat-settings` | The sidebar's rows: Search, New chat, Projects, Artifacts, and Settings at its foot | Chat |
+| `chat_panel`, `chat_header`, `second_pane_header` | The first panel; the headers of the conversation and the second pane | Chat |
 | `command-<session id>` | A chat's row in the search palette | Isonomic UI, from the command id |
 | `command-<session id>-meta` | That row's last-active time | Isonomic UI |
 | `command-action:new-chat` | The palette's New chat row | Isonomic UI |

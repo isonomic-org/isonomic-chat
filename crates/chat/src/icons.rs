@@ -22,11 +22,6 @@ pub fn toggle_second_pane() -> IconName {
     IconName::PanelRight
 }
 
-/// The second pane's tab.
-pub fn pane_tab() -> IconName {
-    IconName::Globe
-}
-
 /// Close the second pane's tab.
 pub fn close() -> IconName {
     IconName::Close
@@ -148,7 +143,6 @@ pub fn inference() -> IconName {
 pub const ALL: &[IconName] = &[
     IconName::PanelLeft,
     IconName::PanelRight,
-    IconName::Globe,
     IconName::Plus,
     IconName::Search,
     IconName::Chat,

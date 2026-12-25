@@ -102,10 +102,6 @@ impl isonomic_app::App for Chat {
         }
     }
 
-    fn hosts_shell_header() -> bool {
-        true
-    }
-
     fn build(cx: AppContext, window: &mut Window, app: &mut App) -> AnyView {
         if !app.has_global::<KeysBound>() {
             crate::init(app);
@@ -146,10 +142,6 @@ impl isonomic_app::App for Chat {
             shell.set_files(Rc::new(SdkFiles::new(cx.client().blobs())), shell_cx);
             shell.on_waiting(attention(cx.clone()), shell_cx);
             shell
-        });
-        // The window's header sits on Chat's rail; its own rail goes.
-        shell.update(app, |shell, shell_cx| {
-            shell.host_shell_header(cx.clone(), shell_cx)
         });
         // Open on the composer, so the first key typed is the prompt.
         shell.update(app, |shell, cx| shell.new_chat(window, cx));

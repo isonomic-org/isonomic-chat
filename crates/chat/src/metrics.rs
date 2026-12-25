@@ -7,56 +7,21 @@
 
 use ui::{Edges, Pixels, px};
 
-/// Width of the sidebar, inside the first panel.
+/// Width of the sidebar, inside the first panel (Chat Figma 0.1, the
+/// kit's app shell).
 pub(crate) fn sidebar_width() -> Pixels {
-    px(236.)
+    px(272.)
 }
 
-/// Width of the rail at the window's left edge.
-pub(crate) fn rail_width() -> Pixels {
-    px(52.)
-}
-
-/// A button on the rail, and the icon in it.
-pub(crate) fn rail_button() -> Pixels {
-    px(36.)
-}
-
-/// See [`rail_button`].
-pub(crate) fn rail_icon() -> Pixels {
-    px(20.)
-}
-
-/// Height of the bar above the panels.
-pub(crate) fn title_bar_height() -> Pixels {
-    px(44.)
-}
-
-/// Where the bar's first button starts, clear of the window's controls.
-pub(crate) fn title_bar_inset() -> Pixels {
-    px(88.)
-}
-
-/// The space between the rail and the first panel, and above the panels.
-pub(crate) fn panel_inset() -> Pixels {
-    px(4.)
-}
-
-/// A panel's border. It counts in the panel's width, so each panel's
-/// share starts from both of its borders.
-pub(crate) fn panel_border() -> Pixels {
-    px(1.)
-}
-
-/// The space between the two panels, and around them at the right and
-/// the bottom.
+/// The space between the window's edges and the panels, and between the
+/// two panels. Above them is the window's top bar.
 pub(crate) fn panel_gap() -> Pixels {
     px(8.)
 }
 
-/// From a pane's edge to its title in the bar.
-pub(crate) fn pane_title_inset() -> Pixels {
-    px(22.)
+/// Width of the second pane: the chat's progress, outputs and context.
+pub(crate) fn second_pane_width() -> Pixels {
+    px(300.)
 }
 
 /// Width of the sheet that takes the second pane's place, in a window as
@@ -65,10 +30,11 @@ pub(crate) fn sheet_width() -> Pixels {
     px(640.)
 }
 
-/// Narrower than this, the second pane closes: two panes beside the rail
-/// and the sidebar would each fall under 480.
+/// Narrower than this, the second pane closes: the sidebar, the 720
+/// column with 16 on each side, and the second pane, with the gaps around
+/// them, no longer fit.
 pub(crate) fn second_pane_breakpoint() -> Pixels {
-    px(1280.)
+    px(1348.)
 }
 
 /// Width of the settings' own sidebar (design 0.2 `Settings · General`).
@@ -104,10 +70,11 @@ pub(crate) fn palette_top() -> Pixels {
 /// Longest generated title, in characters.
 pub(crate) const TITLE_MAX_CHARS: usize = 48;
 
-/// Narrower than this, the sidebar closes: the rail, the sidebar and the
-/// 720 column, with 16 on each side, no longer fit.
+/// Narrower than this, the sidebar closes: the sidebar and the 720
+/// column, with the gaps at the window's edges, no longer fit. A Mac's
+/// 1024 still holds both.
 pub(crate) fn sidebar_breakpoint() -> Pixels {
-    px(1040.)
+    px(1008.)
 }
 
 /// Height of the row under home's composer, which holds the model picker.
@@ -142,11 +109,6 @@ pub(crate) fn empty_icon() -> Pixels {
 
 /// An empty state's padding above and below.
 pub(crate) fn empty_padding_y() -> Pixels {
-    px(28.)
-}
-
-/// An icon button in the bar and the sidebar (28 × 28).
-pub(crate) fn icon_button() -> Pixels {
     px(28.)
 }
 
@@ -217,41 +179,6 @@ pub(crate) const PICKER_SEARCH_FROM: usize = 10;
 /// Chat stops asking after it (one minute at `model_poll`).
 pub(crate) const ASK_POLLS: u32 = 60;
 
-/// A sidebar row's height (design 0.2 `SidebarNavItem`, `SidebarSessionRow`).
-pub(crate) fn row_height() -> Pixels {
-    px(32.)
-}
-
-/// The space between sidebar rows, and between its groups.
-pub(crate) fn row_gap() -> Pixels {
-    px(1.)
-}
-
-fn edges(top: f32, right: f32, bottom: f32, left: f32) -> Edges<Pixels> {
-    Edges {
-        top: px(top),
-        right: px(right),
-        bottom: px(bottom),
-        left: px(left),
-    }
-}
-
-/// The sidebar's header and footer padding: 10 top, 8 sides.
-pub(crate) fn header_padding() -> Edges<Pixels> {
-    edges(10., 8., 0., 8.)
-}
-
-/// The sidebar's content padding: 8 at the sides, 10 under the last row.
-pub(crate) fn content_padding() -> Edges<Pixels> {
-    edges(0., 8., 10., 8.)
-}
-
-/// A sidebar group: 8 above its label. Its rows keep the content's 8
-/// from the edge, as the nav rows do; the label's own inset is Isonomic UI's.
-pub(crate) fn group_padding() -> Edges<Pixels> {
-    edges(8., 0., 0., 0.)
-}
-
 /// The most height the search palette's rows take.
 pub(crate) fn palette_height() -> Pixels {
     px(420.)
@@ -265,6 +192,15 @@ pub(crate) fn palette_tall_row() -> Pixels {
 /// A search palette row's height.
 pub(crate) fn palette_row() -> Pixels {
     px(36.)
+}
+
+fn edges(top: f32, right: f32, bottom: f32, left: f32) -> Edges<Pixels> {
+    Edges {
+        top: px(top),
+        right: px(right),
+        bottom: px(bottom),
+        left: px(left),
+    }
 }
 
 /// A model picker row's padding: 8 top and bottom, 10 sides.
