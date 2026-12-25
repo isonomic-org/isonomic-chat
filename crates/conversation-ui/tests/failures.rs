@@ -3,7 +3,8 @@
 
 //! An engine error part way through a reply: a failure the engine gives up
 //! on keeps what was written and offers Try again; one it tries again
-//! starts the answer over without doubling it.
+//! starts the answer over without doubling it. A reply that ends without a
+//! word says so.
 
 extern crate ui as gpui;
 
@@ -160,4 +161,24 @@ fn a_passing_error_starts_the_answer_over_without_doubling_it(cx: &mut TestAppCo
         ("One two three four five six.".into(), TurnState::Done)
     );
     assert!(!h.shows(cx, StatusButton::TryAgain));
+}
+
+#[ui::test]
+fn a_reply_without_a_word_says_so_and_can_be_asked_for_again(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let says = |cx: &mut TestAppContext| cx.update(|cx| h.view.read(cx).status_message());
+    h.host.script(ScriptedReply::text(""));
+    h.send(cx, "Name one planet");
+    h.host.finish();
+    cx.run_until_parked();
+    assert_eq!(h.last(cx), (String::new(), TurnState::Done));
+    let empty = ConversationCopy::default().empty_reply;
+    assert_eq!(says(cx), Some(empty));
+
+    h.host.script(ScriptedReply::text("Mars."));
+    h.click(cx, StatusButton::Retry);
+    h.host.finish();
+    cx.run_until_parked();
+    assert_eq!(h.last(cx), ("Mars.".into(), TurnState::Done));
+    assert_eq!(says(cx), None);
 }
