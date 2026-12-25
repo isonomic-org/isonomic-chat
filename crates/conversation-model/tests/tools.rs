@@ -20,6 +20,7 @@ fn call(tool: &str, input: &str) -> ToolUse {
         duration_ms: None,
         display: None,
         meta: None,
+        error_code: None,
     }
 }
 

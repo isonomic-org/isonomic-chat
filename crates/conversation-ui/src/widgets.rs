@@ -146,8 +146,13 @@ impl WidgetRegistry {
         if call.outcome.is_none() || call.display == Some(DisplayOutcome::Retry) {
             return Shown::Nothing;
         }
+        // A call over the limit leaves the reply's own words to say what
+        // matters: without words of its own it draws nothing, and stays in
+        // the log.
+        let refused = call.error_code.as_deref() == Some(DISPLAY_LIMIT);
         let fallback = || match fallback_text(&call.input) {
             Some(text) => Shown::Fallback(text),
+            None if refused => Shown::Nothing,
             None => Shown::Generic(call.tool.clone()),
         };
         // Anything but a clear "shown" falls back: the host's fallback, a
@@ -230,7 +235,8 @@ impl WidgetRegistry {
 /// What a display call shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    /// Nothing: still running, or being retried.
+    /// Nothing: still running, being retried, or over the limit with no
+    /// words of its own.
     Nothing,
     /// The named widget's component.
     Widget(String),
@@ -239,6 +245,9 @@ pub enum Shown {
     /// The generic block, naming the widget.
     Generic(String),
 }
+
+/// The error code of a display call over the reply's limit.
+const DISPLAY_LIMIT: &str = "display.limit";
 
 /// The input's `fallback_text`, when it is usable text.
 fn fallback_text(input: &Value) -> Option<String> {

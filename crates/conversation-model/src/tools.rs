@@ -46,6 +46,8 @@ pub struct ToolUse {
     /// Structured facts the host gave with the result, for the view: the
     /// scope, the backend, the path, an exit code. Never the model's.
     pub meta: Option<Value>,
+    /// The code of the error it ended with, such as `display.limit`.
+    pub error_code: Option<String>,
 }
 
 /// Where a call goes and what it asks, read from its input when the input

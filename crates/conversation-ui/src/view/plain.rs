@@ -89,7 +89,12 @@ fn asked(ask: &Ask, copy: &ConversationCopy) -> Question {
     for choice in &ask.choices {
         question = question.option(QuestionOption::new(choice.id.clone(), choice.label.clone()));
     }
-    question
+    // An ask tool's card takes words; `ask_user` says whether it takes
+    // several choices, and whether it takes the person's own words.
+    match ask.tool {
+        Some(_) => question,
+        None => question.multiple(ask.multiple).own_words(ask.free_text),
+    }
 }
 
 /// The person's reply for what the card reports; `None` when it is not a
@@ -119,6 +124,17 @@ pub(super) fn reply_for(ask: &Ask, answer: &QuestionAnswer) -> Option<Reply> {
                 selected: vec![id.to_string()],
                 text: None,
             }),
+        // Several choices, only where the ask takes several, and only
+        // those it offered.
+        QuestionAnswer::Options(ids) => {
+            let offered = |id: &SharedString| ask.choices.iter().any(|c| c.id == id.as_ref());
+            (ask.multiple && !ids.is_empty() && ids.iter().all(offered)).then(|| Reply::Answered {
+                selected: ids.iter().map(ToString::to_string).collect(),
+                text: None,
+            })
+        }
+        // Words, only where the ask takes them.
+        QuestionAnswer::Text(_) if !ask.free_text && !ask.choices.is_empty() => None,
         // An ask never decides an approval, and empty words are no answer.
         _ => words.map(|text| Reply::Answered {
             selected: Vec::new(),
@@ -218,6 +234,30 @@ mod tests {
         assert_eq!(reply_for(&ask, &QuestionAnswer::Text("   ".into())), None);
         assert_eq!(reply_for(&ask, &QuestionAnswer::Approve), None);
         assert_eq!(reply_for(&ask, &QuestionAnswer::Decline), None);
+    }
+
+    #[test]
+    fn several_choices_and_own_words_go_only_where_the_ask_takes_them() {
+        let mut ask = ask();
+        ask.choices.push(AskChoice {
+            id: "b".into(),
+            label: "The big one".into(),
+        });
+        let both = QuestionAnswer::Options(vec!["a".into(), "b".into()]);
+        assert_eq!(reply_for(&ask, &both), None, "one choice only");
+        ask.multiple = true;
+        assert_eq!(
+            reply_for(&ask, &both),
+            Some(Reply::Answered {
+                selected: vec!["a".into(), "b".into()],
+                text: None
+            })
+        );
+        let unknown = QuestionAnswer::Options(vec!["a".into(), "z".into()]);
+        assert_eq!(reply_for(&ask, &unknown), None);
+        ask.free_text = false;
+        let words = QuestionAnswer::Text("the attic".into());
+        assert_eq!(reply_for(&ask, &words), None, "no words of their own");
     }
 
     #[test]

@@ -29,6 +29,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
                 duration_ms: None,
                 display: None,
                 meta: None,
+                error_code: None,
             });
             true
         }
@@ -39,6 +40,7 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             tool.outcome = Some(result.outcome.clone());
             tool.display = result.display.clone();
             tool.meta = result.meta.clone();
+            tool.error_code = result.error.as_ref().map(|error| error.code.clone());
             let mut output = output_of(&result.content);
             if output.is_empty()
                 && let Some(error) = &result.error

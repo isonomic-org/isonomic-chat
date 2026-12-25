@@ -33,6 +33,7 @@ fn call(
         duration_ms: Some(3),
         display: None,
         meta: meta.map(json),
+        error_code: None,
     }
 }
 
