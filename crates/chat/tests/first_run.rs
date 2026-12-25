@@ -12,7 +12,7 @@ mod run;
 
 use conversation_host::{HostError, ScriptedHost, ScriptedReply};
 use conversation_model::{Availability, ModelCatalog, ModelOption};
-use isonomic_chat::Backend;
+use isonomic_chat::{Backend, copy};
 use run::Run;
 use std::rc::Rc;
 use std::time::Duration;
@@ -128,7 +128,12 @@ fn a_hosted_model_says_where_the_message_goes(cx: &mut TestAppContext) {
     host.script(ScriptedReply::text("Hello."));
     run.ask(cx, "Hi");
     run.answered(cx);
-    assert!(says(&run, cx, "disclaimer").is_some_and(|note| note.contains(goes)));
+    // The hosted note takes the place of where a model here runs.
+    let hosted = format!("{} {}", copy::hosted_note(Some("acme")), copy::DISCLAIMER);
+    assert_eq!(
+        says(&run, cx, "disclaimer").as_deref(),
+        Some(hosted.as_str())
+    );
     // And when it is opened again.
     let chat = run.facts(cx).chat.expect("a chat is open");
     run.quit(cx);
@@ -173,7 +178,7 @@ fn a_chat_that_began_on_another_model_than_picked_says_so(cx: &mut TestAppContex
     assert_eq!(model.as_deref(), Some("small"));
     let note = says(&run, cx, "disclaimer").expect("there");
     assert!(!note.contains("sent to"), "{note}");
-    assert!(note.starts_with("Runs on this "), "{note}");
+    assert_eq!(note, format!("{} {}", copy::RUNS_HERE, copy::DISCLAIMER));
 }
 
 /// thread.jump-to-latest

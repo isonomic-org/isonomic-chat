@@ -94,11 +94,12 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 
 | # | Design 0.2 | Built | Verdict |
 | --- | --- | --- | --- |
-| K1 | 720 × 96; padding 14 / 12 / 10 / 16; 14 above a 32 toolbar | Same: 96 high empty, home and thread (isonomic-ui `2b8a583`) | Fixed |
-| K2 | Send and stop: round 32, filled `gray/900` | Same | Fixed |
+| K1 | 720 × 96; padding 14 / 12 / 10 / 16; 14 above a 32 toolbar | Isonomic UI's default size, which Chat Figma 0.1 draws (28 tools, 10 padding at the end) | Superseded |
+| K2 | Send and stop: round 32, filled `gray/900` | Isonomic UI's default: a 28 rounded square, quiet grey while empty | Superseded |
 | K3 | Empty shows voice; plus; context ring | No voice, no ring | Accepted (version 1) |
 | K4 | The composer never turns blue: light 1 px border, focused or not | Same: quiet focus on both composers (`set_quiet_focus`) | Fixed |
-| K5 | Placeholders and disclaimer | Match exactly | — |
+| K5 | Placeholders and disclaimer | Chat Figma 0.1's: "How can I help?", "Reply to Isonomic", and "Runs on this Mac. Isonomic can make mistakes, so check important answers." A hosted model's note takes the first sentence's place; a model not known yet gets neither | Superseded |
+| K6 | Disclaimer: 12 / 16, muted | Set in Chat (`text_xs`, `muted_foreground`): Isonomic UI has no caption part. Ask: a caption or footnote text part | Needs UI |
 
 ## Model picker (`model-picker.md`, design B)
 
@@ -129,9 +130,9 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 
 | # | Design 0.2 | Built | Verdict |
 | --- | --- | --- | --- |
-| T1 | Column min(720, width − 64); 32 above and below; 24 between turns | Same (the scroller's own insets removed) | Fixed |
-| T2 | Bubble 16 / 24, padding 16 / 10, wraps at 560; fill `gray/100`, radius 18 | Same; fill the theme's `accent` neutral (5 %, the closest to `gray/100`; `muted`, 3 %, nearly vanished on white), radius 18 | Fixed (fill: token) |
-| T3 | Hover row: 28 buttons, gap 2, hidden but keeping its space | Same: 28 buttons with 16 icons; it also shows while one of its buttons has focus | Fixed |
+| T1 | Column min(720, width − 64); 32 above and below; 24 between turns | Same column; 16 between a turn's parts, as Chat Figma 0.1 draws | Superseded (gap) |
+| T2 | Bubble 16 / 24, padding 16 / 10, wraps at 560; fill `gray/100`, radius 18 | Isonomic UI's muted bubble as it comes (14 text, its own padding, fill and radius), which Chat Figma 0.1 draws | Superseded |
+| T3 | Hover row: 28 buttons, gap 2, hidden but keeping its space | Same: 28 buttons with 16 icons; it also shows while one of its buttons has focus. Chat Figma 0.1 has 16 from bubble to reply, which the kept space prevents. Ask: `Message` hover actions that take no room, or a slot beside the bubble | Needs UI |
 | T4 | Hover row holds time, retry, edit, copy | Copy and Edit | Accepted (try again sits on the reply; turns carry no time) |
 | T5 | One heading level, 18 / 28 | Every level 18 | Fixed |
 | T6 | Bullets: marker 4 in, text 21 in; numbers: marker 4 in, text 28 in; `gray/500` markers; text 16 / 24 | Same, measured at 2x: a bullet's box about 4.5 in, its text 21.5; "1." about 4.5 in, its text 28; markers the theme's muted colour; 16 / 24 | Fixed (colour: token) |

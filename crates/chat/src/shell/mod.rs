@@ -507,13 +507,13 @@ impl ChatShell {
     }
 
     /// The line under the docked composer: where the chat's model runs,
-    /// then that its answers can be wrong.
+    /// when that is known, then that its answers can be wrong.
     fn disclaimer(&self, cx: &App) -> impl IntoElement {
         let model = self.current().and_then(|chat| chat.model.as_deref());
-        let place = model
-            .and_then(|model| self.hosted_note(model))
-            .unwrap_or_else(|| copy::RUNS_HERE.into());
-        let under = SharedString::from(format!("{place} {}", copy::DISCLAIMER));
+        let under = match model.and_then(|model| self.place_note(model)) {
+            Some(place) => SharedString::from(format!("{place} {}", copy::DISCLAIMER)),
+            None => SharedString::from(copy::DISCLAIMER),
+        };
         div()
             .text_xs()
             .text_color(cx.theme().muted_foreground)
