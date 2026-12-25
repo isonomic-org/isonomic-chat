@@ -263,6 +263,13 @@ fn one_chat(
                 session.stopped += 1;
                 chat.tell()?;
                 chat.stop()?;
+                // Is it there once the chat is drawn anew? Then it was the
+                // window that missed it, not the model.
+                chat.start_another()?;
+                chat.open_chat(&id)?;
+                std::thread::sleep(Duration::from_secs(2));
+                println!("opened again, turn {index} reads {:?}", chat.reply(index)?);
+                chat.tell()?;
                 // What is left of it is not compared.
                 break;
             }

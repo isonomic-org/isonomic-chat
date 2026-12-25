@@ -347,13 +347,18 @@ impl Chat {
 
     pub fn answered_within(&mut self, index: usize, limit: Duration) -> Outcome<String> {
         let (asked, pace) = (Instant::now(), self.pace);
+        // Since when nothing is being written or asked.
+        let mut quiet = Instant::now();
         until("a whole reply", limit, || {
-            let ended =
-                !self.answers_back()? && !self.replying()? && !self.reply(index)?.is_empty();
-            if !ended {
-                std::thread::sleep(pace.saturating_sub(LOOK_AGAIN));
+            if self.answers_back()? || self.replying()? {
+                quiet = Instant::now();
+            } else if !self.reply(index)?.is_empty() {
+                return Ok(true);
+            } else if quiet.elapsed() > SOON {
+                return Err("nothing is being written, and no reply is there".to_owned());
             }
-            Ok(ended)
+            std::thread::sleep(pace.saturating_sub(LOOK_AGAIN));
+            Ok(false)
         })?;
         println!("a whole reply after {:.1} s", asked.elapsed().as_secs_f64());
         self.reply(index)
