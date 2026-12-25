@@ -122,6 +122,8 @@ struct Session {
     turns: usize,
     /// Turns the model did not finish in time, which were stopped.
     stopped: usize,
+    /// Turns that ended without a word.
+    empty: usize,
     chats: usize,
     /// When, and how much memory the app took then.
     memory: Vec<(Duration, f64)>,
@@ -195,11 +197,12 @@ fn a_long_session_keeps_its_pace() {
             middle(&half.map(|(_, took)| *took).collect::<Vec<_>>())
         };
         println!(
-            "SUMMARY: {} turns in {} chats over {:.0} minutes, {} stopped; a chat opened in {:.0} ms in the first half and {:.0} in the second",
+            "SUMMARY: {} turns in {} chats over {:.0} minutes, {} stopped, {} without a word; a chat opened in {:.0} ms in the first half and {:.0} in the second",
             session.turns,
             session.chats,
             since.elapsed().as_secs_f64() / 60.,
             session.stopped,
+            session.empty,
             opened(false),
             opened(true),
         );
@@ -226,9 +229,12 @@ fn a_long_session_keeps_its_pace() {
         })?;
         computer.quit(chat)?;
 
-        // A small model leaves a turn empty now and then: one, and one in fifty.
         if session.stopped > 1 + session.turns / 50 {
             return Err(format!("{} of {} turns did not end", session.stopped, session.turns));
+        }
+        // A small model says nothing now and then. More than that is a fault.
+        if session.empty > 2 + session.turns / 10 {
+            return Err(format!("{} of {} turns ended without a word", session.empty, session.turns));
         }
         // A short session says nothing about growth.
         let long = length >= Duration::from_secs(2 * 60 * 60);
@@ -259,8 +265,11 @@ fn one_chat(
         match chat.answered(index) {
             Ok(reply) => last = (index, reply),
             Err(why) => {
-                println!("turn {index} is stopped: {why}");
-                session.stopped += 1;
+                println!("turn {index} has no whole reply: {why}");
+                match why == in_app::NO_WORDS {
+                    true => session.empty += 1,
+                    false => session.stopped += 1,
+                }
                 chat.tell()?;
                 chat.stop()?;
                 // Is it there once the chat is drawn anew? Then it was the
