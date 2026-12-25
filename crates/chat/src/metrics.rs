@@ -31,8 +31,9 @@ pub(crate) fn sheet_width() -> Pixels {
 }
 
 /// Narrower than this, the second pane closes: the sidebar, the 720
-/// column with 16 on each side, and the second pane, with the gaps around
-/// them, no longer fit.
+/// column with 16 on each side, the second pane at its 300 and the gaps
+/// around them no longer fit. A detail open in the pane shares the width
+/// instead, and the column narrows under its 720 to make room.
 pub(crate) fn second_pane_breakpoint() -> Pixels {
     px(1348.)
 }
@@ -71,8 +72,9 @@ pub(crate) fn palette_top() -> Pixels {
 pub(crate) const TITLE_MAX_CHARS: usize = 48;
 
 /// Narrower than this, the sidebar closes: the sidebar and the 720
-/// column, with the gaps at the window's edges, no longer fit. A Mac's
-/// 1024 still holds both.
+/// column, with the gaps at the window's edges, no longer fit (Chat Figma
+/// 0.1: 272 + 720 + 2 x 8). At this width the column meets the pane's
+/// edges; a Mac's 1024 holds both with 8 to spare on each side.
 pub(crate) fn sidebar_breakpoint() -> Pixels {
     px(1008.)
 }

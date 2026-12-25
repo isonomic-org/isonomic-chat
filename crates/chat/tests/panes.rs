@@ -182,9 +182,7 @@ fn a_second_pane_asked_for_before_the_first_frame_opens_only_where_it_fits(
 #[ui::test]
 fn a_closed_sidebar_opens_from_the_header_and_settings_is_at_its_foot(cx: &mut TestAppContext) {
     let (window, shell) = open(cx, 1440.);
-    with_window(cx, window, |window, cx| {
-        // Open, the sidebar needs no button in the header.
-        assert!(window.try_find("sidebar-toggle").is_none());
+    with_window(cx, window, |_, cx| {
         shell.update(cx, |shell, cx| shell.set_sidebar_open(false, cx));
     });
     with_window(cx, window, |window, cx| {
@@ -220,7 +218,7 @@ fn the_sidebar_searches_and_opens_projects(cx: &mut TestAppContext) {
     with_window(cx, window, |window, cx| {
         assert_eq!(shell.read(cx).route(), &Route::Projects);
         // The screen's name heads the conversation's pane.
-        assert!(window.try_find("title").is_some());
+        assert_eq!(window.find("title").label(), Some("Projects"));
     });
 }
 

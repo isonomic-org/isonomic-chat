@@ -22,7 +22,7 @@ pub fn toggle_second_pane() -> IconName {
     IconName::PanelRight
 }
 
-/// Close the second pane's tab.
+/// Close the second pane, or a file's preview.
 pub fn close() -> IconName {
     IconName::Close
 }

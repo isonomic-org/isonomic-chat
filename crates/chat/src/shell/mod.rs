@@ -1,12 +1,13 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Chat's shell: a bar above a rail and two panels. The first panel joins
-//! the sidebar and the conversation (home, a thread or a screen); the
-//! second pane opens beside it. The frame is drawn in `panes`.
+//! Chat's shell: two panels under the window's top bar. The first panel
+//! joins the sidebar and the conversation (home, a thread or a screen),
+//! each with its header; the second pane opens beside it. The frame is drawn in `panes`.
 
 mod archive;
 mod artifacts;
+mod chat_menu;
 mod confirm;
 mod facts;
 mod files;
@@ -88,7 +89,6 @@ pub struct ChatShell {
     sidebar_collapsed: bool,
     /// Whether the second pane is open.
     second_pane: bool,
-    /// The window, when it hosts Chat with its shell header on the rail.
     search: Option<search::Search>,
     /// The chat whose delete the confirm dialog is asking about.
     confirming: Option<SharedString>,

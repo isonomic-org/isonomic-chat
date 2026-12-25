@@ -9,7 +9,7 @@
 //! the panel to the conversation; the window's top bar keeps the toggle.
 
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
+use ui::component::menu::DropdownMenu as _;
 use ui::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
@@ -17,8 +17,8 @@ use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window, div};
 
-use super::projects::Places;
-use super::{ChatShell, Route, marks, written};
+use super::chat_menu::{ChatMenu, From};
+use super::{ChatShell, Route, marks};
 use crate::demo::SessionSummary;
 use crate::{NewChat, SearchChats, copy, icons, metrics};
 
@@ -123,15 +123,11 @@ fn group(
         Route::Session(id) => Some(id.clone()),
         _ => None,
     };
-    let places = shell.places();
     let rows = sessions.iter().map(|session| {
-        let places = places.of(&session.id, shell);
-        let id = session.id.clone();
+        let id = session.id.to_string();
         let mark = shell.mark(&session.id, cx);
-        let archive = shell.may_archive(&session.id);
-        let write = shell.may_write_out(&session.id);
-        let (view, menu_id, pinned) = (cx.entity(), session.id.clone(), session.pinned);
-        let title = session.title.clone();
+        let menu = ChatMenu::of(session, shell);
+        let (view, title) = (cx.entity(), session.title.clone());
         let name = marks::name(mark, &title);
         row(session.title.clone())
             .id(SharedString::from(format!("chat-row-{}", session.id)))
@@ -142,113 +138,32 @@ fn group(
                 h_flex()
                     .gap_2p5()
                     .children(mark.map(|mark| marks::render(mark, cx)))
-                    .child(row_menu(
-                        view.clone(),
-                        menu_id.clone(),
-                        title.clone(),
-                        pinned,
-                        (archive, write),
-                        places.clone(),
-                    ))
+                    .child(row_menu(view.clone(), title.clone(), menu.clone(), &id))
             })
-            .on_click(
-                cx.listener(move |shell, _, window, cx| shell.open_session(id.clone(), window, cx)),
-            )
+            .on_click({
+                let id = session.id.clone();
+                cx.listener(move |shell, _, window, cx| shell.open_session(id.clone(), window, cx))
+            })
     });
     SidebarGroup::new(label).child(SidebarMenu::new().children(rows))
 }
 
-/// A row's menu: open, pin or unpin, rename, move to a project, copy, save,
-/// archive, delete.
+/// A row's More button, which opens the chat's menu.
 fn row_menu(
     view: Entity<ChatShell>,
-    id: SharedString,
     title: SharedString,
-    pinned: bool,
-    (may_archive, may_write): (bool, Option<bool>),
-    places: Places,
+    menu: ChatMenu,
+    id: &str,
 ) -> impl IntoElement {
-    Button::new(SharedString::from(format!("chat-row-menu-{id}")))
+    let prefix = format!("chat-row-menu-{id}");
+    Button::new(SharedString::from(prefix.clone()))
         .ghost()
         .xsmall()
         .icon(icons::more())
         .tooltip(copy::MORE)
         .accessibility_label(copy::more_for(&title))
-        .dropdown_menu(move |menu, window, cx| {
-            let (open, pin, rename, delete) =
-                (view.clone(), view.clone(), view.clone(), view.clone());
-            let (open_id, pin_id, rename_id, delete_id) =
-                (id.clone(), id.clone(), id.clone(), id.clone());
-            let (pin_label, pin_icon) = if pinned {
-                (copy::UNPIN, icons::unpin())
-            } else {
-                (copy::PIN, icons::pin())
-            };
-            let menu = menu
-                .min_w(metrics::menu_width())
-                .item(
-                    PopupMenuItem::new(copy::OPEN)
-                        .id(SharedString::from(format!("chat-row-menu-{id}-open")))
-                        .icon(icons::open())
-                        .on_click(move |_, window, cx| {
-                            open.update(cx, |shell, cx| {
-                                shell.open_session(open_id.clone(), window, cx)
-                            })
-                        }),
-                )
-                .item(
-                    PopupMenuItem::new(pin_label)
-                        .id(SharedString::from(format!("chat-row-menu-{id}-pin")))
-                        .icon(pin_icon)
-                        .on_click(move |_, _, cx| {
-                            pin.update(cx, |shell, cx| shell.set_pinned(&pin_id, !pinned, cx))
-                        }),
-                )
-                .item(
-                    PopupMenuItem::new(copy::RENAME)
-                        .id(SharedString::from(format!("chat-row-menu-{id}-rename")))
-                        .icon(icons::rename())
-                        .on_click(move |_, window, cx| {
-                            rename.update(cx, |shell, cx| {
-                                shell.open_session(rename_id.clone(), window, cx);
-                                shell.begin_rename(window, cx);
-                            })
-                        }),
-                );
-            let menu = places.add(menu, &id, &view, window, cx);
-            let ids = format!("chat-row-menu-{id}");
-            let menu = written::add_items(menu, &ids, &id, &view, may_write).item(archive_item(
-                format!("chat-row-menu-{id}-archive"),
-                &id,
-                &view,
-                may_archive,
-            ));
-            menu.separator().item(
-                PopupMenuItem::new(copy::DELETE)
-                    .id(SharedString::from(format!("chat-row-menu-{id}-delete")))
-                    .destructive()
-                    .icon(icons::delete())
-                    .on_click(move |_, window, cx| {
-                        delete.update(cx, |shell, cx| shell.confirm_delete(&delete_id, window, cx))
-                    }),
-            )
-        })
-}
-
-/// The item that archives a chat, in a row's menu and in the title's.
-pub(super) fn archive_item(
-    item: impl Into<SharedString>,
-    id: &SharedString,
-    view: &Entity<ChatShell>,
-    may: bool,
-) -> PopupMenuItem {
-    let (id, view) = (id.clone(), view.clone());
-    PopupMenuItem::new(copy::archive::ARCHIVE)
-        .id(item.into())
-        .icon(icons::archive())
-        .disabled(!may)
-        .on_click(move |_, window, cx| {
-            view.update(cx, |shell, cx| shell.archive_session(&id, window, cx))
+        .dropdown_menu(move |items, window, cx| {
+            menu.build(items, &prefix, From::Row, &view, window, cx)
         })
 }
 

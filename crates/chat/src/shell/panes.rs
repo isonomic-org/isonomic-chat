@@ -33,7 +33,7 @@ impl ChatShell {
     }
 
     /// The second pane's content when no detail is open.
-    fn render_second_pane(&self, _cx: &mut Context<Self>) -> AnyElement {
+    fn render_second_pane(&self) -> AnyElement {
         div()
             .id("second_pane")
             .test_support()
@@ -109,15 +109,15 @@ impl Render for ChatShell {
             Some((detail, false)) => shared(panel(cx), px(0.))
                 .flex()
                 .flex_col()
-                .child(header::second_pane())
+                .child(header::second_pane(Some(copy::DETAIL_TITLE)))
                 .child(div().flex_1().min_h_0().child(detail)),
             None => panel(cx)
                 .flex_none()
                 .w(metrics::second_pane_width())
                 .flex()
                 .flex_col()
-                .child(header::second_pane())
-                .child(div().flex_1().min_h_0().child(self.render_second_pane(cx))),
+                .child(header::second_pane(None))
+                .child(div().flex_1().min_h_0().child(self.render_second_pane())),
         });
         let sheet = self.render_sheet(window, cx);
         let theme = cx.theme();

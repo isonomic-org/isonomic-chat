@@ -3,59 +3,65 @@
 
 //! The headers inside the panels. Over the conversation: the open chat's
 //! title, its menu behind the chevron beside it, or the screen's name
-//! (nothing on home), and the second pane's toggle at the right. Over the
-//! second pane: its name and its close button. With the sidebar closed,
-//! the conversation's header starts with the button that opens it again.
+//! (nothing on home), led by the sidebar's toggle; at the right, the
+//! button that opens the second pane while it is closed. Over the second
+//! pane: its name and the button that closes it.
 
 use ui::component::Sizable as _;
 use ui::component::app_bar::{AppBar, AppBarAction};
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::input::Input;
-use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
+use ui::component::menu::DropdownMenu as _;
 use ui::prelude::*;
 use ui::{AnyElement, TestSupportExt as _, div};
 
-use super::{ChatShell, Route, written};
+use super::chat_menu::{ChatMenu, From};
+use super::{ChatShell, Route};
 use crate::{ToggleSecondPane, ToggleSidebar, copy, icons, metrics};
 
 /// The conversation's header.
 pub(super) fn conversation(shell: &ChatShell, cx: &mut Context<ChatShell>) -> impl IntoElement {
-    let name = if shell.second_pane_open() {
-        copy::CLOSE_SECOND_PANE
+    let sidebar = if shell.sidebar_open() {
+        copy::COLLAPSE_SIDEBAR
     } else {
-        copy::OPEN_SECOND_PANE
+        copy::EXPAND_SIDEBAR
     };
     let header = AppBar::new("chat_header")
         .bordered(false)
-        .when(!shell.sidebar_open(), |header| {
-            header.navigation(
-                Button::new("sidebar-toggle")
-                    .ghost()
-                    .small()
-                    .icon(icons::toggle_sidebar())
-                    .tooltip(copy::EXPAND_SIDEBAR)
-                    .accessibility_label(copy::EXPAND_SIDEBAR)
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSidebar), cx)),
+        .navigation(
+            Button::new("sidebar-toggle")
+                .ghost()
+                .compact()
+                .small()
+                .icon(icons::toggle_sidebar())
+                .tooltip(sidebar)
+                .accessibility_label(sidebar)
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSidebar), cx)),
+        )
+        // While the second pane is open, its own header closes it.
+        .when(!shell.second_pane_open(), |header| {
+            header.action(
+                AppBarAction::new("second-pane-toggle", copy::OPEN_SECOND_PANE)
+                    .icon(icons::toggle_second_pane())
+                    // Too narrow for two panes: the toggle is there, off.
+                    .disabled(!shell.second_pane_fits())
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(ToggleSecondPane), cx)
+                    }),
             )
-        })
-        .action(
-            AppBarAction::new("second-pane-toggle", name)
-                .icon(icons::toggle_second_pane())
-                // Too narrow for two panes: the toggle is there, off.
-                .disabled(!shell.second_pane_fits())
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleSecondPane), cx)),
-        );
+        });
     match screen_name(shell) {
         Some(name) => header.title(name),
         None => header.children(title(shell, cx)),
     }
 }
 
-/// The second pane's header: its name and a close button.
-pub(super) fn second_pane() -> impl IntoElement {
+/// The second pane's header: its name, if what it shows has one, and the
+/// button that closes the pane.
+pub(super) fn second_pane(name: Option<&'static str>) -> impl IntoElement {
     AppBar::new("second_pane_header")
         .bordered(false)
-        .title(copy::PANE_TAB)
+        .when_some(name, AppBar::title)
         .action(
             AppBarAction::new("second-pane-close", copy::CLOSE_SECOND_PANE)
                 .icon(icons::close())
@@ -100,10 +106,8 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
                 .into_any_element(),
         );
     }
-    let session = shell.current()?.clone();
-    let places = shell.places().of(&session.id, shell);
-    let may_archive = shell.may_archive(&session.id);
-    let may_write = shell.may_write_out(&session.id);
+    let session = shell.current()?;
+    let menu = ChatMenu::of(session, shell);
     let view = cx.entity();
     Some(
         div()
@@ -118,57 +122,8 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
                     .truncate_label(true)
                     .dropdown_caret(true)
                     .accessibility_label(copy::chat_options(&session.title))
-                    .dropdown_menu(move |menu, window, cx| {
-                        let (rename, pin, delete) = (view.clone(), view.clone(), view.clone());
-                        let (pin_id, delete_id) = (session.id.clone(), session.id.clone());
-                        let pinned = session.pinned;
-                        let (pin_label, pin_icon) = if pinned {
-                            (copy::UNPIN, icons::unpin())
-                        } else {
-                            (copy::PIN, icons::pin())
-                        };
-                        // The same order as a row's menu.
-                        let menu = menu
-                            .min_w(metrics::menu_width())
-                            .item(
-                                PopupMenuItem::new(pin_label)
-                                    .id("chat-title-menu-pin")
-                                    .icon(pin_icon)
-                                    .on_click(move |_, _, cx| {
-                                        pin.update(cx, |shell, cx| {
-                                            shell.set_pinned(&pin_id, !pinned, cx)
-                                        })
-                                    }),
-                            )
-                            .item(
-                                PopupMenuItem::new(copy::RENAME)
-                                    .id("chat-title-menu-rename")
-                                    .icon(icons::rename())
-                                    .on_click(move |_, window, cx| {
-                                        rename
-                                            .update(cx, |shell, cx| shell.begin_rename(window, cx))
-                                    }),
-                            );
-                        let menu = places.add(menu, &session.id, &view, window, cx);
-                        written::add_items(menu, "chat-title-menu", &session.id, &view, may_write)
-                            .item(super::sidebar::archive_item(
-                                "chat-title-menu-archive",
-                                &session.id,
-                                &view,
-                                may_archive,
-                            ))
-                            .separator()
-                            .item(
-                                PopupMenuItem::new(copy::DELETE)
-                                    .id("chat-title-menu-delete")
-                                    .destructive()
-                                    .icon(icons::delete())
-                                    .on_click(move |_, window, cx| {
-                                        delete.update(cx, |shell, cx| {
-                                            shell.confirm_delete(&delete_id, window, cx)
-                                        })
-                                    }),
-                            )
+                    .dropdown_menu(move |items, window, cx| {
+                        menu.build(items, "chat-title-menu", From::Title, &view, window, cx)
                     }),
             )
             .into_any_element(),

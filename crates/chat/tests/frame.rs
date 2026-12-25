@@ -146,6 +146,7 @@ fn the_toggles_are_named_by_what_they_will_do(cx: &mut TestAppContext) {
     let (window, shell) = open(cx, 1440.);
     with_window(cx, window, |window, cx| {
         let label = |id: &'static str| window.find(id).label().map(str::to_owned);
+        assert_eq!(label("sidebar-toggle").as_deref(), Some("Collapse sidebar"));
         assert_eq!(
             label("second-pane-toggle").as_deref(),
             Some("Open second pane")
@@ -158,11 +159,28 @@ fn the_toggles_are_named_by_what_they_will_do(cx: &mut TestAppContext) {
     with_window(cx, window, |window, _| {
         let label = |id: &'static str| window.find(id).label().map(str::to_owned);
         assert_eq!(label("sidebar-toggle").as_deref(), Some("Expand sidebar"));
+        // One control closes the pane: its own header's.
+        assert!(window.try_find("second-pane-toggle").is_none());
         assert_eq!(
-            label("second-pane-toggle").as_deref(),
+            label("second-pane-close").as_deref(),
             Some("Close second pane")
         );
     });
+}
+
+#[ui::test]
+fn the_headers_toggle_closes_and_opens_the_sidebar(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx, 1440.);
+    for open in [false, true] {
+        with_window(cx, window, |window, cx| {
+            window.click("sidebar-toggle", cx);
+        });
+        cx.run_until_parked();
+        with_window(cx, window, |window, cx| {
+            assert_eq!(shell.read(cx).sidebar_open(), open);
+            assert_eq!(window.try_find("chat-search").is_some(), open);
+        });
+    }
 }
 
 #[ui::test]

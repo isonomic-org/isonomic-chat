@@ -203,14 +203,14 @@ pub fn thread() -> conversation_ui::ConversationCopy {
 }
 
 /// Accessible names for icon-only buttons.
-/// The name of the button that opens a closed sidebar.
+/// The sidebar toggle's name while the sidebar is open.
+pub const COLLAPSE_SIDEBAR: &str = "Collapse sidebar";
+/// The sidebar toggle's name while the sidebar is closed.
 pub const EXPAND_SIDEBAR: &str = "Expand sidebar";
 /// The second pane's toggle, by state.
 pub const OPEN_SECOND_PANE: &str = "Open second pane";
 /// See [`OPEN_SECOND_PANE`].
 pub const CLOSE_SECOND_PANE: &str = "Close second pane";
-/// The second pane's tab.
-pub const PANE_TAB: &str = "New tab";
 /// The second pane, while nothing opens in it.
 pub const PANE_PLACEHOLDER: &str = "Second pane (placeholder)";
 /// See [`PANE_PLACEHOLDER`].
