@@ -51,9 +51,7 @@ A recording is a log from the test's `logs` folder without its `system` events, 
 
 | Stories | What is wrong | Issue |
 | --- | --- | --- |
-| `ask_user.val.06`, `ask_user.val.07` | A question's `multiple` and `free_text` are ignored: one choice only, and always a field for other words | isonomic-chat#131 |
 | `ask_user.deny.02` | The log says only that a question was skipped, so one the person wrote past reads as skipped after it settles | isonomic-harness#172 |
-| `show_*.fall.03`, `_global.multi.07` | A call over the limit with no words of its own shows a generic block, not nothing | isonomic-chat#132 |
 | `show_chart.a11y.05` | The chart has no name or description for a screen reader | isonomic-ui-kit#628 |
 | `approval_card.val.04`, `permission_prompt.val.04` | The card does not say that a call cannot be undone | isonomic-chat#133 |
 | `permission_prompt.val.03` | Allow can be pressed before the end of a long preview was seen | isonomic-ui-kit#624 |
