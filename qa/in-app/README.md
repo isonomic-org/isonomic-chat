@@ -7,8 +7,10 @@ Runs of Chat in the desktop app's check build: its real window, its real engine 
 | `in-app.ask-quit-find` | A typed question gets a real reply. After a quit and a new start the chat is listed, the question and the reply are the same, and it goes on. |
 | `in-app.answer-a-question` | A question the model puts on a card is answered in the person's own words, the answer is taken, and the reply goes on. |
 | `in-app.killed-mid-reply` | The app is closed by force while a reply is being written. After a new start the question is there once, the reply is whole and starts with what was on screen, and the chat goes on. |
+| `in-app.ten-at-once` | Ten chats are asked one after the other and at least five replies are open together. At least eight end by themselves (a small model can go round and round), and each of those holds its own numbers and none of the others', and reads the same when it is opened again. |
+| `in-app.long-session` | Short questions, eight to a chat, for as long as `ISONOMIC_APP_MINUTES` says. After each chat the one before is opened and reads the same. Over two hours or more the app grows by less than 10% and 50 MB after the first half hour, and the last reply is there after a quit. |
 
-`.github/workflows/in-app.yml` plays them every night on free Macs, Apple silicon and Intel, with this repository's own commit in the app. When the app does not build with this commit (another SDK or Isonomic UI, or a change the app has not followed yet), the Chat it pins is played instead; the run's summary says which it was (`app.sh`). A failed run leaves a picture of the window, its element tree and the logs in the run's artifact.
+`.github/workflows/in-app.yml` plays them every night on free Macs, Apple silicon and Intel, with this repository's own commit in the app; `long-session.yml` plays the session of about five hours every week, and it can be started by hand. A pull request plays ten minutes of it. When the app does not build with this commit (another SDK or Isonomic UI, or a change the app has not followed yet), the Chat it pins is played instead; the run's summary says which it was (`app.sh`). A failed run leaves a picture of the window, its element tree and the logs in the run's artifact.
 
 ## Known faults
 
@@ -16,6 +18,7 @@ A run that meets one goes on and says so in its log, since neither loses anythin
 
 - The app can start another engine while it quits, and leaves it running (the app's own).
 - A reply joined in its middle is shown without its beginning until it ends (`docs/requests.md`, O39).
+- A reply that is only "12." was drawn as nothing. Chat draws it since pull request 169; the app does once it takes that Chat. The long session asks nothing that is answered with a number alone.
 
 ## Run them
 

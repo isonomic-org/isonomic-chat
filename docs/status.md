@@ -74,7 +74,7 @@ Newest first. Every deviation from the plan is recorded here.
 
 - **What:** `mac.yml` runs every test on an Apple silicon and an Intel Mac after each merge, in place of the nightly tests on Windows. Until now none but the speed test ran on a Mac. `build.yml` also builds for Apple silicon.
 - **Also after each merge:** `slow.yml` plays the stress suite on Macs. It was nightly, but scheduled runs start hours late. The small window with large text was in it too, and is now played on every pull request: it had failed after seven merges, since a file a project can't take was wider than its column.
-- **In the real app:** `in-app.yml` plays `qa/in-app` every night, on both kinds of Mac: a real reply is there after a quit, a reply outlives the app being closed by force, and a question of the model's is answered.
+- **In the real app:** `in-app.yml` plays `qa/in-app` every night, on both kinds of Mac: a real reply is there after a quit, a reply outlives the app being closed by force, and a question of the model's is answered. Ten replies at once stay apart, and `long-session.yml` chats for about five hours every week and holds the app's memory to its limit.
 - **Fixed on the way:** a stress test still waited for one question for each call. Since the SDK moved, the engine asks once for all calls of a step to one tool. Nobody saw it fail, because no scheduled run had started yet.
 - **Not covered:** the built app is not started here; the window's own runs do that. The performance targets still wait for the reference Mac.
 
