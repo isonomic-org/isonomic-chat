@@ -5,6 +5,7 @@ Every visible difference between the version 0.2 design (`docs/design/v0.2/`) an
 - **Fixed**: matched, with existing components or the options isonomic-ui #381 added.
 - **Needs UI**: Isonomic UI's component cannot do it; the ask is in the row.
 - **Accepted**: Isonomic UI's tokens, type and icons, or outside version 1.
+- **Superseded**: now follows Chat Figma 0.1, as the row says.
 
 Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-support --test screenshots` (light and dark). The keyboard path and accessible names are in `docs/accessibility.md`. The superseded 0.1 tables are in `docs/design-diffs-v01.md`.
 
@@ -15,8 +16,8 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | # | Part | Built | Verdict |
 | --- | --- | --- | --- |
 | A1 | Sizes | No bar or rail of Chat's own; sidebar 272 inside the first panel, 8 from the window's edges; a 300 second pane, which a detail shares the width with | Superseded |
-| A2 | Bar | The sidebar's toggle, the title, More, the tab and the second pane's toggle. No history buttons, one tab | Accepted (version 1) |
-| A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
+| A2 | Headers | Inside the panels: the conversation's has the sidebar's toggle, the title and the second pane's toggle; the second pane's has its name and close | Superseded |
+| A3 | Title | In the conversation's header, a button with a chevron that opens the chat's menu | Superseded |
 | A4 | Second pane's header | Isonomic UI's AppBar with a close button; "Detail" over a call's or a file's detail; no tab | Superseded |
 | A5 | Rail | None: the window's top bar holds the apps and Settings; Chat's Settings sits at the sidebar's foot until the window shows Chat's page | Superseded |
 | A6 | Second pane | A placeholder that says nothing opens there yet, until the person opens a call's detail | Accepted (version 1) |

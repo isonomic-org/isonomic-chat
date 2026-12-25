@@ -118,7 +118,7 @@ fn the_second_pane_keeps_its_width_and_the_conversation_takes_the_rest(cx: &mut 
             assert_eq!(first.left(), px(GAP));
             assert_eq!(first.right() + px(GAP), second.left(), "at {width}");
             assert_eq!(second.right(), px(width - GAP), "at {width}");
-            assert!(conversation.right() <= first.right());
+            assert_eq!(conversation.right(), first.right());
         });
     }
 }
