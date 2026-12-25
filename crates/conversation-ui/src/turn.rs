@@ -408,9 +408,50 @@ pub(crate) fn shown(text: &str) -> &str {
     }
 }
 
+/// An ended reply as drawn. "12." alone is an empty item of a numbered list
+/// to Markdown, which draws nothing: "What is 7 plus 5?" would have no
+/// answer. Such a mark in the last paragraph, with nothing after it, is
+/// meant as words.
+pub(crate) fn ended(text: &str) -> String {
+    let start = text.rfind('\n').map_or(0, |at| at + 1);
+    let (before, line) = text.split_at(start);
+    let mark = line.trim();
+    let digits = mark.trim_start_matches(|c: char| c.is_ascii_digit());
+    let number = digits.len() < mark.len() && matches!(digits, "." | ")");
+    let alone = before
+        .lines()
+        .next_back()
+        .is_none_or(|l| l.trim().is_empty());
+    if !alone || !(number || matches!(mark, "-" | "+")) {
+        return text.to_owned();
+    }
+    let kept = &mark[..mark.len() - 1];
+    let last = &mark[mark.len() - 1..];
+    format!("{before}{kept}\\{last}")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::shown;
+    use super::{ended, shown};
+
+    #[test]
+    fn a_number_alone_is_words_and_no_empty_list() {
+        assert_eq!(ended("12."), "12\\.");
+        assert_eq!(ended("7)"), "7\\)");
+        assert_eq!(ended("-"), "\\-");
+        assert_eq!(ended("The answer is:\n\n12."), "The answer is:\n\n12\\.");
+        for kept in [
+            "",
+            "12",
+            "1. One\n2.",
+            "It is 12.",
+            "1. One",
+            "a\n-",
+            "v1.2.",
+        ] {
+            assert_eq!(ended(kept), kept);
+        }
+    }
 
     #[test]
     fn an_opening_marker_at_the_end_is_not_drawn() {
