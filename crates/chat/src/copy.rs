@@ -57,8 +57,8 @@ pub const COMPOSER_HOME: &str = "How can I help?";
 pub const COMPOSER_THREAD: &str = "Reply to Isonomic";
 /// Shown under the docked composer, after where the model runs.
 pub const DISCLAIMER: &str = "Isonomic can make mistakes, so check important answers.";
-/// Where a model on this Mac runs, before the disclaimer.
-pub const ON_THIS_MAC: &str = "Runs on this Mac.";
+/// Where a model here runs, before the disclaimer.
+pub const RUNS_HERE: &str = on_this!("Runs on this ", ".");
 /// The header title menu.
 pub const RENAME: &str = "Rename";
 /// The header title menu.

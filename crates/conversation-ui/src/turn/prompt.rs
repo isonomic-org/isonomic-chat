@@ -17,9 +17,8 @@ use ui::component::{ActiveTheme as _, Sizable as _, Size, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{App, ElementId, FocusHandle, KeyDownEvent, SharedString};
 
-/// The prompt: the kit's muted bubble on the trailing side, with copy and
-/// edit before it that show while the prompt is pointed at. They sit beside
-/// the bubble, so the reply follows the bubble at the turn's own gap.
+/// The prompt: the kit's muted bubble on the trailing side, and under it
+/// copy and edit buttons that show while the prompt is pointed at.
 pub(super) fn prompt(
     index: usize,
     turn: &Turn,
@@ -28,13 +27,21 @@ pub(super) fn prompt(
     focus: Option<FocusHandle>,
 ) -> impl IntoElement {
     let group = SharedString::from(format!("prompt-{index}"));
-    h_flex()
+    v_flex()
         .id(ElementId::NamedInteger("prompt".into(), index as u64))
         .group(group.clone())
         .w_full()
-        .justify_end()
-        .items_center()
+        .items_end()
         .gap_1p5()
+        .child(
+            Message::new().alignment(MessageAlignment::End).content(
+                MessageContent::new().bubble(
+                    Bubble::new()
+                        .with_variant(BubbleVariant::Muted)
+                        .content(BubbleContent::new().child(turn.prompt.clone())),
+                ),
+            ),
+        )
         .child(
             // Hidden until pointed at or focused, but still laid out and
             // painted, so its buttons are Tab stops.
@@ -43,7 +50,6 @@ pub(super) fn prompt(
                     "prompt-actions".into(),
                     index as u64,
                 ))
-                .flex_none()
                 .gap_0p5()
                 .opacity(0.)
                 .group_hover(group, |this| this.opacity(1.))
@@ -65,17 +71,9 @@ pub(super) fn prompt(
                         .icon_size(Size::Size(metrics::icon_size()))
                         .icon(IconName::Edit)
                         .tooltip(copy.edit.clone())
+                        .accessibility_label(copy.edit.clone())
                         .on_click(move |_, window, cx| on_edit(window, cx))
                 })),
-        )
-        .child(
-            Message::new().alignment(MessageAlignment::End).content(
-                MessageContent::new().bubble(
-                    Bubble::new()
-                        .with_variant(BubbleVariant::Muted)
-                        .content(BubbleContent::new().child(turn.prompt.clone())),
-                ),
-            ),
         )
 }
 

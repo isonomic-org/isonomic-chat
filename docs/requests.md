@@ -134,7 +134,8 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 - `Sidebar`: header, content and footer padding and content gap settable (A2, B1, B6). `SidebarMenuItem`: row height after its defaults, focusable with Enter, Space and arrows (B2, keyboard). `SidebarMenu`: gap settable. `SidebarGroup`: padding and a collapsible group (B5).
 - `Button`: label truncation that keeps the dropdown caret (C2). `PopupMenuItem::destructive()` (E3).
 - `CommandPalette`: width, placeholder, input suffix and size, row icon and meta and 36 height, groups kept while filtering, settable footer hints, no cursor on open, empty text, focus held inside (D1 to D10).
-- `PromptComposer`: comfortable size (padding 14 / 12 / 10 / 16, 14 gap, 32 toolbar) and a round 32 send or stop, stop filled (K1, K2).
+- `PromptComposer`: done; Chat uses its default size, which Chat Figma 0.1 draws (K1, K2 superseded).
+- `Message`: hover actions that take no room under the bubble, or a slot beside it, so a reply follows its prompt at the turn's gap (Chat Figma 0.1 CH-02, QA CHAT-11).
 - `ModelPicker`: header without columns, `tile(false)` and `caret(false)`, a trailing check slot and a chosen-row fill, row padding and gap, `footer(false)`, list box roles and names on rows (M2 to M7).
 - `TextViewStyle`: list indent, marker gap and marker colour (T6).
 - `MessageActionBar`: button size, pager position, label overrides (T8 to T10).

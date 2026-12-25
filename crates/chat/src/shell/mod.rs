@@ -512,7 +512,7 @@ impl ChatShell {
         let model = self.current().and_then(|chat| chat.model.as_deref());
         let place = model
             .and_then(|model| self.hosted_note(model))
-            .unwrap_or_else(|| copy::ON_THIS_MAC.into());
+            .unwrap_or_else(|| copy::RUNS_HERE.into());
         let under = SharedString::from(format!("{place} {}", copy::DISCLAIMER));
         div()
             .text_xs()

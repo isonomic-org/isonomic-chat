@@ -173,6 +173,7 @@ fn a_chat_that_began_on_another_model_than_picked_says_so(cx: &mut TestAppContex
     assert_eq!(model.as_deref(), Some("small"));
     let note = says(&run, cx, "disclaimer").expect("there");
     assert!(!note.contains("sent to"), "{note}");
+    assert!(note.starts_with("Runs on this "), "{note}");
 }
 
 /// thread.jump-to-latest
