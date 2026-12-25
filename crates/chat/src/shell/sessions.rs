@@ -313,6 +313,7 @@ impl ChatShell {
                     this.link_from_named(&current, &named);
                     this.threads.remove(&current);
                     this.threads.insert(named.clone(), thread);
+                    this.renamed_shown(&current, &named);
                     if this.route == super::Route::Session(current.clone()) {
                         this.route = super::Route::Session(named.clone());
                     }

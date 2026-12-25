@@ -85,7 +85,7 @@ impl ConversationView {
         self.desk = desk;
         self._desk = None;
         if let Some(session) = self.session() {
-            self.desk.open(&session);
+            self.serve(&session);
         }
     }
 

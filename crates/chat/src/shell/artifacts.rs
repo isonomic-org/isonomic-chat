@@ -250,6 +250,7 @@ impl ChatShell {
             self.close_artifact(cx);
         }
         self.route = route;
+        self.rest_others(cx);
     }
 
     /// Keep a change that is on screen already.

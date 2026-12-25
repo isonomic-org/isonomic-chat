@@ -18,7 +18,7 @@ impl ConversationView {
     pub(super) fn follow(&mut self, session: SessionId, cx: &mut Context<Self>) {
         // Offer the app's tools first, so a call left open when the app
         // went away can be answered again, and the first send has them.
-        self.desk.open(&session);
+        self.serve(&session);
         self.place_unsent(session.as_str(), cx);
         self.ask_how_far(&session, cx);
         let from = self.thread.borrow().last_seq();
@@ -64,6 +64,49 @@ impl ConversationView {
             cx.background_executor().timer(wait).await;
             let _ = this.update(cx, |this, cx| this.follow(session, cx));
         }));
+    }
+
+    /// Stop following: the app keeps this view out of sight for now. The
+    /// desk stops reading the session too, so neither holds one of the
+    /// engine's subscriptions for it. Open the session again to show it.
+    pub fn rest(&mut self) {
+        self._follow = None;
+        for session in std::mem::take(&mut self.served) {
+            self.desk.rest(&session);
+        }
+    }
+
+    /// Open `session` on the desk, and note it, so it rests with the view.
+    pub(super) fn serve(&mut self, session: &SessionId) {
+        self.desk.open(session);
+        if !self.served.contains(session) {
+            self.served.push(session.clone());
+        }
+    }
+
+    /// Whether nothing in this view would be lost if it rested: its log is
+    /// read, no turn runs, nothing waits for the person or to be sent, the
+    /// composer is empty, and the desk has no request on its way.
+    pub fn may_rest(&self, cx: &ui::App) -> bool {
+        let files = self.files().map(|files| files.read(cx).files().len());
+        self.loaded
+            && !self.load_failed()
+            && self
+                .served
+                .iter()
+                .all(|session| self.desk.may_rest(session))
+            && self.waiting().is_empty()
+            && self.queued.is_none()
+            && !self.input_state().is_busy()
+            && self.open_ask().is_none()
+            && self
+                .thread()
+                .turns()
+                .last()
+                .and_then(|turn| turn.pending_approval())
+                .is_none()
+            && self.composer_text(cx).is_empty()
+            && files.unwrap_or(0) == 0
     }
 
     /// Whether to follow again after this refusal.

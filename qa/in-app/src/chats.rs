@@ -91,6 +91,14 @@ impl Chat {
 
     /// Open the chat whose row is `id`, and wait for its turns.
     pub fn open_chat(&mut self, id: &str) -> Outcome {
+        // A row far down the list is scrolled to, as a person would.
+        let down = json!({"call": "act", "action": "scroll", "target": "chat_sidebar", "delta": [0, -300]});
+        for _ in 0..40 {
+            if self.has(json!(id))? {
+                break;
+            }
+            self.call(down.clone())?;
+        }
         self.click(json!(id))?;
         until("the chat that was pressed", SOON, || {
             let found = self.call(json!({"call": "find", "target": id}))?;

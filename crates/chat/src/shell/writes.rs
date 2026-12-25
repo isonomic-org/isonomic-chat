@@ -19,6 +19,7 @@ impl ChatShell {
     /// the host names its session ([`Self::archive_left`]) or refuses it.
     pub(super) fn drop_thread(&mut self, id: &SharedString, cx: &mut Context<Self>) -> bool {
         self.read_words(cx);
+        self.shown.retain(|shown| shown != id);
         let thread = self.threads.remove(id);
         if let Some(thread) = &thread {
             thread.update(cx, |thread, cx| thread.stop_keeping(cx));

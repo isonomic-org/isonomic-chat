@@ -277,3 +277,7 @@ pub(crate) fn project_dialog_width() -> Pixels {
 /// How often a chat is asked whether its turn is open, while no answer
 /// comes.
 pub(crate) const LOOKS: u32 = 8;
+
+/// How many chats keep their conversation open out of sight. Each open one
+/// holds two of the engine's subscriptions, of the 128 it allows an app.
+pub(crate) const KEPT_CHATS: usize = 8;
