@@ -109,7 +109,7 @@ const ASKS: [&str; 8] = [
     "Name one fruit. Just answer.",
     "Name one city in Spain. Just answer.",
     "Write one short sentence about rain. Just answer.",
-    "What is 7 plus 5? Just answer.",
+    "Name one planet. Just answer.",
     "Name one animal that swims. Just answer.",
     "Write the numbers from 1 to 20. Just write them.",
     "Name one colour. Just answer.",

@@ -18,6 +18,7 @@ A run that meets one goes on and says so in its log, since neither loses anythin
 
 - The app can start another engine while it quits, and leaves it running (the app's own).
 - A reply joined in its middle is shown without its beginning until it ends (`docs/requests.md`, O39).
+- A reply that is only "12." was drawn as nothing. Chat draws it since pull request 169; the app does once it takes that Chat. The long session asks nothing that is answered with a number alone.
 
 ## Run them
 
