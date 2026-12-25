@@ -94,7 +94,8 @@ impl ConversationView {
         drop(thread);
         let mut buttons = vec![StatusButton::Dismiss];
         let status = match &state {
-            TurnState::Stopped => {
+            // Done with nothing to show is offered again as well.
+            TurnState::Stopped | TurnState::Done => {
                 if self.can_regenerate(index) {
                     buttons.push(StatusButton::Retry);
                 }

@@ -31,6 +31,8 @@ pub struct ConversationCopy {
     pub stopped: SharedString,
     /// The note under a reply the output limit cut short.
     pub truncated: SharedString,
+    /// The note under a reply that ended without a word.
+    pub empty_reply: SharedString,
     /// Shown for a failure the host gave no words for.
     pub failed: SharedString,
     /// Shown for a refusal the host gave no words for.
@@ -248,6 +250,7 @@ impl Default for ConversationCopy {
             continue_label: "Continue".into(),
             stopped: "You stopped this response".into(),
             truncated: "The reply reached its length limit.".into(),
+            empty_reply: "The reply came back empty.".into(),
             failed: "Something went wrong. Try again.".into(),
             refused: "The model declined to answer this.".into(),
             limited: "Stopped at this conversation's limit.".into(),

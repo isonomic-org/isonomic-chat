@@ -328,6 +328,19 @@ fn reply(
     column
 }
 
+/// Whether the model was asked something, and its whole reply shows nothing.
+fn says_nothing(turn: &Turn) -> bool {
+    turn.has_prompt()
+        && shown(&turn.reply()).is_empty()
+        && turn.tools.is_empty()
+        && turn.asks.is_empty()
+        && turn.approvals.is_empty()
+        && turn.artifacts.is_empty()
+        && turn.notices.is_empty()
+        && !turn.incomplete
+        && turn.refusal.is_none()
+}
+
 /// How a turn ended, in words, when it did not simply finish. The status
 /// bar uses it for the last turn.
 pub(crate) fn ending(turn: &Turn, copy: &ConversationCopy) -> Option<SharedString> {
@@ -335,6 +348,7 @@ pub(crate) fn ending(turn: &Turn, copy: &ConversationCopy) -> Option<SharedStrin
         _ if turn.retrying.is_some() => Some(copy.retrying.clone()),
         TurnState::Stopped => Some(copy.stopped.clone()),
         TurnState::Truncated => Some(copy.truncated.clone()),
+        TurnState::Done if says_nothing(turn) => Some(copy.empty_reply.clone()),
         TurnState::Limited => Some(copy.limited.clone()),
         TurnState::Failed(message) | TurnState::Rejected(message) => {
             Some(or(message, &copy.failed))
