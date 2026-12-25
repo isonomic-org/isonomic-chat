@@ -17,9 +17,9 @@ use serde_json::{Value, json};
 
 pub type Outcome<T = ()> = Result<T, String>;
 
-/// How long the window may take to show what a press leads to.
 /// Why a turn that ended without a word has no whole reply.
 pub const NO_WORDS: &str = "nothing is being written, and no reply is there";
+/// How long the window may take to show what a press leads to.
 pub const SOON: Duration = Duration::from_secs(60);
 /// How long a small model may take over a reply on a machine without a
 /// graphics processor, loading it included.
