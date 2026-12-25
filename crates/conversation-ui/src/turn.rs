@@ -100,7 +100,7 @@ pub(crate) fn render_turn(
         .id(ElementId::NamedInteger("turn".into(), index as u64))
         .w_full()
         .min_w_0()
-        .gap_6();
+        .gap_4();
     if turn.has_prompt() {
         let (on_edit, editing) = (controls.on_edit.take(), controls.editing.take());
         let focus = controls.prompt_focus.take();
@@ -109,7 +109,7 @@ pub(crate) fn render_turn(
             Some(editing) => edit_box(index, editing, copy, cx).into_any_element(),
             // Files alone have no words to copy or edit.
             None if turn.prompt.is_empty() => div().into_any_element(),
-            None => prompt(index, turn, copy, on_edit, focus, cx).into_any_element(),
+            None => prompt(index, turn, copy, on_edit, focus).into_any_element(),
         });
     }
     let open = turn.state.is_open();

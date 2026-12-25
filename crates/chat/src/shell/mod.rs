@@ -495,13 +495,6 @@ impl ChatShell {
         thread: Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = cx.theme();
-        let model = self.current().and_then(|chat| chat.model.as_deref());
-        let hosted = model.and_then(|model| self.hosted_note(model));
-        let under = match hosted {
-            Some(hosted) => format!("{hosted} {}", copy::DISCLAIMER).into(),
-            None => SharedString::from(copy::DISCLAIMER),
-        };
         v_flex()
             .id("thread")
             .size_full()
@@ -509,23 +502,31 @@ impl ChatShell {
             .pb_3()
             .gap_2()
             .child(div().flex_1().min_h_0().w_full().child(thread))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .id("disclaimer")
-                    .role(ui::Role::Label)
-                    .aria_label(under.clone())
-                    .test_support()
-                    .child(under),
-            )
+            .child(self.disclaimer(cx))
             .into_any_element()
+    }
+
+    /// The line under the docked composer: where the chat's model runs,
+    /// then that its answers can be wrong.
+    fn disclaimer(&self, cx: &App) -> impl IntoElement {
+        let model = self.current().and_then(|chat| chat.model.as_deref());
+        let place = model
+            .and_then(|model| self.hosted_note(model))
+            .unwrap_or_else(|| copy::ON_THIS_MAC.into());
+        let under = SharedString::from(format!("{place} {}", copy::DISCLAIMER));
+        div()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .id("disclaimer")
+            .role(ui::Role::Label)
+            .aria_label(under.clone())
+            .test_support()
+            .child(under)
     }
 
     /// An example chat with no conversation behind it: an empty state above
     /// the docked composer.
     fn render_thread(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
         v_flex()
             .id("thread")
             .size_full()
@@ -552,12 +553,7 @@ impl ChatShell {
                     .px_6()
                     .pb_3()
                     .child(self.composer.clone())
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(copy::DISCLAIMER),
-                    ),
+                    .child(self.disclaimer(cx)),
             )
             .into_any_element()
     }

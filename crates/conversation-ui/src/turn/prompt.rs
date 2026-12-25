@@ -17,46 +17,24 @@ use ui::component::{ActiveTheme as _, Sizable as _, Size, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{App, ElementId, FocusHandle, KeyDownEvent, SharedString};
 
-/// The prompt: a muted bubble on the trailing side, and under it a copy
-/// button that shows while the prompt is pointed at.
+/// The prompt: the kit's muted bubble on the trailing side, with copy and
+/// edit before it that show while the prompt is pointed at. They sit beside
+/// the bubble, so the reply follows the bubble at the turn's own gap.
 pub(super) fn prompt(
     index: usize,
     turn: &Turn,
     copy: &ConversationCopy,
     on_edit: Option<Handler>,
     focus: Option<FocusHandle>,
-    cx: &App,
 ) -> impl IntoElement {
     let group = SharedString::from(format!("prompt-{index}"));
-    v_flex()
+    h_flex()
         .id(ElementId::NamedInteger("prompt".into(), index as u64))
         .group(group.clone())
         .w_full()
-        .items_end()
+        .justify_end()
+        .items_center()
         .gap_1p5()
-        .child(
-            Message::new().alignment(MessageAlignment::End).content(
-                // Design 0.2 UserMessage: 16 / 24 text, 16 / 10 padding
-                // (less the bubble's 1 px border), wraps at 560.
-                MessageContent::new().bubble(
-                    Bubble::new()
-                        .with_variant(BubbleVariant::Muted)
-                        // Design 0.2's `gray/100`: the theme's accent neutral,
-                        // a step above muted, which nearly vanishes on white.
-                        .bg(cx.theme().accent)
-                        .rounded(metrics::bubble_radius())
-                        .max_w(metrics::bubble_width())
-                        .content(
-                            BubbleContent::new()
-                                .text_base()
-                                .line_height(metrics::text_line())
-                                .px(metrics::bubble_pad_x())
-                                .py(metrics::bubble_pad_y())
-                                .child(turn.prompt.clone()),
-                        ),
-                ),
-            ),
-        )
         .child(
             // Hidden until pointed at or focused, but still laid out and
             // painted, so its buttons are Tab stops.
@@ -65,6 +43,7 @@ pub(super) fn prompt(
                     "prompt-actions".into(),
                     index as u64,
                 ))
+                .flex_none()
                 .gap_0p5()
                 .opacity(0.)
                 .group_hover(group, |this| this.opacity(1.))
@@ -88,6 +67,15 @@ pub(super) fn prompt(
                         .tooltip(copy.edit.clone())
                         .on_click(move |_, window, cx| on_edit(window, cx))
                 })),
+        )
+        .child(
+            Message::new().alignment(MessageAlignment::End).content(
+                MessageContent::new().bubble(
+                    Bubble::new()
+                        .with_variant(BubbleVariant::Muted)
+                        .content(BubbleContent::new().child(turn.prompt.clone())),
+                ),
+            ),
         )
 }
 

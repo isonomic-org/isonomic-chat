@@ -196,7 +196,6 @@ impl ConversationView {
             composer.set_dictation(false, cx);
             // Until the app says where files are kept.
             composer.set_attach(false, cx);
-            composer.set_comfortable(true, cx);
             // Design 0.2: the composer never turns blue; it holds the
             // keyboard whenever its screen is open.
             composer.set_quiet_focus(true, cx);
