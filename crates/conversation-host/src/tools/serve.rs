@@ -10,7 +10,7 @@ use super::{
 use crate::HostError;
 use conversation_model::schema::{CallId, ErrorInfo, SessionId, ToolKind, TurnId};
 use conversation_model::{InputState, Thread, ToolUse};
-use futures::future::LocalBoxFuture;
+use futures::future::{LocalBoxFuture, abortable};
 use futures::{FutureExt as _, StreamExt as _};
 use std::rc::Rc;
 
@@ -167,7 +167,11 @@ impl SessionTools {
             }
             session.followed = true;
         }
-        self.spawn(self.clone().following(id.clone()));
+        let (following, reading) = abortable(self.clone().following(id.clone()));
+        if let Some(session) = self.0.state.borrow_mut().sessions.get_mut(id) {
+            session.reading = Some(reading);
+        }
+        self.spawn(following.map(|_| ()));
     }
 
     /// Fold the session's log as it comes and run its calls. When the
@@ -228,6 +232,7 @@ impl SessionTools {
         if let Some(session) = self.0.state.borrow_mut().sessions.get_mut(id) {
             session.open = false;
             session.followed = false;
+            session.reading = None;
         }
     }
 

@@ -6,9 +6,10 @@
 //! it stops, and nothing waits for a desk that is gone.
 
 use conversation_host::{
-    ClientChannel, ClientOutcome, ConversationHost, HostError, HostFuture, ScriptedHost,
+    AppTool, ClientChannel, ClientOutcome, ConversationHost, HostError, HostFuture, ScriptedHost,
     SessionTools, ToolsEvent,
 };
+use conversation_model::ToolUse;
 use conversation_model::schema::ask::{ASK_SPECS, ask_tool_spec};
 use conversation_model::schema::{CallId, SessionId, ToolSpec};
 use futures::channel::oneshot;
@@ -117,4 +118,44 @@ fn tools_refused_for_good_are_told_once_and_hold_nothing_back() {
         assert!(matches!(told, Some(ToolsEvent::Refused { .. })));
         assert!(events.next().now_or_never().is_none());
     });
+}
+
+#[test]
+fn a_session_at_rest_holds_no_stream_until_it_is_opened_again() {
+    futures::executor::block_on(async {
+        let held = Held::default();
+        let host = Rc::new(ScriptedHost::new());
+        let session = host
+            .create(conversation_host::NewSession::default())
+            .await
+            .expect("a session");
+        let never = Rc::new(|_| futures::future::pending().boxed_local());
+        let shared: Rc<dyn ConversationHost> = host.clone();
+        let (desk, mut work) = SessionTools::new(shared, Rc::new(held.clone()), never);
+        desk.add_tools([Rc::new(Idle) as Rc<dyn AppTool>]);
+        desk.open(&session);
+        assert!(poll!(&mut work).is_pending());
+        held.answer(Ok(()));
+        assert!(poll!(&mut work).is_pending());
+        assert_eq!(host.following(), 1, "the desk reads the open session");
+        desk.rest(&session);
+        assert!(poll!(&mut work).is_pending());
+        assert_eq!(host.following(), 0, "nothing is read at rest");
+        desk.open(&session);
+        assert!(poll!(&mut work).is_pending());
+        assert_eq!(host.following(), 1, "opened again, it is read again");
+    });
+}
+
+/// A tool of the app's own that is never called.
+struct Idle;
+
+impl AppTool for Idle {
+    fn spec(&self) -> ToolSpec {
+        ask_tool_spec(&ASK_SPECS[0])
+    }
+
+    fn run(&self, _: &SessionId, _: &ToolUse) -> LocalBoxFuture<'static, ClientOutcome> {
+        futures::future::pending().boxed_local()
+    }
 }

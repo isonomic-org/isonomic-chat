@@ -30,7 +30,7 @@ use conversation_model::schema::{Block, CallId, ErrorInfo, SessionId, ToolSpec, 
 use conversation_model::{ASK_TOOLS, ToolUse, Turn};
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures::channel::oneshot;
-use futures::future::LocalBoxFuture;
+use futures::future::{AbortHandle, LocalBoxFuture};
 use futures::{FutureExt as _, StreamExt as _};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
@@ -122,6 +122,9 @@ struct Session {
     /// Whether the desk still serves it.
     open: bool,
     followed: bool,
+    /// Ends the reading of its log, which holds one of the engine's
+    /// subscriptions for as long as it runs.
+    reading: Option<AbortHandle>,
     /// Whether any tools were offered in it, so an emptied set is sent too.
     offered: bool,
     /// A registration is on its way, and whether another must follow it.
@@ -318,6 +321,25 @@ impl SessionTools {
         }
         self.offer(session, 0);
         self.follow(session);
+    }
+
+    /// Stop serving `session` for now: no window shows it, and no turn of
+    /// it is open. Its log is no longer read, so the engine's subscription
+    /// for it ends; [`open`](Self::open) serves it again. A session with a
+    /// request on its way is kept.
+    pub fn rest(&self, session: &SessionId) {
+        let mut state = self.0.state.borrow_mut();
+        let Some(known) = state.sessions.get_mut(session) else {
+            return;
+        };
+        if !known.waiting.is_empty() || known.registering {
+            return;
+        }
+        known.open = false;
+        known.followed = false;
+        if let Some(reading) = known.reading.take() {
+            reading.abort();
+        }
     }
 
     /// `request`, sent once the host has the tools the desk offers now: a

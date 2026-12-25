@@ -25,6 +25,7 @@ mod projects;
 mod rail;
 mod reads;
 mod rename;
+mod resting;
 mod screens;
 mod search;
 mod sessions;
@@ -100,6 +101,8 @@ pub struct ChatShell {
     backend: Option<Backend>,
     kept: Option<kept::Kept>,
     threads: HashMap<SharedString, Entity<ConversationView>>,
+    /// The chats shown, the last one last: those shown longest ago rest.
+    shown: Vec<SharedString>,
     load_error: Option<SharedString>,
     fit: Option<layout::Fit>,
     loaded: bool,
@@ -191,6 +194,7 @@ impl ChatShell {
             kept: backend.as_ref().map(|backend| kept::Kept::new(backend, cx)),
             backend: backend.clone(),
             threads: HashMap::new(),
+            shown: Vec::new(),
             load_error: None,
             fit: None,
             loaded: backend.is_none(),

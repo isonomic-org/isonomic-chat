@@ -66,6 +66,32 @@ impl ConversationView {
         }));
     }
 
+    /// Stop following: the app keeps this view out of sight for now. The
+    /// desk stops reading the session too, so neither holds one of the
+    /// engine's subscriptions for it. Open the session again to show it.
+    pub fn rest(&mut self) {
+        self._follow = None;
+        if let Some(session) = self.session() {
+            self.desk.rest(&session);
+        }
+    }
+
+    /// Whether nothing in this view would be lost if it rested: no turn
+    /// runs, nothing waits for the person, and the composer is empty.
+    pub fn may_rest(&self, cx: &ui::App) -> bool {
+        let files = self.files().map(|files| files.read(cx).files().len());
+        !self.input_state().is_busy()
+            && self.open_ask().is_none()
+            && self
+                .thread()
+                .turns()
+                .last()
+                .and_then(|turn| turn.pending_approval())
+                .is_none()
+            && self.composer_text(cx).is_empty()
+            && files.unwrap_or(0) == 0
+    }
+
     /// Whether to follow again after this refusal.
     fn tries_again(&mut self, error: &HostError) -> bool {
         match error.code.as_str() {
