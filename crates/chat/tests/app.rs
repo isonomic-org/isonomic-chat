@@ -437,29 +437,23 @@ fn every_icon_chat_draws_is_in_the_icon_catalog() {
 }
 
 #[ui::test]
-fn chat_hosts_the_windows_header_on_its_rail(cx: &mut TestAppContext) {
+fn chat_leaves_the_windows_header_to_the_window(cx: &mut TestAppContext) {
     let host = TestHost::new();
     support::name_engine_models(&host);
     let (open, shell) = mount(cx, &host);
-    assert!(open.hosts_shell_header, "the window leaves out its rail");
+    assert!(
+        !open.hosts_shell_header,
+        "the window keeps its own header; Chat draws no rail"
+    );
     open.window
         .update(cx, |_, window, _| window.refresh())
         .unwrap();
     cx.run_until_parked();
-    // The rail takes the header in its narrow form, sidebar open or not.
-    assert_eq!(*open.sidebar.borrow(), isonomic_app::Sidebar::Collapsed);
-    let narrow = (APP_ID.to_owned(), isonomic_app::Sidebar::Collapsed);
-    assert!(
-        host.shell_headers().contains(&narrow),
-        "the header is drawn on the rail: {:?}",
-        host.shell_headers()
-    );
-
     shell.update(cx, |shell, cx| shell.set_sidebar_open(false, cx));
     cx.run_until_parked();
-    assert_eq!(*open.sidebar.borrow(), isonomic_app::Sidebar::Collapsed);
     assert!(
-        host.shell_headers().last() == Some(&narrow),
-        "the rail keeps the header when the sidebar closes"
+        host.shell_headers().is_empty(),
+        "Chat never places the header: {:?}",
+        host.shell_headers()
     );
 }

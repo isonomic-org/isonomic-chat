@@ -63,16 +63,18 @@ impl ChatShell {
         cx.notify();
     }
 
-    /// The detail the conversation on screen has open in the panel.
-    pub(super) fn panel_detail(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let element = match self.artifact_panel() {
-            Some(panel) => panel,
+    /// The detail the conversation on screen has open in the panel, and
+    /// whether it brings its own header: an artifact's panel does, a call's
+    /// or a file's detail does not.
+    pub(super) fn panel_detail(&self, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
+        let (element, headed) = match self.artifact_panel() {
+            Some(panel) => (panel, true),
             None => {
                 let (zone, element) = self.shown_thread()?.read(cx).detail(cx)?;
-                (zone == Zone::Panel).then_some(element)?
+                ((zone == Zone::Panel).then_some(element)?, false)
             }
         };
-        Some(
+        Some((
             v_flex()
                 .id("second_pane_detail")
                 .test_support()
@@ -81,7 +83,8 @@ impl ChatShell {
                 .overflow_y_scroll()
                 .child(element)
                 .into_any_element(),
-        )
+            headed,
+        ))
     }
 
     /// The sheet over the window, while the conversation on screen has a

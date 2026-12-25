@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Headless tests of the shell's frame: the bar, the rail, the sidebar in
-//! the first panel and the second pane.
+//! Headless tests of the shell's frame: the sidebar and the conversation
+//! with its header in the first panel, and the second pane.
 
 extern crate ui as gpui;
 
@@ -64,25 +64,29 @@ fn with_window<R>(
 }
 
 #[ui::test]
-fn the_frame_is_a_bar_a_rail_and_one_panel_until_the_second_pane_opens(cx: &mut TestAppContext) {
+fn the_frame_is_one_panel_with_its_header_until_the_second_pane_opens(cx: &mut TestAppContext) {
     let (window, shell) = open(cx, 1440.);
     with_window(cx, window, |window, cx| {
         for id in [
-            "chat_title_bar",
-            "chat_rail",
-            // The sidebar, by its search button.
+            "chat_header",
+            // The sidebar, by its search row.
             "chat-search",
             "conversation_pane",
         ] {
             assert!(window.try_find(id).is_some(), "{id} is drawn");
         }
+        // The window draws its rail and top bar; Chat draws neither.
+        assert!(window.try_find("chat_rail").is_none());
+        assert!(window.try_find("chat_title_bar").is_none());
         assert!(!shell.read(cx).second_pane_open());
         assert!(window.try_find("second_pane").is_none());
     });
 }
 
 #[ui::test]
-fn the_bars_toggle_opens_the_second_pane_and_its_tab_closes_it(cx: &mut TestAppContext) {
+fn the_headers_toggle_opens_the_second_pane_and_its_close_button_closes_it(
+    cx: &mut TestAppContext,
+) {
     let (window, shell) = open(cx, 1440.);
     with_window(cx, window, |window, cx| {
         window.click("second-pane-toggle", cx);
@@ -176,16 +180,19 @@ fn a_second_pane_asked_for_before_the_first_frame_opens_only_where_it_fits(
 }
 
 #[ui::test]
-fn the_rail_stays_and_opens_settings_with_the_sidebar_closed(cx: &mut TestAppContext) {
+fn a_closed_sidebar_opens_from_the_header_and_settings_is_at_its_foot(cx: &mut TestAppContext) {
     let (window, shell) = open(cx, 1440.);
     with_window(cx, window, |_, cx| {
         shell.update(cx, |shell, cx| shell.set_sidebar_open(false, cx));
     });
     with_window(cx, window, |window, cx| {
         assert!(window.try_find("chat-search").is_none());
-        assert!(window.try_find("chat_rail").is_some());
-        assert!(window.try_find("sidebar-toggle").is_some());
-        window.click("rail-settings", cx);
+        window.click("sidebar-toggle", cx);
+    });
+    cx.run_until_parked();
+    with_window(cx, window, |window, cx| {
+        assert!(shell.read(cx).sidebar_open());
+        window.click("chat-settings", cx);
     });
     cx.run_until_parked();
     cx.update(|cx| assert_eq!(shell.read(cx).route(), &Route::Settings));
@@ -210,12 +217,13 @@ fn the_sidebar_searches_and_opens_projects(cx: &mut TestAppContext) {
     cx.run_until_parked();
     with_window(cx, window, |window, cx| {
         assert_eq!(shell.read(cx).route(), &Route::Projects);
-        assert!(window.try_find("screen-title").is_some());
+        // The screen's name heads the conversation's pane.
+        assert_eq!(window.find("title").label(), Some("Projects"));
     });
 }
 
 #[ui::test]
-fn an_open_chat_has_its_title_and_menu_in_the_bar(cx: &mut TestAppContext) {
+fn an_open_chat_has_its_title_and_menu_in_the_header(cx: &mut TestAppContext) {
     let (window, shell) = open(cx, 1440.);
     with_window(cx, window, |window, cx| {
         assert!(window.try_find("chat-title").is_none(), "home has no title");
@@ -233,7 +241,7 @@ fn an_open_chat_has_its_title_and_menu_in_the_bar(cx: &mut TestAppContext) {
     });
 }
 
-/// Opens the bar's menu on chat `s2` and clicks the item with this id.
+/// Opens the title's menu on chat `s2` and clicks the item with this id.
 fn pick(cx: &mut TestAppContext, window: WindowHandle<Root>, item: &'static str) {
     with_window(cx, window, |window, cx| {
         window.click("chat-title-menu", cx);
@@ -253,7 +261,7 @@ fn pick(cx: &mut TestAppContext, window: WindowHandle<Root>, item: &'static str)
 }
 
 #[ui::test]
-fn the_bars_menu_pins_renames_and_asks_before_deleting(cx: &mut TestAppContext) {
+fn the_titles_menu_pins_renames_and_asks_before_deleting(cx: &mut TestAppContext) {
     let (window, shell) = open(cx, 1440.);
     let id = ui::SharedString::from("s2");
     let pinned = |cx: &mut TestAppContext| {
@@ -278,7 +286,7 @@ fn the_bars_menu_pins_renames_and_asks_before_deleting(cx: &mut TestAppContext) 
     with_window(cx, window, |window, cx| {
         assert!(shell.read(cx).is_renaming());
         assert!(window.try_find("chat-title-rename").is_some());
-        assert!(window.try_find("chat-title").is_none());
+        assert!(window.try_find("chat-title-menu").is_none());
         window.press("escape", cx);
     });
     cx.run_until_parked();

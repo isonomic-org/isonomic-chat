@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Renaming the open chat, in place of its title in the bar.
+//! Renaming the open chat, in place of its title in the header.
 
 use ui::component::input::{InputEvent, InputState};
 use ui::prelude::*;

@@ -219,7 +219,7 @@ fn a_switch_and_a_send_mid_reply_lose_nothing(cx: &mut TestAppContext) {
     chat.ask(cx, "Another matter");
     chat.answered(cx);
     let other = chat.rows(cx);
-    chat.click(cx, "chat-new-0");
+    chat.click(cx, "chat-new");
     host.script(ScriptedReply::text(COUNT));
     chat.ask(cx, "Count to seven");
     host.pump(2);
@@ -371,7 +371,7 @@ fn ten_replies_at_once_never_mix(cx: &mut TestAppContext) {
         host.pump(1);
         cx.run_until_parked();
         if n < 9 {
-            chat.click(cx, "chat-new-0");
+            chat.click(cx, "chat-new");
         }
     }
     let running = |cx: &mut TestAppContext| {

@@ -145,7 +145,7 @@ fn the_sidebar_closes_and_opens_from_the_keyboard(cx: &mut TestAppContext) {
         window.press(&format!("{MOD}-."), cx);
         window.render_frame(cx);
         assert!(!shell.read(cx).sidebar_open());
-        // The bar keeps the toggle.
+        // The header gets the toggle.
         assert!(window.try_find("sidebar-toggle").is_some());
         window.press(&format!("{MOD}-."), cx);
         window.render_frame(cx);
@@ -460,7 +460,7 @@ fn a_narrow_window_closes_the_sidebar(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert!(!shell.read(cx).sidebar_open());
         assert!(shell.read(cx).is_narrow());
-        // The bar's toggle still opens the sidebar while narrow.
+        // The header's toggle still opens the sidebar while narrow.
         window.render_frame(cx);
         window.click("sidebar-toggle", cx);
     });

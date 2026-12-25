@@ -105,8 +105,6 @@ pub fn delete_all_body(count: usize) -> String {
          {their} messages and files stay stored on this computer."
     )
 }
-/// Shown where the conversation view will be.
-pub const NO_CHATS: &str = "Start a chat and Isonomic will keep track of it here.";
 pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SAVE_FAILED: &str = "A change couldn't be saved.";
@@ -211,10 +209,6 @@ pub const EXPAND_SIDEBAR: &str = "Expand sidebar";
 pub const OPEN_SECOND_PANE: &str = "Open second pane";
 /// See [`OPEN_SECOND_PANE`].
 pub const CLOSE_SECOND_PANE: &str = "Close second pane";
-/// The second pane's tab.
-pub const PANE_TAB: &str = "New tab";
-/// The tab's close button.
-pub const CLOSE_TAB: &str = "Close tab";
 /// The second pane, while nothing opens in it.
 pub const PANE_PLACEHOLDER: &str = "Second pane (placeholder)";
 /// See [`PANE_PLACEHOLDER`].
