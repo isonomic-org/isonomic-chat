@@ -14,7 +14,7 @@ use ui::component::text::TextViewState;
 use ui::{AppContext as _, Context, Entity};
 
 use crate::ConversationView;
-use crate::turn::shown;
+use crate::turn::{self, shown};
 
 struct Reply {
     state: Entity<TextViewState>,
@@ -42,8 +42,12 @@ impl Replies {
         self.replies.truncate(turns.len());
         self.replies.resize_with(turns.len(), || None);
         for (slot, turn) in self.replies.iter_mut().zip(turns) {
-            let text = shown(&turn.reply()).to_owned();
             let ended = !turn.state.is_open();
+            let text = turn.reply();
+            let text = match ended {
+                true => turn::ended(shown(&text)),
+                false => shown(&text).to_owned(),
+            };
             if text.is_empty() {
                 *slot = None;
                 continue;
