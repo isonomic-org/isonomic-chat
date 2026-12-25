@@ -147,6 +147,32 @@ fn a_session_at_rest_holds_no_stream_until_it_is_opened_again() {
     });
 }
 
+#[test]
+fn a_session_rests_while_its_tools_are_still_being_offered() {
+    futures::executor::block_on(async {
+        let held = Held::default();
+        let host = Rc::new(ScriptedHost::new());
+        let session = host
+            .create(conversation_host::NewSession::default())
+            .await
+            .expect("a session");
+        let never = Rc::new(|_| futures::future::pending().boxed_local());
+        let shared: Rc<dyn ConversationHost> = host.clone();
+        let (desk, mut work) = SessionTools::new(shared, Rc::new(held.clone()), never);
+        desk.add_tools([Rc::new(Idle) as Rc<dyn AppTool>]);
+        desk.open(&session);
+        assert!(poll!(&mut work).is_pending());
+        assert!(desk.may_rest(&session), "nothing waits on the offer");
+        desk.rest(&session);
+        held.answer(Ok(()));
+        assert!(poll!(&mut work).is_pending());
+        assert_eq!(host.following(), 0, "the offer's answer reads nothing");
+        desk.open(&session);
+        assert!(poll!(&mut work).is_pending());
+        assert_eq!(host.following(), 1, "opened again, it is read again");
+    });
+}
+
 /// A tool of the app's own that is never called.
 struct Idle;
 

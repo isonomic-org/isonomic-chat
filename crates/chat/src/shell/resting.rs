@@ -38,6 +38,11 @@ impl ChatShell {
             if over == 0 {
                 break;
             }
+            if !self.threads.contains_key(&id) {
+                // Gone already: nothing to keep its place for.
+                self.shown.retain(|seen| seen != &id);
+                continue;
+            }
             if shown.as_ref() == Some(&id) || !self.may_rest(&id, cx) {
                 continue;
             }
@@ -46,6 +51,15 @@ impl ChatShell {
                 over -= 1;
             }
             self.shown.retain(|seen| seen != &id);
+        }
+    }
+
+    /// A chat the host has named keeps its place among those shown.
+    pub(super) fn renamed_shown(&mut self, local: &SharedString, named: &SharedString) {
+        for shown in &mut self.shown {
+            if shown == local {
+                *shown = named.clone();
+            }
         }
     }
 

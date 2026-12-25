@@ -152,6 +152,9 @@ pub struct ConversationView {
     desk: conversation_host::SessionTools,
     /// The work of the view's own desk; `None` on one the app shares.
     _desk: Option<Task<()>>,
+    /// The sessions it opened on the desk, every version it followed: all
+    /// of them rest with it.
+    served: Vec<conversation_model::schema::SessionId>,
     /// The built-in tools' rows.
     tool_rows: Rc<crate::ToolRegistry>,
     /// The display widgets this view draws.
@@ -264,6 +267,7 @@ impl ConversationView {
             opened: None,
             desk,
             _desk: Some(serving),
+            served: Vec::new(),
             tool_rows: Rc::new(crate::ToolRegistry::standard()),
             widgets: Rc::new(crate::WidgetRegistry::standard()),
             previews: Default::default(),

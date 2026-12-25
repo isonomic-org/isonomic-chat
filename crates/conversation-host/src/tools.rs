@@ -323,16 +323,24 @@ impl SessionTools {
         self.follow(session);
     }
 
+    /// Whether `session` could rest: no request waits on its tools.
+    pub fn may_rest(&self, session: &SessionId) -> bool {
+        let state = self.0.state.borrow();
+        let known = state.sessions.get(session);
+        known.is_none_or(|known| known.waiting.is_empty())
+    }
+
     /// Stop serving `session` for now: no window shows it, and no turn of
     /// it is open. Its log is no longer read, so the engine's subscription
     /// for it ends; [`open`](Self::open) serves it again. A session with a
-    /// request on its way is kept.
+    /// request on its way is kept; a registration on its way ends, and is
+    /// not tried again while it rests.
     pub fn rest(&self, session: &SessionId) {
         let mut state = self.0.state.borrow_mut();
         let Some(known) = state.sessions.get_mut(session) else {
             return;
         };
-        if !known.waiting.is_empty() || known.registering {
+        if !known.waiting.is_empty() {
             return;
         }
         known.open = false;
