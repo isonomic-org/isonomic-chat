@@ -67,12 +67,14 @@ pub(super) fn question(
     copy: &ConversationCopy,
 ) -> Question {
     let question = asked(ask, copy);
-    // Last, so the choices keep their numbers.
+    // Last, so the choices keep their numbers. A question of several
+    // choices ticks a row rather than answering with it, and keeps its
+    // field: the words are written there again.
     match words {
-        Some(words) => question.option(
+        Some(words) if !ask.multiple => question.option(
             QuestionOption::new(again_id(ask), words.clone()).summary(copy.answer_again.clone()),
         ),
-        None => question,
+        _ => question,
     }
 }
 
@@ -93,7 +95,11 @@ fn asked(ask: &Ask, copy: &ConversationCopy) -> Question {
     // several choices, and whether it takes the person's own words.
     match ask.tool {
         Some(_) => question,
-        None => question.multiple(ask.multiple).own_words(ask.free_text),
+        // The field is kept off the ask's own choices, not the row that
+        // offers words again, and several choices need choices to tick.
+        None => question
+            .multiple(ask.multiple && !ask.choices.is_empty())
+            .own_words(ask.free_text || ask.choices.is_empty()),
     }
 }
 
@@ -159,10 +165,12 @@ fn review_values(ask: &Ask, answer: &QuestionAnswer, words: Option<String>) -> O
 
 #[cfg(test)]
 mod tests {
-    use super::{AGAIN, again_id, reply_for, said};
+    use super::{AGAIN, again_id, question, reply_for, said};
+    use crate::ConversationCopy;
     use conversation_model::schema::ask::{ASK_SPECS, validate_answer};
     use conversation_model::schema::{QuestionId, Value};
     use conversation_model::{Ask, AskChoice, AskState, Reply};
+    use ui::SharedString;
     use ui::extra::question_card::QuestionAnswer;
 
     fn ask() -> Ask {
@@ -255,6 +263,12 @@ mod tests {
         );
         let unknown = QuestionAnswer::Options(vec!["a".into(), "z".into()]);
         assert_eq!(reply_for(&ask, &unknown), None);
+        // Refused words are not offered as a row to tick: the field stays.
+        let copy = ConversationCopy::default();
+        let refused = SharedString::from("the attic");
+        let again = question(&ask, Some(&refused), &copy);
+        let plain = question(&ask, None, &copy);
+        assert_eq!(format!("{again:?}"), format!("{plain:?}"));
         ask.free_text = false;
         let words = QuestionAnswer::Text("the attic".into());
         assert_eq!(reply_for(&ask, &words), None, "no words of their own");

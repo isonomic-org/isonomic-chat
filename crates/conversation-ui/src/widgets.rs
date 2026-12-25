@@ -20,7 +20,7 @@ mod table;
 pub(crate) use table::one_order;
 
 use conversation_model::schema::{CallId, DisplayOutcome, Value};
-use conversation_model::{ComponentAction, ToolUse, Turn, Writing};
+use conversation_model::{ComponentAction, DISPLAY_LIMIT, ToolUse, Turn, Writing};
 use serde::de::DeserializeOwned;
 use std::any::Any;
 use std::collections::HashMap;
@@ -245,9 +245,6 @@ pub enum Shown {
     /// The generic block, naming the widget.
     Generic(String),
 }
-
-/// The error code of a display call over the reply's limit.
-const DISPLAY_LIMIT: &str = "display.limit";
 
 /// The input's `fallback_text`, when it is usable text.
 fn fallback_text(input: &Value) -> Option<String> {
