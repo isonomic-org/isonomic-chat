@@ -10,31 +10,33 @@ Screenshots: `SCREENSHOT_DIR=… cargo test -p isonomic-chat --features test-sup
 
 ## Shell: bar, rail and panes
 
+The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02, CHAT-14, CHAT-15), not version 0.2.
+
 | # | Part | Built | Verdict |
 | --- | --- | --- | --- |
-| A1 | Sizes | Bar 44, rail 52, sidebar 236 inside the first rounded panel, a second panel as wide as the conversation | Fixed |
+| A1 | Sizes | No bar or rail of Chat's own; sidebar 272 inside the first panel, 8 from the window's edges; a 300 second pane, which a detail shares the width with | Superseded |
 | A2 | Bar | The sidebar's toggle, the title, More, the tab and the second pane's toggle. No history buttons, one tab | Accepted (version 1) |
 | A3 | Title | The title alone, medium, with no icon before it | Accepted (version 1: chats are in no folder) |
-| A4 | Tab | Isonomic UI's segmented tab: icon, "New tab", close; no bordered tile and no shortcut chip | Needs UI (O28) |
-| A5 | Rail | The window's shell header (the app's icon, or its switcher) in a 36 box, and Settings at the foot; New chat, Search, Projects and Artifacts under the box while the sidebar is closed; no account | Accepted (the window owns the apps; no account ID yet) |
+| A4 | Second pane's header | Isonomic UI's AppBar with a close button; "Detail" over a call's or a file's detail; no tab | Superseded |
+| A5 | Rail | None: the window's top bar holds the apps and Settings; Chat's Settings sits at the sidebar's foot until the window shows Chat's page | Superseded |
 | A6 | Second pane | A placeholder that says nothing opens there yet, until the person opens a call's detail | Accepted (version 1) |
 | A8 | Detail on a narrow window | Isonomic UI's drawer from the right, titled "Detail", in place of the second pane | Accepted (component) |
 | A9 | Open under a row | A small ghost "Open" (then "Close") under a call that has a detail, not inside the folded card | Accepted (the card's own slot shows only when it is open) |
 | A10 | Settled asks | An answered or unanswered ask shows as its row with the answer or why, not as the card frozen | Needs UI (O31) |
 | A11 | The amount card | The stepper with its label above and Skip and Send under it | Needs UI (O31) |
-| A7 | Narrow windows | Under 1,280 the second pane closes and its toggle is off; under 1,040 the sidebar closes; the rail stays and takes the sidebar's first rows | Accepted (collapse rule) |
+| A7 | Narrow windows | Under 1,316 the second pane closes and its toggle is off; under 1,008 the sidebar closes and the header's toggle opens it again | Superseded |
 
 ## Sidebar
 
 | # | Part | Built | Verdict |
 | --- | --- | --- | --- |
-| B1 | First row | New chat and the search button; no notifications | Accepted (version 1) |
+| B1 | First rows | Search, then New chat, as rows (a search field waits on the kit) | Superseded |
 | B2 | Navigation | Projects and Artifacts | Accepted (version 1) |
 | B3 | Group labels | Isonomic UI's group label: 12 / 16, medium, the theme's muted colour | Accepted (component and token; O28) |
-| B4 | Chat rows | No icon; the selected row is medium; rows are Tab stops with a focus ring | Fixed |
+| B4 | Chat rows | The chat icon on every row, at the kit's defaults; rows are Tab stops with a focus ring | Superseded |
 | B5 | A row's More | Always shown, so its menu is found without hovering | Accepted |
 | B6 | Status dots | Running only | Accepted (version 1) |
-| B7 | Empty and failed list | A note at the foot ("Start a chat and Isonomic will keep track of it here."); a failed list with its reason and Try again | Accepted (placement: a 360 empty state does not fit 236) |
+| B7 | Empty and failed list | Nothing under the nav when there are no chats; a failed list with its reason and Try again | Superseded |
 | B8 | Selected and hover fills | Sidebar tokens | Accepted (tokens) |
 
 ## Title, rename and delete

@@ -130,8 +130,17 @@ fn artifacts_are_found_opened_and_lead_back_to_their_chat(cx: &mut TestAppContex
     // Beside the list, in the panel its chat has too.
     chat.click(cx, SharedString::from(format!("artifact-tile-{plan}")));
     assert!(chat.sees(cx, "second_pane_detail"));
-    // The artifact's panel brings its own header; Chat adds none.
+    // The artifact's panel brings its own header; Chat adds none. It
+    // shares the width with the conversation.
     assert!(!chat.sees(cx, "second_pane_header"));
+    let (conversation, detail) = chat.act(cx, |window, _| {
+        let width = |id: &'static str| window.find(id).bounds().size.width;
+        (width("conversation_pane"), width("second_pane_detail"))
+    });
+    assert!(
+        (conversation - detail).abs() <= ui::px(1.),
+        "{conversation:?} {detail:?}"
+    );
     assert_eq!(chat.shown(cx, &plan), Some((1, Some(TEXT.into()))));
     assert!(chat.sees(cx, "artifact-edit"));
 
