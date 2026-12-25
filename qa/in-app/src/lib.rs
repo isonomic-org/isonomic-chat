@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 pub type Outcome<T = ()> = Result<T, String>;
 
 /// How long the window may take to show what a press leads to.
+/// Why a turn that ended without a word has no whole reply.
+pub const NO_WORDS: &str = "nothing is being written, and no reply is there";
 pub const SOON: Duration = Duration::from_secs(60);
 /// How long a small model may take over a reply on a machine without a
 /// graphics processor, loading it included.
@@ -355,7 +357,7 @@ impl Chat {
             } else if !self.reply(index)?.is_empty() {
                 return Ok(true);
             } else if quiet.elapsed() > SOON {
-                return Err("nothing is being written, and no reply is there".to_owned());
+                return Err(NO_WORDS.to_owned());
             }
             std::thread::sleep(pace.saturating_sub(LOOK_AGAIN));
             Ok(false)
