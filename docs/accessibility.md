@@ -11,7 +11,7 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | Mod-Shift-O | New chat: home, composer focused |
 | Mod-K | Search: the palette, its field focused |
 | Mod-., Mod-B | Open or close the sidebar: both do the same, since on macOS Cmd-. also means cancel |
-| Mod-\\ | Open or close the second pane; does nothing under 1,348 wide |
+| Mod-\\ | Open or close the second pane; does nothing under 1,316 wide |
 | Alt-Up, Alt-Down | Open the chat above or below the open one, in sidebar order (from home, Down opens the first); they work with focus in the composer (tested) |
 | Enter, Shift-Enter | In the composer: send, new line |
 | Escape | Composer while a reply is written: stop. Palette: close, focus back where it was. Rename field and edit box: cancel |
@@ -33,7 +33,7 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | Control | Where | Name |
 | --- | --- | --- |
 | Sidebar toggle | `shell/header.rs` | "Collapse sidebar" or "Expand sidebar", by state |
-| Second pane toggle, close | `shell/header.rs` | "Open second pane" (disabled under 1,348 wide), shown while the pane is closed; "Close second pane" in the pane's header |
+| Second pane toggle, close | `shell/header.rs` | "Open second pane" (disabled under 1,316 wide), shown while the pane is closed; "Close second pane" in the pane's header |
 | Search, New chat, Projects, Artifacts, Settings | `shell/sidebar.rs` | Their labels |
 | Chat row | `shell/sidebar.rs` | The title; "{title}, writing a reply" while one runs |
 | Row More | `shell/sidebar.rs` | "More actions for {title}"; id `chat-row-menu-<session id>` |
@@ -64,10 +64,10 @@ Stable ids for automated tests. Found with the test window's `try_find`; tested 
 | --- | --- | --- |
 | `chat-row-<session id>` | A chat row in the sidebar | Chat (`SidebarMenuItem::id`) |
 | `chat-row-menu-<session id>` | A chat row's More button | Chat |
-| `chat-row-menu-<session id>-open`, `-pin`, `-rename`, `-delete` | The row menu's items (`-pin` is Pin or Unpin) | Chat (`PopupMenuItem::id`) |
+| `chat-row-menu-<session id>-open`, `-pin`, `-rename`, `-copy`, `-save`, `-archive`, `-delete` | The row menu's items (`-pin` is Pin or Unpin; the project items come between Rename and Copy) | Chat (`PopupMenuItem::id`) |
 | `chat-title`, `chat-title-menu`, `chat-title-rename` | The open chat's title in the conversation's header, the title's button with its chevron that opens the menu, the rename field | Chat |
-| `chat-title-menu-pin`, `-rename`, `-delete` | The title menu's items (`-pin` is Pin or Unpin) | Chat (`PopupMenuItem::id`) |
-| `second-pane-toggle`, `second-pane-close`, `sidebar-toggle` | The second pane's toggle and its close button; the button that opens a closed sidebar | Chat |
+| `chat-title-menu-pin`, `-rename`, `-copy`, `-save`, `-archive`, `-delete` | The title menu's items, the row menu's without Open (`shell/chat_menu.rs`) | Chat (`PopupMenuItem::id`) |
+| `second-pane-toggle`, `second-pane-close`, `sidebar-toggle` | The second pane's toggle and its close button; the sidebar's toggle, which closes and opens it | Chat |
 | `chat-search`, `chat-new`, `chat-projects`, `chat-artifacts`, `chat-settings` | The sidebar's rows: Search, New chat, Projects, Artifacts, and Settings at its foot | Chat |
 | `chat_panel`, `chat_header`, `second_pane_header` | The first panel; the headers of the conversation and the second pane | Chat |
 | `command-<session id>` | A chat's row in the search palette | Isonomic UI, from the command id |

@@ -31,11 +31,11 @@ pub(crate) fn sheet_width() -> Pixels {
 }
 
 /// Narrower than this, the second pane closes: the sidebar, the 720
-/// column with 16 on each side, the second pane at its 300 and the gaps
-/// around them no longer fit. A detail open in the pane shares the width
+/// column, the second pane at its 300 and the three gaps no longer fit
+/// (272 + 720 + 300 + 3 x 8), by the same rule as the sidebar's. A detail open in the pane shares the width
 /// instead, and the column narrows under its 720 to make room.
 pub(crate) fn second_pane_breakpoint() -> Pixels {
-    px(1348.)
+    px(1316.)
 }
 
 /// Width of the settings' own sidebar (design 0.2 `Settings · General`).

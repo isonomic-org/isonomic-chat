@@ -6,7 +6,7 @@
 //! groups of chats, the newest of them first, and the archived ones behind
 //! the last row; Settings at the foot, until the window's own Settings
 //! shows Chat's page. Every row is the kit's, at its defaults. Closed, it leaves
-//! the panel to the conversation; the window's top bar keeps the toggle.
+//! the panel to the conversation; the toggle leads the conversation's header.
 
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::DropdownMenu as _;
@@ -17,7 +17,7 @@ use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window, div};
 
-use super::chat_menu::{ChatMenu, From};
+use super::chat_menu::{ChatMenu, Opener};
 use super::{ChatShell, Route, marks};
 use crate::demo::SessionSummary;
 use crate::{NewChat, SearchChats, copy, icons, metrics};
@@ -163,7 +163,7 @@ fn row_menu(
         .tooltip(copy::MORE)
         .accessibility_label(copy::more_for(&title))
         .dropdown_menu(move |items, window, cx| {
-            menu.build(items, &prefix, From::Row, &view, window, cx)
+            menu.build(items, &prefix, Opener::Row, &view, window, cx)
         })
 }
 

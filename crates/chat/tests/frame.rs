@@ -120,9 +120,28 @@ fn the_second_pane_keeps_its_width_and_the_conversation_takes_the_rest(cx: &mut 
 }
 
 #[ui::test]
-fn a_macs_1024_window_keeps_the_sidebar(cx: &mut TestAppContext) {
-    let (_, shell) = open(cx, 1024.);
-    cx.update(|cx| assert!(shell.read(cx).sidebar_open()));
+fn a_macs_1024_window_keeps_the_sidebar_and_the_whole_column(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx, 1024.);
+    with_window(cx, window, |window, cx| {
+        assert!(shell.read(cx).sidebar_open());
+        assert!(bounds(window, "conversation_pane").size.width >= px(720.));
+    });
+}
+
+#[ui::test]
+fn the_breakpoints_fall_where_the_sidebar_column_and_pane_stop_fitting(cx: &mut TestAppContext) {
+    for (width, sidebar) in [(1007., false), (1008., true)] {
+        let (_, shell) = open(cx, width);
+        cx.update(|cx| assert_eq!(shell.read(cx).sidebar_open(), sidebar, "at {width}"));
+    }
+    for (width, fits) in [(1315., false), (1316., true)] {
+        let (window, shell) = open(cx, width);
+        with_window(cx, window, |window, cx| {
+            assert_eq!(shell.read(cx).second_pane_fits(), fits, "at {width}");
+            let off = window.find("second-pane-toggle").disabled() == Some(true);
+            assert_eq!(off, !fits, "at {width}");
+        });
+    }
 }
 
 #[ui::test]

@@ -16,7 +16,7 @@ use crate::{copy, icons, metrics};
 
 /// Where the menu opens from.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum From {
+pub(super) enum Opener {
     /// A row in the sidebar: the menu starts with Open, and Rename opens
     /// the chat first.
     Row,
@@ -50,7 +50,7 @@ impl ChatMenu {
         &self,
         menu: PopupMenu,
         prefix: &str,
-        from: From,
+        from: Opener,
         view: &Entity<ChatShell>,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
@@ -64,7 +64,7 @@ impl ChatMenu {
                 }
             };
         let mut menu = menu.min_w(metrics::menu_width());
-        if from == From::Row {
+        if from == Opener::Row {
             menu = menu.item(
                 PopupMenuItem::new(copy::OPEN)
                     .id(item_id("open"))
@@ -85,11 +85,11 @@ impl ChatMenu {
             on_shell(|shell, id, _, cx| shell.set_pinned(id, true, cx))
         };
         let rename = match from {
-            From::Row => on_shell(|shell, id, window, cx| {
+            Opener::Row => on_shell(|shell, id, window, cx| {
                 shell.open_session(id.clone(), window, cx);
                 shell.begin_rename(window, cx);
             }),
-            From::Title => on_shell(|shell, _, window, cx| shell.begin_rename(window, cx)),
+            Opener::Title => on_shell(|shell, _, window, cx| shell.begin_rename(window, cx)),
         };
         let menu = menu
             .item(

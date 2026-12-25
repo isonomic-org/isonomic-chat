@@ -130,6 +130,8 @@ fn artifacts_are_found_opened_and_lead_back_to_their_chat(cx: &mut TestAppContex
     // Beside the list, in the panel its chat has too.
     chat.click(cx, SharedString::from(format!("artifact-tile-{plan}")));
     assert!(chat.sees(cx, "second_pane_detail"));
+    // The artifact's panel brings its own header; Chat adds none.
+    assert!(!chat.sees(cx, "second_pane_header"));
     assert_eq!(chat.shown(cx, &plan), Some((1, Some(TEXT.into()))));
     assert!(chat.sees(cx, "artifact-edit"));
 

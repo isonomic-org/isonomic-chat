@@ -105,8 +105,6 @@ pub fn delete_all_body(count: usize) -> String {
          {their} messages and files stay stored on this computer."
     )
 }
-/// Shown where the conversation view will be.
-pub const NO_CHATS: &str = "Start a chat and Isonomic will keep track of it here.";
 pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
 pub const SAVE_FAILED: &str = "A change couldn't be saved.";

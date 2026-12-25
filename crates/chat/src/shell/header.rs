@@ -15,7 +15,7 @@ use ui::component::menu::DropdownMenu as _;
 use ui::prelude::*;
 use ui::{AnyElement, TestSupportExt as _, div};
 
-use super::chat_menu::{ChatMenu, From};
+use super::chat_menu::{ChatMenu, Opener};
 use super::{ChatShell, Route};
 use crate::{ToggleSecondPane, ToggleSidebar, copy, icons, metrics};
 
@@ -123,7 +123,7 @@ fn title(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
                     .dropdown_caret(true)
                     .accessibility_label(copy::chat_options(&session.title))
                     .dropdown_menu(move |items, window, cx| {
-                        menu.build(items, "chat-title-menu", From::Title, &view, window, cx)
+                        menu.build(items, "chat-title-menu", Opener::Title, &view, window, cx)
                     }),
             )
             .into_any_element(),
