@@ -23,6 +23,9 @@ mod writing;
 /// fits the model.
 pub const TOO_LARGE: &str = "context.too_large";
 
+/// The error code of a display call over the reply's limit.
+pub const DISPLAY_LIMIT: &str = "display.limit";
+
 /// One session as a list of turns.
 ///
 /// Feed it every [`Update`] the host reports, in order. Durable events are

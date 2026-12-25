@@ -20,7 +20,7 @@ mod table;
 pub(crate) use table::one_order;
 
 use conversation_model::schema::{CallId, DisplayOutcome, Value};
-use conversation_model::{ComponentAction, ToolUse, Turn, Writing};
+use conversation_model::{ComponentAction, DISPLAY_LIMIT, ToolUse, Turn, Writing};
 use serde::de::DeserializeOwned;
 use std::any::Any;
 use std::collections::HashMap;
@@ -146,8 +146,13 @@ impl WidgetRegistry {
         if call.outcome.is_none() || call.display == Some(DisplayOutcome::Retry) {
             return Shown::Nothing;
         }
+        // A call over the limit leaves the reply's own words to say what
+        // matters: without words of its own it draws nothing, and stays in
+        // the log.
+        let refused = call.error_code.as_deref() == Some(DISPLAY_LIMIT);
         let fallback = || match fallback_text(&call.input) {
             Some(text) => Shown::Fallback(text),
+            None if refused => Shown::Nothing,
             None => Shown::Generic(call.tool.clone()),
         };
         // Anything but a clear "shown" falls back: the host's fallback, a
@@ -230,7 +235,8 @@ impl WidgetRegistry {
 /// What a display call shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    /// Nothing: still running, or being retried.
+    /// Nothing: still running, being retried, or over the limit with no
+    /// words of its own.
     Nothing,
     /// The named widget's component.
     Widget(String),

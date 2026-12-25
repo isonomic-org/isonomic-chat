@@ -67,12 +67,14 @@ pub(super) fn question(
     copy: &ConversationCopy,
 ) -> Question {
     let question = asked(ask, copy);
-    // Last, so the choices keep their numbers.
+    // Last, so the choices keep their numbers. A question of several
+    // choices ticks a row rather than answering with it, and keeps its
+    // field: the words are written there again.
     match words {
-        Some(words) => question.option(
+        Some(words) if !ask.multiple => question.option(
             QuestionOption::new(again_id(ask), words.clone()).summary(copy.answer_again.clone()),
         ),
-        None => question,
+        _ => question,
     }
 }
 
@@ -89,7 +91,16 @@ fn asked(ask: &Ask, copy: &ConversationCopy) -> Question {
     for choice in &ask.choices {
         question = question.option(QuestionOption::new(choice.id.clone(), choice.label.clone()));
     }
-    question
+    // An ask tool's card takes words; `ask_user` says whether it takes
+    // several choices, and whether it takes the person's own words.
+    match ask.tool {
+        Some(_) => question,
+        // The field is kept off the ask's own choices, not the row that
+        // offers words again, and several choices need choices to tick.
+        None => question
+            .multiple(ask.multiple && !ask.choices.is_empty())
+            .own_words(ask.free_text || ask.choices.is_empty()),
+    }
 }
 
 /// The person's reply for what the card reports; `None` when it is not a
@@ -119,6 +130,17 @@ pub(super) fn reply_for(ask: &Ask, answer: &QuestionAnswer) -> Option<Reply> {
                 selected: vec![id.to_string()],
                 text: None,
             }),
+        // Several choices, only where the ask takes several, and only
+        // those it offered.
+        QuestionAnswer::Options(ids) => {
+            let offered = |id: &SharedString| ask.choices.iter().any(|c| c.id == id.as_ref());
+            (ask.multiple && !ids.is_empty() && ids.iter().all(offered)).then(|| Reply::Answered {
+                selected: ids.iter().map(ToString::to_string).collect(),
+                text: None,
+            })
+        }
+        // Words, only where the ask takes them.
+        QuestionAnswer::Text(_) if !ask.free_text && !ask.choices.is_empty() => None,
         // An ask never decides an approval, and empty words are no answer.
         _ => words.map(|text| Reply::Answered {
             selected: Vec::new(),
@@ -143,10 +165,12 @@ fn review_values(ask: &Ask, answer: &QuestionAnswer, words: Option<String>) -> O
 
 #[cfg(test)]
 mod tests {
-    use super::{AGAIN, again_id, reply_for, said};
+    use super::{AGAIN, again_id, question, reply_for, said};
+    use crate::ConversationCopy;
     use conversation_model::schema::ask::{ASK_SPECS, validate_answer};
     use conversation_model::schema::{QuestionId, Value};
     use conversation_model::{Ask, AskChoice, AskState, Reply};
+    use ui::SharedString;
     use ui::extra::question_card::QuestionAnswer;
 
     fn ask() -> Ask {
@@ -218,6 +242,36 @@ mod tests {
         assert_eq!(reply_for(&ask, &QuestionAnswer::Text("   ".into())), None);
         assert_eq!(reply_for(&ask, &QuestionAnswer::Approve), None);
         assert_eq!(reply_for(&ask, &QuestionAnswer::Decline), None);
+    }
+
+    #[test]
+    fn several_choices_and_own_words_go_only_where_the_ask_takes_them() {
+        let mut ask = ask();
+        ask.choices.push(AskChoice {
+            id: "b".into(),
+            label: "The big one".into(),
+        });
+        let both = QuestionAnswer::Options(vec!["a".into(), "b".into()]);
+        assert_eq!(reply_for(&ask, &both), None, "one choice only");
+        ask.multiple = true;
+        assert_eq!(
+            reply_for(&ask, &both),
+            Some(Reply::Answered {
+                selected: vec!["a".into(), "b".into()],
+                text: None
+            })
+        );
+        let unknown = QuestionAnswer::Options(vec!["a".into(), "z".into()]);
+        assert_eq!(reply_for(&ask, &unknown), None);
+        // Refused words are not offered as a row to tick: the field stays.
+        let copy = ConversationCopy::default();
+        let refused = SharedString::from("the attic");
+        let again = question(&ask, Some(&refused), &copy);
+        let plain = question(&ask, None, &copy);
+        assert_eq!(format!("{again:?}"), format!("{plain:?}"));
+        ask.free_text = false;
+        let words = QuestionAnswer::Text("the attic".into());
+        assert_eq!(reply_for(&ask, &words), None, "no words of their own");
     }
 
     #[test]

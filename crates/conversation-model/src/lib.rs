@@ -41,7 +41,7 @@ pub use instance::InstanceState;
 pub use models::{Availability, ModelCatalog, ModelOption, display_name};
 pub use placement::{Placement, Resolved, Zone, Zones, resolve};
 pub use prompt::Prompt;
-pub use thread::{TOO_LARGE, Thread};
+pub use thread::{DISPLAY_LIMIT, TOO_LARGE, Thread};
 pub use tools::{Approval, Target, ToolUse, pretty, summary_lines};
 pub use turn::{Notice, Turn, TurnState};
 pub use versions::{Branch, Path, Slot, newest_first, plan};

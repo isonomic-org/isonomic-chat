@@ -50,6 +50,7 @@ impl Calls {
             duration_ms: None,
             display: None,
             meta: None,
+            error_code: None,
         };
         let tools = self.artifacts.tools();
         let tool = tools.iter().find(|tool| tool.spec().name == name);

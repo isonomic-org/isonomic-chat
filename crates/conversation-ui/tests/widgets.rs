@@ -93,6 +93,7 @@ fn call(tool: &str, input: &str, display: Option<DisplayOutcome>) -> ToolUse {
         duration_ms: Some(1),
         display,
         meta: None,
+        error_code: None,
     }
 }
 
