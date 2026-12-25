@@ -143,11 +143,11 @@ impl ChatShell {
     /// note. Nothing while the catalog doesn't know the model, so the line
     /// never claims a chat stays here when it might not.
     pub(crate) fn place_note(&self, model: &str) -> Option<SharedString> {
-        let option = self.catalog.as_ref()?.get(model)?;
-        Some(match option.remote {
-            true => copy::hosted_note(option.provider()).into(),
-            false => copy::RUNS_HERE.into(),
-        })
+        self.catalog.as_ref()?.get(model)?;
+        Some(
+            self.hosted_note(model)
+                .unwrap_or_else(|| copy::RUNS_HERE.into()),
+        )
     }
 
     /// Whether listing the models failed; home offers to try again.
