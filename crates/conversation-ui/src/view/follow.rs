@@ -96,6 +96,7 @@ impl ConversationView {
                 .iter()
                 .all(|session| self.desk.may_rest(session))
             && self.waiting().is_empty()
+            && self.queued.is_none()
             && !self.input_state().is_busy()
             && self.open_ask().is_none()
             && self
