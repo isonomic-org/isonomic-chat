@@ -36,15 +36,13 @@ impl ConversationView {
         let field = cx.new(|cx| {
             let mut field = TextareaState::new(window, cx).auto_grow(1, 8);
             field.set_value(prompt, window, cx);
+            // As in the composer (CH04.3): Enter saves, Shift-Enter is a new line.
+            field.set_submit_on_enter(true, cx);
             field
         });
         field.update(cx, |field, cx| field.focus(window, cx));
-        // Mod-Enter saves; a plain Enter is a new line.
         let events = cx.subscribe_in(&field, window, |this, _, event, window, cx| {
-            if let InputEvent::PressEnter {
-                secondary: true, ..
-            } = event
-            {
+            if let InputEvent::PressEnter { shift: false, .. } = event {
                 this.save_edit(window, cx);
             }
         });
@@ -79,7 +77,8 @@ impl ConversationView {
         let Some(editing) = self.editing.take() else {
             return;
         };
-        let text = editing.field.read(cx).value().to_string();
+        // Trimmed as the composer trims what it sends.
+        let text = editing.field.read(cx).value().trim().to_owned();
         self.rows_changed(cx);
         self.edit(editing.index, text, cx);
         self.focus_composer(window, cx);

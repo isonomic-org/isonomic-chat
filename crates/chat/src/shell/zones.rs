@@ -70,8 +70,12 @@ impl ChatShell {
         let (element, headed) = match self.artifact_panel() {
             Some(panel) => (panel, true),
             None => {
-                let (zone, element) = self.shown_thread()?.read(cx).detail(cx)?;
-                ((zone == Zone::Panel).then_some(element)?, false)
+                let view = self.shown_thread()?.read(cx);
+                let (zone, element) = view.detail(cx)?;
+                (
+                    (zone == Zone::Panel).then_some(element)?,
+                    view.detail_headed(),
+                )
             }
         };
         Some((
@@ -96,15 +100,19 @@ impl ChatShell {
     ) -> Option<AnyElement> {
         let beside = self.second_pane_fits();
         let (shell, thread) = (cx.entity().downgrade(), self.shown_thread().cloned());
-        let element = match self.artifact_panel() {
-            Some(panel) => (!beside).then_some(panel)?,
+        let (element, headed) = match self.artifact_panel() {
+            Some(panel) => ((!beside).then_some(panel)?, true),
             None => {
-                let (zone, element) = thread.as_ref()?.read(cx).detail(cx)?;
-                (zone == Zone::Sheet).then_some(element)?
+                let view = thread.as_ref()?.read(cx);
+                let (zone, element) = view.detail(cx)?;
+                (
+                    (zone == Zone::Sheet).then_some(element)?,
+                    view.detail_headed(),
+                )
             }
         };
         let sheet = Drawer::new(window, cx)
-            .title(copy::DETAIL_TITLE)
+            .when(!headed, |sheet| sheet.title(copy::DETAIL_TITLE))
             .size(metrics::sheet_width().min(window.viewport_size().width))
             .on_close(move |_, _, cx| match &thread {
                 Some(thread) => thread.update(cx, |view, cx| {

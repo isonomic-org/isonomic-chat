@@ -18,10 +18,10 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | A1 | Sizes | No bar or rail of Chat's own; sidebar 272 inside the first panel, 8 from the window's edges; a 300 second pane, which a detail shares the width with | Superseded |
 | A2 | Headers | Inside the panels: the conversation's has the sidebar's toggle, the title and the second pane's toggle; the second pane's has its name and close | Superseded |
 | A3 | Title | In the conversation's header, a button with a chevron that opens the chat's menu | Superseded |
-| A4 | Second pane's header | Isonomic UI's AppBar with a close button; "Detail" over a call's or a file's detail; no tab | Superseded |
+| A4 | Second pane's header | Isonomic UI's AppBar with a close button; "Detail" over a call's or a file's detail, none over an artifact's panel, which has its own; no tab | Superseded |
 | A5 | Rail | None: the window's top bar holds the apps and Settings; Chat's Settings sits at the sidebar's foot until the window shows Chat's page | Superseded |
 | A6 | Second pane | A placeholder that says nothing opens there yet, until the person opens a call's detail | Accepted (version 1) |
-| A8 | Detail on a narrow window | Isonomic UI's drawer from the right, titled "Detail", in place of the second pane | Accepted (component) |
+| A8 | Detail on a narrow window | Isonomic UI's drawer from the right, titled "Detail" (untitled over an artifact's panel), in place of the second pane. The drawer's close still shows above an artifact's own; ask: a drawer without its title bar | Needs UI |
 | A9 | Open under a row | A small ghost "Open" (then "Close") under a call that has a detail, not inside the folded card | Accepted (the card's own slot shows only when it is open) |
 | A10 | Settled asks | An answered or unanswered ask shows as its row with the answer or why, not as the card frozen | Needs UI (O31) |
 | A11 | The amount card | The stepper with its label above and Skip and Send under it | Needs UI (O31) |
@@ -134,8 +134,8 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | T2 | Bubble 16 / 24, padding 16 / 10, wraps at 560; fill `gray/100`, radius 18 | Isonomic UI's muted bubble as it comes (14 text, its own padding, fill and radius), which Chat Figma 0.1 draws | Superseded |
 | T3 | Hover row: 28 buttons, gap 2, hidden but keeping its space | Same: 28 buttons with 16 icons; it also shows while one of its buttons has focus. Chat Figma 0.1 has 16 from bubble to reply, which the kept space prevents. Ask: `Message` hover actions that take no room, or a slot beside the bubble | Needs UI |
 | T4 | Hover row holds time, retry, edit, copy | Copy and Edit | Accepted (try again sits on the reply; turns carry no time) |
-| T5 | One heading level, 18 / 28 | Every level 18 | Fixed |
-| T6 | Bullets: marker 4 in, text 21 in; numbers: marker 4 in, text 28 in; `gray/500` markers; text 16 / 24 | Same, measured at 2x: a bullet's box about 4.5 in, its text 21.5; "1." about 4.5 in, its text 28; markers the theme's muted colour; 16 / 24 | Fixed (colour: token) |
+| T5 | One heading level, 18 / 28 | Isonomic UI's text view headings as they come | Superseded |
+| T6 | Bullets: marker 4 in, text 21 in; numbers: marker 4 in, text 28 in; `gray/500` markers; text 16 / 24 | Isonomic UI's text view at its own size and list spacing, as Chat Figma 0.1 draws the prompt and reply alike; its serif face is the theme's to give | Superseded |
 | T7 | Code block: no header, padding 14 / 12, radius 10 | The text view's fence with a copy button | Accepted (fences stay the text view's; isonomic-ui #375) |
 | T8 | Reply actions: copy, read aloud, votes, retry, time; 28 buttons with 16 `gray/500` icons, 2 apart | Copy and Try again, 28 buttons with 16 icons; mid grey until pointed at, then the text colour (the bar's quiet mode); the pager quiet, its arrows and numbers at 12 in the muted colour | Fixed / Accepted (version 1: no read aloud, votes or times) |
 | T9 | Pager before the actions, 8 apart | Same | Fixed |

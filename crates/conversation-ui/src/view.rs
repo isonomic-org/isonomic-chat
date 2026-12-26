@@ -5,7 +5,7 @@
 
 use conversation_host::{ConversationHost, HostChannel};
 use conversation_model::schema::SessionId;
-use conversation_model::{InputState, ModelCatalog, Prompt, Thread};
+use conversation_model::{InputState, ModelCatalog, Prompt, Thread, TurnState};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::component::message_scroller::MessageScrollerState;
@@ -71,6 +71,8 @@ pub enum ConversationEvent {
     DetailChanged,
     /// The picked model is not installed; the app may offer its download.
     ModelUnavailable(SharedString),
+    /// The last turn ended, as it now stands, with the title it has if any.
+    TurnEnded(TurnState, Option<SharedString>),
 }
 
 /// One conversation, bound to a host.
@@ -110,6 +112,8 @@ pub struct ConversationView {
     stopped_early: std::rc::Weak<std::cell::Cell<bool>>,
     /// Whether a new version is being forked, so a second press waits.
     forking: bool,
+    /// Whether the last turn was open when the turns last changed.
+    turn_open: bool,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
     /// Each session shown, with the index of its first own turn.
@@ -245,6 +249,7 @@ impl ConversationView {
             loads: 0,
             stopped_early: std::rc::Weak::new(),
             forking: false,
+            turn_open: false,
             loaded: true,
             _load: None,
             slots: Vec::new(),
@@ -327,8 +332,26 @@ impl ConversationView {
         self.rows_changed_from(last, cx);
     }
 
+    /// Tell the app when the last turn stops being open, however it ended:
+    /// every change to the turns passes here.
+    fn mind_turn_end(&mut self, cx: &mut Context<Self>) {
+        let state = self
+            .thread
+            .borrow()
+            .turns()
+            .last()
+            .map(|turn| turn.state.clone());
+        let open = state.as_ref().is_some_and(TurnState::is_open);
+        if let Some(state) = state.filter(|_| std::mem::replace(&mut self.turn_open, open) && !open)
+        {
+            let title = self.title.clone().map(SharedString::from);
+            cx.emit(ConversationEvent::TurnEnded(state, title));
+        }
+    }
+
     /// The rows from `first` on changed, or are new.
     fn rows_changed_from(&mut self, first: usize, cx: &mut Context<Self>) {
+        self.mind_turn_end(cx);
         self.sync_previews(cx);
         let first = if self.previews_moved() { 0 } else { first };
         let count = self.thread.borrow().turns().len();

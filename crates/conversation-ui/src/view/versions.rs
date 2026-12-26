@@ -62,6 +62,8 @@ impl ConversationView {
         self.loads += 1;
         // A fork asked for before belongs to the load before.
         self.forking = false;
+        // A turn ending in what was shown before is not this one's.
+        self.turn_open = false;
         self.decisions_refused.clear();
         self.loaded = false;
         self.stopped_early = std::rc::Weak::new();

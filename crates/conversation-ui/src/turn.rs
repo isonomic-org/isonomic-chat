@@ -14,7 +14,7 @@ use std::rc::Rc;
 use ui::assets::IconName;
 use ui::component::copy_button::CopyButton;
 use ui::component::input::TextareaState;
-use ui::component::text::{TextView, TextViewState, TextViewStyle};
+use ui::component::text::{TextView, TextViewState};
 use ui::component::{ActiveTheme as _, Icon, Sizable as _, Size, h_flex, v_flex};
 use ui::extra::message_action_bar::{MessageAction, MessageActionBar, MessageActionLabel};
 use ui::extra::thinking_indicator::{OrbState, ThinkingIndicator};
@@ -218,28 +218,12 @@ fn reply(
     }
     let copy_code = copy.copy_code.clone();
     if let Some(shown) = &shown {
-        column = column.child(
-            // Design 0.2: reply text is 16 / 24.
-            div()
-                .w_full()
-                .min_w_0()
-                .text_base()
-                .line_height(metrics::text_line())
-                .child(
+        column =
+            column.child(
+                // The kit's text view at its own type, size and list spacing.
+                div().w_full().min_w_0().child(
                     TextView::new(shown)
                         .contained()
-                        // Design 0.2 has one heading level, 18 / 28 semibold; blocks
-                        // 12 apart (the text view's own paragraph gap).
-                        .style(
-                            TextViewStyle::default()
-                                .heading_font_size(|_, _| metrics::heading_size()),
-                        )
-                        // Lists: bullets 4 in with their text 21 in;
-                        // numbers 4 in with their text 28 in.
-                        .bullet_list_indent(metrics::bullet_indent())
-                        .bullet_list_marker_gap(metrics::bullet_gap())
-                        .ordered_list_indent(metrics::ordered_indent())
-                        .ordered_list_marker_gap(metrics::ordered_gap())
                         .code_block_actions(move |block, _, _| {
                             let code = block.code();
                             CopyButton::new(ElementId::Name(
@@ -251,7 +235,7 @@ fn reply(
                             .small()
                         }),
                 ),
-        );
+            );
     }
     // Display widgets sit at full column width under the reply's words,
     // in call order.

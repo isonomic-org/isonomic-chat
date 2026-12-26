@@ -178,6 +178,8 @@ fn an_artifact_is_made_changed_opened_and_brought_back(cx: &mut TestAppContext) 
     // Opened beside the chat, it goes on with what the model writes.
     chat.click(cx, conversation_ui::detail_button_id(&first.call));
     assert!(chat.sees(cx, "second_pane_detail"));
+    // The artifact's panel has its own name and close: the pane adds none.
+    assert!(!chat.sees(cx, "second_pane_header"));
     assert_eq!(chat.shown(cx, &id), Some((1, Some(TEXT.into()))));
     let input = text(&[("id", &id), ("append", "- Invite")]);
     let second = chat.turn(cx, "change_artifact", input);

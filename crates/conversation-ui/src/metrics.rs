@@ -34,37 +34,6 @@ pub(crate) fn wide_width() -> Pixels {
     px(1080.)
 }
 
-/// Line height of body text (16 / 24).
-pub(crate) fn text_line() -> Pixels {
-    px(24.)
-}
-
-/// Every heading in a reply (design 0.2 has one level, 18 / 28).
-pub(crate) fn heading_size() -> Pixels {
-    px(18.)
-}
-
-/// How far a bulleted item's text is set in (design 0.2: 21).
-pub(crate) fn bullet_indent() -> Pixels {
-    px(21.)
-}
-
-/// The space between a bullet and its text: with the bullet's own width,
-/// it starts 4 in (design 0.2: 4, a 7 wide bullet, 10).
-pub(crate) fn bullet_gap() -> Pixels {
-    px(10.)
-}
-
-/// How far a numbered item's text is set in (design 0.2: 28).
-pub(crate) fn ordered_indent() -> Pixels {
-    px(28.)
-}
-
-/// The space between a number and its text (design 0.2: 10).
-pub(crate) fn ordered_gap() -> Pixels {
-    px(10.)
-}
-
 /// An icon button under a prompt or a reply (28 x 28).
 pub(crate) fn icon_button() -> Pixels {
     px(28.)

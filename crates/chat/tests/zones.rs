@@ -124,6 +124,9 @@ fn a_detail_the_person_opens_goes_in_the_second_pane(cx: &mut TestAppContext) {
         assert!(shell.read(cx).second_pane_open());
         assert!(window.try_find("second_pane_detail").is_some());
         assert!(window.try_find("detail_sheet").is_none());
+        // A call's detail has no header of its own: the pane names it.
+        let header = window.within("second_pane_header").find("title");
+        assert_eq!(header.label(), Some(isonomic_chat::copy::DETAIL_TITLE));
     });
 }
 
