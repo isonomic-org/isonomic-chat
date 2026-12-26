@@ -137,7 +137,7 @@ What the engine has today (isonomic-agents `feat/initial-import`, `74604b8`), an
 - `Message`: hover actions that take no room, or a slot beside the bubble (T3).
 - Text: a caption part, for the disclaimer (K6).
 - `ModelPicker`: header without columns, `tile(false)` and `caret(false)`, a trailing check slot and a chosen-row fill, row padding and gap, `footer(false)`, list box roles and names on rows (M2 to M7).
-- `TextViewStyle`: list indent, marker gap and marker colour (T6).
+- `Drawer`: leave out its title bar, for a detail with its own header (A8).
 - `MessageActionBar`: button size, pager position, label overrides (T8 to T10).
 
 Older requests, O0 to O12 and O14 to O20, done or with their repositories (O4 is still open): `requests-archive.md`.

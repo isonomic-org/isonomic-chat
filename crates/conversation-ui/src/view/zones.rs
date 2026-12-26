@@ -117,11 +117,21 @@ impl ConversationView {
         let Some(Opened::Call(call)) = self.opened.as_ref() else {
             return false;
         };
+        self.with_opened_tool(call, |tool| {
+            self.tool_rows.headed(ToolSurface::Detail, tool)
+        })
+        .unwrap_or(false)
+    }
+
+    /// Look at the call whose detail is open, as the thread has it now.
+    fn with_opened_tool<R>(
+        &self,
+        call: &CallId,
+        look: impl FnOnce(&conversation_model::ToolUse) -> R,
+    ) -> Option<R> {
         let thread = self.thread.borrow();
         let mut tools = thread.turns().iter().flat_map(|turn| turn.tools.iter());
-        tools
-            .find(|tool| &tool.call == call)
-            .is_some_and(|tool| self.tool_rows.headed(ToolSurface::Detail, tool))
+        tools.find(|tool| &tool.call == call).map(look)
     }
 
     /// The detail the person opened, for the app's panel or sheet, with the
@@ -138,14 +148,11 @@ impl ConversationView {
                 return Some((zone, crate::files::text(file, &self.copy.files)));
             }
         };
-        let tool = thread
-            .turns()
-            .iter()
-            .flat_map(|turn| turn.tools.iter())
-            .find(|tool| &tool.call == call)?;
-        let element = self
-            .tool_rows
-            .surface(ToolSurface::Detail, tool, &self.copy, cx)?;
+        drop(thread);
+        let element = self.with_opened_tool(call, |tool| {
+            self.tool_rows
+                .surface(ToolSurface::Detail, tool, &self.copy, cx)
+        })??;
         let frame = ui::div()
             .id(crate::surface_id(call, ToolSurface::Detail))
             .w_full()
