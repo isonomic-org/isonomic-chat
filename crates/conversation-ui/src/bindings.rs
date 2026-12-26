@@ -85,6 +85,12 @@ pub trait ToolBinding {
         let _ = (surface, call);
         false
     }
+    /// Whether `surface` brings its own header, so the pane or sheet it
+    /// opens in draws none. None does by default.
+    fn headed(&self, surface: ToolSurface) -> bool {
+        let _ = surface;
+        false
+    }
     /// Where `surface` goes.
     fn placement(&self, surface: ToolSurface) -> Placement {
         surface.placement()
@@ -155,6 +161,12 @@ impl ToolRegistry {
     pub fn offers(&self, surface: ToolSurface, call: &ToolUse) -> bool {
         self.binding(call)
             .is_some_and(|binding| binding.offers(surface, call))
+    }
+
+    /// Whether a call's `surface` brings its own header.
+    pub fn headed(&self, surface: ToolSurface, call: &ToolUse) -> bool {
+        self.binding(call)
+            .is_some_and(|binding| binding.headed(surface))
     }
 
     /// Draw a call's `surface`, if its binding offers it.
