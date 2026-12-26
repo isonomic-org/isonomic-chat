@@ -60,6 +60,8 @@ impl ConversationView {
         self.load_failed = None;
         self.notice = None;
         self.loads += 1;
+        // A fork asked for before belongs to the load before.
+        self.forking = false;
         self.decisions_refused.clear();
         self.loaded = false;
         self.stopped_early = std::rc::Weak::new();

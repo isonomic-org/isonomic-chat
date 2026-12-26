@@ -12,6 +12,7 @@ use ui::{Entity, SharedString};
 
 use super::archive::forget;
 use super::{ChatShell, Route};
+use crate::metrics;
 
 impl ChatShell {
     /// Drop a deleted chat's conversation. `false` for a chat still under
@@ -35,19 +36,26 @@ impl ChatShell {
         false
     }
 
-    /// A deleted chat's reply stops with it (CH01.7). One the host has no
-    /// session for yet is stopped as soon as it has, by its view, which
-    /// waits for that; one it has is stopped here, as its view goes.
+    /// A deleted chat's reply stops with it (CH01.7). Its view stops it,
+    /// behind any send still on its way, so it is kept until the reply
+    /// ends, or for as long as a stop may take.
     fn stop_reply(&self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        if !thread.read(cx).input_state().is_busy() {
+        let busy = |thread: &ConversationView| thread.input_state().is_busy();
+        if !busy(thread.read(cx)) {
             return;
         }
         thread.update(cx, |thread, cx| thread.stop(cx));
-        let session = thread.read(cx).session();
-        if let (Some(backend), Some(session)) = (&self.backend, session) {
-            let stopped = backend.host.cancel(&session);
-            cx.spawn(async move |_, _| drop(stopped.await)).detach();
-        }
+        let thread = thread.clone();
+        cx.spawn(async move |_, cx| {
+            for _ in 0..metrics::STOP_TRIES {
+                if !thread.read_with(cx, |thread, _| busy(thread)) {
+                    break;
+                }
+                cx.background_executor().timer(metrics::stop_wait()).await;
+            }
+            drop(thread);
+        })
+        .detach();
     }
 
     /// A chat deleted under its local id now has a session: archive it,

@@ -121,21 +121,23 @@ impl DraftKeeper {
     /// once, not a moment later, so that its words are never both sent and
     /// still a draft when the app is stopped right after.
     fn sent(&mut self, cx: &mut Context<Self>) {
-        if let (true, Some(Step::Save(place, now))) = (self.loaded, self.step(cx)) {
-            self.sure = false;
-            self.ahead += 1;
+        let now = self.now(cx);
+        if let Some(kept) = self.keep_with(&Prompt::default(), cx) {
             let ahead = self.ahead;
-            let kept = self.store.keep_draft(&place, &now);
             cx.spawn(async move |this, cx| {
                 if kept.await.is_ok() {
-                    let _ = this.update(cx, |this, _| {
-                        (this.saved, this.sure) = (now, this.ahead == ahead);
-                    });
+                    let _ = this.update(cx, |this, _| this.kept(now, ahead));
                 }
             })
             .detach();
         }
         self.touch(cx);
+    }
+
+    /// The store holds `now`: surely, unless another was kept ahead since
+    /// the try that was `ahead` began.
+    fn kept(&mut self, now: Prompt, ahead: u32) {
+        (self.saved, self.sure) = (now, self.ahead == ahead);
     }
 
     /// Keep what is on the composer now, with `more` after it, ahead of its
@@ -213,10 +215,8 @@ impl DraftKeeper {
                     },
                     Some(Step::Save(place, now)) => match store.keep_draft(&place, &now).await {
                         Ok(()) => {
-                            let _ = this.update(cx, |this, _| {
-                                // One kept ahead meanwhile may stand now.
-                                (this.saved, this.sure) = (now, this.ahead == ahead);
-                            });
+                            // One kept ahead meanwhile may stand now.
+                            let _ = this.update(cx, |this, _| this.kept(now, ahead));
                             None
                         }
                         Err(error) => Some(error),

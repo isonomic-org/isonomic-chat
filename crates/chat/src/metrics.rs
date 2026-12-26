@@ -71,6 +71,13 @@ pub(crate) fn palette_top() -> Pixels {
 /// Longest generated title, in characters.
 pub(crate) const TITLE_MAX_CHARS: usize = 48;
 
+/// How often a deleted chat's reply is looked at while it stops, and how
+/// long between: half a minute in all.
+pub(crate) const STOP_TRIES: u32 = 120;
+pub(crate) fn stop_wait() -> std::time::Duration {
+    std::time::Duration::from_millis(250)
+}
+
 /// Narrower than this, the sidebar closes: the sidebar and the 720
 /// column, with the gaps at the window's edges, no longer fit (Chat Figma
 /// 0.1: 272 + 720 + 2 x 8). At this width the column meets the pane's
