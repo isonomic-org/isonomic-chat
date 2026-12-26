@@ -168,9 +168,13 @@ impl ChatShell {
                         let gone = named
                             .iter()
                             .filter(|id| !left.iter().any(|entry| entry.id.0 == id.as_ref()));
+                        let mut stopped = Vec::new();
                         for id in gone {
                             let _ = store.set_pinned(id, false).await;
+                            stopped.push(SessionId::new(id.to_string()));
                         }
+                        // Those it did archive stop writing too.
+                        stop_deleted(&host, &stopped).await;
                     }
                     Err((refused.message, named))
                 },
