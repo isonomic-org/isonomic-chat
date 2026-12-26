@@ -331,6 +331,32 @@ fn one_chat_in_two_windows_ends_the_same_in_both(cx: &mut TestAppContext) {
     assert!(!two.facts(cx).streaming);
 }
 
+/// CH01.2: a chat whose reply was stopped before the host named it keeps
+/// its first words through a reload, and the host keeps them too.
+#[ui::test]
+fn a_stopped_first_reply_keeps_the_first_words(cx: &mut TestAppContext) {
+    use conversation_host::ConversationHost as _;
+    let (host, store) = setup(cx);
+    let chat = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text(COUNT).with_title("Counting"));
+    chat.ask(cx, "Plan a trip to Lisbon");
+    let id = chat.facts(cx).chat.expect("a chat");
+    chat.act(cx, |_, cx| {
+        let thread = chat.shell.read(cx).thread(&id).cloned().expect("a chat");
+        thread.update(cx, |thread, cx| thread.stop(cx));
+    });
+    chat.act(cx, |_, cx| {
+        chat.shell.update(cx, |shell, cx| shell.reload(cx))
+    });
+    let title = |shell: &isonomic_chat::ChatShell| shell.sessions()[0].title.to_string();
+    assert_eq!(
+        chat.shell.read_with(cx, |shell, _| title(shell)),
+        "Plan a trip to Lisbon"
+    );
+    let listed = futures::executor::block_on(host.list(Default::default())).expect("a list");
+    assert_eq!(listed[0].title.as_deref(), Some("Plan a trip to Lisbon"));
+}
+
 /// C02: a question left alone is still there, and still answers. (What the
 /// engine does after an hour is the stress suite's.)
 #[ui::test]

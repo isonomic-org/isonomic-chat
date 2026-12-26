@@ -327,7 +327,13 @@ impl ChatShell {
                         .ok();
                 })
         });
-        SettingItem::new(copy::DELETE_ALL_ITEM, field).description(copy::DELETE_ALL_HINT)
+        // With none, it says so rather than only greying out (CH01.12).
+        let hint = if none {
+            copy::DELETE_ALL_NONE
+        } else {
+            copy::DELETE_ALL_HINT
+        };
+        SettingItem::new(copy::DELETE_ALL_ITEM, field).description(hint)
     }
 
     /// A transcript or thread opened from Projects, with the way back.

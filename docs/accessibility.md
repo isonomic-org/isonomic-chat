@@ -15,7 +15,7 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | Alt-Up, Alt-Down | Open the chat above or below the open one, in sidebar order (from home, Down opens the first); they work with focus in the composer (tested) |
 | Enter, Shift-Enter | In the composer: send, new line |
 | Escape | Composer while a reply is written: stop. Palette: close, focus back where it was. Rename field and edit box: cancel |
-| Mod-Enter | Edit box: save |
+| Enter (Shift-Enter for a new line) | Edit box: save, as in the composer |
 
 ## Path through each screen
 

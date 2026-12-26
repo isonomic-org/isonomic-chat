@@ -14,6 +14,7 @@ use ui::prelude::*;
 use ui::{Entity, SharedString, Window};
 
 use super::ChatShell;
+use crate::demo::SessionSummary;
 use crate::{copy, metrics};
 
 impl ChatShell {
@@ -355,8 +356,17 @@ impl ChatShell {
         self.pin_changes += 1;
         let mut session = self.sessions.remove(index);
         session.pinned = pinned;
-        let at = self.sessions.iter().take_while(|s| s.pinned).count();
-        self.sessions.insert(at, session);
+        let pins = self.sessions.iter().take_while(|s| s.pinned).count();
+        // An unpinned chat goes back to its place by last activity (CH01.8).
+        let newer = |s: &SessionSummary| s.active_at > session.active_at;
+        let later = match pinned {
+            true => 0,
+            false => self.sessions[pins..]
+                .iter()
+                .take_while(|s| newer(s))
+                .count(),
+        };
+        self.sessions.insert(pins + later, session);
         if let Some(backend) = &self.backend {
             let request = backend.store.set_pinned(id, pinned);
             self.save(
