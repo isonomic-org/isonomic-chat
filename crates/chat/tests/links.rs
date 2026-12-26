@@ -6,7 +6,7 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{ConversationHost, HostError, NewSession, ScriptedHost};
+use conversation_host::{ConversationHost, HostError, NewSession, ScriptedHost, ScriptedReply};
 use isonomic_chat::store::MemoryStore;
 use isonomic_chat::{ChatShell, Place, Route, copy};
 use std::rc::Rc;
@@ -418,6 +418,8 @@ fn a_list_refused_for_good_ends_the_wait(cx: &mut TestAppContext) {
 #[ui::test]
 fn a_link_opens_from_a_chat_with_no_name_yet(cx: &mut TestAppContext) {
     let (host, chat, (there, link)) = held(cx);
+    // A reply, so that no refusal renames the chat while the list is held.
+    host.script(ScriptedReply::text("Hi."));
     chat.act(cx, |shell, window, cx| shell.set_draft("Hello", window, cx));
     cx.update_window(chat.window.into(), |_, window, cx| {
         window.press("enter", cx);

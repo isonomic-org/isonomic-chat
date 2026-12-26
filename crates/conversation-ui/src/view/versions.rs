@@ -60,6 +60,8 @@ impl ConversationView {
         self.load_failed = None;
         self.notice = None;
         self.loads += 1;
+        // A turn ending in what was shown before is not this one's.
+        self.turn_open = false;
         self.decisions_refused.clear();
         self.loaded = false;
         self.stopped_early = std::rc::Weak::new();

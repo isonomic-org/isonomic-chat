@@ -110,6 +110,8 @@ pub struct ConversationView {
     /// The message the host has not been given yet, while it is on its way
     /// there: set once the person stops it.
     stopped_early: std::rc::Weak<std::cell::Cell<bool>>,
+    /// Whether the last turn was open when the turns last changed.
+    turn_open: bool,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
     /// Each session shown, with the index of its first own turn.
@@ -244,6 +246,7 @@ impl ConversationView {
             requests: Requests::default(),
             loads: 0,
             stopped_early: std::rc::Weak::new(),
+            turn_open: false,
             loaded: true,
             _load: None,
             slots: Vec::new(),
@@ -326,8 +329,26 @@ impl ConversationView {
         self.rows_changed_from(last, cx);
     }
 
+    /// Tell the app when the last turn stops being open, however it ended:
+    /// every change to the turns passes here.
+    fn mind_turn_end(&mut self, cx: &mut Context<Self>) {
+        let state = self
+            .thread
+            .borrow()
+            .turns()
+            .last()
+            .map(|turn| turn.state.clone());
+        let open = state.as_ref().is_some_and(TurnState::is_open);
+        if let Some(state) = state.filter(|_| std::mem::replace(&mut self.turn_open, open) && !open)
+        {
+            let title = self.title.clone().map(SharedString::from);
+            cx.emit(ConversationEvent::TurnEnded(state, title));
+        }
+    }
+
     /// The rows from `first` on changed, or are new.
     fn rows_changed_from(&mut self, first: usize, cx: &mut Context<Self>) {
+        self.mind_turn_end(cx);
         self.sync_previews(cx);
         let first = if self.previews_moved() { 0 } else { first };
         let count = self.thread.borrow().turns().len();
