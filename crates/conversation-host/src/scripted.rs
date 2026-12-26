@@ -295,6 +295,14 @@ impl ScriptedHost {
             .unwrap_or_default()
     }
 
+    /// How many streams of updates are open now, in every session: an
+    /// engine allows an app only so many.
+    pub fn following(&self) -> usize {
+        let inner = self.inner.borrow();
+        let open = inner.sessions.values().flat_map(|s| &s.subscribers);
+        open.filter(|sender| !sender.is_closed()).count()
+    }
+
     /// The sessions created so far, oldest first.
     pub fn sessions(&self) -> Vec<SessionId> {
         self.inner.borrow().sessions.keys().cloned().collect()
