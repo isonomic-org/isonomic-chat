@@ -7,7 +7,7 @@
 //! again, with a growing wait, until it is.
 
 use conversation_host::{HostError, SessionEntry, SessionQuery};
-use conversation_model::{Branch, TurnState, newest_first};
+use conversation_model::{Branch, newest_first};
 use ui::SharedString;
 use ui::prelude::*;
 
@@ -130,8 +130,7 @@ impl ChatShell {
             pinned.map(|s| s.id.to_string()).collect()
         });
         match listed {
-            Ok(mut entries) => {
-                self.keep_first_words(&mut entries, cx);
+            Ok(entries) => {
                 if let Some(kept) = &mut self.kept {
                     kept.catch_up(&entries);
                 }
@@ -156,29 +155,6 @@ impl ChatShell {
         self.read_words(cx);
         self.marks_changed(cx);
         cx.notify();
-    }
-
-    /// A chat whose reply stopped or failed before the host named it keeps
-    /// the first words it is shown with, stored now, so neither a reload
-    /// nor a restart calls it "New chat" (CH01.2).
-    fn keep_first_words(&mut self, entries: &mut [SessionEntry], cx: &mut Context<Self>) {
-        for entry in entries.iter_mut().filter(|entry| entry.title.is_none()) {
-            let id = SharedString::from(entry.id.0.clone());
-            let Some(chat) = self.sessions.iter().find(|chat| chat.id == id) else {
-                continue;
-            };
-            let ended = self.threads.get(&id).is_some_and(|thread| {
-                let view = thread.read(cx);
-                let last = view.thread().turns().last().map(|turn| turn.state.clone());
-                !view.input_state().is_busy() && last.is_some_and(|state| state != TurnState::Done)
-            });
-            if !ended || chat.title.as_ref() == copy::NEW_CHAT {
-                continue;
-            }
-            let title = chat.title.to_string();
-            entry.title = Some(title.clone());
-            self.sync(&id, super::writes::Change::Rename(title), cx);
-        }
     }
 
     fn show(&mut self, entries: Vec<SessionEntry>, pins: &[String]) {

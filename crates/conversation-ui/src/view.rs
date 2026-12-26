@@ -5,7 +5,7 @@
 
 use conversation_host::{ConversationHost, HostChannel};
 use conversation_model::schema::SessionId;
-use conversation_model::{InputState, ModelCatalog, Prompt, Thread};
+use conversation_model::{InputState, ModelCatalog, Prompt, Thread, TurnState};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::component::message_scroller::MessageScrollerState;
@@ -71,6 +71,8 @@ pub enum ConversationEvent {
     DetailChanged,
     /// The picked model is not installed; the app may offer its download.
     ModelUnavailable(SharedString),
+    /// The last turn ended, as it now stands, with the title it has if any.
+    TurnEnded(TurnState, Option<SharedString>),
 }
 
 /// One conversation, bound to a host.

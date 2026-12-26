@@ -328,10 +328,9 @@ impl ChatShell {
                 })
         });
         // With none, it says so rather than only greying out (CH01.12).
-        let hint = if none {
-            copy::DELETE_ALL_NONE
-        } else {
-            copy::DELETE_ALL_HINT
+        let hint = match self.delete_all_words() {
+            Some(none) if none == copy::DELETE_ALL_NONE => none,
+            _ => copy::DELETE_ALL_HINT.to_owned(),
         };
         SettingItem::new(copy::DELETE_ALL_ITEM, field).description(hint)
     }

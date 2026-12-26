@@ -149,6 +149,8 @@ impl ConversationView {
     /// last before them, and every row after it.
     fn apply(&mut self, updates: Vec<Update>, cx: &mut Context<Self>) {
         let first = self.thread.borrow().turns().len().saturating_sub(1);
+        let last = |this: &Self| this.thread.borrow().turns().last().map(|t| t.state.clone());
+        let was_open = last(self).is_some_and(|state| state.is_open());
         {
             let mut thread = self.thread.borrow_mut();
             for update in &updates {
@@ -165,6 +167,10 @@ impl ConversationView {
             cx.emit(ConversationEvent::TitleChanged(
                 title.unwrap_or_default().into(),
             ));
+        }
+        if let Some(state) = last(self).filter(|state| was_open && !state.is_open()) {
+            let title = self.title.clone().map(ui::SharedString::from);
+            cx.emit(ConversationEvent::TurnEnded(state, title));
         }
         self.rows_changed_from(first, cx);
     }

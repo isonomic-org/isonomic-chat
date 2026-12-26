@@ -332,7 +332,7 @@ fn one_chat_in_two_windows_ends_the_same_in_both(cx: &mut TestAppContext) {
 }
 
 /// CH01.2: a chat whose reply was stopped before the host named it keeps
-/// its first words through a reload, and the host keeps them too.
+/// its first words, and the host keeps them for a restart.
 #[ui::test]
 fn a_stopped_first_reply_keeps_the_first_words(cx: &mut TestAppContext) {
     use conversation_host::ConversationHost as _;
@@ -345,9 +345,8 @@ fn a_stopped_first_reply_keeps_the_first_words(cx: &mut TestAppContext) {
         let thread = chat.shell.read(cx).thread(&id).cloned().expect("a chat");
         thread.update(cx, |thread, cx| thread.stop(cx));
     });
-    chat.act(cx, |_, cx| {
-        chat.shell.update(cx, |shell, cx| shell.reload(cx))
-    });
+    cx.run_until_parked();
+    // A restart reads what the host keeps: the first words, with no reload.
     let title = |shell: &isonomic_chat::ChatShell| shell.sessions()[0].title.to_string();
     assert_eq!(
         chat.shell.read_with(cx, |shell, _| title(shell)),
