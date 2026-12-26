@@ -6,8 +6,9 @@
 //! while the host has not named its session yet is archived once it has.
 
 use conversation_model::schema::SessionId;
-use ui::SharedString;
+use conversation_ui::ConversationView;
 use ui::prelude::*;
+use ui::{Entity, SharedString};
 
 use super::archive::forget;
 use super::{ChatShell, Route};
@@ -23,6 +24,7 @@ impl ChatShell {
         let thread = self.threads.remove(id);
         if let Some(thread) = &thread {
             thread.update(cx, |thread, cx| thread.stop_keeping(cx));
+            self.stop_reply(thread, cx);
         }
         if !self.unnamed.remove(id) {
             return true;
@@ -31,6 +33,21 @@ impl ChatShell {
             self.leaving.insert(id.clone(), thread);
         }
         false
+    }
+
+    /// A deleted chat's reply stops with it (CH01.7). One the host has no
+    /// session for yet is stopped as soon as it has, by its view, which
+    /// waits for that; one it has is stopped here, as its view goes.
+    fn stop_reply(&self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        if !thread.read(cx).input_state().is_busy() {
+            return;
+        }
+        thread.update(cx, |thread, cx| thread.stop(cx));
+        let session = thread.read(cx).session();
+        if let (Some(backend), Some(session)) = (&self.backend, session) {
+            let stopped = backend.host.cancel(&session);
+            cx.spawn(async move |_, _| drop(stopped.await)).detach();
+        }
     }
 
     /// A chat deleted under its local id now has a session: archive it,

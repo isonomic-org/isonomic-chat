@@ -145,6 +145,17 @@ impl Thread {
         self.awaiting_client
     }
 
+    /// Whether trying the last turn again writes a new version of it: the
+    /// host opened it, so it stays in the log beside the new try.
+    pub fn retry_forks(&self) -> bool {
+        self.turns.last().is_some_and(|turn| {
+            turn.state.can_retry()
+                && !turn.ids.is_empty()
+                && turn.has_prompt()
+                && turn.error_code.as_deref() != Some(TOO_LARGE)
+        })
+    }
+
     /// The prompt to send again for the last turn, if it failed or was
     /// rejected. A rejected send was never opened by the host, so it is
     /// dropped here; a failed turn stays in the log and in the thread.

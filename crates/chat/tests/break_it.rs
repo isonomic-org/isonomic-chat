@@ -331,6 +331,25 @@ fn one_chat_in_two_windows_ends_the_same_in_both(cx: &mut TestAppContext) {
     assert!(!two.facts(cx).streaming);
 }
 
+/// CH01.7: a chat deleted while it writes stops writing.
+#[ui::test]
+fn a_chat_deleted_while_it_writes_stops(cx: &mut TestAppContext) {
+    let (host, store) = setup(cx);
+    let chat = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text("Yes."));
+    chat.ask(cx, "Begin");
+    chat.answered(cx);
+    host.script(ScriptedReply::text(COUNT));
+    chat.ask(cx, "Count");
+    assert!(host.is_busy());
+    let id = chat.facts(cx).chat.expect("a chat");
+    chat.act(cx, |window, cx| {
+        chat.shell
+            .update(cx, |shell, cx| shell.delete_session(&id, window, cx));
+    });
+    assert!(!host.is_busy(), "nothing streams on unseen");
+}
+
 /// C02: a question left alone is still there, and still answers. (What the
 /// engine does after an hour is the stress suite's.)
 #[ui::test]

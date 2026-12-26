@@ -57,8 +57,10 @@ impl DraftKeeper {
         cx.new(|cx| {
             let events = cx.subscribe(&composer, |this: &mut Self, _, event, cx| {
                 use PromptComposerEvent as E;
-                if matches!(event, E::Changed(_) | E::Submit { .. } | E::Queue { .. }) {
-                    this.touch(cx);
+                match event {
+                    E::Submit { .. } => this.sent(cx),
+                    E::Changed(_) | E::Queue { .. } => this.touch(cx),
+                    _ => {}
                 }
             });
             cx.on_release(Self::save_last).detach();
@@ -113,6 +115,27 @@ impl DraftKeeper {
         if self.step(cx).is_some() {
             self.run(cx);
         }
+    }
+
+    /// A message went from the composer: what is left there is kept at
+    /// once, not a moment later, so that its words are never both sent and
+    /// still a draft when the app is stopped right after.
+    fn sent(&mut self, cx: &mut Context<Self>) {
+        if let (true, Some(Step::Save(place, now))) = (self.loaded, self.step(cx)) {
+            self.sure = false;
+            self.ahead += 1;
+            let ahead = self.ahead;
+            let kept = self.store.keep_draft(&place, &now);
+            cx.spawn(async move |this, cx| {
+                if kept.await.is_ok() {
+                    let _ = this.update(cx, |this, _| {
+                        (this.saved, this.sure) = (now, this.ahead == ahead);
+                    });
+                }
+            })
+            .detach();
+        }
+        self.touch(cx);
     }
 
     /// Keep what is on the composer now, with `more` after it, ahead of its

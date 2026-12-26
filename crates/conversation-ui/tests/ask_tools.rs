@@ -197,6 +197,28 @@ fn each_ask_tool_shows_its_card(cx: &mut TestAppContext) {
     }
 }
 
+/// CH12.11: the hours asked for are the times offered, and the one picked
+/// is the one sent, in minutes after midnight.
+#[ui::test]
+fn a_time_slot_offers_the_hours_asked_for(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let input = r#"{"label":"Friday","first_hour":9,"last_hour":12,"step_minutes":60,"length_minutes":60,"booked_minutes":[600]}"#;
+    h.host.script(
+        ScriptedReply::text("Done.")
+            .with_tool(ScriptedTool::ask_tool("ask_time_slot", json(input))),
+    );
+    h.send(cx, "Ask me");
+    h.press(cx, "Friday: none picked");
+    h.press(cx, "9:00 \u{2013} 10:00 am");
+    cx.update_window(h.window.into(), |_, window, cx| {
+        window.click(ElementId::Name("ask-send-call_0001".into()), cx);
+    })
+    .expect("the window is open");
+    h.settle(cx);
+    let sent = json(r#"{"answered":true,"values":{"start_minutes":540}}"#);
+    assert_eq!(h.returned(), [sent]);
+}
+
 /// Decisions whose answer is refused: those made before stay made, and the
 /// last one is there to be made again.
 #[ui::test]

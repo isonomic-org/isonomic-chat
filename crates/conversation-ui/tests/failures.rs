@@ -122,16 +122,24 @@ fn a_failure_part_way_keeps_the_words_and_offers_try_again(cx: &mut TestAppConte
     assert!(!h.host.is_busy());
     assert!(h.shows(cx, StatusButton::TryAgain));
 
-    // Try again writes a whole answer.
+    // Try again writes a whole answer, as a new version of the turn: the
+    // question is asked once, and a second press makes no third version.
     h.host
         .script(ScriptedReply::text("One two three four five six."));
     h.click(cx, StatusButton::TryAgain);
+    cx.update(|cx| h.view.update(cx, |view, cx| view.retry(cx)));
     h.host.finish();
     cx.run_until_parked();
     assert_eq!(
         h.last(cx),
         ("One two three four five six.".into(), TurnState::Done)
     );
+    cx.update(|cx| {
+        let view = h.view.read(cx);
+        assert_eq!(view.thread().turns().len(), 1, "not a second question");
+        assert_eq!(view.versions(0), Some((2, 1)), "the failed one stays");
+    });
+    assert_eq!(h.host.sessions().len(), 2);
 }
 
 #[ui::test]

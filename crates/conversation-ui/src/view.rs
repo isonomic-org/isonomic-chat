@@ -108,6 +108,8 @@ pub struct ConversationView {
     /// The message the host has not been given yet, while it is on its way
     /// there: set once the person stops it.
     stopped_early: std::rc::Weak<std::cell::Cell<bool>>,
+    /// Whether a new version is being forked, so a second press waits.
+    forking: bool,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
     /// Each session shown, with the index of its first own turn.
@@ -242,6 +244,7 @@ impl ConversationView {
             requests: Requests::default(),
             loads: 0,
             stopped_early: std::rc::Weak::new(),
+            forking: false,
             loaded: true,
             _load: None,
             slots: Vec::new(),

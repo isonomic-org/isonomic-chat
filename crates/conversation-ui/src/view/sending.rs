@@ -340,6 +340,14 @@ impl ConversationView {
         if self.read_only {
             return;
         }
+        // A turn the host opened is tried again as a new version of it, so
+        // the failed one stays and the question is not sent twice.
+        let forks = self.thread.borrow().retry_forks();
+        if forks {
+            let last = self.thread.borrow().turns().len() - 1;
+            self.regenerate(last, cx);
+            return;
+        }
         let prompt = self.thread.borrow_mut().take_retry();
         if let Some(prompt) = prompt {
             self.rows_changed(cx);
