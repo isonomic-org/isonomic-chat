@@ -17,7 +17,7 @@ use ui::{SharedString, Window};
 use conversation_host::SessionQuery;
 use conversation_model::schema::SessionId;
 
-use super::archive::forget;
+use super::archive::{forget, stop_deleted};
 use super::{ChatShell, Route};
 use crate::{copy, metrics};
 
@@ -158,18 +158,24 @@ impl ChatShell {
                         return Err((error.message, named));
                     }
                     let Err(refused) = host.archive_many(&sessions).await else {
+                        stop_deleted(&host, &sessions).await;
                         return store
                             .clear_pins()
                             .await
                             .map_err(|e| (e.message, Vec::new()));
                     };
+                    // Without a list, nothing is known to be gone: all stay.
                     if let Ok(left) = host.list(SessionQuery::default()).await {
                         let gone = named
                             .iter()
                             .filter(|id| !left.iter().any(|entry| entry.id.0 == id.as_ref()));
+                        let mut stopped = Vec::new();
                         for id in gone {
                             let _ = store.set_pinned(id, false).await;
+                            stopped.push(SessionId::new(id.to_string()));
                         }
+                        // Those it did archive stop writing too.
+                        stop_deleted(&host, &stopped).await;
                     }
                     Err((refused.message, named))
                 },

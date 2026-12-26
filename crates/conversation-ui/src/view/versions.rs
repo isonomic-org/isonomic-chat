@@ -60,6 +60,8 @@ impl ConversationView {
         self.load_failed = None;
         self.notice = None;
         self.loads += 1;
+        // A fork asked for before belongs to the load before.
+        self.forking = false;
         // A turn ending in what was shown before is not this one's.
         self.turn_open = false;
         self.decisions_refused.clear();
@@ -156,7 +158,7 @@ impl ConversationView {
     /// Whether the reply of the turn at `index` can be written again.
     pub fn can_regenerate(&self, index: usize) -> bool {
         let thread = self.thread.borrow();
-        let busy = thread.input_state().is_busy() || self.read_only;
+        let busy = thread.input_state().is_busy() || self.read_only || self.forking;
         thread.turns().get(index).is_some_and(|turn| {
             !busy && !turn.state.is_open() && turn.has_prompt() && !turn.ids.is_empty()
         })
@@ -221,9 +223,13 @@ impl ConversationView {
             .host
             .fork(&parent, ForkAt::Before(turn.clone()), reason);
         let loads = self.loads;
+        // One fork at a time: a second press while it is on its way is not
+        // a second version.
+        self.forking = true;
         self.spawn_request(cx, async move |this, cx| match request.await {
             Ok(child) => {
                 let _ = this.update(cx, |this, cx| {
+                    this.forking = false;
                     // A fork asked for before another load is not shown on it.
                     if this.loads != loads {
                         return;
@@ -240,7 +246,10 @@ impl ConversationView {
                 });
             }
             Err(error) => {
-                let _ = this.update(cx, |this, cx| this.refused_during(loads, error, cx));
+                let _ = this.update(cx, |this, cx| {
+                    this.forking = false;
+                    this.refused_during(loads, error, cx);
+                });
             }
         });
     }

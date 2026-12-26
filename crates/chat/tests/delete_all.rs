@@ -9,7 +9,8 @@
 
 extern crate ui as gpui;
 
-use conversation_host::{HostError, NewSession, ScriptedHost, SessionQuery};
+use conversation_host::{HostError, NewSession, ScriptedHost, ScriptedReply, SessionQuery};
+use conversation_model::schema::SessionId;
 use futures::executor::block_on;
 use isonomic_chat::store::{MemoryStore, Store as _};
 use isonomic_chat::{Backend, ChatShell, ConversationHost, Route};
@@ -231,6 +232,36 @@ fn only_the_archived_chats_lose_their_pins(cx: &mut TestAppContext) {
             .collect::<Vec<_>>()
     });
     assert_eq!(listed, [(kept, true)]);
+}
+
+#[ui::test]
+fn only_the_archived_chats_stop_writing(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let store = Rc::new(MemoryStore::default());
+    let (window, shell) = open(cx, backend(&host, &store));
+    for text in ["Lisbon", "Porto"] {
+        host.script(ScriptedReply::text("One two three four five six seven."));
+        cx.update_window(window.into(), |_, window, cx| {
+            shell.update(cx, |shell, cx| shell.new_chat(window, cx));
+        })
+        .unwrap();
+        send(cx, window, &shell, text);
+        cx.run_until_parked();
+    }
+    let ids = host.sessions();
+    assert_eq!(ids.len(), 2);
+    assert!(host.is_busy(), "both are writing");
+
+    host.refuse_next_write(HostError::new("unavailable", "The engine is busy."));
+    ask(cx, window, &shell);
+    press(cx, window, "enter");
+    let left = block_on(host.list(SessionQuery::default())).unwrap();
+    assert_eq!(left.len(), 1, "one chat was refused: {left:?}");
+    let stopped = |id: &SessionId| format!("{:?}", host.events(id)).contains("Cancelled");
+    for id in &ids {
+        let kept = left[0].id == *id;
+        assert_eq!(stopped(id), !kept, "only the archived chat stops: {id:?}");
+    }
 }
 
 #[ui::test]

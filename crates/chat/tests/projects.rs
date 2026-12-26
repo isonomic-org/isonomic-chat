@@ -379,6 +379,25 @@ fn a_chat_with_no_session_yet_goes_with_its_project(cx: &mut TestAppContext) {
     }
 }
 
+/// chat.projects-delete: its chats stop writing too.
+#[ui::test]
+fn a_project_deleted_with_its_chats_stops_their_replies(cx: &mut TestAppContext) {
+    let chat = Opened::new(cx);
+    let one = chat.make(cx, "One");
+    chat.host.script(ScriptedReply::text("One two three four."));
+    chat.type_in(cx, "First");
+    cx.update_window(chat.window.into(), |_, window, cx| {
+        window.press("enter", cx)
+    })
+    .expect("the window is open");
+    cx.run_until_parked();
+    assert!(chat.host.is_busy(), "it writes");
+    // Not `act`: it lets every reply end.
+    (chat.shell).update(cx, |shell, cx| shell.delete_project(&one, true, cx));
+    cx.run_until_parked();
+    assert!(!chat.host.is_busy(), "and stops");
+}
+
 /// chat.projects-delete
 #[ui::test]
 fn deleting_one_keeps_its_chats_unless_the_person_says_otherwise(cx: &mut TestAppContext) {
