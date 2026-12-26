@@ -350,6 +350,25 @@ fn a_chat_deleted_while_it_writes_stops(cx: &mut TestAppContext) {
     assert!(!host.is_busy(), "nothing streams on unseen");
 }
 
+/// CH01.7: Delete all stops a reply being written too.
+#[ui::test]
+fn delete_all_stops_a_reply_being_written(cx: &mut TestAppContext) {
+    let (host, store) = setup(cx);
+    let chat = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text("Yes."));
+    chat.ask(cx, "Begin");
+    chat.answered(cx);
+    host.script(ScriptedReply::text(COUNT));
+    chat.ask(cx, "Count");
+    assert!(host.is_busy());
+    chat.act(cx, |window, cx| {
+        chat.shell
+            .update(cx, |shell, cx| shell.delete_all_sessions(window, cx));
+    });
+    cx.run_until_parked();
+    assert!(!host.is_busy(), "nothing streams on unseen");
+}
+
 /// C02: a question left alone is still there, and still answers. (What the
 /// engine does after an hour is the stress suite's.)
 #[ui::test]

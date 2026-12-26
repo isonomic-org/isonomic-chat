@@ -26,7 +26,7 @@ use ui::component::notification::Notification;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task, Window};
 
-use super::archive::forget;
+use super::archive::{forget, stop_deleted};
 use super::writes::Change;
 use super::{ChatShell, Route, reads};
 use crate::composer::Composer;
@@ -318,6 +318,7 @@ impl ChatShell {
                 if let Err(refused) = backend.host.archive_many(&sessions).await {
                     return Err((refused.message, named));
                 }
+                stop_deleted(&backend.host, &sessions).await;
                 for chat in &named {
                     // An archived chat is not listed, pinned or not.
                     let _ = backend.store.set_pinned(chat, false).await;

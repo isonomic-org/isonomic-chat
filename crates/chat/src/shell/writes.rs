@@ -9,7 +9,7 @@ use conversation_model::schema::SessionId;
 use ui::SharedString;
 use ui::prelude::*;
 
-use super::archive::forget;
+use super::archive::{forget, stop_deleted};
 use super::{ChatShell, Route};
 
 impl ChatShell {
@@ -77,8 +77,7 @@ impl ChatShell {
                     backend.host.archive(&session, true).await
                 };
                 gone.await.map_err(|e| (e.message, vec![id.clone()]))?;
-                // Its reply stops with it, once it is surely gone (CH01.7).
-                let _ = backend.host.cancel(&session).await;
+                stop_deleted(&backend.host, std::slice::from_ref(&session)).await;
                 let unpin = backend.store.set_pinned(&id, false).await;
                 unpin.map_err(|e| (e.message, Vec::new()))
             },

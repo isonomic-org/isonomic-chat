@@ -17,7 +17,7 @@ use ui::{SharedString, Window};
 use conversation_host::SessionQuery;
 use conversation_model::schema::SessionId;
 
-use super::archive::forget;
+use super::archive::{forget, stop_deleted};
 use super::{ChatShell, Route};
 use crate::{copy, metrics};
 
@@ -158,10 +158,7 @@ impl ChatShell {
                         return Err((error.message, named));
                     }
                     let Err(refused) = host.archive_many(&sessions).await else {
-                        // Their replies stop with them (CH01.7).
-                        for session in &sessions {
-                            let _ = host.cancel(session).await;
-                        }
+                        stop_deleted(&host, &sessions).await;
                         return store
                             .clear_pins()
                             .await
