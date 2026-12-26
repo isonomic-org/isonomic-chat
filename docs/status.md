@@ -15,7 +15,7 @@ Newest first. Every deviation from the plan is recorded here.
 - **Moved:** what an earlier Chat kept in its own table goes to the window at the first start, only where nothing was chosen there, and is noted as moved unless the window refused it within a second. The table stays for one release.
 - **Gone:** Share my location. The engine has no source for a location, so the setting changed nothing.
 - **Still here:** Chat's own Settings pages, over the same values, until every window draws Chat's page (`docs/requests.md` O44). A window that does not start the settings has them kept in the store it gives Chat.
-- **Pins:** `SDK_REF` to `7f50671`: settings pages and window requests. No engine call changed.
+- **Pins:** `SDK_REF` to `b568471`: the shell's backup calls, which Chat does not use. No call Chat makes changed.
 - **Tests:** chat `settings.rs`, `instructions.rs`, `restart.rs`, `store_engine.rs`.
 
 ## 2026-12-24 · Real sessions replayed
