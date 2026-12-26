@@ -69,7 +69,11 @@ ui::actions!(
         /// Open the chat below the open one in the sidebar.
         NextChat,
         /// Find words in the open chat.
-        FindInChat
+        FindInChat,
+        /// Go to the screen before this one.
+        GoBack,
+        /// Go to the screen the person came back from.
+        GoForward
     ]
 );
 
@@ -81,9 +85,9 @@ pub(crate) const KEY_CONTEXT: &str = "ChatShell";
 
 /// Keystrokes for new chat, toggle sidebar, search, the chat above and below
 /// (design 0.2 keyboard shortcuts), a second toggle for the sidebar, the
-/// second pane's toggle and find in the open chat.
+/// second pane's toggle, find in the open chat, and back and forward.
 #[cfg(target_os = "macos")]
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 10] = [
     "cmd-shift-o",
     "cmd-.",
     "cmd-k",
@@ -92,9 +96,11 @@ const KEYS: [&str; 8] = [
     "cmd-b",
     "cmd-\\",
     "cmd-f",
+    "cmd-[",
+    "cmd-]",
 ];
 #[cfg(not(target_os = "macos"))]
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 10] = [
     "ctrl-shift-o",
     "ctrl-.",
     "ctrl-k",
@@ -103,6 +109,8 @@ const KEYS: [&str; 8] = [
     "ctrl-b",
     "ctrl-\\",
     "ctrl-f",
+    "alt-left",
+    "alt-right",
 ];
 
 /// The new-chat keystroke, as the search palette shows it.
@@ -120,6 +128,8 @@ pub fn init(cx: &mut App) {
         sidebar_too,
         second_pane,
         find,
+        back,
+        forward,
     ] = KEYS;
     cx.bind_keys([
         KeyBinding::new(new_chat, NewChat, Some(KEY_CONTEXT)),
@@ -132,5 +142,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new(next, NextChat, Some(KEY_CONTEXT)),
         KeyBinding::new(second_pane, ToggleSecondPane, Some(KEY_CONTEXT)),
         KeyBinding::new(find, FindInChat, Some(KEY_CONTEXT)),
+        KeyBinding::new(back, GoBack, Some(KEY_CONTEXT)),
+        KeyBinding::new(forward, GoForward, Some(KEY_CONTEXT)),
     ]);
 }

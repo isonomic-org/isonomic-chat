@@ -98,7 +98,7 @@ impl Projects {
         self.reads
     }
 
-    fn get(&self, id: &str) -> Option<&Project> {
+    pub(super) fn get(&self, id: &str) -> Option<&Project> {
         self.all.iter().find(|project| project.id == id)
     }
 
@@ -253,12 +253,13 @@ impl ChatShell {
             }
             _ => projects.change(id, change.clone()),
         };
+        let left = self.route == Route::Project(id.to_owned().into());
+        if change == ProjectChange::Delete && left {
+            self.go(Route::Projects, cx);
+        }
         let projects = &mut self.projects;
         projects.changes += 1;
         if change == ProjectChange::Delete {
-            if self.route == Route::Project(id.to_owned().into()) {
-                self.route = Route::Projects;
-            }
             projects.all.retain(|project| project.id != id);
             projects.chats.retain(|_, project| project != id);
             projects.composers.remove(id);
@@ -333,7 +334,7 @@ impl ChatShell {
                     }
                     if this.route == Route::Session(chat.clone()) {
                         this.rename = None;
-                        this.route = Route::Projects;
+                        this.go(Route::Projects, cx);
                     }
                     this.sessions.retain(|session| session.id != chat);
                     this.deleted.insert(chat.clone());

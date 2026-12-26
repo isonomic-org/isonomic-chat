@@ -92,7 +92,7 @@ impl ChatShell {
     /// Open the Artifacts screen, reading them again.
     pub fn open_artifacts(&mut self, cx: &mut Context<Self>) {
         self.rename = None;
-        self.route = Route::Artifacts;
+        self.go(Route::Artifacts, cx);
         self.artifacts.tiles = metrics::TILES;
         self.load_artifacts(cx);
         cx.notify();
@@ -249,6 +249,7 @@ impl ChatShell {
         if route != Route::Artifacts && self.artifacts.open.is_some() {
             self.close_artifact(cx);
         }
+        self.step(&route);
         self.route = route;
         self.rest_others(cx);
     }
