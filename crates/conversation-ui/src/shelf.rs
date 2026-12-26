@@ -369,6 +369,10 @@ impl ToolBinding for Row {
     fn name(&self) -> &'static str {
         self.name
     }
+    fn headed(&self, surface: ToolSurface) -> bool {
+        // The artifact's panel has its name, versions and close.
+        surface == ToolSurface::Detail
+    }
 
     fn row(&self, call: &ToolUse, _: &ConversationCopy) -> ToolRow {
         let title = Made::read(call).map(|made| made.title);

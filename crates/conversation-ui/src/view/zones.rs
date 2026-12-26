@@ -111,6 +111,19 @@ impl ConversationView {
         }
     }
 
+    /// Whether the open detail brings its own header, as an artifact's panel
+    /// does, so the app's pane or sheet around it draws none.
+    pub fn detail_headed(&self) -> bool {
+        let Some(Opened::Call(call)) = self.opened.as_ref() else {
+            return false;
+        };
+        let thread = self.thread.borrow();
+        let mut tools = thread.turns().iter().flat_map(|turn| turn.tools.iter());
+        tools
+            .find(|tool| &tool.call == call)
+            .is_some_and(|tool| self.tool_rows.headed(ToolSurface::Detail, tool))
+    }
+
     /// The detail the person opened, for the app's panel or sheet, with the
     /// zone it goes in. `None` when none is open, or the call or its
     /// binding is gone.
