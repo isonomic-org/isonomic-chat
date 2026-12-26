@@ -331,7 +331,6 @@ fn one_chat_in_two_windows_ends_the_same_in_both(cx: &mut TestAppContext) {
     assert!(!two.facts(cx).streaming);
 }
 
-/// CH01.7: a chat deleted while it writes stops writing.
 /// A chat with one answer, writing its second.
 fn writing(cx: &mut TestAppContext) -> (conversation_host::ScriptedHost, Run) {
     let (host, store) = setup(cx);
@@ -345,6 +344,7 @@ fn writing(cx: &mut TestAppContext) -> (conversation_host::ScriptedHost, Run) {
     (host, chat)
 }
 
+/// CH01.7: a chat deleted while it writes stops writing.
 #[ui::test]
 fn a_chat_deleted_while_it_writes_stops(cx: &mut TestAppContext) {
     let (host, chat) = writing(cx);

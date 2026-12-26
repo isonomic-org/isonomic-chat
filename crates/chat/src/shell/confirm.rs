@@ -164,6 +164,7 @@ impl ChatShell {
                             .await
                             .map_err(|e| (e.message, Vec::new()));
                     };
+                    // Without a list, nothing is known to be gone: all stay.
                     if let Ok(left) = host.list(SessionQuery::default()).await {
                         let gone = named
                             .iter()
