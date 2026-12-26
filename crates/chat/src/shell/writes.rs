@@ -6,13 +6,11 @@
 //! while the host has not named its session yet is archived once it has.
 
 use conversation_model::schema::SessionId;
-use conversation_ui::ConversationView;
+use ui::SharedString;
 use ui::prelude::*;
-use ui::{Entity, SharedString};
 
 use super::archive::forget;
 use super::{ChatShell, Route};
-use crate::metrics;
 
 impl ChatShell {
     /// Drop a deleted chat's conversation. `false` for a chat still under
@@ -25,7 +23,6 @@ impl ChatShell {
         let thread = self.threads.remove(id);
         if let Some(thread) = &thread {
             thread.update(cx, |thread, cx| thread.stop_keeping(cx));
-            self.stop_reply(thread, cx);
         }
         if !self.unnamed.remove(id) {
             return true;
@@ -34,28 +31,6 @@ impl ChatShell {
             self.leaving.insert(id.clone(), thread);
         }
         false
-    }
-
-    /// A deleted chat's reply stops with it (CH01.7). Its view stops it,
-    /// behind any send still on its way, so it is kept until the reply
-    /// ends, or for as long as a stop may take.
-    fn stop_reply(&self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        let busy = |thread: &ConversationView| thread.input_state().is_busy();
-        if !busy(thread.read(cx)) {
-            return;
-        }
-        thread.update(cx, |thread, cx| thread.stop(cx));
-        let thread = thread.clone();
-        cx.spawn(async move |_, cx| {
-            for _ in 0..metrics::STOP_TRIES {
-                if !thread.read_with(cx, |thread, _| busy(thread)) {
-                    break;
-                }
-                cx.background_executor().timer(metrics::stop_wait()).await;
-            }
-            drop(thread);
-        })
-        .detach();
     }
 
     /// A chat deleted under its local id now has a session: archive it,
@@ -102,6 +77,8 @@ impl ChatShell {
                     backend.host.archive(&session, true).await
                 };
                 gone.await.map_err(|e| (e.message, vec![id.clone()]))?;
+                // Its reply stops with it, once it is surely gone (CH01.7).
+                let _ = backend.host.cancel(&session).await;
                 let unpin = backend.store.set_pinned(&id, false).await;
                 unpin.map_err(|e| (e.message, Vec::new()))
             },

@@ -158,6 +158,10 @@ impl ChatShell {
                         return Err((error.message, named));
                     }
                     let Err(refused) = host.archive_many(&sessions).await else {
+                        // Their replies stop with them (CH01.7).
+                        for session in &sessions {
+                            let _ = host.cancel(session).await;
+                        }
                         return store
                             .clear_pins()
                             .await
