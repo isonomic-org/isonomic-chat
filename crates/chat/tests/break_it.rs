@@ -331,6 +331,62 @@ fn one_chat_in_two_windows_ends_the_same_in_both(cx: &mut TestAppContext) {
     assert!(!two.facts(cx).streaming);
 }
 
+/// CH01.2: a chat whose reply was stopped before the host named it keeps
+/// its first words, and the host keeps them for a restart.
+#[ui::test]
+fn a_stopped_first_reply_keeps_the_first_words(cx: &mut TestAppContext) {
+    use conversation_host::ConversationHost as _;
+    let (host, store) = setup(cx);
+    let chat = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text(COUNT).with_title("Counting"));
+    chat.ask(cx, "Plan a trip to Lisbon");
+    let id = chat.facts(cx).chat.expect("a chat");
+    chat.act(cx, |_, cx| {
+        let thread = chat.shell.read(cx).thread(&id).cloned().expect("a chat");
+        thread.update(cx, |thread, cx| thread.stop(cx));
+    });
+    cx.run_until_parked();
+    // A restart reads what the host keeps: the first words, with no reload.
+    let title = |shell: &isonomic_chat::ChatShell| shell.sessions()[0].title.to_string();
+    assert_eq!(
+        chat.shell.read_with(cx, |shell, _| title(shell)),
+        "Plan a trip to Lisbon"
+    );
+    let listed = futures::executor::block_on(host.list(Default::default())).expect("a list");
+    assert_eq!(listed[0].title.as_deref(), Some("Plan a trip to Lisbon"));
+}
+
+/// CH01.2: a failed first reply keeps the first words too; one stopped
+/// after it wrote is left for the host to name, once it is continued.
+#[ui::test]
+fn a_failed_first_reply_keeps_the_first_words_and_a_written_one_waits(cx: &mut TestAppContext) {
+    use conversation_host::ConversationHost as _;
+    let (host, store) = setup(cx);
+    let chat = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text(COUNT).fail_after(1, "It broke."));
+    chat.ask(cx, "Plan a trip to Porto");
+    host.finish();
+    cx.run_until_parked();
+    host.script(ScriptedReply::text(COUNT).with_title("Counting"));
+    chat.act(cx, |window, cx| {
+        chat.shell
+            .update(cx, |shell, cx| shell.new_chat(window, cx))
+    });
+    chat.ask(cx, "Count for me");
+    host.pump(2);
+    cx.run_until_parked();
+    let id = chat.facts(cx).chat.expect("a chat");
+    chat.act(cx, |_, cx| {
+        let thread = chat.shell.read(cx).thread(&id).cloned().expect("a chat");
+        thread.update(cx, |thread, cx| thread.stop(cx));
+    });
+    cx.run_until_parked();
+    let listed = futures::executor::block_on(host.list(Default::default())).expect("a list");
+    let titles: Vec<_> = listed.iter().map(|chat| chat.title.as_deref()).collect();
+    assert!(titles.contains(&Some("Plan a trip to Porto")), "{titles:?}");
+    assert!(!titles.contains(&Some("Count for me")), "{titles:?}");
+}
+
 /// C02: a question left alone is still there, and still answers. (What the
 /// engine does after an hour is the stress suite's.)
 #[ui::test]

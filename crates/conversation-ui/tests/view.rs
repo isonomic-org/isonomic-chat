@@ -148,6 +148,25 @@ fn a_reply_streams_in_and_the_composer_comes_back(cx: &mut TestAppContext) {
     h.frame(cx, |window, _| assert!(window.try_find("send").is_some()));
 }
 
+/// CH03.3: Escape stops the reply with the keyboard on the reply too.
+#[ui::test]
+fn escape_on_the_reply_stops_it(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host
+        .script(ScriptedReply::text("One two three four five six."));
+    h.send(cx, "Count");
+    h.pump(cx, 2);
+    h.frame(cx, |window, cx| {
+        // The thread has the keyboard, not the composer.
+        let thread = ui::Focusable::focus_handle(h.view.read(cx), cx);
+        window.focus(&thread, cx);
+        window.render_frame(cx);
+        window.press("escape", cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(h.last(cx).1, TurnState::Stopped);
+}
+
 #[ui::test]
 fn stop_keeps_the_partial_reply_and_continue_finishes_it(cx: &mut TestAppContext) {
     let h = open(cx);

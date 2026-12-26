@@ -220,6 +220,13 @@ fn pinning_moves_a_chat_to_pinned_and_delete_drops_any_chat(cx: &mut TestAppCont
         assert!(shell.sessions().iter().all(|s| s.id.as_ref() != "s3"));
         assert_eq!(shell.route(), &Route::Home);
     });
+    // Unpinned, it is back in its place by last activity.
+    cx.update(|cx| shell.update(cx, |shell, cx| shell.set_pinned(&"s5".into(), false, cx)));
+    let ids: Vec<String> = cx.update(|cx| {
+        let chats = shell.read(cx).sessions().iter();
+        chats.map(|s| s.id.to_string()).collect()
+    });
+    assert_eq!(ids, ["s1", "s2", "s4", "s5", "s6", "s7", "s8"]);
 }
 
 #[ui::test]

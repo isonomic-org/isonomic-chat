@@ -240,7 +240,9 @@ fn an_edited_prompt_is_a_new_version_and_cancel_keeps_the_old(cx: &mut TestAppCo
         });
     });
     host.script(ScriptedReply::text("Cherry."));
-    window.update(|window, cx| view.update(cx, |view, cx| view.save_edit(window, cx)));
+    // Enter saves, as in the composer (CH04.3).
+    window.run_until_parked();
+    window.simulate_keystrokes("enter");
     cx.run_until_parked();
     host.finish();
     cx.run_until_parked();

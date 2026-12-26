@@ -448,16 +448,27 @@ impl Attachments {
 
     /// Show the files on the composer, and above it those that cannot go.
     fn changed(&mut self, cx: &mut Context<Self>) {
-        let chip = |(id, name, state): (u64, String, FileState)| {
+        // A whole file's chip says its kind and size (CH06.1).
+        let size = |item: &Item| match &item.state {
+            State::Ready(read, _) => kit::file_meta(&item.name, read.size),
+            _ => SharedString::default(),
+        };
+        let chip = |((id, name, state), size): ((u64, String, FileState), SharedString)| {
             let chip = ComposerAttachment::new(id.to_string(), name);
             match state {
                 FileState::Reading => Some(chip.loading(true)),
                 FileState::Ready(Some(cut)) => Some(chip.detail(self.copy.cut(cut))),
-                FileState::Ready(None) => Some(chip),
+                FileState::Ready(None) => Some(chip.detail(size)),
                 FileState::Refused(_) | FileState::Failed => None,
             }
         };
-        let chips = self.files().into_iter().filter_map(chip).collect();
+        let sizes = self.items.iter().map(size);
+        let chips = self
+            .files()
+            .into_iter()
+            .zip(sizes)
+            .filter_map(chip)
+            .collect();
         let trouble = self.items.iter().any(Item::is_trouble);
         let above = trouble.then(|| cx.entity().into());
         if let Some(composer) = &self.composer {

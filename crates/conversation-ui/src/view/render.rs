@@ -262,6 +262,16 @@ impl Render for ConversationView {
         v_flex()
             .id("conversation")
             .track_focus(&self.focus)
+            // Escape stops the reply wherever in the conversation the
+            // keyboard is, not only in the composer (CH03.3). An open
+            // question takes its own Escape.
+            .on_key_down(cx.listener(|this, event: &ui::KeyDownEvent, _, cx| {
+                let busy = this.input_state().is_busy() && this.ask_card.is_none();
+                if event.keystroke.key == "escape" && busy {
+                    cx.stop_propagation();
+                    this.stop(cx);
+                }
+            }))
             .size_full()
             .min_h_0()
             .children(find)

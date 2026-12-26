@@ -6,14 +6,15 @@
 //! them. Without a backend the shell shows the static example chats.
 
 use conversation_host::ConversationHost;
-use conversation_model::Availability;
 use conversation_model::schema::SessionId;
+use conversation_model::{Availability, TurnState};
 use conversation_ui::{ConversationEvent, ConversationView};
 use std::rc::Rc;
 use ui::prelude::*;
 use ui::{Entity, SharedString, Window};
 
 use super::ChatShell;
+use crate::demo::SessionSummary;
 use crate::{copy, metrics};
 
 impl ChatShell {
@@ -329,6 +330,16 @@ impl ChatShell {
                         this.route = super::Route::Session(named.clone());
                     }
                 }
+                ConversationEvent::TurnEnded(state, None) => {
+                    let view = thread.read(cx);
+                    let wrote = view
+                        .thread()
+                        .turns()
+                        .last()
+                        .is_some_and(|t| !t.reply().is_empty());
+                    this.keep_first_words(&current, state, wrote, cx);
+                }
+                ConversationEvent::TurnEnded(..) => {}
                 ConversationEvent::ModelSelected(model) => this.model = Some(model.to_string()),
                 ConversationEvent::DetailChanged => this.detail_changed(&thread, cx),
                 // Downloads belong to the window: ask it to offer this one.
@@ -347,6 +358,34 @@ impl ChatShell {
         self._subscriptions.push(subscription);
     }
 
+    /// A chat whose reply failed or was refused before the host named it,
+    /// or was stopped before a word, keeps the first words it is shown
+    /// with, stored in the host now, so neither a reload nor a restart calls
+    /// it "New chat" (CH01.2). They stand from then on, as a name the
+    /// person gave would. A reply stopped part way can be continued, and
+    /// the host names the chat then.
+    fn keep_first_words(
+        &mut self,
+        id: &SharedString,
+        state: &TurnState,
+        wrote: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let ended = match state {
+            TurnState::Stopped => !wrote,
+            TurnState::Failed(_) | TurnState::Rejected(_) => true,
+            _ => false,
+        };
+        let chat = self.sessions.iter().find(|chat| chat.id == *id);
+        let title = chat.map(|chat| chat.title.to_string());
+        let Some(title) = title.filter(|title| ended && title != copy::NEW_CHAT) else {
+            return;
+        };
+        if !self.unnamed.contains(id) {
+            self.sync(id, super::writes::Change::Rename(title), cx);
+        }
+    }
+
     /// Pin or unpin a chat. Pinned chats sort first, in pin order.
     pub fn set_pinned(&mut self, id: &SharedString, pinned: bool, cx: &mut Context<Self>) {
         let Some(index) = self.sessions.iter().position(|s| &s.id == id) else {
@@ -355,8 +394,17 @@ impl ChatShell {
         self.pin_changes += 1;
         let mut session = self.sessions.remove(index);
         session.pinned = pinned;
-        let at = self.sessions.iter().take_while(|s| s.pinned).count();
-        self.sessions.insert(at, session);
+        let pins = self.sessions.iter().take_while(|s| s.pinned).count();
+        // An unpinned chat goes back to its place by last activity (CH01.8).
+        let newer = |s: &SessionSummary| s.active_at > session.active_at;
+        let later = match pinned {
+            true => 0,
+            false => self.sessions[pins..]
+                .iter()
+                .take_while(|s| newer(s))
+                .count(),
+        };
+        self.sessions.insert(pins + later, session);
         if let Some(backend) = &self.backend {
             let request = backend.store.set_pinned(id, pinned);
             self.save(
