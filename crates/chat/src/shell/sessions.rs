@@ -139,6 +139,17 @@ impl ChatShell {
         option.remote.then(note)
     }
 
+    /// Where a model runs, as the disclaimer says it: here, or the hosted
+    /// note. Nothing while the catalog doesn't know the model, so the line
+    /// never claims a chat stays here when it might not.
+    pub(crate) fn place_note(&self, model: &str) -> Option<SharedString> {
+        self.catalog.as_ref()?.get(model)?;
+        Some(
+            self.hosted_note(model)
+                .unwrap_or_else(|| copy::RUNS_HERE.into()),
+        )
+    }
+
     /// Whether listing the models failed; home offers to try again.
     pub fn models_failed(&self) -> bool {
         self.models_failed

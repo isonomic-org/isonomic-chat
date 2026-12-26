@@ -118,6 +118,28 @@ fn sending_from_home_starts_a_titled_chat_below_the_pinned_ones(cx: &mut TestApp
     });
 }
 
+/// A chat whose model the catalog doesn't know says nothing of where it runs.
+#[ui::test]
+fn a_chat_on_an_unknown_model_claims_no_place(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx);
+    with_window(cx, window, |window, cx| {
+        shell.update(cx, |shell, cx| {
+            shell.set_draft("What is a hash function?", window, cx)
+        });
+        window.render_frame(cx);
+        window.press("enter", cx);
+    });
+    cx.run_until_parked();
+    with_window(cx, window, |window, cx| {
+        window.render_frame(cx);
+        let line = window
+            .find("disclaimer")
+            .label()
+            .map(|label| label.to_string());
+        assert_eq!(line.as_deref(), Some(isonomic_chat::copy::DISCLAIMER));
+    });
+}
+
 #[ui::test]
 fn new_chat_from_the_keyboard_goes_home(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);

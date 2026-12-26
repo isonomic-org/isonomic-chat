@@ -34,26 +34,6 @@ pub(crate) fn wide_width() -> Pixels {
     px(1080.)
 }
 
-/// Widest a prompt's bubble grows before its text wraps.
-pub(crate) fn bubble_width() -> Pixels {
-    px(560.)
-}
-
-/// A prompt bubble's corner radius (design 0.2: 18).
-pub(crate) fn bubble_radius() -> Pixels {
-    px(18.)
-}
-
-/// A prompt bubble's side padding (design 0.2: 16, less its 1 px border).
-pub(crate) fn bubble_pad_x() -> Pixels {
-    px(15.)
-}
-
-/// See [`bubble_pad_x`].
-pub(crate) fn bubble_pad_y() -> Pixels {
-    px(9.)
-}
-
 /// Line height of body text (16 / 24).
 pub(crate) fn text_line() -> Pixels {
     px(24.)

@@ -23,7 +23,7 @@ fn many_chats_hold_few_streams_and_each_reads_the_same_again(cx: &mut TestAppCon
     let chat = Run::start(cx, &host, &store);
     for n in 0..CHATS {
         if n > 0 {
-            chat.click(cx, "chat-new-0");
+            chat.click(cx, "chat-new");
         }
         host.script(ScriptedReply::text(format!("Reply {n}.")));
         chat.ask(cx, &format!("Ask {n}"));
@@ -61,8 +61,13 @@ fn many_chats_hold_few_streams_and_each_reads_the_same_again(cx: &mut TestAppCon
     assert!(host.following() <= 18, "{} streams open", host.following());
 
     // Every chat, opened again, reads as it was written.
+    // Opened from the shell: twenty rows run past the sidebar's foot.
     for row in chat.rows(cx) {
-        chat.click(cx, row);
+        let id = SharedString::from(row.to_string().trim_start_matches("chat-row-").to_owned());
+        chat.act(cx, |window, cx| {
+            chat.shell
+                .update(cx, |shell, cx| shell.open_session(id, window, cx))
+        });
         let read = chat.reads(cx);
         assert_eq!(read.len(), 1, "{read:?}");
         let n = read[0].0.trim_start_matches("Ask ");

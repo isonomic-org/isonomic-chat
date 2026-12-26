@@ -17,15 +17,14 @@ use ui::component::{ActiveTheme as _, Sizable as _, Size, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{App, ElementId, FocusHandle, KeyDownEvent, SharedString};
 
-/// The prompt: a muted bubble on the trailing side, and under it a copy
-/// button that shows while the prompt is pointed at.
+/// The prompt: the kit's muted bubble on the trailing side, and under it
+/// copy and edit buttons that show while the prompt is pointed at.
 pub(super) fn prompt(
     index: usize,
     turn: &Turn,
     copy: &ConversationCopy,
     on_edit: Option<Handler>,
     focus: Option<FocusHandle>,
-    cx: &App,
 ) -> impl IntoElement {
     let group = SharedString::from(format!("prompt-{index}"));
     v_flex()
@@ -36,24 +35,10 @@ pub(super) fn prompt(
         .gap_1p5()
         .child(
             Message::new().alignment(MessageAlignment::End).content(
-                // Design 0.2 UserMessage: 16 / 24 text, 16 / 10 padding
-                // (less the bubble's 1 px border), wraps at 560.
                 MessageContent::new().bubble(
                     Bubble::new()
                         .with_variant(BubbleVariant::Muted)
-                        // Design 0.2's `gray/100`: the theme's accent neutral,
-                        // a step above muted, which nearly vanishes on white.
-                        .bg(cx.theme().accent)
-                        .rounded(metrics::bubble_radius())
-                        .max_w(metrics::bubble_width())
-                        .content(
-                            BubbleContent::new()
-                                .text_base()
-                                .line_height(metrics::text_line())
-                                .px(metrics::bubble_pad_x())
-                                .py(metrics::bubble_pad_y())
-                                .child(turn.prompt.clone()),
-                        ),
+                        .content(BubbleContent::new().child(turn.prompt.clone())),
                 ),
             ),
         )
@@ -86,6 +71,7 @@ pub(super) fn prompt(
                         .icon_size(Size::Size(metrics::icon_size()))
                         .icon(IconName::Edit)
                         .tooltip(copy.edit.clone())
+                        .accessibility_label(copy.edit.clone())
                         .on_click(move |_, window, cx| on_edit(window, cx))
                 })),
         )

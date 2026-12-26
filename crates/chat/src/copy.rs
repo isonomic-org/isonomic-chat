@@ -52,11 +52,13 @@ pub const UNPIN: &str = "Unpin";
 /// The sidebar group that lists chats.
 pub const CHATS: &str = "Chats";
 /// The composer's placeholder on home.
-pub const COMPOSER_HOME: &str = "How can I help you today?";
+pub const COMPOSER_HOME: &str = "How can I help?";
 /// The composer's placeholder under a conversation.
-pub const COMPOSER_THREAD: &str = "Reply to Isonomic…";
-/// Shown under the docked composer.
-pub const DISCLAIMER: &str = "Isonomic is AI and can make mistakes. Please double-check responses.";
+pub const COMPOSER_THREAD: &str = "Reply to Isonomic";
+/// Shown under the docked composer, after where the model runs.
+pub const DISCLAIMER: &str = "Isonomic can make mistakes, so check important answers.";
+/// Where a model here runs, before the disclaimer.
+pub const RUNS_HERE: &str = on_this!("Runs on this ", ".");
 /// The header title menu.
 pub const RENAME: &str = "Rename";
 /// The header title menu.
