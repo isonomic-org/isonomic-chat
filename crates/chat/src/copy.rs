@@ -183,6 +183,10 @@ pub fn model_name(model: &conversation_model::ModelOption) -> String {
 pub const MODELS_FAILED: &str = "Models couldn't load.";
 
 /// The button that asks the window to install a model.
+/// Home's card while the model it offered is fetched.
+pub fn model_downloading(name: &str) -> String {
+    format!("Downloading {name}. Chat can answer once it is here.")
+}
 pub fn install_model(name: &str) -> String {
     format!("Install {name}")
 }

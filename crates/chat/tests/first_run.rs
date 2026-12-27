@@ -86,7 +86,8 @@ fn the_first_answer_comes_without_the_mouse(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     poll(cx);
-    assert_eq!(there(&run, cx), (true, false));
+    // While it downloads the card says so, with nothing to press.
+    assert_eq!(there(&run, cx), (false, false));
 
     // It is here: the person writes and sends, and has pressed no more.
     models(&host, Availability::Installed, false);

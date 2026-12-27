@@ -238,30 +238,33 @@ pub(crate) fn install_card(
     cx: &mut Context<ChatShell>,
 ) -> impl IntoElement + use<> {
     let id = model.id.clone();
-    // While the model downloads the button says so and stands still. Having
+    // While the model downloads the card says so, with no button. Having
     // asked is not enough: the person may have said not now, which the
     // window doesn't tell, and asking it again is safe.
-    let downloading = model.availability == Availability::Downloading;
-    let label = if downloading {
-        copy::MODEL_DOWNLOADING.to_owned()
+    let panel = if model.availability == Availability::Downloading {
+        let body = copy::model_downloading(&model.name);
+        EmptyStatePanel::new(
+            "install-model",
+            EmptyReason::Fresh,
+            copy::NO_MODEL_TITLE,
+            body,
+        )
     } else {
-        copy::install_model(&model.name)
-    };
-    let shell = cx.entity().downgrade();
-    let panel = EmptyStatePanel::new(
-        "install-model",
-        EmptyReason::Fresh,
-        copy::NO_MODEL_TITLE,
-        copy::NO_MODEL,
-    )
-    .bare(true)
-    .busy(downloading)
-    .primary(label, move |_, cx| {
-        let _ = shell.update(cx, |shell, cx| {
-            shell.install_model(&id, cx);
-            cx.notify();
-        });
-    });
+        let shell = cx.entity().downgrade();
+        let panel = EmptyStatePanel::new(
+            "install-model",
+            EmptyReason::Fresh,
+            copy::NO_MODEL_TITLE,
+            copy::NO_MODEL,
+        );
+        panel.primary(copy::install_model(&model.name), move |_, cx| {
+            let _ = shell.update(cx, |shell, cx| {
+                shell.install_model(&id, cx);
+                cx.notify();
+            });
+        })
+    }
+    .bare(true);
     v_flex()
         .w_full()
         .max_w(metrics::content_max_width())
