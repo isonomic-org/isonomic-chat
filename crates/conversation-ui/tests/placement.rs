@@ -253,8 +253,11 @@ fn a_detail_opens_beside_only_when_the_person_opens_it(cx: &mut TestAppContext) 
     let zone = cx.update(|cx| h.view.read(cx).detail(cx).map(|(zone, _)| zone));
     assert_eq!(zone, Some(Zone::Sheet));
 
-    h.click(cx, detail_button_id(&call));
+    // An open detail is closed by the kit's own close, not by the row.
+    assert!(!h.shows(cx, detail_button_id(&call)));
+    cx.update(|cx| h.view.update(cx, |view, cx| view.close_detail(cx)));
     assert!(cx.update(|cx| h.view.read(cx).detail(cx)).is_none());
+    assert!(h.shows(cx, detail_button_id(&call)));
 }
 
 #[ui::test]

@@ -16,6 +16,7 @@ use ui::component::copy_button::CopyButton;
 use ui::component::input::TextareaState;
 use ui::component::text::{TextView, TextViewState};
 use ui::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use ui::extra::chat_thread::reply_text;
 use ui::extra::message_action_bar::{MessageAction, MessageActionBar, MessageActionLabel};
 use ui::extra::thinking_indicator::{OrbState, ThinkingIndicator};
 use ui::prelude::*;
@@ -217,24 +218,23 @@ fn reply(
     }
     let copy_code = copy.copy_code.clone();
     if let Some(shown) = &shown {
-        column =
-            column.child(
-                // The kit's text view at its own type, size and list spacing.
-                div().w_full().min_w_0().child(
-                    TextView::new(shown)
-                        .contained()
-                        .code_block_actions(move |block, _, _| {
-                            let code = block.code();
-                            CopyButton::new(ElementId::Name(
-                                format!("code-copy-{}", fingerprint(&code)).into(),
-                            ))
-                            .tooltip(copy_code.clone())
-                            .accessibility_label(copy_code.clone())
-                            .value(code)
-                            .small()
-                        }),
-                ),
-            );
+        column = column.child(
+            // The kit's text view, set as the kit's thread sets a reply.
+            div().w_full().min_w_0().child(
+                reply_text(TextView::new(shown), cx)
+                    .contained()
+                    .code_block_actions(move |block, _, _| {
+                        let code = block.code();
+                        CopyButton::new(ElementId::Name(
+                            format!("code-copy-{}", fingerprint(&code)).into(),
+                        ))
+                        .tooltip(copy_code.clone())
+                        .accessibility_label(copy_code.clone())
+                        .value(code)
+                        .small()
+                    }),
+            ),
+        );
     }
     // Display widgets sit at full column width under the reply's words,
     // in call order.
