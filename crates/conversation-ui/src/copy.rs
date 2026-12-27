@@ -82,8 +82,6 @@ pub struct ConversationCopy {
     pub closed: SharedString,
     /// A conversation whose log could not be read when it was opened.
     pub load_failed: SharedString,
-    /// The status bar while a reply is written.
-    pub working: SharedString,
     /// Hide the status bar.
     pub dismiss: SharedString,
     /// Write a stopped reply again.
@@ -275,7 +273,6 @@ impl Default for ConversationCopy {
             awaiting_client: "Waiting for an app this chat needs to come back.".into(),
             closed: "This conversation can't continue. Start a new one.".into(),
             load_failed: "This chat couldn't load.".into(),
-            working: "Working".into(),
             dismiss: "Dismiss".into(),
             retry: "Retry".into(),
             resume: "Resume".into(),
