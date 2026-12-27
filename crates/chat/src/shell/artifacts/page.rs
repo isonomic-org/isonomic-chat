@@ -102,7 +102,7 @@ impl ChatShell {
         let tab = self.artifacts.tab;
         let at = TABS.iter().position(|(other, _)| *other == tab);
         let tabs = TabBar::new("artifacts-tabs")
-            .segmented()
+            .pill()
             .selected_index(at.unwrap_or_default())
             .children(TABS.map(|(_, name)| Tab::new().label(name)))
             .on_click(cx.listener(|shell, at: &usize, _, cx| {
@@ -115,7 +115,8 @@ impl ChatShell {
         let bar = h_flex()
             .w_full()
             .gap_2()
-            .child(div().flex_1().min_w_0().child(field))
+            .child(div().w(metrics::search_width()).child(field))
+            .child(div().flex_1())
             .child(new_button("artifact-new", cx));
         let quiet = cx.theme().muted_foreground;
         let shown = self.shown_artifacts(cx);
