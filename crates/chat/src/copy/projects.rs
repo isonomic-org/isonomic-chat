@@ -86,7 +86,7 @@ pub const FILE_READ: &str = "Read project file";
 pub const TOO_MANY_FILES: &str = "Too many files, over 200";
 pub const NO_FOLDERS: &str = "Folders can't be added";
 /// When no window to choose files in opens.
-pub const NO_CHOOSER: &str = "Files can't be chosen here. Drop them on this page instead";
+pub const NO_CHOOSER: &str = "Files can't be chosen here. Drop them on Files instead";
 pub fn remove_file(name: &str) -> String {
     format!("Remove {name}")
 }

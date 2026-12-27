@@ -95,9 +95,8 @@ fn a_chat_only_read_takes_no_dropped_files(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// QA #215: the card that says files can't be chosen is put away with its
-/// own remove control. (Each way the window can end is in the crate's own
-/// tests.) A window put away without a choice says nothing.
+/// QA #215: a window for choosing files that is put away without a choice
+/// says nothing. (Each way the window can end is in the crate's own tests.)
 #[ui::test]
 fn files_that_cannot_be_chosen_are_said_so(cx: &mut TestAppContext) {
     let (view, mut window) = open(cx);
