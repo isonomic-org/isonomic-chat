@@ -7,7 +7,7 @@
 
 use ui::component::alert::Alert;
 use ui::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::button::Button;
 use ui::component::separator::Separator;
 use ui::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use ui::extra::media_list_row::MediaListRow;
