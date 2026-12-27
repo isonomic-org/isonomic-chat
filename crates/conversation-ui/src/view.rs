@@ -114,6 +114,9 @@ pub struct ConversationView {
     forking: bool,
     /// Whether the last turn was open when the turns last changed.
     turn_open: bool,
+    /// How many sends hosted models were refused while "Only this
+    /// device" is on.
+    remote_refusals: usize,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
     /// Each session shown, with the index of its first own turn.
@@ -250,6 +253,7 @@ impl ConversationView {
             stopped_early: std::rc::Weak::new(),
             forking: false,
             turn_open: false,
+            remote_refusals: 0,
             loaded: true,
             _load: None,
             slots: Vec::new(),
@@ -347,6 +351,12 @@ impl ConversationView {
             let title = self.title.clone().map(SharedString::from);
             cx.emit(ConversationEvent::TurnEnded(state, title));
         }
+    }
+
+    /// How many sends were refused because "Only this device" keeps
+    /// hosted models from being used. It only grows.
+    pub fn remote_refusals(&self) -> usize {
+        self.remote_refusals
     }
 
     /// The rows from `first` on changed, or are new.

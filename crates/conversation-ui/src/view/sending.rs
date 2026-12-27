@@ -14,9 +14,13 @@ use std::rc::Rc;
 use ui::prelude::*;
 use ui::{App, AsyncApp, Entity, WeakEntity};
 
+/// The host's code for a send refused while "Only this device" is on.
+const REMOTE_DISABLED: &str = "remote_disabled";
+
 /// Refusals made before a message is taken. After any other error the host
 /// may have it, and its files are left alone.
 const NOT_TAKEN: &[&str] = &[
+    REMOTE_DISABLED,
     "bad_request",
     "busy",
     "capability_denied",
@@ -24,7 +28,6 @@ const NOT_TAKEN: &[&str] = &[
     "invalid_input",
     "missing_user_action",
     "model_unavailable",
-    "remote_disabled",
     "too_large",
     "unencodable",
     "unknown_blob",
@@ -425,6 +428,10 @@ impl ConversationView {
             .turns()
             .last()
             .is_some_and(|turn| turn.state == conversation_model::TurnState::Sending);
+        if error.code == REMOTE_DISABLED {
+            self.remote_refusals += 1;
+            cx.notify();
+        }
         let message = match error.code.as_str() {
             "capability_denied" if self.session().is_none() => self.copy.model_denied.to_string(),
             "unknown_model" => self.copy.model_unknown.to_string(),

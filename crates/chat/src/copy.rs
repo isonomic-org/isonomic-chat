@@ -164,6 +164,10 @@ pub fn hosted_note(provider: Option<&str>) -> String {
     format!("Hosted model. {}.", sent_to(provider))
 }
 
+/// The same, while "Only this device" keeps hosted models from being used.
+pub const HOSTED_OFF: &str =
+    "Hosted models are off on this computer. Turn off Only this device in Settings to use one.";
+
 /// The model picker's search field, once the list is long.
 pub const MODEL_SEARCH: &str = "Search models";
 
