@@ -238,10 +238,11 @@ fn read_only_shows_the_card_and_decides_nothing(cx: &mut TestAppContext) {
     h.update(cx, |view, cx| view.set_read_only(true, cx));
     assert!(!h.shows(cx, GO), "no dialog to answer");
     let card = approval_card_id(&approval.id);
-    // The approval card, by its buttons; nothing on it decides.
+    // The approval card still shows what was asked, with no buttons to
+    // decide it.
+    assert!(h.last(cx).pending_approval().is_some(), "the card shows");
     for button in ["approve", "deny"] {
-        assert!(h.shows(cx, part(card.clone(), button)), "the card shows");
-        h.click(cx, part(card.clone(), button));
+        assert!(!h.shows(cx, part(card.clone(), button)), "no {button}");
     }
     assert_eq!(decision(&h, cx), None);
     assert!(h.host.is_waiting(&h.host.sessions()[0]));

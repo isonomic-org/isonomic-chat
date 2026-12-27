@@ -1,23 +1,22 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Home (design 0.2 `HomeView/01_Home`): the greeting, the composer and,
-//! under it, the footer with the model picker. A 720 column, centred, lifted
-//! above true centre. No suggestion chips.
+//! Home (design 0.2 `HomeView/01_Home`): the greeting, the composer with
+//! the model picker in it and, under it, the footer with where a hosted
+//! model sends what is written. A 720 column, centred, lifted above true
+//! centre. No suggestion chips.
 
 use ui::Role;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
-use ui::extra::card::Card;
 use ui::extra::empty_state_panel::{EmptyReason, EmptyStatePanel};
-use ui::extra::model_picker::{ModelOption as PickerOption, ModelPicker};
 use ui::prelude::*;
-use ui::{AnyElement, App, Entity, SharedString, TestSupportExt as _, Window, div, px};
+use ui::{AnyElement, App, Entity, TestSupportExt as _, Window, div, px};
 
 use crate::composer::Composer;
 use crate::copy::{self, DayPart};
 use crate::{ChatShell, demo, icons, metrics};
-use conversation_model::{Availability, ModelCatalog};
+use conversation_model::Availability;
 
 /// The greeting row: the sparkle and a time-of-day greeting.
 pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElement {
@@ -91,7 +90,7 @@ fn lifted(id: &'static str, column: impl IntoElement) -> AnyElement {
 }
 
 /// The row under a composer that starts a chat. Always its full height, so
-/// the group sits where the design puts it whether or not there is a picker.
+/// the group sits where the design puts it whether or not it has a note.
 pub(crate) fn composer_footer(
     shell: &ChatShell,
     cx: &mut Context<ChatShell>,
@@ -127,83 +126,24 @@ fn hosted_note(shell: &ChatShell, cx: &App) -> Option<impl IntoElement + use<>> 
     )
 }
 
-/// The footer's control: the picker once there are models, or a way to list
-/// them again when that failed.
+/// A way to list the models again when that failed. Once there are models,
+/// the picker is in the composer.
 fn footer(shell: &ChatShell, cx: &mut Context<ChatShell>) -> Option<AnyElement> {
-    if shell.models_failed() {
-        return Some(
-            h_flex()
-                .gap_2()
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
-                .child(copy::MODELS_FAILED)
-                .child(
-                    Button::new("models-retry")
-                        .ghost()
-                        .small()
-                        .label(copy::TRY_AGAIN)
-                        .on_click(cx.listener(|shell, _, _, cx| shell.reload_models(cx))),
-                )
-                .into_any_element(),
-        );
-    }
-    let catalog = shell.catalog().filter(|c| !c.options().is_empty())?;
-    Some(picker(catalog, shell.model_for_new_chat(), cx))
-}
-
-/// The model picker in the footer: the models on this computer, then the
-/// hosted ones, each with one line on what it means to pick it. Picking one that is not
-/// installed asks the window to install it.
-fn picker(
-    catalog: &ModelCatalog,
-    selected: Option<String>,
-    cx: &mut Context<ChatShell>,
-) -> AnyElement {
-    let recommended = catalog.recommended().map(|o| o.id.clone());
-    // The kit's picker as it comes, under a "Model" header (CHAT-29).
-    let mut picker = ModelPicker::new("model-picker")
-        .align_end(true)
-        .w(metrics::model_picker_width())
-        .header(copy::MODEL);
-    // A provider can list hundreds, and the menu does not scroll (O35): typing
-    // narrows it.
-    if catalog.options().len() > metrics::PICKER_SEARCH_FROM {
-        picker = picker.searchable(copy::MODEL_SEARCH);
-    }
-    // The menu starts a group wherever the name of the group changes.
-    let (away, here): (Vec<_>, Vec<_>) = catalog.options().iter().partition(|o| o.remote);
-    for option in here.into_iter().chain(away) {
-        let note = match option.availability {
-            Availability::NotInstalled => Some(copy::MODEL_NOT_INSTALLED),
-            Availability::Downloading => Some(copy::MODEL_DOWNLOADING),
-            Availability::Unavailable => Some(copy::MODEL_UNAVAILABLE),
-            _ if recommended.as_deref() == Some(option.id.as_str()) => {
-                Some(copy::MODEL_RECOMMENDED)
-            }
-            _ => None,
-        };
-        let (group, means) = match option.remote {
-            true => (copy::HOSTED, copy::sent_to(option.provider()).into()),
-            false => (copy::LOCAL, SharedString::from(copy::MODEL_LOCAL)),
-        };
-        // Where the message goes is said whatever else there is to say.
-        let line = match note {
-            Some(note) if option.remote => format!("{note} \u{b7} {means}").into(),
-            Some(note) => note.into(),
-            None => means,
-        };
-        let entry = PickerOption::new(option.id.clone(), option.name.clone());
-        picker = picker.model(entry.provider(group).tagline(line));
-    }
-    if let Some(selected) = selected {
-        picker = picker.value(selected);
-    }
-    let view = cx.entity();
-    picker
-        .on_change(move |id: &SharedString, _, cx| {
-            view.update(cx, |shell, cx| shell.choose_model(id.to_string(), cx))
-        })
-        .into_any_element()
+    shell.models_failed().then(|| {
+        h_flex()
+            .gap_2()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(copy::MODELS_FAILED)
+            .child(
+                Button::new("models-retry")
+                    .ghost()
+                    .small()
+                    .label(copy::TRY_AGAIN)
+                    .on_click(cx.listener(|shell, _, _, cx| shell.reload_models(cx))),
+            )
+            .into_any_element()
+    })
 }
 
 /// Home when no chat model can answer: the greeting, and in place of a
@@ -222,9 +162,9 @@ pub(crate) fn render_install(
     lifted("home-install", column)
 }
 
-/// The kit's card at the column's width, holding its empty state panel
-/// whose one button asks the window to install the recommended model, and
-/// under it where that model runs.
+/// The kit's filled empty state panel at the column's width, whose one
+/// button asks the window to install the recommended model, and under it
+/// where that model runs (CH-12).
 pub(crate) fn install_card(
     model: &conversation_model::ModelOption,
     cx: &mut Context<ChatShell>,
@@ -256,13 +196,15 @@ pub(crate) fn install_card(
             });
         })
     }
-    .bare(true);
+    .icon(icons::no_model())
+    .filled(true);
     v_flex()
+        .id("install-card")
         .w_full()
         .max_w(metrics::content_max_width())
         .items_center()
         .gap(metrics::under_composer_gap())
-        .child(Card::new("install-card").w_full().child(panel))
+        .child(panel)
         .child(
             div()
                 .text_xs()

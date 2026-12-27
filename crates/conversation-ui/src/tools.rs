@@ -435,6 +435,10 @@ fn base(
 ) -> ApprovalCard {
     let mut card = ApprovalCard::new(approval_card_id(&approval.id), title)
         .risk(risk(&approval.effects))
+        // A call that can't be taken back says so in words (#133).
+        .irreversible(approval.reversible == Some(false))
+        // A view only read shows what was asked, without buttons.
+        .read_only(on_decide.is_none())
         // Held at pending: the card goes when the host records the answer,
         // and comes back if the answer could not be sent.
         .status(ApprovalStatus::Pending)

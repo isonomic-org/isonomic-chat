@@ -40,6 +40,7 @@ impl ChatShell {
         let made = self.project_composer(&project.id).cloned();
         let composer = made.unwrap_or_else(|| {
             let composer = cx.new(|cx| Composer::new(window, cx));
+            crate::picker::ModelSlot::fill(&composer, cx.weak_entity(), cx);
             self.give_files(&composer, cx);
             if let Some(backend) = &self.backend {
                 let (store, place) = (backend.store.unsent(), place(&project.id));
@@ -168,7 +169,7 @@ impl ChatShell {
             .into_any_element()
     }
 
-    /// The composer with the model picker under it, or what to install
+    /// The composer with the model picker in it, or what to install
     /// first when no model can answer.
     fn start_here(
         &mut self,

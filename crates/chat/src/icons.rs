@@ -42,11 +42,9 @@ pub fn more() -> IconName {
     IconName::Ellipsis
 }
 
-/// The four-point star beside the greeting: the
-/// closest drawing in the set to the design's sparkle (`Sparkles` draws a
-/// wand).
+/// The sparkles beside the greeting (CH-01).
 pub fn greeting() -> IconName {
-    IconName::Beacon
+    IconName::Sparkles
 }
 
 /// Open a chat, in a row's menu.
@@ -74,9 +72,9 @@ pub fn delete() -> IconName {
     IconName::Delete
 }
 
-/// The projects and their workers.
+/// The projects and their workers: one folder (CH-02).
 pub fn projects() -> IconName {
-    IconName::Folders
+    IconName::Folder
 }
 
 /// A new project.
@@ -89,9 +87,9 @@ pub fn project() -> IconName {
     IconName::Folder
 }
 
-/// All the artifacts.
+/// All the artifacts: the four-square grid (CH-02).
 pub fn artifacts() -> IconName {
-    IconName::DocumentMultiple01
+    IconName::Grid
 }
 
 /// An artifact of one kind.
@@ -129,6 +127,11 @@ pub fn settings() -> IconName {
     IconName::Settings
 }
 
+/// The card that offers a model when none can answer (CH-12).
+pub fn no_model() -> IconName {
+    IconName::Chip
+}
+
 /// Settings › Inference, in the settings' sidebar.
 pub fn inference() -> IconName {
     IconName::Chip
@@ -143,7 +146,7 @@ pub const ALL: &[IconName] = &[
     IconName::Chat,
     IconName::Ellipsis,
     IconName::ChevronDown,
-    IconName::Beacon,
+    IconName::Sparkles,
     IconName::Download,
     IconName::ArrowUpRight,
     IconName::Pin,
@@ -171,8 +174,8 @@ pub const ALL: &[IconName] = &[
     IconName::CircleX,
     // The projects and settings entries, then what the settings page, the
     // workers' dashboard and a masked key field draw.
-    IconName::Folders,
     IconName::Folder,
+    IconName::Grid,
     IconName::Archive,
     IconName::Settings,
     IconName::Chip,
@@ -185,7 +188,6 @@ pub const ALL: &[IconName] = &[
     IconName::Play,
     IconName::Undo2,
     // The artifacts, and one of each kind.
-    IconName::DocumentMultiple01,
     IconName::Document,
     IconName::Code,
     IconName::DataTable,

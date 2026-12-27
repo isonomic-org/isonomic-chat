@@ -23,6 +23,7 @@ pub mod demo;
 mod home;
 pub mod icons;
 mod metrics;
+mod picker;
 pub mod preset;
 pub mod settings;
 mod shell;

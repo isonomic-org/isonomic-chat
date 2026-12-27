@@ -114,10 +114,20 @@ impl WidgetBinding for Chart {
         let appear = !cx.replayed;
         // The kit gives a chart's id to two of its elements, so the widget's
         // own id goes on the frame around it (isonomic-ui-kit#750).
+        // A screen reader names the chart by its title, or its series.
+        let label = SharedString::from(
+            props
+                .title
+                .clone()
+                .or_else(|| props.series.clone())
+                .unwrap_or_default(),
+        );
+        let named = !label.is_empty();
         let chart_id = ElementId::NamedChild(cx.id.clone().into(), "chart".into());
         let chart = match props.kind {
             ChartKind::Bar => BarChart::new(points)
                 .id(chart_id.clone())
+                .when(named, |chart| chart.accessibility_label(label.clone()))
                 .band(|p: &Point| SharedString::from(p.label.clone()))
                 .value(|p: &Point| p.value)
                 .name(name)
@@ -128,6 +138,7 @@ impl WidgetBinding for Chart {
                 .into_any_element(),
             ChartKind::Line => LineChart::new(points)
                 .id(chart_id.clone())
+                .when(named, |chart| chart.accessibility_label(label.clone()))
                 .x(|p: &Point| SharedString::from(p.label.clone()))
                 .y(|p: &Point| p.value)
                 .name(name)
@@ -138,6 +149,7 @@ impl WidgetBinding for Chart {
                 .into_any_element(),
             ChartKind::Area => AreaChart::new(points)
                 .id(chart_id.clone())
+                .when(named, |chart| chart.accessibility_label(label.clone()))
                 .x(|p: &Point| SharedString::from(p.label.clone()))
                 .y(|p: &Point| p.value)
                 .name(name)

@@ -14,7 +14,7 @@ use ui::{
 };
 
 /// CHAT-R1-NEW-6: the composer keeps only the column's inset each side, as
-/// home does, so a 752 pane holds the whole 720 column.
+/// home does, so a 736 pane holds the whole 720 column.
 #[ui::test]
 fn the_composer_keeps_only_the_inset_each_side(cx: &mut TestAppContext) {
     cx.update(ui::init);
@@ -24,7 +24,7 @@ fn the_composer_keeps_only_the_inset_each_side(cx: &mut TestAppContext) {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Default::default(),
-                size: size(px(752.), px(900.)),
+                size: size(px(736.), px(900.)),
             })),
             ..Default::default()
         };
