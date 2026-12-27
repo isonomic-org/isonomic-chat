@@ -181,9 +181,23 @@ fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -
             .child(text)
     };
     let list = shell.load_error().map(|error| {
-        super::states::failed("chats-failed", copy::LIST_FAILED, ChatShell::reload, cx)
-            .compact(true)
-            .detail(error.to_string())
+        v_flex()
+            .gap_2()
+            .child(note(
+                "chats-failed",
+                format!("{} {error}", copy::LIST_FAILED).into(),
+            ))
+            .child(
+                h_flex().px_2().child(
+                    Button::new("chats-retry")
+                        .outline()
+                        .small()
+                        .label(copy::TRY_AGAIN)
+                        .accessibility_label(copy::RETRY_CHATS)
+                        .on_click(cx.listener(|shell, _, _, cx| shell.reload(cx))),
+                ),
+            )
+            .into_any_element()
     });
     let settings = SidebarMenu::new().child(
         row(copy::SETTINGS)

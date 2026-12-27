@@ -23,15 +23,15 @@ pub const NEW_DRAFT: &str = "Make a document about ";
 pub const EMPTY_TITLE: &str = "No artifacts yet";
 pub const EMPTY: &str = "Documents, tables and code you ask Chat to make are kept here.";
 /// Under a tab or a search that has none.
-pub const NONE_MATCH: &str = "No artifacts match.";
-pub const NONE_OF_KIND: &str = "None of these yet.";
-pub const NONE_OF_KIND_BODY: &str = "Ones of this kind you ask Chat to make will show here.";
-pub const TRASH_EMPTY: &str = "The trash is empty.";
+pub const NONE_MATCH: &str = "No artifacts match";
+pub const NONE_OF_KIND: &str = "None of these yet";
+pub const NONE_OF_KIND_BODY: &str = "Artifacts of this kind will show here.";
+pub const TRASH_EMPTY: &str = "The trash is empty";
 pub const TRASH_EMPTY_BODY: &str =
     "Artifacts you move to the trash wait here until you restore them or delete them for good.";
 /// Over what is in the trash.
 pub const TRASH_NOTE: &str = "Restore one to go on with it, or delete it for good.";
-pub const LOAD_FAILED: &str = "Artifacts couldn't load.";
+pub const LOAD_FAILED: &str = "Artifacts couldn't load";
 /// Said when a link names one that was deleted.
 pub const GONE: &str = "This artifact isn't here any more.";
 

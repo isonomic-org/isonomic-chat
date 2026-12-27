@@ -16,6 +16,7 @@ use super::PageComposer;
 use crate::composer::{Composer, ComposerEvent};
 use crate::copy::projects as copy;
 use crate::preset::local_reads_all;
+use crate::shell::states;
 use crate::store::projects::{Project, ProjectChange};
 use crate::{ChatShell, clock, home, metrics};
 
@@ -129,7 +130,7 @@ impl ChatShell {
             .gap_4()
             .child(start)
             .child(match rows.is_empty() {
-                true => crate::shell::states::fresh(
+                true => states::fresh(
                     "project-no-chats",
                     copy::NO_CHATS_TITLE,
                     copy::NO_CHATS,

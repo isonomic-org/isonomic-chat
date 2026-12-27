@@ -93,7 +93,7 @@ impl ChatShell {
         }
         if self.artifacts.all.is_empty() {
             let known = self.artifacts.loaded || !self.is_live();
-            let start = Some((copy::NEW, Self::new_artifact as _));
+            let start = Some((copy::NEW, Self::new_artifact as states::Start));
             let empty = states::fresh("artifact-first", copy::EMPTY_TITLE, copy::EMPTY, start, cx);
             return screen
                 .when(known, |this| this.child(empty))
