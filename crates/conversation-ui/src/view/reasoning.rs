@@ -31,4 +31,15 @@ impl ConversationView {
         self.scroller
             .update(cx, |scroller, cx| scroller.scroll_to_item(index, cx));
     }
+
+    /// Whether the composer has the keyboard.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn composer_has_keyboard(&self, window: &ui::Window, cx: &ui::App) -> bool {
+        use ui::Focusable as _;
+        self.composer
+            .read(cx)
+            .focus_handle(cx)
+            .contains_focused(window, cx)
+    }
 }

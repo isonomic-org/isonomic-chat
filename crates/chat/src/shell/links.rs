@@ -289,9 +289,6 @@ impl ChatShell {
                     return false;
                 }
                 self.open_session(id.clone(), window, cx);
-                if let Some(thread) = self.threads.get(id).cloned() {
-                    thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
-                }
             }
             Place::Project(id) => {
                 if !self.projects().iter().any(|project| project.id == **id) {

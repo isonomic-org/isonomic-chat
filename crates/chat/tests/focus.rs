@@ -315,3 +315,22 @@ fn after_a_click_in_the_chat_the_letters_go_to_the_composer(cx: &mut TestAppCont
     );
     assert_eq!(opened.typed(cx, &id), "hi");
 }
+
+/// CH11.5: a chat deleted from another's row leaves the keyboard with the
+/// open chat's composer, once the dialog is gone.
+#[ui::test]
+fn after_a_delete_the_letters_go_to_the_open_chat(cx: &mut TestAppContext) {
+    let opened = Opened::new(cx);
+    let other = opened.chat(cx);
+    let open = opened.chat(cx);
+    opened.tab_to(cx, &format!("chat-row-menu-{other}"));
+    opened.shell(cx, |shell, window, cx| {
+        shell.confirm_delete(&other, window, cx)
+    });
+    opened.click(cx, "ok");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    opened.settle(cx);
+    opened.press(cx, "o k");
+    assert_eq!(opened.typed(cx, &open), "ok");
+}
