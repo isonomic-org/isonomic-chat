@@ -83,14 +83,15 @@ pub const PRESET: &str = "chat";
 /// The key context of Chat's root view.
 pub(crate) const KEY_CONTEXT: &str = "ChatShell";
 
-/// Keystrokes for new chat, toggle sidebar, search, the chat above and below
+/// Keystrokes for new chat, toggle sidebar, search (Mod-Shift-K: the window
+/// keeps Mod-K for its own search), the chat above and below
 /// (design 0.2 keyboard shortcuts), a second toggle for the sidebar, the
 /// second pane's toggle, find in the open chat, and back and forward.
 #[cfg(target_os = "macos")]
 const KEYS: [&str; 10] = [
     "cmd-shift-o",
     "cmd-.",
-    "cmd-k",
+    "cmd-shift-k",
     "alt-up",
     "alt-down",
     "cmd-b",
@@ -103,7 +104,7 @@ const KEYS: [&str; 10] = [
 const KEYS: [&str; 10] = [
     "ctrl-shift-o",
     "ctrl-.",
-    "ctrl-k",
+    "ctrl-shift-k",
     "alt-up",
     "alt-down",
     "ctrl-b",

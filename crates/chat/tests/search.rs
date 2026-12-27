@@ -71,7 +71,7 @@ fn start(cx: &mut TestAppContext) -> (Run, ScriptedHost, Rc<MemoryStore>) {
 
 /// Open search and type.
 fn search(run: &Run, cx: &mut TestAppContext, typed: &str) {
-    run.act(cx, |window, cx| window.press(&format!("{MOD}-k"), cx));
+    run.act(cx, |window, cx| window.press(&format!("{MOD}-shift-k"), cx));
     run.act(cx, |window, cx| window.input(typed, cx));
 }
 

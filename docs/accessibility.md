@@ -9,7 +9,7 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | Keys | Does |
 | --- | --- |
 | Mod-Shift-O | New chat: home, composer focused |
-| Mod-K | Search: the palette, its field focused |
+| Mod-Shift-K | Search: the palette, its field focused. Mod-K is the window's own search, so Chat leaves it alone |
 | Mod-., Mod-B | Open or close the sidebar: both do the same, since on macOS Cmd-. also means cancel |
 | Mod-\\ | Open or close the second pane; does nothing under 1,316 wide |
 | Alt-Up, Alt-Down | Open the chat above or below the open one, in sidebar order (from home, Down opens the first); they work with focus in the composer (tested) |
