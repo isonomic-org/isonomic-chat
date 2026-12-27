@@ -444,6 +444,8 @@ fn base(
         .status(ApprovalStatus::Pending)
         .busy(busy)
         .allow_always(false)
+        // The kit's approve button: at its own width, at the row's start.
+        .split_approve(true)
         .approve_label(copy.allow.clone())
         .deny_label(copy.deny.clone());
     if let Some(on_decide) = on_decide {

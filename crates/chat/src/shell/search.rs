@@ -9,8 +9,9 @@
 
 mod results;
 
+use ui::component::key_hint::KeyHint;
 use ui::component::list::{List, ListState};
-use ui::component::{ActiveTheme as _, FocusTrapElement as _, Sizable as _, Size};
+use ui::component::{ActiveTheme as _, FocusTrapElement as _, Sizable as _, Size, h_flex};
 use ui::prelude::*;
 use ui::{AnyElement, Entity, FocusHandle, Focusable as _, TestSupportExt as _, Window, div};
 
@@ -85,7 +86,10 @@ impl ChatShell {
     /// The palette over the whole shell, on a scrim that closes it.
     pub(super) fn render_search(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let search = self.search.as_ref()?;
-        let hints = copy::PALETTE_HINTS.map(|hint| div().child(hint));
+        let hints = copy::PALETTE_HINTS.map(|(cap, spoken, label)| {
+            let cap = KeyHint::text(cap, spoken);
+            h_flex().gap_1().child(cap).child(label)
+        });
         let typed = search.list.read(cx).delegate().typed();
         let reading = (typed && self.is_reading_words()).then(|| {
             let note = div().id("search-reading").ml_auto();

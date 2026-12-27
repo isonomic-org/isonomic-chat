@@ -5,8 +5,10 @@
 //! composer that starts a chat in it, its chats, and beside them what its
 //! chats are told.
 
+use ui::component::alert::Alert;
 use ui::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
-use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::button::Button;
+use ui::component::separator::Separator;
 use ui::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use ui::extra::media_list_row::MediaListRow;
 use ui::prelude::*;
@@ -18,7 +20,7 @@ use crate::copy::projects as copy;
 use crate::preset::local_reads_all;
 use crate::shell::states;
 use crate::store::projects::{Project, ProjectChange};
-use crate::{ChatShell, clock, home, metrics};
+use crate::{ChatShell, clock, home, icons, metrics};
 
 /// Where the draft on a project's page is kept.
 pub(super) fn place(project: &str) -> String {
@@ -112,6 +114,7 @@ impl ChatShell {
                 .map(|at| copy::days_ago(clock::days_since(at, cx)));
             let name = SharedString::from(format!("project-chat-{}", chat.id));
             let row = MediaListRow::new("row", chat.title.clone())
+                .icon(icons::chat())
                 .trailing(
                     div()
                         .text_sm()
@@ -140,7 +143,7 @@ impl ChatShell {
                 )
                 .compact(true)
                 .into_any_element(),
-                false => v_flex().children(rows).into_any_element(),
+                false => v_flex().children(hairlines(rows)).into_any_element(),
             });
         let side = self.project_side(&project, cx);
         v_flex()
@@ -228,7 +231,7 @@ impl ChatShell {
                     .secondary(value)
                     .trailing(
                         Button::new("project-instructions-edit")
-                            .ghost()
+                            .outline()
                             .small()
                             .label(action)
                             .on_click(cx.listener(move |shell, _, window, cx| {
@@ -237,20 +240,15 @@ impl ChatShell {
                     ),
             )
             .when(cut, |this| {
-                let note = div().px_2().text_sm().text_color(quiet);
-                this.child(note.child(copy::CUT))
+                this.child(Alert::info("project-cut", copy::CUT))
             })
             .when(refused, |this| {
-                this.child(
-                    div()
-                        .id("project-refused")
-                        .px_2()
-                        .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(copy::REFUSED),
-                )
+                this.child(Alert::error("project-refused", copy::REFUSED))
             })
-            .children(files)
+            .child(Separator::horizontal())
+            .children(
+                files.map(|files| v_flex().gap_2().child(files).child(Separator::horizontal())),
+            )
             .child(
                 div()
                     .px_2()
@@ -260,4 +258,16 @@ impl ChatShell {
             )
             .into_any_element()
     }
+}
+
+/// Rows with a kit hairline between each two.
+fn hairlines(rows: Vec<impl IntoElement>) -> Vec<AnyElement> {
+    let mut out = Vec::with_capacity(rows.len() * 2);
+    for (at, row) in rows.into_iter().enumerate() {
+        if at > 0 {
+            out.push(Separator::horizontal().into_any_element());
+        }
+        out.push(row.into_any_element());
+    }
+    out
 }

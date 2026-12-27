@@ -72,14 +72,19 @@ pub(crate) fn status_dot() -> Pixels {
     px(6.)
 }
 
+/// A list page's short search field (design CH-07, CH-09: 172).
+pub(crate) fn search_width() -> Pixels {
+    px(172.)
+}
+
 /// Width of the search palette.
 pub(crate) fn palette_width() -> Pixels {
-    px(640.)
+    px(600.)
 }
 
 /// Distance of the search palette from the top of the window.
 pub(crate) fn palette_top() -> Pixels {
-    px(96.)
+    px(190.)
 }
 
 /// Longest generated title, in characters.
@@ -188,7 +193,7 @@ pub(crate) fn palette_tall_row() -> Pixels {
 
 /// A search palette row's height.
 pub(crate) fn palette_row() -> Pixels {
-    px(36.)
+    px(32.)
 }
 
 /// The home greeting's size and line height (design 0.2: 34 / 42).

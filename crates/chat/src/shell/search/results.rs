@@ -7,6 +7,7 @@ use conversation_host::found::{Found, holds, words};
 use ui::assets::IconName;
 use ui::component::key_hint::KeyHint;
 use ui::component::list::{ListDelegate, ListItem, ListState};
+use ui::component::look::TextRole as _;
 use ui::component::{ActiveTheme as _, Icon, IndexPath, Sizable as _};
 use ui::prelude::*;
 use ui::{App, Keystroke, Role, SharedString, Task, TestSupportExt as _, WeakEntity, Window, div};
@@ -249,7 +250,8 @@ impl ListDelegate for Results {
     ) -> Option<impl IntoElement> {
         let (name, _) = self.groups.get(section)?;
         let quiet = cx.theme().muted_foreground;
-        let name = div().px_2().pt_2().pb_1().text_xs().child(*name);
+        let caps = name.to_uppercase();
+        let name = div().px_2().pt_2().pb_1().text_eyebrow().child(caps);
         Some(name.text_color(quiet))
     }
 
@@ -286,6 +288,8 @@ impl ListDelegate for Results {
                 .text_color(quiet)
                 .child(note)
         });
+        // The selected row shows the key that opens it.
+        let enter = (self.selected == Some(at)).then(|| KeyHint::text("↵", copy::ENTER_KEY));
         let line = row.line.clone();
         let line = line.map(|line| div().truncate().text_xs().text_color(quiet).child(line));
         Some(
@@ -309,7 +313,8 @@ impl ListDelegate for Results {
                                 .children(line),
                         )
                         .children(note)
-                        .children(row.keys.clone().map(KeyHint::new)),
+                        .children(row.keys.clone().map(KeyHint::new))
+                        .children(enter),
                 ),
         )
     }

@@ -35,7 +35,11 @@ pub const SEARCH_PLACEHOLDER: &str = "Search or ask…";
 /// for the first time.
 pub const STILL_READING: &str = "Still reading older chats\u{2026}";
 /// The search palette's footer hints.
-pub const PALETTE_HINTS: [&str; 2] = ["↑↓ Navigate", "↵ Open"];
+pub const PALETTE_HINTS: [(&str, &str, &str); 2] =
+    [("↑↓", "Up and Down", "Navigate"), ("↵", ENTER_KEY, "Open")];
+
+/// What a screen reader says for the Return key's cap.
+pub const ENTER_KEY: &str = "Enter";
 
 /// The search palette's action that starts a chat with what was typed.
 pub fn new_chat_about(typed: &str) -> String {

@@ -104,7 +104,7 @@ impl ChatShell {
             .w_full()
             .gap_2()
             .child(
-                div().flex_1().min_w_0().child(
+                div().w(metrics::search_width()).child(
                     Input::new(&search)
                         .id("projects-search-field")
                         .aria_label(copy::SEARCH)
@@ -112,6 +112,7 @@ impl ChatShell {
                 ),
             )
             .child(sort)
+            .child(div().flex_1())
             .child(new_button("project-new", cx));
         let used = self.shown_projects(false, cx);
         let archived = self.shown_projects(true, cx);
@@ -147,8 +148,10 @@ impl ChatShell {
             false => copy::SORT_RECENT,
         };
         Button::new("projects-sort")
-            .outline()
-            .label(way(by_name))
+            .ghost()
+            .icon(icons::sort())
+            .tooltip(way(by_name))
+            .accessibility_label(way(by_name))
             .dropdown_menu(move |menu, _, _| {
                 let item = |to: bool| {
                     let view = view.clone();

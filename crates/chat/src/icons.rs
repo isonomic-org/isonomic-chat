@@ -192,4 +192,11 @@ pub const ALL: &[IconName] = &[
     IconName::Code,
     IconName::DataTable,
     IconName::Html,
+    // A list's sort, on its icon-only button.
+    IconName::SortDescending,
 ];
+
+/// The sort of a list, on its icon-only button.
+pub fn sort() -> IconName {
+    IconName::SortDescending
+}

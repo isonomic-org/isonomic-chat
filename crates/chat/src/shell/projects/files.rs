@@ -361,7 +361,7 @@ impl ChatShell {
             .when(!project.archived, |row| {
                 row.trailing(
                     Button::new("project-files-add")
-                        .ghost()
+                        .outline()
                         .small()
                         .label(copy::ADD)
                         .on_click(move |_, _, cx| pick.update(cx, |files, cx| files.pick(cx))),

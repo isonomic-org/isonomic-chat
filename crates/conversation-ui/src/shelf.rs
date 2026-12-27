@@ -29,9 +29,7 @@ use conversation_model::ToolUse;
 use futures::StreamExt as _;
 use std::collections::HashMap;
 use std::rc::Rc;
-use ui::component::attachment::{
-    Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle,
-};
+use ui::extra::artifact_tile::ArtifactTile;
 use ui::prelude::*;
 use ui::{AnyElement, App, Entity, EventEmitter, FocusHandle, SharedString, Task};
 
@@ -406,16 +404,11 @@ impl ToolBinding for Row {
                 let kind = self.copy.kind(made.kind);
                 let version = ShelfCopy::numbered(&self.copy.version, made.version);
                 let words = file_words(&kind, &version);
-                let file = panel::file_name(&made.title, made.kind, None);
-                let card = Attachment::new()
-                    .id(cx.id.clone())
-                    .label(format!("{}, {words}", made.title))
-                    .media(AttachmentMedia::file(&file))
-                    .content(
-                        AttachmentContent::new()
-                            .title(AttachmentTitle::new(made.title))
-                            .description(AttachmentDescription::new(words)),
-                    );
+                // The kit's compact card for a reply: icon, name and kind,
+                // as wide as the reply.
+                let card = ArtifactTile::new(cx.id.clone(), made.title)
+                    .compact(true)
+                    .line(words);
                 Some(card.into_any_element())
             }
             ToolSurface::Detail => Some(
