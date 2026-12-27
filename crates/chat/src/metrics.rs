@@ -108,31 +108,6 @@ pub(crate) fn model_picker_width() -> Pixels {
     px(380.)
 }
 
-/// Width of an empty state.
-pub(crate) fn empty_width() -> Pixels {
-    px(360.)
-}
-
-/// Width an empty state's description wraps at.
-pub(crate) fn empty_text_width() -> Pixels {
-    px(300.)
-}
-
-/// An empty state's icon tile, and the icon in it.
-pub(crate) fn empty_tile() -> Pixels {
-    px(44.)
-}
-
-/// The icon in an empty state's tile.
-pub(crate) fn empty_icon() -> Pixels {
-    px(22.)
-}
-
-/// An empty state's padding above and below.
-pub(crate) fn empty_padding_y() -> Pixels {
-    px(28.)
-}
-
 /// The box a row's status dot sits in.
 pub(crate) fn status_box() -> Pixels {
     px(20.)

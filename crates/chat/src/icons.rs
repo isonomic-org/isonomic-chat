@@ -42,7 +42,7 @@ pub fn more() -> IconName {
     IconName::Ellipsis
 }
 
-/// The four-point star beside the greeting and in empty states: the
+/// The four-point star beside the greeting: the
 /// closest drawing in the set to the design's sparkle (`Sparkles` draws a
 /// wand).
 pub fn greeting() -> IconName {
@@ -72,11 +72,6 @@ pub fn rename() -> IconName {
 /// Delete a chat.
 pub fn delete() -> IconName {
     IconName::Delete
-}
-
-/// Install a model.
-pub fn install() -> IconName {
-    IconName::Download
 }
 
 /// The projects and their workers.
