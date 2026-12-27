@@ -5,7 +5,7 @@
 //! (`docs/design/v0.2/`). Colours, type and spacing come from the theme;
 //! the few sizes that belong to Chat's layout live here and nowhere else.
 
-use ui::{Edges, Pixels, px};
+use ui::{Pixels, px};
 
 /// Width of the sidebar, inside the first panel (Chat Figma 0.1, the
 /// kit's app shell).
@@ -213,25 +213,6 @@ pub(crate) fn palette_tall_row() -> Pixels {
 /// A search palette row's height.
 pub(crate) fn palette_row() -> Pixels {
     px(36.)
-}
-
-fn edges(top: f32, right: f32, bottom: f32, left: f32) -> Edges<Pixels> {
-    Edges {
-        top: px(top),
-        right: px(right),
-        bottom: px(bottom),
-        left: px(left),
-    }
-}
-
-/// A model picker row's padding: 8 top and bottom, 10 sides.
-pub(crate) fn picker_row_padding() -> Edges<Pixels> {
-    edges(8., 10., 8., 10.)
-}
-
-/// The gap inside a model picker row.
-pub(crate) fn picker_row_gap() -> Pixels {
-    px(12.)
 }
 
 /// The home greeting's size and line height (design 0.2: 34 / 42).

@@ -15,15 +15,15 @@ use ui::assets::IconName;
 use ui::component::copy_button::CopyButton;
 use ui::component::input::TextareaState;
 use ui::component::text::{TextView, TextViewState};
-use ui::component::{ActiveTheme as _, Icon, Sizable as _, Size, h_flex, v_flex};
+use ui::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use ui::extra::message_action_bar::{MessageAction, MessageActionBar, MessageActionLabel};
 use ui::extra::thinking_indicator::{OrbState, ThinkingIndicator};
 use ui::prelude::*;
 use ui::{AnyElement, App, ElementId, Entity, FocusHandle, SharedString, Window, div};
 
+use crate::ConversationCopy;
 use crate::contained::Contained as _;
 use crate::spoken::Spoken as _;
-use crate::{ConversationCopy, metrics};
 
 mod prompt;
 
@@ -281,16 +281,7 @@ fn reply(
             "reply-actions".into(),
             index as u64,
         ))
-        // Mid grey until pointed at, then the text colour: design 0.2's
-        // grey icons that darken on hover.
-        .quiet(true)
-        // Design 0.2: 28 buttons with 16 icons, the pager first, the app's
-        // own words.
-        .button_size(Size::Size(metrics::icon_button()))
-        .icon_size(Size::Size(metrics::icon_size()))
-        .pager_first(true)
-        // The pager's numbers and arrows at 12 in the muted colour.
-        .pager_quiet(true)
+        // The kit's bar as it comes, in the app's own words (CHAT-29).
         .label(MessageActionLabel::Regenerate, copy.try_again.clone())
         .label(MessageActionLabel::Copy, copy.copy.clone())
         .text(text);
