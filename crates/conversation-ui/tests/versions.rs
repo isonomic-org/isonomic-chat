@@ -294,3 +294,35 @@ fn a_hundred_edits_and_a_hundred_tries_keep_every_version(cx: &mut TestAppContex
         [first, turn("Name colour 50", "Colour 50.")]
     );
 }
+
+/// QA #230: an edit past what one message holds is not sent; the field
+/// stays open with the words.
+#[ui::test]
+fn an_edit_too_long_to_send_stays_in_its_field(cx: &mut TestAppContext) {
+    cx.update(ui::init);
+    let host = ScriptedHost::new();
+    let shared: Rc<dyn ConversationHost> = Rc::new(host.clone());
+    let (view, window) = cx.add_window_view(|window, cx| {
+        ConversationView::new(shared, "test", ConversationCopy::default(), window, cx)
+    });
+    let mut window = window.clone();
+    cx.run_until_parked();
+    say(cx, &host, &view, "Name a fruit", "Apple.");
+
+    let long = "a".repeat(conversation_host::files::WORDS_MOST + 1);
+    window.update(|window, cx| view.update(cx, |view, cx| view.begin_edit(0, window, cx)));
+    window.update(|window, cx| {
+        let field = view.read(cx).edit_field().expect("an edit field");
+        field.update(cx, |field, cx| field.set_value(long.clone(), window, cx));
+    });
+    window.update(|window, cx| view.update(cx, |view, cx| view.save_edit(window, cx)));
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| view.read(cx).editing()), Some(0));
+    let kept = cx.update(|cx| {
+        let field = view.read(cx).edit_field().expect("still open");
+        field.read(cx).value().len()
+    });
+    assert_eq!(kept, long.len());
+    assert_eq!(versions(cx, &view, 0), None);
+    assert_eq!(host.sessions().len(), 1, "nothing was forked");
+}
