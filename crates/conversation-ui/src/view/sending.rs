@@ -119,6 +119,20 @@ impl ConversationView {
         }
     }
 
+    /// Files dropped anywhere on the conversation go with the message being
+    /// written, as on its composer, while it can take them.
+    pub(super) fn drop_files(&mut self, paths: &ui::ExternalPaths, cx: &mut Context<Self>) {
+        let Some(files) = self.files.clone() else {
+            return;
+        };
+        // As the composer does: none while it is shut or only read.
+        if self.read_only || self.input_state() == conversation_model::InputState::Closed {
+            return;
+        }
+        let paths = paths.paths().to_vec();
+        files.update(cx, |files, cx| files.add(paths, cx));
+    }
+
     /// The files of the message being written, once the app keeps files.
     pub fn files(&self) -> Option<&Entity<crate::Attachments>> {
         self.files.as_ref()

@@ -25,6 +25,12 @@ pub struct FilesCopy {
     pub failed: SharedString,
     /// What a pasted picture is called.
     pub pasted: SharedString,
+    /// The add menu's way to choose files, as a card names it when it
+    /// failed.
+    pub choose: SharedString,
+    /// Files can't be chosen: the computer offers no window to choose them
+    /// in.
+    pub no_chooser: SharedString,
     /// One file more than a message takes.
     pub too_many: SharedString,
     /// How much of a file goes; `{n}` lines of `{of}`.
@@ -45,6 +51,8 @@ impl Default for FilesCopy {
             unreadable: "This type can't be read".into(),
             failed: "Couldn't read this file".into(),
             pasted: "Pasted picture".into(),
+            choose: "Add files".into(),
+            no_chooser: "Files can't be chosen here. Drop them on the chat instead".into(),
             too_many: "Too many files, over 50".into(),
             cut: "First {n} of {of} lines".into(),
             cut_inside: "First {n} of {of} characters".into(),
