@@ -231,3 +231,87 @@ fn deleting_a_chat_from_the_keyboard_leaves_the_focus_in_chat(cx: &mut TestAppCo
         assert!(opened.in_chat(cx), "it was open: {open}");
     }
 }
+
+impl Opened {
+    /// Click in the conversation, away from any control.
+    fn click_in_chat(&self, cx: &mut TestAppContext) {
+        let at = ui::point(px(360.), px(300.));
+        cx.update_window(self.window.into(), |_, window, cx| {
+            window.click_at("conversation_pane", at, cx)
+        })
+        .expect("the window is open");
+        self.settle(cx);
+    }
+
+    /// Start a chat from home, and give its id.
+    fn chat(&self, cx: &mut TestAppContext) -> SharedString {
+        self.shell(cx, |shell, window, cx| {
+            shell.new_chat(window, cx);
+            shell.set_draft("Hello", window, cx);
+        });
+        self.press(cx, "enter");
+        let mut id = SharedString::default();
+        self.shell(cx, |shell, _, _| id = shell.sessions()[0].id.clone());
+        id
+    }
+
+    /// What the open chat's composer holds.
+    fn typed(&self, cx: &mut TestAppContext, id: &SharedString) -> String {
+        let shell = self.apps.read_with(cx, |apps, _| apps.shell.clone());
+        let thread = shell.read_with(cx, |shell, _| shell.thread(id).cloned());
+        let thread = thread.expect("the chat's thread");
+        thread.read_with(cx, |thread, cx| thread.composer_text(cx).to_string())
+    }
+}
+
+/// CH11.5: a dialog closed without a choice gives the keyboard back to
+/// the composer.
+#[ui::test]
+fn after_a_dialog_the_letters_go_to_the_composer(cx: &mut TestAppContext) {
+    let opened = Opened::new(cx);
+    let id = opened.chat(cx);
+    // Asked from the row's menu, whose button the dialog leaves behind.
+    opened.tab_to(cx, &format!("chat-row-menu-{id}"));
+    opened.shell(cx, |shell, window, cx| {
+        shell.confirm_delete(&id, window, cx)
+    });
+    opened.press(cx, "escape");
+    cx.simulate_input(opened.window.into(), "x");
+    opened.settle(cx);
+    assert_eq!(opened.typed(cx, &id), "x");
+}
+
+/// CH11.6: a chat opened from the sidebar takes the keyboard.
+#[ui::test]
+fn a_chat_opened_from_the_sidebar_takes_the_letters(cx: &mut TestAppContext) {
+    let opened = Opened::new(cx);
+    let id = opened.chat(cx);
+    opened.shell(cx, |shell, window, cx| shell.new_chat(window, cx));
+    opened.click(cx, SharedString::from(format!("chat-row-{id}")));
+    cx.simulate_input(opened.window.into(), "y");
+    opened.settle(cx);
+    assert_eq!(opened.typed(cx, &id), "y");
+}
+
+/// CH01.5: after a click in the conversation away from its text, the
+/// letters still go to the composer.
+#[ui::test]
+fn after_a_click_in_the_chat_the_letters_go_to_the_composer(cx: &mut TestAppContext) {
+    let opened = Opened::new(cx);
+    let id = opened.chat(cx);
+    opened.click_in_chat(cx);
+    assert!(opened.in_chat(cx));
+    opened.press(cx, "h i");
+    assert_eq!(opened.typed(cx, &id), "hi");
+    // A shortcut is no letter.
+    opened.click_in_chat(cx);
+    opened.press(
+        cx,
+        if cfg!(target_os = "macos") {
+            "cmd-a"
+        } else {
+            "ctrl-a"
+        },
+    );
+    assert_eq!(opened.typed(cx, &id), "hi");
+}

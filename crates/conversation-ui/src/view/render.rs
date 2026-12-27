@@ -272,6 +272,17 @@ impl Render for ConversationView {
                     this.stop(cx);
                 }
             }))
+            // A click away from any control or text leaves the keyboard
+            // with the composer, so the next letters still go there
+            // (CH01.5). Text clicked keeps it, to copy from.
+            .on_mouse_up(
+                ui::MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if this.focus.is_focused(window) && !this.read_only {
+                        this.focus_composer(window, cx);
+                    }
+                }),
+            )
             .size_full()
             .min_h_0()
             .children(find)

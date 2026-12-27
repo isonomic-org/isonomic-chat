@@ -34,7 +34,7 @@ pub(super) fn keep(
 }
 
 impl ChatShell {
-    fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let thread = match &self.route {
             Route::Session(id) => self.threads.get(id).cloned(),
             _ => None,
