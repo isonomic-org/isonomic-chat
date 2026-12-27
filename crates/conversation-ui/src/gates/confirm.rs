@@ -125,7 +125,7 @@ pub(crate) fn arguments(call: &ToolUse) -> String {
         .into_iter()
         .map(|(field, value)| match field.is_empty() {
             true => value,
-            false => format!("{field}: {value}"),
+            false => format!("{}: {value}", crate::plain::label(&field)),
         })
         .collect::<Vec<_>>()
         .join(", ");
