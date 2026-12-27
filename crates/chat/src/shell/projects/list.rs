@@ -7,7 +7,6 @@
 
 use std::cmp::Reverse;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::empty::{Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle};
 use ui::component::input::{Input, InputEvent, InputState};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
@@ -16,6 +15,7 @@ use ui::prelude::*;
 use ui::{AnyElement, SharedString, Window, div};
 
 use crate::copy::projects as copy;
+use crate::shell::states;
 use crate::store::projects::{Project, ProjectChange};
 use crate::{ChatShell, clock, icons, metrics};
 
@@ -82,15 +82,19 @@ impl ChatShell {
             return screen
                 .when(self.projects.loaded || retry, |this| {
                     this.child(match retry {
-                        true => failed(cx),
-                        false => Empty::new()
-                            .header(
-                                EmptyHeader::new()
-                                    .title(EmptyTitle::new().child(copy::EMPTY_TITLE))
-                                    .description(EmptyDescription::new().child(copy::EMPTY)),
-                            )
-                            .content(EmptyContent::new().child(new_button("project-first", cx)))
-                            .into_any_element(),
+                        true => states::failed(
+                            "projects-failed",
+                            copy::LOAD_FAILED,
+                            Self::load_projects,
+                            cx,
+                        ),
+                        false => states::fresh(
+                            "project-first",
+                            copy::EMPTY_TITLE,
+                            copy::EMPTY,
+                            Some((copy::NEW, Self::ask_new_project)),
+                            cx,
+                        ),
                     })
                 })
                 .into_any_element();
@@ -128,11 +132,7 @@ impl ChatShell {
         screen
             .child(bar)
             .when(nothing, |this| {
-                this.child(
-                    div()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(copy::NONE_MATCH),
-                )
+                this.child(states::no_match("projects-none", copy::NONE_MATCH))
             })
             .child(self.cards(&used, cx))
             .children(toggle)
@@ -273,20 +273,4 @@ fn new_button(id: &'static str, cx: &mut Context<ChatShell>) -> Button {
         .icon(icons::add())
         .label(copy::NEW)
         .on_click(cx.listener(|shell, _, window, cx| shell.ask_new_project(window, cx)))
-}
-
-/// The projects could not be read: say so, and try again when asked.
-fn failed(cx: &mut Context<ChatShell>) -> AnyElement {
-    v_flex()
-        .gap_2()
-        .items_start()
-        .child(copy::LOAD_FAILED)
-        .child(
-            Button::new("projects-retry")
-                .outline()
-                .small()
-                .label(crate::copy::TRY_AGAIN)
-                .on_click(cx.listener(|shell, _, _, cx| shell.load_projects(cx))),
-        )
-        .into_any_element()
 }

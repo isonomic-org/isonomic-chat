@@ -129,10 +129,15 @@ impl ChatShell {
             .gap_4()
             .child(start)
             .child(match rows.is_empty() {
-                true => div()
-                    .text_color(quiet)
-                    .child(copy::NO_CHATS)
-                    .into_any_element(),
+                true => crate::shell::states::fresh(
+                    "project-no-chats",
+                    copy::NO_CHATS_TITLE,
+                    copy::NO_CHATS,
+                    None,
+                    cx,
+                )
+                .compact(true)
+                .into_any_element(),
                 false => v_flex().children(rows).into_any_element(),
             });
         let side = self.project_side(&project, cx);

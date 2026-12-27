@@ -59,6 +59,7 @@ pub fn days_ago(days: u64) -> String {
 pub fn composer(name: &str) -> String {
     format!("New chat in {name}")
 }
+pub const NO_CHATS_TITLE: &str = "No chats yet";
 pub const NO_CHATS: &str = "Chats you start here will be listed here.";
 pub const CHATS: &str = "Chats";
 pub const INSTRUCTIONS: &str = "Instructions";

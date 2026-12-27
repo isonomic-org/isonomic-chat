@@ -6,7 +6,6 @@
 
 use conversation_host::kept::{ArtifactKind, ListedArtifact};
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::empty::{Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle};
 use ui::component::input::{Input, InputEvent, InputState};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
 use ui::component::tab::{Tab, TabBar};
@@ -17,6 +16,7 @@ use ui::{AnyElement, Entity, SharedString, Window, div};
 
 use super::ArtifactTab;
 use crate::copy::artifacts as copy;
+use crate::shell::states;
 use crate::{ChatShell, clock, icons, metrics};
 
 /// The tabs, in their order.
@@ -83,26 +83,18 @@ impl ChatShell {
             .max_w(metrics::projects_width())
             .gap_4();
         if self.artifacts.failed {
-            let again = Button::new("artifacts-retry")
-                .outline()
-                .small()
-                .label(crate::copy::TRY_AGAIN)
-                .on_click(cx.listener(|shell, _, _, cx| shell.load_artifacts(cx)));
-            return screen
-                .items_start()
-                .child(copy::LOAD_FAILED)
-                .child(again)
-                .into_any_element();
+            let failed = states::failed(
+                "artifacts-failed",
+                copy::LOAD_FAILED,
+                Self::load_artifacts,
+                cx,
+            );
+            return screen.child(failed).into_any_element();
         }
         if self.artifacts.all.is_empty() {
             let known = self.artifacts.loaded || !self.is_live();
-            let empty = Empty::new()
-                .header(
-                    EmptyHeader::new()
-                        .title(EmptyTitle::new().child(copy::EMPTY_TITLE))
-                        .description(EmptyDescription::new().child(copy::EMPTY)),
-                )
-                .content(EmptyContent::new().child(new_button("artifact-first", cx)));
+            let start = Some((copy::NEW, Self::new_artifact as _));
+            let empty = states::fresh("artifact-first", copy::EMPTY_TITLE, copy::EMPTY, start, cx);
             return screen
                 .when(known, |this| this.child(empty))
                 .into_any_element();
@@ -128,13 +120,26 @@ impl ChatShell {
         let quiet = cx.theme().muted_foreground;
         let shown = self.shown_artifacts(cx);
         let searching = !search.read(cx).value().trim().is_empty();
-        let note = match (shown.is_empty(), tab) {
-            (true, _) if searching => Some(copy::NONE_MATCH),
-            (true, ArtifactTab::Trash) => Some(copy::TRASH_EMPTY),
-            (true, _) => Some(copy::NONE_OF_KIND),
-            (false, ArtifactTab::Trash) => Some(copy::TRASH_NOTE),
+        let empty = match (shown.is_empty(), tab) {
             (false, _) => None,
+            (true, _) if searching => Some(states::no_match("artifacts-none", copy::NONE_MATCH)),
+            (true, ArtifactTab::Trash) => Some(states::fresh(
+                "artifacts-trash-empty",
+                copy::TRASH_EMPTY,
+                copy::TRASH_EMPTY_BODY,
+                None,
+                cx,
+            )),
+            (true, _) => Some(states::fresh(
+                "artifacts-none-of-kind",
+                copy::NONE_OF_KIND,
+                copy::NONE_OF_KIND_BODY,
+                None,
+                cx,
+            )),
         };
+        let trashed = !shown.is_empty() && tab == ArtifactTab::Trash;
+        let note = trashed.then_some(copy::TRASH_NOTE);
         let more = shown.len() > self.artifacts.tiles;
         let tiles = shown.iter().take(self.artifacts.tiles);
         let tiles: Vec<_> = tiles.map(|listed| self.tile(listed, cx)).collect();
@@ -142,6 +147,7 @@ impl ChatShell {
             .child(bar)
             .child(h_flex().w_full().child(tabs))
             .children(note.map(|note| div().text_color(quiet).child(note)))
+            .children(empty)
             .child(
                 h_flex()
                     .w_full()

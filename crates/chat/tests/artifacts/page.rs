@@ -230,9 +230,10 @@ fn a_change_that_was_refused_is_not_left_on_screen(cx: &mut TestAppContext) {
     let kept = store.memory_artifacts();
     kept.fail(Some(HostError::new("sql.refused", "No.")));
     chat.on_shell(cx, |shell, _, cx| shell.trash_artifact("plan", true, cx));
-    assert!(chat.sees(cx, "artifacts-retry"));
+    let again = (ui::ElementId::from("artifacts-failed"), "primary");
+    assert!(chat.sees(cx, again.clone()));
     kept.fail(None);
-    chat.click(cx, "artifacts-retry");
+    chat.click(cx, again);
     assert_eq!(chat.titles(cx), ["Plan"]);
 }
 

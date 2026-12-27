@@ -227,8 +227,6 @@ pub const DETAIL_TITLE: &str = "Detail";
 pub const OPEN: &str = "Open";
 /// The rename field's name.
 pub const CHAT_TITLE: &str = "Chat title";
-/// The sidebar's Try again, named for what it retries.
-pub const RETRY_CHATS: &str = "Try loading chats again";
 
 /// A row's More button, named for its chat.
 pub fn more_for(title: &str) -> String {
