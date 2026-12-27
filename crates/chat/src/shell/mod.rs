@@ -31,6 +31,7 @@ mod search;
 mod sessions;
 mod sidebar;
 mod slow;
+mod trail;
 mod writes;
 mod written;
 mod zones;
@@ -86,6 +87,8 @@ pub enum Route {
 pub struct ChatShell {
     focus_handle: FocusHandle,
     route: Route,
+    /// The screens gone to, for back and forward.
+    trail: ui::base::History<Route>,
     sessions: Vec<SessionSummary>,
     next_id: usize,
     sidebar_collapsed: bool,
@@ -182,6 +185,7 @@ impl ChatShell {
         let mut shell = Self {
             focus_handle,
             route: Route::Home,
+            trail: trail::start(),
             sessions,
             next_id: 1,
             sidebar_collapsed: false,

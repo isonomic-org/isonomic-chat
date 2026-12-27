@@ -327,8 +327,11 @@ impl ChatShell {
                     this.threads.remove(&current);
                     this.threads.insert(named.clone(), thread);
                     this.renamed_shown(&current, &named);
-                    if this.route == super::Route::Session(current.clone()) {
-                        this.route = super::Route::Session(named.clone());
+                    let was = super::Route::Session(current.clone());
+                    let named_route = super::Route::Session(named.clone());
+                    this.rename_steps(&was, &named_route);
+                    if this.route == was {
+                        this.route = named_route;
                     }
                 }
                 ConversationEvent::TurnEnded(state, None) => {

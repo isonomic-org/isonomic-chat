@@ -13,6 +13,7 @@ Bound on Chat's root, so they work from any control inside it (`crates/chat/src/
 | Mod-., Mod-B | Open or close the sidebar: both do the same, since on macOS Cmd-. also means cancel |
 | Mod-\\ | Open or close the second pane; does nothing under 1,316 wide |
 | Alt-Up, Alt-Down | Open the chat above or below the open one, in sidebar order (from home, Down opens the first); they work with focus in the composer (tested) |
+| Cmd-[ and Cmd-] (Alt-Left and Alt-Right off macOS) | Back and forward through the screens gone to, on the kit's `History`; a deleted chat or project is passed over (tested) |
 | Enter, Shift-Enter | In the composer: send, new line |
 | Escape | Composer while a reply is written: stop. Palette: close, focus back where it was. Rename field and edit box: cancel |
 | Enter (Shift-Enter for a new line) | Edit box: save, as in the composer |

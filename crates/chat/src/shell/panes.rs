@@ -132,6 +132,8 @@ impl Render for ChatShell {
             .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_previous_chat))
             .on_action(cx.listener(Self::on_next_chat))
+            .on_action(cx.listener(Self::on_go_back))
+            .on_action(cx.listener(Self::on_go_forward))
             .size_full()
             .bg(theme.tokens.sidebar)
             .text_color(theme.foreground)
