@@ -312,14 +312,12 @@ impl ChatShell {
         self.rename = None;
         self.ensure_thread(&id, window, cx);
         self.mark_seen(&id);
-        self.go(Route::Session(id.clone()), cx);
+        self.go(Route::Session(id), cx);
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
         });
         // What the person types next goes to it (CH11.6).
-        if let Some(thread) = self.threads.get(&id) {
-            thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
-        }
+        self.take_keyboard(window, cx);
         cx.notify();
     }
 

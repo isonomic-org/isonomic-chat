@@ -3,7 +3,7 @@
 
 //! Where the keyboard goes after a click in the conversation (CH01.5):
 //! away from text, to the composer; on a reply's text, to the text, to
-//! copy from; in a view only read, nowhere new.
+//! copy from; in a view only read, never to its composer.
 
 extern crate ui as gpui;
 
@@ -56,7 +56,7 @@ fn a_click_away_from_text_gives_the_composer_the_keyboard(cx: &mut TestAppContex
 }
 
 #[ui::test]
-fn a_view_only_read_leaves_the_keyboard_where_it_is(cx: &mut TestAppContext) {
+fn a_view_only_read_keeps_the_keyboard_from_its_composer(cx: &mut TestAppContext) {
     let h = answered(cx);
     h.update(cx, |view, cx| view.set_read_only(true, cx));
     assert!(!click_at(&h, cx, AWAY));
