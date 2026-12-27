@@ -205,11 +205,10 @@ fn reply(
         && turn.pending_approval().is_none()
         && turn.open_ask().is_none()
     {
-        let label = if reasoning.is_empty() || display == crate::ReasoningDisplay::Hidden {
-            copy.thinking.clone()
-        } else {
-            SharedString::from(last_line(&reasoning))
-        };
+        // A short "Thinking" while it works; the reasoning itself opens
+        // from the row once the reply comes (CH02.8), never as raw text
+        // running past the window's edge.
+        let label = copy.thinking.clone();
         column = column.child(
             div()
                 .id("thinking")
@@ -371,16 +370,6 @@ fn fingerprint(text: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut hasher);
     hasher.finish()
-}
-
-/// The last non-empty line of some text, for a compact status.
-fn last_line(text: &str) -> String {
-    text.lines()
-        .rev()
-        .find(|line| !line.trim().is_empty())
-        .unwrap_or_default()
-        .trim()
-        .to_owned()
 }
 
 /// The reply as drawn: without an emphasis or code marker at its very end
