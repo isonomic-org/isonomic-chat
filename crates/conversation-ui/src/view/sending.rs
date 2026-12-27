@@ -430,6 +430,7 @@ impl ConversationView {
             .is_some_and(|turn| turn.state == conversation_model::TurnState::Sending);
         if error.code == REMOTE_DISABLED {
             self.remote_refusals += 1;
+            cx.notify();
         }
         let message = match error.code.as_str() {
             "capability_denied" if self.session().is_none() => self.copy.model_denied.to_string(),

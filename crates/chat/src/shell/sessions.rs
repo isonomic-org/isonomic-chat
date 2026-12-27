@@ -158,8 +158,10 @@ impl ChatShell {
     }
 
     /// A reply from a hosted model went through: they are on again.
-    fn hosted_went_through(&mut self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        let model = thread.read(cx).model();
+    /// By the model the chat ran on, as its disclaimer says it.
+    fn hosted_went_through(&mut self, id: &SharedString, cx: &mut Context<Self>) {
+        let chat = self.sessions.iter().find(|chat| chat.id == *id);
+        let model = chat.and_then(|chat| chat.model.as_deref());
         let hosted = model.is_some_and(|model| self.hosted_note(model).is_some());
         if self.remote_off && hosted {
             self.remote_off = false;
@@ -332,7 +334,7 @@ impl ChatShell {
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();
             if let ConversationEvent::TurnEnded(TurnState::Done, _) = event {
-                this.hosted_went_through(&thread, cx);
+                this.hosted_went_through(&current, cx);
             }
             match event {
                 ConversationEvent::TitleChanged(title) => {
