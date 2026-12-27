@@ -286,14 +286,18 @@ fn a_slow_first_list_is_said(cx: &mut TestAppContext) {
         .advance_clock(std::time::Duration::from_secs(4));
     cx.run_until_parked();
     assert!(slow(cx));
+    // Asking again keeps the note: the first wait still counts.
+    shell.update(cx, |shell, cx| shell.reload(cx));
+    cx.run_until_parked();
+    assert!(slow(cx), "a retry does not hide it");
     host.release_lists();
     cx.run_until_parked();
     assert!(!slow(cx));
     assert_eq!(listed(&shell, cx).len(), 1);
 }
 
-/// CH01.14: a change still being written after a few seconds is said, and
-/// the note goes once the engine answers.
+/// CH01.14: a change still being written after a few seconds is said, a
+/// reload meanwhile keeps the note, and it goes once the engine answers.
 #[ui::test]
 fn a_slow_change_is_said(cx: &mut TestAppContext) {
     let host = ScriptedHost::new();
@@ -312,6 +316,10 @@ fn a_slow_change_is_said(cx: &mut TestAppContext) {
         .advance_clock(std::time::Duration::from_secs(4));
     cx.run_until_parked();
     assert!(slow(cx));
+    // A list read again meanwhile does not hide it.
+    shell.update(cx, |shell, cx| shell.reload(cx));
+    cx.run_until_parked();
+    assert!(slow(cx), "a reload does not hide it");
     host.release_write();
     cx.run_until_parked();
     assert!(!slow(cx));

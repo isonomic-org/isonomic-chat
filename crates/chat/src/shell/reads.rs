@@ -35,7 +35,7 @@ impl ChatShell {
     /// deleted while it was on its way stays deleted.
     pub(super) fn load(&mut self, backend: Backend, cx: &mut Context<Self>) {
         self.reloading = true;
-        self.watch_slow(cx);
+        self.watch_list(cx);
         let task = cx.spawn(async move |this, cx| {
             let mut tries = 0;
             let mut unlisted = true;
