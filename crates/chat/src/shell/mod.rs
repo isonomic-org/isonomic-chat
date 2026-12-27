@@ -166,7 +166,8 @@ impl ChatShell {
     /// and every chat runs on it; without one the sidebar shows the static
     /// example chats and a new chat opens empty.
     pub fn new(backend: Option<Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let composer = cx.new(|cx| Composer::new(window, cx));
+        let composer = cx.new(|cx| Composer::home(window, cx));
+        crate::picker::ModelSlot::fill(&composer, cx.weak_entity(), cx);
         let subscription =
             cx.subscribe_in(
                 &composer,

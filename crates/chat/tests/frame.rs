@@ -129,6 +129,11 @@ fn a_macs_1024_window_keeps_the_sidebar_and_the_whole_column(cx: &mut TestAppCon
     with_window(cx, window, |window, cx| {
         assert!(shell.read(cx).sidebar_open());
         assert!(bounds(window, "conversation_pane").size.width >= px(720.));
+        // CHAT-R1-NEW-6: the composer keeps its whole 720 beside the sidebar.
+        assert_eq!(
+            window.within("home").find("composer").bounds().size.width,
+            px(720.)
+        );
     });
 }
 

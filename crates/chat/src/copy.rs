@@ -128,8 +128,6 @@ pub const LOCAL_MODEL: &str = on_this!(
     "A model on this ",
     " works without the internet, and no provider gets your messages."
 );
-/// The model picker's header.
-pub const MODEL: &str = "Model";
 /// The picker's group of the models here.
 pub const LOCAL: &str = on_this!("On this ", "");
 /// A model's note in the picker: where one here runs.

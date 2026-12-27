@@ -82,7 +82,7 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 
 | # | Design 0.2 | Built | Verdict |
 | --- | --- | --- | --- |
-| H1 | Greeting: four-point sparkle with a plus, display serif | The theme's sans, 34 / 42, regular; `Beacon`, a four-point star, at 32: the set has no sparkle with a plus (`Sparkles` draws a wand) | Follows the brand rule, not the reference: the serif is for long-form reading only / Accepted (closest icon in the set; another may be chosen) |
+| H1 | Greeting: four-point sparkle with a plus, display serif | The theme's sans, 34 / 42, regular; the kit's `Sparkles` (three stars) at 28, muted (CHAT-13) | Follows the brand rule, not the reference: the serif is for long-form reading only / Accepted |
 | H2 | Greeting names the person | No name on a live backend | Accepted (the window does not hand over the name) |
 | H3 | Column: greeting, 20, composer, 20, a 28 footer; bottom padding 140 | Same; the footer keeps its 28 when empty | Fixed |
 | H4 | 16 at each side on narrow windows | Same | Fixed |

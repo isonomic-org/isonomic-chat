@@ -98,14 +98,15 @@ pub(crate) fn sidebar_breakpoint() -> Pixels {
     px(1008.)
 }
 
-/// Height of the row under home's composer, which holds the model picker.
+/// Height of the row under home's composer, which holds the hosted note.
 pub(crate) fn footer_height() -> Pixels {
     px(28.)
 }
 
-/// Width of the model picker's menu (design B).
-pub(crate) fn model_picker_width() -> Pixels {
-    px(380.)
+/// The least height of home's composer, which stands taller there than in
+/// a chat (CH-01: 119).
+pub(crate) fn home_composer_height() -> Pixels {
+    px(119.)
 }
 
 /// The box a row's status dot sits in.

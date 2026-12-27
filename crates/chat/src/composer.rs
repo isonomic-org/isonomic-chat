@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Home's composer: Isonomic UI's prompt composer at its own size,
-//! the same one the thread uses. The model is picked in the footer under
-//! it, not in the composer.
+//! the same one the thread uses. The model picker sits in its row of
+//! controls, just before Send.
 
 use conversation_host::{FileStore, UnsentStore};
 use conversation_model::Prompt;
@@ -11,7 +11,10 @@ use conversation_ui::{Attachments, DraftKeeper};
 use std::rc::Rc;
 use ui::extra::prompt_composer::{PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
-use ui::{App, Entity, EventEmitter, Focusable as _, SharedString, Subscription, Window, div};
+use ui::{
+    AnyView, App, Entity, EventEmitter, Focusable as _, Pixels, SharedString, Subscription,
+    TestSupportExt as _, Window, div,
+};
 
 use crate::{copy, metrics};
 
@@ -63,6 +66,13 @@ impl Composer {
             draft: None,
             _subscription: subscription,
         }
+    }
+
+    /// Home's composer, which stands taller than a chat's (CH-01).
+    pub fn home(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut composer = Self::new(window, cx);
+        composer.set_min_height(Some(metrics::home_composer_height()), cx);
+        composer
     }
 
     /// Lets messages carry files, kept in `store`.
@@ -138,6 +148,18 @@ impl Composer {
         });
     }
 
+    /// Puts `view` in the row of controls, just before Send.
+    pub fn set_trailing(&mut self, view: Option<AnyView>, cx: &mut Context<Self>) {
+        self.field
+            .update(cx, |field, cx| field.set_trailing_slot(view, cx));
+    }
+
+    /// Holds the composer at least this tall, the room under the text.
+    pub fn set_min_height(&mut self, height: Option<Pixels>, cx: &mut Context<Self>) {
+        self.field
+            .update(cx, |field, cx| field.set_min_height(height, cx));
+    }
+
     /// Moves focus to the field.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         let field = self.field.clone();
@@ -149,6 +171,7 @@ impl Render for Composer {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("composer")
+            .test_support()
             .w_full()
             .max_w(metrics::content_max_width())
             .child(self.field.clone())

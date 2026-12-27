@@ -24,9 +24,11 @@ pub(crate) fn column_width() -> Pixels {
 }
 
 /// The room on each side of the column, the composer's too, in a pane too
-/// narrow for its widest: 16, so a 752 pane holds the 720 column.
+/// narrow for its widest: 8, the gap between the window's panels, so a 736
+/// pane, Chat's beside its sidebar in a Mac's 1024 window, holds the 720
+/// column (CHAT-R1-NEW-6).
 pub fn column_inset() -> Pixels {
-    px(16.)
+    px(8.)
 }
 
 /// How far below the top of the conversation a gate the person asked to

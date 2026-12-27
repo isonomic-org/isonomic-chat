@@ -114,7 +114,8 @@ fn a_chat_from_start_to_end_without_a_mouse(cx: &mut TestAppContext) {
     press(&chat, cx, &format!("{}-shift-o", held()));
     assert_eq!(chat.facts(cx).chat, None);
     host.script(ScriptedReply::text("Yes.").with_title("Another matter"));
-    tab_to(&chat, cx, "composer");
+    // The field, not the model picker beside Send in home's composer.
+    tab_to(&chat, cx, "input-state");
     say(&chat, cx, "Another matter");
     chat.answered(cx);
     press(&chat, cx, "alt-down");
