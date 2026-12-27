@@ -372,7 +372,6 @@ fn fingerprint(text: &str) -> u64 {
     hasher.finish()
 }
 
-/// The last non-empty line of some text, for a compact status.
 /// The reply as drawn: without an emphasis or code marker at its very end
 /// that can only open a span, such as a reply stopped at `**`, which would
 /// otherwise show as raw markup.
