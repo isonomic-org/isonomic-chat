@@ -8,10 +8,10 @@ pub const SEARCH: &str = "Search projects";
 /// The sort's button, and its two ways.
 pub const SORT_RECENT: &str = "Recent first";
 pub const SORT_NAME: &str = "By name";
-pub const NONE_MATCH: &str = "No projects match.";
+pub const NONE_MATCH: &str = "No projects match";
 /// Said when a link names one that was deleted.
 pub const GONE: &str = "This project isn't here any more.";
-pub const LOAD_FAILED: &str = "Projects couldn't load.";
+pub const LOAD_FAILED: &str = "Projects couldn't load";
 
 /// The screen before there is a project.
 pub const EMPTY_TITLE: &str = "No projects yet";
@@ -59,6 +59,7 @@ pub fn days_ago(days: u64) -> String {
 pub fn composer(name: &str) -> String {
     format!("New chat in {name}")
 }
+pub const NO_CHATS_TITLE: &str = "No chats yet";
 pub const NO_CHATS: &str = "Chats you start here will be listed here.";
 pub const CHATS: &str = "Chats";
 pub const INSTRUCTIONS: &str = "Instructions";

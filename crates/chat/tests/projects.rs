@@ -176,7 +176,10 @@ impl Opened {
 fn a_project_is_made_a_chat_begins_in_it_and_both_are_there_again(cx: &mut TestAppContext) {
     let chat = Opened::new(cx);
     chat.act(cx, |shell, _, cx| shell.open_projects(cx));
-    assert!(chat.sees(cx, "project-first"), "the screen offers one");
+    assert!(
+        chat.sees(cx, (ui::ElementId::from("project-first"), "primary")),
+        "the screen offers one"
+    );
     let id = chat.make(cx, "Acme launch");
     let begun = chat.chat(cx, "Plan the launch");
     assert!(begun.starts_with("ses_"), "{begun}");

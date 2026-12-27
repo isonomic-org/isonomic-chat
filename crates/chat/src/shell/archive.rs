@@ -18,6 +18,7 @@ use ui::prelude::*;
 use ui::{AnyElement, SharedString, Task, TestSupportExt as _, Window, div};
 
 use super::reads::may_pass;
+use super::states;
 use super::{ChatShell, Route};
 use crate::copy::archive as copy;
 use crate::demo::SessionSummary;
@@ -322,21 +323,17 @@ impl ChatShell {
             .max_w(metrics::projects_width())
             .gap_4();
         if self.archive.failed {
-            return screen
-                .items_start()
-                .child(copy::LOAD_FAILED)
-                .child(
-                    Button::new("archived-retry")
-                        .outline()
-                        .small()
-                        .label(crate::copy::TRY_AGAIN)
-                        .on_click(cx.listener(|shell, _, _, cx| shell.load_archived(cx))),
-                )
-                .into_any_element();
+            let failed = states::failed(
+                "archived-failed",
+                copy::LOAD_FAILED,
+                Self::load_archived,
+                cx,
+            );
+            return screen.child(failed).into_any_element();
         }
         let chats = &self.archive.chats;
         if chats.is_empty() {
-            let none = div().text_color(quiet).child(copy::EMPTY);
+            let none = states::fresh("archived-none", copy::EMPTY, copy::EMPTY_BODY, None, cx);
             return screen.child(none).into_any_element();
         }
         let rows = chats.iter().take(self.archive.rows).map(|chat| {

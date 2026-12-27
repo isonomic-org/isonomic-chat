@@ -16,9 +16,10 @@ pub const NOTE: &str = "Archived chats are out of the sidebar. Restore one to go
 /// Ends the question before every chat is deleted, when some are archived.
 pub const STAY: &str = "Archived chats stay.";
 /// When there are none.
-pub const EMPTY: &str = "No archived chats.";
+pub const EMPTY: &str = "No archived chats";
+pub const EMPTY_BODY: &str = "Chats you archive are kept here, out of the sidebar.";
 /// When they could not be read.
-pub const LOAD_FAILED: &str = "The archived chats couldn't load.";
+pub const LOAD_FAILED: &str = "The archived chats couldn't load";
 /// Shows the next rows of a long list.
 pub const SHOW_MORE: &str = "Show more";
 

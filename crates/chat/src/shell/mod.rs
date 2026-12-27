@@ -31,6 +31,7 @@ mod search;
 mod sessions;
 mod sidebar;
 mod slow;
+mod states;
 mod trail;
 mod writes;
 mod written;

@@ -208,8 +208,9 @@ fn archived_chats_that_cannot_be_read_can_be_asked_for_again(cx: &mut TestAppCon
     let opened = Opened::on(cx, &host, &store);
     opened.click(cx, "chats-archived");
     store.accept_reads();
-    opened.click(cx, "archived-retry");
-    assert!(!opened.sees(cx, "archived-retry"));
+    let again = (ElementId::from("archived-failed"), "primary");
+    opened.click(cx, again.clone());
+    assert!(!opened.sees(cx, again));
 }
 
 #[ui::test]
