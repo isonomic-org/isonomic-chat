@@ -15,7 +15,7 @@ use ui::component::notification::Notification;
 use ui::component::{ActiveTheme as _, Sizable as _, WindowExt as _, v_flex};
 use ui::extra::media_list_row::MediaListRow;
 use ui::prelude::*;
-use ui::{AnyElement, SharedString, Task, TestSupportExt as _, Window, div};
+use ui::{Anchor, AnyElement, SharedString, Task, TestSupportExt as _, Window, div};
 
 use super::reads::may_pass;
 use super::states;
@@ -145,6 +145,8 @@ impl ChatShell {
                         notice.dismiss(window, cx);
                     }))
             })
+            // Bottom right, clear of the rows' Restore buttons at the top.
+            .placement(Anchor::BottomRight)
             // It can be brought back from Archived just as well.
             .autohide(true);
         window.push_notification(notice, cx);
