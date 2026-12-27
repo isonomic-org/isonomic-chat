@@ -8,6 +8,7 @@
 //! shows Chat's page. Every row is the kit's, at its defaults. Closed, it leaves
 //! the panel to the conversation; the toggle leads the conversation's header.
 
+use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::menu::DropdownMenu as _;
 use ui::component::sidebar::{
@@ -183,9 +184,9 @@ fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -
     let list = shell.load_error().map(|error| {
         v_flex()
             .gap_2()
-            .child(note(
+            .child(Alert::error(
                 "chats-failed",
-                format!("{} {error}", copy::LIST_FAILED).into(),
+                SharedString::from(format!("{} {error}", copy::LIST_FAILED)),
             ))
             .child(
                 h_flex().px_2().child(
