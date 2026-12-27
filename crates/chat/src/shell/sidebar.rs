@@ -210,7 +210,11 @@ fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -
         .w_full()
         .gap_2()
         .children(list)
-        .children((shell.list_is_slow()).then(|| note("chats-slow", copy::LIST_SLOW.into())))
+        .children(
+            shell
+                .list_is_slow()
+                .then(|| note("chats-slow", copy::LIST_SLOW.into())),
+        )
         .children(
             shell
                 .save_error()

@@ -302,6 +302,7 @@ fn a_slow_first_list_is_said(cx: &mut TestAppContext) {
 fn a_slow_change_is_said(cx: &mut TestAppContext) {
     let host = ScriptedHost::new();
     let first = chat(&host, "First");
+    let second = chat(&host, "Second");
     let (window, shell) = open(cx, host.clone());
     cx.run_until_parked();
     host.hold_next_write();
@@ -320,6 +321,13 @@ fn a_slow_change_is_said(cx: &mut TestAppContext) {
     shell.update(cx, |shell, cx| shell.reload(cx));
     cx.run_until_parked();
     assert!(slow(cx), "a reload does not hide it");
+    // Nor does another change made while it waits.
+    cx.update_window(window.into(), |_, window, cx| {
+        shell.update(cx, |shell, cx| shell.delete_session(&second, window, cx));
+    })
+    .expect("the window is open");
+    cx.run_until_parked();
+    assert!(slow(cx), "a second change does not hide it");
     host.release_write();
     cx.run_until_parked();
     assert!(!slow(cx));
