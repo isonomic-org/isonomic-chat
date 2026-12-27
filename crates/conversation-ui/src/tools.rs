@@ -291,7 +291,7 @@ fn row(
     };
     let label = match &bound {
         Some(row) => row.label.clone(),
-        None => SharedString::from(name(tool)),
+        None => SharedString::from(crate::plain::label(&name(tool))),
     };
     let mut card = ToolCallCard::new(tool_row_id(&tool.call), label, status)
         // Arguments and results stay folded until the person opens them,
@@ -372,7 +372,7 @@ pub(crate) fn card(
     let target = tool.target();
     let mut card = base(
         approval,
-        copy.approve_title(&name(tool)),
+        copy.approve_title(&crate::plain::phrase(&name(tool))),
         copy,
         on_decide,
         busy,
@@ -380,14 +380,15 @@ pub(crate) fn card(
     if let Some(connection) = target.connection {
         card = card.detail(copy.approval_app.clone(), connection);
     }
-    card = card.detail(copy.approval_tool.clone(), name(tool));
+    card = card.detail(copy.approval_tool.clone(), crate::plain::label(&name(tool)));
     for (field, value) in summary_lines(&target.arguments) {
-        card = card.detail(field, metrics::clip(&value));
+        card = card.detail(crate::plain::label(&field), metrics::clip(&value));
     }
     div().w_full().child(card)
 }
 
-/// The card for one decision over several calls to `name`: the host's
+/// The card for one decision over several calls to `name`, as a person
+/// reads it ([`crate::plain::phrase`]): the host's
 /// words, and one line for each call it covers that the turn recorded.
 pub(crate) fn batch_card(
     approval: &Approval,

@@ -32,6 +32,7 @@ mod gates;
 mod inference;
 mod metrics;
 mod permission;
+mod plain;
 mod preview;
 mod reasoning;
 mod shelf;
