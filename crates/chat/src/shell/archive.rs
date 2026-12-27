@@ -5,7 +5,7 @@
 //! comes back with Undo, or later with Restore on the Archived screen,
 //! which the row at the end of the sidebar opens.
 
-use conversation_host::{FileStore, HostError, SessionEntry, SessionQuery};
+use conversation_host::{ConversationHost, FileStore, HostError, SessionEntry, SessionQuery};
 use conversation_model::schema::SessionId;
 use futures::channel::oneshot;
 use std::collections::{HashMap, HashSet};
@@ -370,6 +370,15 @@ impl ChatShell {
                 )
             })
             .into_any_element()
+    }
+}
+
+/// Stop the replies of chats the host has archived for a delete: a
+/// deleted chat writes no more (CH01.7). Called only once the archive
+/// went, so a refused delete leaves a reply, or a question, as it was.
+pub(super) async fn stop_deleted(host: &Rc<dyn ConversationHost>, sessions: &[SessionId]) {
+    for session in sessions {
+        let _ = host.cancel(session).await;
     }
 }
 

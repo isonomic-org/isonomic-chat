@@ -331,6 +331,59 @@ fn one_chat_in_two_windows_ends_the_same_in_both(cx: &mut TestAppContext) {
     assert!(!two.facts(cx).streaming);
 }
 
+/// A chat with one answer, writing its second.
+fn writing(cx: &mut TestAppContext) -> (conversation_host::ScriptedHost, Run) {
+    let (host, store) = setup(cx);
+    let chat = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text("Yes."));
+    chat.ask(cx, "Begin");
+    chat.answered(cx);
+    host.script(ScriptedReply::text(COUNT));
+    chat.ask(cx, "Count");
+    assert!(host.is_busy());
+    (host, chat)
+}
+
+/// CH01.7: a chat deleted while it writes stops writing.
+#[ui::test]
+fn a_chat_deleted_while_it_writes_stops(cx: &mut TestAppContext) {
+    let (host, chat) = writing(cx);
+    let id = chat.facts(cx).chat.expect("a chat");
+    chat.act(cx, |window, cx| {
+        chat.shell
+            .update(cx, |shell, cx| shell.delete_session(&id, window, cx));
+    });
+    cx.run_until_parked();
+    assert!(!host.is_busy(), "nothing streams on unseen");
+}
+
+/// CH01.7: Delete all stops a reply being written too.
+#[ui::test]
+fn delete_all_stops_a_reply_being_written(cx: &mut TestAppContext) {
+    let (host, chat) = writing(cx);
+    chat.act(cx, |window, cx| {
+        chat.shell
+            .update(cx, |shell, cx| shell.delete_all_sessions(window, cx));
+    });
+    cx.run_until_parked();
+    assert!(!host.is_busy(), "nothing streams on unseen");
+}
+
+/// A delete the host refuses leaves the reply writing.
+#[ui::test]
+fn a_refused_delete_leaves_the_reply_writing(cx: &mut TestAppContext) {
+    let (host, chat) = writing(cx);
+    let id = chat.facts(cx).chat.expect("a chat");
+    let full = conversation_host::HostError::new("sql_error", "The disk is full.");
+    host.refuse_next_write(full);
+    chat.act(cx, |window, cx| {
+        chat.shell
+            .update(cx, |shell, cx| shell.delete_session(&id, window, cx));
+    });
+    cx.run_until_parked();
+    assert!(host.is_busy(), "it was not deleted");
+}
+
 /// CH01.2: a chat whose reply was stopped before the host named it keeps
 /// its first words, and the host keeps them for a restart.
 #[ui::test]

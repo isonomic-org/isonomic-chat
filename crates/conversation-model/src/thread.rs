@@ -145,13 +145,19 @@ impl Thread {
         self.awaiting_client
     }
 
+    /// Whether trying the last turn again writes a new version of it: the
+    /// host opened it, so it stays in the log beside the new try.
+    pub fn retry_forks(&self) -> bool {
+        let turn = self.turns.last();
+        turn.is_some_and(|turn| sends_again(turn) && turn.state.can_retry() && !turn.ids.is_empty())
+    }
+
     /// The prompt to send again for the last turn, if it failed or was
     /// rejected. A rejected send was never opened by the host, so it is
     /// dropped here; a failed turn stays in the log and in the thread.
     pub fn take_retry(&mut self) -> Option<Prompt> {
         let turn = self.turns.last()?;
-        // The same prompt cannot fit a conversation that is too large.
-        if !turn.has_prompt() || turn.error_code.as_deref() == Some(TOO_LARGE) {
+        if !sends_again(turn) {
             return None;
         }
         match turn.state {
@@ -535,4 +541,10 @@ fn text_of(content: &[Block]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+/// Whether a turn's prompt could go again: the same prompt cannot fit a
+/// conversation that is too large.
+fn sends_again(turn: &Turn) -> bool {
+    turn.has_prompt() && turn.error_code.as_deref() != Some(TOO_LARGE)
 }

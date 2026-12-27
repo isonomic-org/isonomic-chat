@@ -389,6 +389,18 @@ fn a_draft_and_its_file_are_back_after_a_restart(cx: &mut TestAppContext) {
     let _ = std::fs::remove_file(path);
 }
 
+/// CH05.3: stopped right after Enter, the words are not also a draft.
+#[ui::test]
+fn a_sent_message_is_no_draft_even_right_after(cx: &mut TestAppContext) {
+    let h = Opened::new(cx);
+    h.write(cx, "At home");
+    h.pass(cx, 600);
+    h.enter(cx, "");
+    let kept = h.store.unsent().draft("home");
+    assert_eq!(futures::executor::block_on(kept), Ok(None), "no wait first");
+    assert_eq!(h.again(cx).home(cx), "");
+}
+
 #[ui::test]
 fn nothing_kept_is_written_over_while_it_cannot_be_read(cx: &mut TestAppContext) {
     let h = Opened::new(cx);

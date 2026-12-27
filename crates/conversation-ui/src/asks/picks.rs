@@ -202,7 +202,11 @@ impl AskBinding for Slot {
             let (skip, picks) = (on_answer.clone(), state.clone());
             let picker = TimeSlotPicker::new(id.clone(), picked)
                 .on_skip(move |window, cx| send(&skip, Reply::Skipped, window, cx))
-                .hours(input.first_hour, input.last_hour, input.step_minutes)
+                .hours(
+                    input.first_hour * 60,
+                    input.last_hour * 60,
+                    input.step_minutes,
+                )
                 .length(input.length_minutes)
                 .booked(input.booked_minutes.clone())
                 .label(input.label.clone())
