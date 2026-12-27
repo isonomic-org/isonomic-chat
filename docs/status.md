@@ -48,7 +48,7 @@ Newest first. Every deviation from the plan is recorded here.
 
 ## 2026-12-24 · Search finds what was said
 
-- **Search** (Mod-K) has, once something is typed: chats by title and by what was said in them, with the line that has the words; projects; artifacts; and "New chat about" the words, which fills the composer and never sends. An archived chat is marked, and opens the archive. Enter opens a chat at the turn, marked for three seconds.
+- **Search** (Mod-Shift-K) has, once something is typed: chats by title and by what was said in them, with the line that has the words; projects; artifacts; and "New chat about" the words, which fills the composer and never sends. An archived chat is marked, and opens the archive. Enter opens a chat at the turn, marked for three seconds.
 - **Words** meet whatever their case, accents and vowel points, from the beginning of each. Every word typed must be in one turn.
 - **Find** (Mod-F) in the open chat counts the turns that have the words and goes from one to the next, round again at the end.
 - **How:** each turn's text is kept in Chat's own database once the turn has ended. Older chats are read one at a time, a second after Chat opens; until all were read once, search says so. Only the version of a chat that shows is found, and a deleted chat's words are deleted.
