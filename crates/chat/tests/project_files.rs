@@ -446,3 +446,21 @@ fn an_edited_first_message_carries_the_files_once(cx: &mut TestAppContext) {
     let state = (&*edited.prompt, &edited.state, edited.files.len());
     assert_eq!(state, ("Say more.", &TurnState::Done, 1));
 }
+
+#[ui::test]
+fn a_chat_in_no_project_is_told_its_attachments_are_all_it_has(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    models(&host);
+    let h = Opened::new(cx, &host);
+    let asked = input(&[("name", "ids.csv"), ("from_line", "4901")]);
+    let call = ScriptedTool::ask_tool("read_project_file", asked);
+    h.host.script(ScriptedReply::text("No.").with_tool(call));
+    h.act(cx, |shell, window, cx| shell.new_chat(window, cx));
+    h.enter(cx, "What is the last id?");
+    let told = &h.turns(cx)[0].tools[0].output;
+    assert!(told.contains("in no project"), "{told}");
+    assert!(
+        told.contains("the rest of a cut one cannot be read"),
+        "{told}"
+    );
+}

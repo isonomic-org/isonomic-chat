@@ -34,7 +34,8 @@ use crate::{ChatShell, icons, metrics};
 /// The tool a model reads a project's files with.
 pub(in crate::shell) const READ_PROJECT_FILE: &str = "read_project_file";
 const READ_WHAT: &str = "Read a file the person keeps in this chat's project, some lines at a \
-     time. Without a name it lists the files.";
+     time. Without a name it lists the files. A file attached to a message is not kept here: \
+     only what the message holds of it was sent.";
 
 /// The most files a project keeps.
 const MOST: usize = 200;
