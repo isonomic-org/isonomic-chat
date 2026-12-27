@@ -97,7 +97,7 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | K1 | 720 × 96; padding 14 / 12 / 10 / 16; 14 above a 32 toolbar | Isonomic UI's default size, which Chat Figma 0.1 draws (28 tools, 10 padding at the end) | Superseded |
 | K2 | Send and stop: round 32, filled `gray/900` | Isonomic UI's default: a 28 rounded square, quiet grey while empty | Superseded |
 | K3 | Empty shows voice; plus; context ring | No voice, no ring | Accepted (version 1) |
-| K4 | The composer never turns blue: light 1 px border, focused or not | Same: quiet focus on both composers (`set_quiet_focus`) | Fixed |
+| K4 | The composer never turns blue: light 1 px border, focused or not | Isonomic UI's composer as it comes, its own focus ring (CHAT-29) | Superseded |
 | K5 | Placeholders and disclaimer | Chat Figma 0.1's: "How can I help?", "Reply to Isonomic", and "Runs on this Mac. Isonomic can make mistakes, so check important answers." A hosted model's note takes the first sentence's place; a model not known yet gets neither | Superseded |
 | K6 | Disclaimer: 12 / 16, muted | Set in Chat (`text_xs`, `muted_foreground`): Isonomic UI has no caption part. Ask: a caption or footnote text part | Needs UI |
 
@@ -107,10 +107,10 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | --- | --- | --- | --- |
 | M1 | Menu 380 wide | Same | Fixed |
 | M2 | Menu header "Model" | Same | Fixed |
-| M3 | Trigger is the model's name only | Same; rows have no tile | Fixed |
-| M4 | Trailing check slot; chosen row filled | Same | Fixed |
-| M5 | Rows 8 / 10 padding, 12 gap | Same | Fixed |
-| M6 | No footer | Same | Fixed |
+| M3 | Trigger is the model's name only | Isonomic UI's trigger as it comes; rows have no tile until the kit's tile letter meets contrast (isonomic-ui-kit #745) | Superseded |
+| M4 | Trailing check slot; chosen row filled | Isonomic UI's picker rows as they come (CHAT-29) | Superseded |
+| M5 | Rows 8 / 10 padding, 12 gap | Isonomic UI's row padding and gap (CHAT-29) | Superseded |
+| M6 | No footer | Isonomic UI's footer as it comes (CHAT-29) | Superseded |
 | M7 | Rows are named for assistive technology | List box options, named by model and note | Fixed |
 | M8 | Taglines, ratings, settings | Two groups, On this computer and Hosted, with one line each: a state, that it runs here, or the provider it is sent to | Accepted (version 1: honest data only) |
 | M9 | Choosing a model that is not installed installs it | Only Not installed asks the window; Downloading and Unavailable do nothing | Fixed |
@@ -132,13 +132,13 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | --- | --- | --- | --- |
 | T1 | Column min(720, width − 64); 32 above and below; 24 between turns | Same column; 16 between a turn's parts, as Chat Figma 0.1 draws | Superseded (gap) |
 | T2 | Bubble 16 / 24, padding 16 / 10, wraps at 560; fill `gray/100`, radius 18 | Isonomic UI's muted bubble as it comes (14 text, its own padding, fill and radius), which Chat Figma 0.1 draws | Superseded |
-| T3 | Hover row: 28 buttons, gap 2, hidden but keeping its space | Same: 28 buttons with 16 icons; it also shows while one of its buttons has focus. Chat Figma 0.1 has 16 from bubble to reply, which the kept space prevents. Ask: `Message` hover actions that take no room, or a slot beside the bubble | Needs UI |
+| T3 | Hover row: 28 buttons, gap 2, hidden but keeping its space | Isonomic UI's buttons at their own size; it also shows while one of its buttons has focus. Chat Figma 0.1 has 16 from bubble to reply, which the kept space prevents. Ask: `Message` hover actions that take no room, or a slot beside the bubble | Needs UI |
 | T4 | Hover row holds time, retry, edit, copy | Copy and Edit | Accepted (try again sits on the reply; turns carry no time) |
 | T5 | One heading level, 18 / 28 | Isonomic UI's text view headings as they come | Superseded |
 | T6 | Bullets: marker 4 in, text 21 in; numbers: marker 4 in, text 28 in; `gray/500` markers; text 16 / 24 | Isonomic UI's text view at its own size and list spacing, as Chat Figma 0.1 draws the prompt and reply alike; its serif face is the theme's to give | Superseded |
 | T7 | Code block: no header, padding 14 / 12, radius 10 | The text view's fence with a copy button | Accepted (fences stay the text view's; isonomic-ui #375) |
-| T8 | Reply actions: copy, read aloud, votes, retry, time; 28 buttons with 16 `gray/500` icons, 2 apart | Copy and Try again, 28 buttons with 16 icons; mid grey until pointed at, then the text colour (the bar's quiet mode); the pager quiet, its arrows and numbers at 12 in the muted colour | Fixed / Accepted (version 1: no read aloud, votes or times) |
-| T9 | Pager before the actions, 8 apart | Same | Fixed |
+| T8 | Reply actions: copy, read aloud, votes, retry, time; 28 buttons with 16 `gray/500` icons, 2 apart | Copy and Try again on Isonomic UI's action bar as it comes: its own sizes, look and pager (CHAT-29) | Superseded |
+| T9 | Pager before the actions, 8 apart | Where Isonomic UI's bar puts it (CHAT-29) | Superseded |
 | T10 | Retry is called as the app says ("Try again") | Same ("Try again", "Copy") | Fixed |
 | T11 | Thinking row: orb, label, seconds, expands | Isonomic UI's thinking indicator; once words come, a light bulb with "Thought for N seconds" that opens to the reasoning. The time runs from the turn's start to the reply, so it includes writing; no running seconds while it thinks | Fixed (isonomic-ui `6e0c4a5`) / Accepted (no clock in the view yet for running seconds) |
 | T12 | Stream cursor block | The text view's fade | Accepted |
