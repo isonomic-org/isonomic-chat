@@ -262,6 +262,11 @@ impl Render for ConversationView {
         v_flex()
             .id("conversation")
             .track_focus(&self.focus)
+            // The composer takes a drop on itself; one anywhere else on the
+            // conversation goes to it too.
+            .on_drop(
+                cx.listener(|this, paths: &ui::ExternalPaths, _, cx| this.drop_files(paths, cx)),
+            )
             // Escape stops the reply wherever in the conversation the
             // keyboard is, not only in the composer (CH03.3). An open
             // question takes its own Escape.

@@ -12,17 +12,17 @@ use conversation_model::schema::{Attachment, BlobId};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
-use ui::component::attachment::{self as kit, AttachmentStatus};
-use ui::component::h_flex;
+use ui::App;
+use ui::component::attachment as kit;
 use ui::extra::prompt_composer::{ComposerAttachment, PromptComposer, PromptComposerEvent};
 use ui::prelude::*;
-use ui::{AnyElement, App, Window, div};
-use ui::{Entity, PathPromptOptions, SharedString, Subscription, TestSupportExt as _, WeakEntity};
+use ui::{Entity, PathPromptOptions, SharedString, Subscription, WeakEntity};
 
 mod copy;
 mod drafted;
 mod keep;
 mod sent;
+mod troubles;
 pub use copy::FilesCopy;
 use keep::{keep, one_line};
 pub(crate) use sent::{FileHandler, sent, text};
@@ -108,6 +108,8 @@ pub struct Attachments {
     held: Vec<BlobId>,
     /// The attempts being made, until they end or are given up on.
     running: Vec<(u64, u32)>,
+    /// Files were asked for, and no window to choose them in opened.
+    unchosen: bool,
     _composer_events: Option<Subscription>,
 }
 
@@ -178,6 +180,7 @@ impl Attachments {
             drafted: false,
             held: Vec::new(),
             running: Vec::new(),
+            unchosen: false,
             _composer_events: events,
         }
     }
@@ -217,11 +220,23 @@ impl Attachments {
             prompt: None,
         });
         cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = asked.await {
-                let _ = this.update(cx, |this, cx| this.add(paths, cx));
-            }
+            let asked = asked.await;
+            let _ = this.update(cx, |this, cx| match asked {
+                Ok(Ok(Some(paths))) => this.add(paths, cx),
+                // Put away without a choice.
+                Ok(Ok(None)) => {}
+                // No window opened, as on a Linux session without a portal.
+                _ => this.not_chosen(cx),
+            });
         })
         .detach();
+    }
+
+    /// No window to choose files in opened: say so above the field, with
+    /// where else they can go, until put away.
+    pub fn not_chosen(&mut self, cx: &mut Context<Self>) {
+        self.unchosen = true;
+        self.changed(cx);
     }
 
     /// Add these files, and begin to read them.
@@ -469,7 +484,7 @@ impl Attachments {
             .zip(sizes)
             .filter_map(chip)
             .collect();
-        let trouble = self.items.iter().any(Item::is_trouble);
+        let trouble = self.unchosen || self.items.iter().any(Item::is_trouble);
         let above = trouble.then(|| cx.entity().into());
         if let Some(composer) = &self.composer {
             let _ = composer.update(cx, |composer, cx| {
@@ -478,34 +493,6 @@ impl Attachments {
             });
         }
         cx.notify();
-    }
-
-    fn trouble(&self, item: &Item, cx: &Context<Self>) -> Option<AnyElement> {
-        let (words, again) = match &item.state {
-            State::Refused(why) => (self.copy.refused(*why), false),
-            State::Failed => (self.copy.failed.clone(), true),
-            _ => return None,
-        };
-        let id = item.id;
-        let mut card = kit::Attachment::new()
-            .id("file")
-            .label(format!("{}, {words}", item.name))
-            .status(AttachmentStatus::Failed)
-            .media(kit::AttachmentMedia::file(&item.name))
-            .content(
-                kit::AttachmentContent::new()
-                    .title(kit::AttachmentTitle::new(item.name.clone()))
-                    .description(kit::AttachmentDescription::new(words)),
-            )
-            .on_remove(cx.listener(move |this, _, _, cx| this.remove(id, cx)));
-        if again {
-            card = card.on_retry(cx.listener(move |this, _, _, cx| this.retry(id, cx)));
-        }
-        // No wider than the column, so that a long line ends in an ellipsis.
-        let frame = div()
-            .id(SharedString::from(format!("file-trouble-{id}")))
-            .max_w_full();
-        Some(frame.child(card).test_support().into_any_element())
     }
 }
 
@@ -525,25 +512,5 @@ impl Item {
 
     fn is_trouble(&self) -> bool {
         matches!(self.state, State::Refused(_) | State::Failed)
-    }
-}
-
-impl Render for Attachments {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let cards: Vec<_> = self
-            .items
-            .iter()
-            .filter_map(|i| self.trouble(i, cx))
-            .collect();
-        h_flex()
-            .id("file-troubles")
-            .w_full()
-            // Many at once scroll, and leave the field on screen.
-            .max_h(crate::metrics::troubles_height())
-            .overflow_y_scroll()
-            .flex_wrap()
-            .gap_2()
-            .children(cards)
-            .test_support()
     }
 }
