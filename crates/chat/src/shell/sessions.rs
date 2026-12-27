@@ -300,6 +300,7 @@ impl ChatShell {
         }
         let local = Rc::new(std::cell::RefCell::new(id));
         self.mark_from(local.clone(), thread, cx);
+        self.find_the_version_shown(thread, cx);
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();
             match event {

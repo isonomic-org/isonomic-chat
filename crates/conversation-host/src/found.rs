@@ -18,8 +18,8 @@ pub use words::{folded, holds, line, within, words};
 
 use crate::read::branches;
 use crate::{ConversationHost, HostError, HostFuture, SessionEntry};
-use conversation_model::plan;
 use conversation_model::schema::{Seq, SessionId};
+use conversation_model::{Branch, plan};
 use futures::future::{Either, LocalBoxFuture, select};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -118,6 +118,13 @@ pub struct Found {
 #[derive(Clone, Debug, Default)]
 pub struct Places(HashMap<String, Place>);
 
+/// When each session last changed.
+type Updated<'a> = HashMap<&'a SessionId, u64>;
+
+fn updated(branches: &[Branch]) -> Updated<'_> {
+    branches.iter().map(|b| (&b.id, b.updated_at)).collect()
+}
+
 #[derive(Clone, Debug)]
 struct Place {
     root: String,
@@ -132,28 +139,47 @@ impl Places {
         let branches = branches(sessions);
         let forks = branches.iter().filter_map(|b| b.forked_from.as_ref());
         let forked: HashSet<&SessionId> = forks.map(|(parent, _)| parent).collect();
-        let changed: HashMap<&SessionId, u64> =
-            branches.iter().map(|b| (&b.id, b.updated_at)).collect();
-        let mut places = HashMap::new();
+        let changed = updated(&branches);
+        let mut places = Self::default();
         for root in roots {
             let sessions = match forked.contains(root) {
                 true => plan(root, &branches).sessions,
                 false => vec![(root.clone(), None)],
             };
-            for (session, through) in sessions {
-                let Some(changed) = changed.get(&session).copied() else {
-                    continue;
-                };
-                let root = root.0.clone();
-                let place = Place {
-                    root,
-                    through,
-                    changed,
-                };
-                places.insert(session.0, place);
-            }
+            places.put(root, sessions, &changed);
         }
-        Self(places)
+        places
+    }
+
+    /// The conversation that begins with `root` as it is on show, the
+    /// `path` of a version picked there rather than the newest.
+    pub fn show(
+        &mut self,
+        root: &SessionId,
+        path: Vec<(SessionId, Option<Seq>)>,
+        sessions: &[SessionEntry],
+    ) {
+        if !self.0.values().any(|place| place.root == root.0) {
+            return;
+        }
+        self.0.retain(|_, place| place.root != root.0);
+        let branches = branches(sessions);
+        self.put(root, path, &updated(&branches));
+    }
+
+    fn put(&mut self, root: &SessionId, path: Vec<(SessionId, Option<Seq>)>, at: &Updated) {
+        for (session, through) in path {
+            let Some(changed) = at.get(&session).copied() else {
+                continue;
+            };
+            let root = root.0.clone();
+            let place = Place {
+                root,
+                through,
+                changed,
+            };
+            self.0.insert(session.0, place);
+        }
     }
 
     /// The conversation a turn shows in, if it does.
