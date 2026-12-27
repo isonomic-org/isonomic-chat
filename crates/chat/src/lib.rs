@@ -145,4 +145,15 @@ pub fn init(cx: &mut App) {
         KeyBinding::new(back, GoBack, Some(KEY_CONTEXT)),
         KeyBinding::new(forward, GoForward, Some(KEY_CONTEXT)),
     ]);
+    // In the message box the kit's text field takes these keys to indent,
+    // which a message has no use for: there they go back and forward too.
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([
+        KeyBinding::new(back, GoBack, Some(IN_COMPOSER)),
+        KeyBinding::new(forward, GoForward, Some(IN_COMPOSER)),
+    ]);
 }
+
+/// Where the message box's own text field has the keyboard.
+#[cfg(target_os = "macos")]
+const IN_COMPOSER: &str = "ChatShell > PromptComposer > Input";

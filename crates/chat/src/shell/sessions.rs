@@ -328,9 +328,8 @@ impl ChatShell {
                     this.renamed_shown(&current, &named);
                     let was = super::Route::Session(current.clone());
                     let named_route = super::Route::Session(named.clone());
-                    this.trail.retain(|step| step != &was);
+                    this.rename_steps(&was, &named_route);
                     if this.route == was {
-                        this.trail.push(named_route.clone());
                         this.route = named_route;
                     }
                 }

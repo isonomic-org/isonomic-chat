@@ -43,21 +43,43 @@ impl ChatShell {
     /// Go to the screen before this one.
     pub fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.forget_gone();
+        let mut moved = 0;
         while let Some(route) = self.trail.back() {
             if route != self.route {
                 return self.visit(route, window, cx);
             }
+            moved += 1;
         }
+        // Only this screen was behind: stay on its step.
+        (0..moved).for_each(|_| drop(self.trail.forward()));
     }
 
     /// Go to the screen the person came back from.
     pub fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.forget_gone();
+        let mut moved = 0;
         while let Some(route) = self.trail.forward() {
             if route != self.route {
                 return self.visit(route, window, cx);
             }
+            moved += 1;
         }
+        (0..moved).for_each(|_| drop(self.trail.back()));
+    }
+
+    /// A chat the host has just named keeps its steps, under its name.
+    pub(super) fn rename_steps(&mut self, was: &Route, named: &Route) {
+        let rename = |step: &Route| match step == was {
+            true => named.clone(),
+            false => step.clone(),
+        };
+        let behind: Vec<Route> = self.trail.entries().map(rename).collect();
+        let ahead: Vec<Route> = self.trail.forward_entries().map(rename).collect();
+        self.trail.clear();
+        for step in behind.into_iter().chain(ahead.iter().cloned()) {
+            self.trail.push(step);
+        }
+        (0..ahead.len()).for_each(|_| drop(self.trail.back()));
     }
 
     /// Drop the steps whose chat, project or worker is gone.

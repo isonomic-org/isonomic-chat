@@ -15,6 +15,12 @@ use run::{Run, setup};
 use ui::TestAppContext;
 use ui::test::TestWindowExt as _;
 
+/// The back key, as Chat binds it.
+#[cfg(target_os = "macos")]
+const BACK: &str = "cmd-[";
+#[cfg(not(target_os = "macos"))]
+const BACK: &str = "alt-left";
+
 /// The forward key, as Chat binds it.
 #[cfg(target_os = "macos")]
 const FORWARD: &str = "cmd-]";
@@ -60,4 +66,29 @@ fn back_and_forward_walk_the_screens_and_skip_a_deleted_chat(cx: &mut TestAppCon
         })
     });
     assert_eq!(route(&run, cx), Route::Home);
+}
+
+/// Back and forward from the message box leave what is typed there alone.
+#[ui::test]
+fn the_keys_go_back_from_the_message_box(cx: &mut TestAppContext) {
+    let (host, store) = setup(cx);
+    let run = Run::start(cx, &host, &store);
+    host.script(ScriptedReply::text("Hello."));
+    run.ask(cx, "Hi");
+    run.answered(cx);
+    let chat = run.facts(cx).chat.expect("a chat is open");
+    run.act(cx, |window, cx| window.input("Draft", cx));
+    run.act(cx, |window, cx| window.press(BACK, cx));
+    assert_eq!(route(&run, cx), Route::Home);
+    run.act(cx, |window, cx| window.press(FORWARD, cx));
+    assert_eq!(route(&run, cx), Route::Session(chat.clone()));
+    let draft = cx.update(|cx| {
+        let shell = run.shell.read(cx);
+        shell
+            .thread(&chat)
+            .expect("open")
+            .read(cx)
+            .composer_text(cx)
+    });
+    assert_eq!(draft, "Draft");
 }
