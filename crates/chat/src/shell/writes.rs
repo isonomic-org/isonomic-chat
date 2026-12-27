@@ -116,6 +116,7 @@ impl ChatShell {
     ) {
         self.saving += 1;
         self.write_begins();
+        self.watch_slow(cx);
         cx.spawn(async move |this, cx| {
             let result = write.await;
             let _ = this.update(cx, |this, cx| {

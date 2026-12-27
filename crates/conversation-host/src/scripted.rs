@@ -106,6 +106,10 @@ struct Inner {
     /// Whether list answers wait for `release_lists`, and those waiting.
     hold_lists: bool,
     held_lists: Vec<futures::channel::oneshot::Sender<()>>,
+    /// Whether the next rename's or archive's answer waits for `release_write`, and the
+    /// one waiting.
+    hold_write: bool,
+    held_write: Option<futures::channel::oneshot::Sender<()>>,
     script: VecDeque<ScriptedReply>,
     sessions: BTreeMap<SessionId, Session>,
     next_session: u32,

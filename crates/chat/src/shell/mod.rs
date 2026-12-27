@@ -30,6 +30,7 @@ mod screens;
 mod search;
 mod sessions;
 mod sidebar;
+mod slow;
 mod writes;
 mod written;
 mod zones;
@@ -137,6 +138,7 @@ pub struct ChatShell {
     /// Polls since the window was asked for a model it has not started.
     asked_polls: u32,
     save_error: Option<SharedString>,
+    slow: slow::Slow,
     _load: Option<ui::Task<()>>,
     rename: Option<rename::Rename>,
     /// Where the files of messages are kept, once Chat was told.
@@ -215,6 +217,7 @@ impl ChatShell {
             _watch: None,
             asked_polls: 0,
             save_error: None,
+            slow: Default::default(),
             _load: None,
             rename: None,
             files: None,

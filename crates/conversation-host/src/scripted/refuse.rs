@@ -1,10 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A test hook for a host that refuses a write.
+//! Test hooks for a host that refuses a write, or answers one late.
 
 use super::{Inner, ScriptedHost};
-use crate::HostError;
+use crate::{HostError, HostFuture};
+use futures::FutureExt as _;
 
 impl ScriptedHost {
     /// The next rename, archive or fork fails with `error`, as a host that
@@ -24,6 +25,40 @@ impl ScriptedHost {
     /// after goes through.
     pub fn refuse_next_answer(&self, error: HostError) {
         self.inner.borrow_mut().refuse_answer = Some(error);
+    }
+}
+
+impl ScriptedHost {
+    /// The next rename or archive is written at once, but its answer arrives only at
+    /// [`Self::release_write`], as a stopped engine's would.
+    pub fn hold_next_write(&self) {
+        self.inner.borrow_mut().hold_write = true;
+    }
+
+    /// Deliver the held write's answer.
+    pub fn release_write(&self) {
+        if let Some(gate) = self.inner.borrow_mut().held_write.take() {
+            let _ = gate.send(());
+        }
+    }
+
+    /// Run a write, answered late if one is held.
+    pub(super) fn held_write<T: 'static>(
+        &self,
+        f: impl FnOnce(&mut Inner) -> Result<T, HostError>,
+    ) -> HostFuture<T> {
+        let mut inner = self.inner.borrow_mut();
+        let answer = f(&mut inner);
+        if !std::mem::take(&mut inner.hold_write) {
+            return futures::future::ready(answer).boxed_local();
+        }
+        let (gate, released) = futures::channel::oneshot::channel();
+        inner.held_write = Some(gate);
+        async move {
+            let _ = released.await;
+            answer
+        }
+        .boxed_local()
     }
 }
 
