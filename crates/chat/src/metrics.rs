@@ -71,6 +71,11 @@ pub(crate) fn palette_top() -> Pixels {
 /// Longest generated title, in characters.
 pub(crate) const TITLE_MAX_CHARS: usize = 48;
 
+/// How long the engine may take over a list or a change before Chat says so.
+pub(crate) fn slow_wait() -> std::time::Duration {
+    std::time::Duration::from_secs(3)
+}
+
 /// Narrower than this, the sidebar closes: the sidebar and the 720
 /// column, with the gaps at the window's edges, no longer fit (Chat Figma
 /// 0.1: 272 + 720 + 2 x 8). At this width the column meets the pane's

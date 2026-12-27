@@ -43,13 +43,9 @@ impl ScriptedHost {
         if !inner.hold_lists {
             return futures::future::ready(answer).boxed_local();
         }
-        let (gate, released) = futures::channel::oneshot::channel();
+        let (gate, late) = super::refuse::held(answer);
         inner.held_lists.push(gate);
-        async move {
-            let _ = released.await;
-            answer
-        }
-        .boxed_local()
+        late
     }
 }
 
