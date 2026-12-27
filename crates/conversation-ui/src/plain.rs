@@ -17,7 +17,11 @@ pub(crate) fn label(name: &str) -> String {
 /// A name inside a sentence: its words apart, in small letters, save a
 /// word written all in capitals (an initialism such as `URL`).
 pub(crate) fn phrase(name: &str) -> String {
-    words(name)
+    let words = words(name);
+    if words.is_empty() {
+        return name.to_owned();
+    }
+    words
         .iter()
         .map(|word| match is_initialism(word) {
             true => word.clone(),
@@ -69,11 +73,14 @@ mod tests {
         assert_eq!(label("open_URL"), "Open URL");
         assert_eq!(phrase("create_task"), "create task");
         assert_eq!(phrase("fetchURL"), "fetch URL");
+        // Capitals run together stay one word.
+        assert_eq!(phrase("HTTPServer"), "httpserver");
     }
 
     #[test]
     fn a_name_with_no_words_stays_as_it_is() {
         assert_eq!(label("__"), "__");
         assert_eq!(label(""), "");
+        assert_eq!(phrase("__"), "__");
     }
 }

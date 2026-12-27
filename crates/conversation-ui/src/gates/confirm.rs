@@ -54,10 +54,15 @@ impl GateBinding for BatchGate {
         cx: &GateContext,
         _: &App,
     ) -> AnyElement {
-        let name = call.map_or_else(|| approval.summary.clone(), crate::tools::call_name);
+        let name = call.map_or_else(|| approval.summary.clone(), plain_name);
         crate::tools::batch_card(approval, &name, &cx.batch, cx.copy, cx.on_decide, cx.busy)
             .into_any_element()
     }
+}
+
+/// A call's name inside a sentence.
+fn plain_name(call: &ToolUse) -> String {
+    crate::plain::phrase(&crate::tools::call_name(call))
 }
 
 /// A gate's card with no way to answer it.
@@ -67,7 +72,7 @@ fn read_only(call: Option<&ToolUse>, approval: &Approval, cx: &GateContext) -> A
             crate::tools::card(call, approval, cx.copy, None, cx.busy).into_any_element()
         }
         Some(call) => {
-            let name = crate::tools::call_name(call);
+            let name = plain_name(call);
             crate::tools::batch_card(approval, &name, &cx.batch, cx.copy, None, cx.busy)
                 .into_any_element()
         }
@@ -107,7 +112,7 @@ impl TypedText {
             consequences.push(crate::metrics::clip(&text).into());
         }
         Self {
-            title: copy.typed_title(&name),
+            title: copy.typed_title(&crate::plain::phrase(&name)),
             word: word.into(),
             consequences,
         }

@@ -387,7 +387,8 @@ pub(crate) fn card(
     div().w_full().child(card)
 }
 
-/// The card for one decision over several calls to `name`: the host's
+/// The card for one decision over several calls to `name`, as a person
+/// reads it ([`crate::plain::phrase`]): the host's
 /// words, and one line for each call it covers that the turn recorded.
 pub(crate) fn batch_card(
     approval: &Approval,
@@ -400,7 +401,7 @@ pub(crate) fn batch_card(
     let count = approval.calls.len().max(calls.len());
     let mut card = base(
         approval,
-        copy.batch_title(count, &crate::plain::phrase(name)),
+        copy.batch_title(count, name),
         copy,
         on_decide,
         busy,
