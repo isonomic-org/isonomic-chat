@@ -41,9 +41,6 @@ impl Composer {
             field.set_max_chars(Some(conversation_host::files::WORDS_MOST), cx);
             // Until files have somewhere to be kept.
             field.set_attach(false, cx);
-            // The composer never turns blue; it holds the
-            // keyboard whenever its screen is open.
-            field.set_quiet_focus(true, cx);
             field
         });
         let subscription = cx.subscribe(&field, |this, _, event, cx| match event {

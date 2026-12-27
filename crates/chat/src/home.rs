@@ -161,19 +161,14 @@ fn picker(
     cx: &mut Context<ChatShell>,
 ) -> AnyElement {
     let recommended = catalog.recommended().map(|o| o.id.clone());
-    // Design 0.2 model picker B: a "Model" header, the name alone on the
-    // trigger, a trailing check and a filled chosen row, no footer.
+    // The kit's picker as it comes, under a "Model" header (CHAT-29).
     let mut picker = ModelPicker::new("model-picker")
         .align_end(true)
         .w(metrics::model_picker_width())
         .header(copy::MODEL)
-        .tile(false)
-        .caret(false)
-        .trailing_check(true)
-        .chosen_fill(true)
-        .row_padding(metrics::picker_row_padding())
-        .row_gap(metrics::picker_row_gap())
-        .footer(false);
+        // The kit's tile letter fails contrast on the active row
+        // (isonomic-ui-kit #745); back to the kit's tile once fixed.
+        .tile(false);
     // A provider can list hundreds, and the menu does not scroll (O35): typing
     // narrows it.
     if catalog.options().len() > metrics::PICKER_SEARCH_FROM {

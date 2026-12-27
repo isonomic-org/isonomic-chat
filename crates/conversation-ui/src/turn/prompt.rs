@@ -13,7 +13,7 @@ use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::copy_button::CopyButton;
 use ui::component::input::Textarea;
 use ui::component::message::{Message, MessageAlignment, MessageContent};
-use ui::component::{ActiveTheme as _, Sizable as _, Size, h_flex, v_flex};
+use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
 use ui::{App, ElementId, FocusHandle, KeyDownEvent, SharedString};
 
@@ -60,15 +60,11 @@ pub(super) fn prompt(
                     CopyButton::new(ElementId::NamedInteger("prompt-copy".into(), index as u64))
                         .value(turn.prompt.clone())
                         .tooltip(copy.copy_prompt.clone())
-                        .accessibility_label(copy.copy_prompt.clone())
-                        .with_size(Size::Size(metrics::icon_button()))
-                        .icon_size(Size::Size(metrics::icon_size())),
+                        .accessibility_label(copy.copy_prompt.clone()),
                 )
                 .children(on_edit.map(|on_edit| {
                     Button::new(ElementId::NamedInteger("prompt-edit".into(), index as u64))
                         .ghost()
-                        .with_size(Size::Size(metrics::icon_button()))
-                        .icon_size(Size::Size(metrics::icon_size()))
                         .icon(IconName::Edit)
                         .tooltip(copy.edit.clone())
                         .accessibility_label(copy.edit.clone())
