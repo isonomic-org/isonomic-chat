@@ -13,7 +13,7 @@ mod fit;
 mod memory;
 mod read;
 
-pub use fit::{Cut, FileText, HOSTED_BUDGET, LOCAL_BUDGET, fit};
+pub use fit::{Cut, FileText, HOSTED_BUDGET, LOCAL_BUDGET, WORDS_MOST, fit};
 pub use memory::MemoryFiles;
 pub use read::{ReadFile, Refusal, UNPACKED_LIMIT, read_file};
 

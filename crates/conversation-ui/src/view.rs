@@ -206,6 +206,7 @@ impl ConversationView {
         let composer = cx.new(|cx| {
             let mut composer = PromptComposer::new(copy.placeholder.clone(), window, cx);
             composer.set_dictation(false, cx);
+            composer.set_max_chars(Some(conversation_host::files::WORDS_MOST), cx);
             // Until the app says where files are kept.
             composer.set_attach(false, cx);
             // The composer never turns blue; it holds the

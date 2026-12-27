@@ -72,8 +72,17 @@ impl ConversationView {
         }
     }
 
-    /// Send the edited prompt as a new version, and close the field.
+    /// Send the edited prompt as a new version, and close the field. Words
+    /// past what one message holds stay in the open field, as in the
+    /// composer.
     pub fn save_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let most = conversation_host::files::WORDS_MOST;
+        if editing.field.read(cx).value().chars().nth(most).is_some() {
+            return;
+        }
         let Some(editing) = self.editing.take() else {
             return;
         };
