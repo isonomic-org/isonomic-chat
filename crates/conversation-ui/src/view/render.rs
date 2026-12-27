@@ -310,8 +310,10 @@ impl Render for ConversationView {
                                 div()
                                     .id("ask-scroll")
                                     .overflow_y_scroll()
-                                    .mx_neg_6()
-                                    .px_6()
+                                    // Room for the card's shadow, inside the
+                                    // column's inset.
+                                    .mx(-metrics::column_inset())
+                                    .px(metrics::column_inset())
                                     .mt_neg_2()
                                     .pt_2()
                                     .mb_neg_6()
