@@ -198,6 +198,12 @@ impl ConversationView {
         self.thread.borrow_mut().begin_send(prompt.clone());
         self.reply_runs(true);
         self.rows_changed(cx);
+        if waited.is_none() {
+            // What the person just sent comes into view, and the reply
+            // after it (#213).
+            self.scroller
+                .update(cx, |scroller, cx| scroller.scroll_to_end(cx));
+        }
         let (host, desk) = (self.host.clone(), self.desk.clone());
         let session = self.session();
         let preset = self.preset.clone();

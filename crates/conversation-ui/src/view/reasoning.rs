@@ -31,4 +31,11 @@ impl ConversationView {
         self.scroller
             .update(cx, |scroller, cx| scroller.scroll_to_item(index, cx));
     }
+
+    /// Whether the person has scrolled away from the newest row.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn is_scrolled_up(&self, cx: &ui::App) -> bool {
+        self.scroller.read(cx).is_scrolled_up()
+    }
 }
