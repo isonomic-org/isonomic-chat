@@ -322,7 +322,6 @@ impl ConversationView {
         self.thread.borrow().input_state()
     }
 
-    /// Focus the composer.
     /// After a click away from text or controls, the keyboard goes back to
     /// the composer, unless the view is only read (CH01.5).
     pub(crate) fn leave_to_composer(&self, window: &mut Window, cx: &mut App) {
@@ -331,6 +330,7 @@ impl ConversationView {
         }
     }
 
+    /// Focus the composer.
     pub fn focus_composer(&self, window: &mut Window, cx: &mut App) {
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
