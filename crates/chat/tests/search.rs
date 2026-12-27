@@ -339,3 +339,42 @@ fn a_chat_that_could_not_be_read_is_read_again_and_said_to_be_on_its_way(cx: &mu
     assert_eq!(rows(&run, cx).len(), 2);
     assert_eq!(run.shows(cx, |id| id == "search-reading").len(), 0);
 }
+
+/// chat.search-versions
+#[ui::test]
+fn the_words_of_the_version_on_show_are_found(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    let run = Run::start(cx, &host, &store);
+    chat(&run, cx, "Fruit", "Name a fruit", "Apple.");
+    go_on(&run, cx, "Banana.");
+    go_on(&run, cx, "Plum.");
+    read(cx);
+    run.host.script(ScriptedReply::text("Cherry."));
+    let id = run.facts(cx).chat.expect("a chat is open");
+    run.act(cx, |_, cx| {
+        let view = run.shell.read(cx).thread(&id).expect("open").clone();
+        view.update(cx, |view, cx| view.edit(1, "Another one".into(), cx));
+    });
+    run.answered(cx);
+    go_on(&run, cx, "Mango.");
+    read(cx);
+    let found = |run: &Run, cx: &mut TestAppContext, word: &str| {
+        run.act(cx, |window, cx| window.press("escape", cx));
+        search(run, cx, word);
+        let rows = rows(run, cx);
+        let chats = rows.iter().filter(|(id, _)| !id.starts_with("action:"));
+        chats.into_iter().any(|(_, said)| said.contains(word))
+    };
+    assert!(found(&run, cx, "Cherry"), "the new version");
+    assert!(found(&run, cx, "Mango"), "after it");
+    assert!(!found(&run, cx, "Plum"), "the hidden version");
+    // Shown again, the older version is the one found.
+    run.act(cx, |window, cx| window.press("escape", cx));
+    run.act(cx, |_, cx| {
+        let view = run.shell.read(cx).thread(&id).expect("open").clone();
+        view.update(cx, |view, cx| view.show_version(1, 0, cx));
+    });
+    read(cx);
+    assert!(found(&run, cx, "Plum"), "shown again");
+    assert!(!found(&run, cx, "Mango"), "now hidden");
+}

@@ -7,11 +7,13 @@
 use conversation_host::found::{Found, Pace, Places, Texts, holds, words as folded};
 use conversation_host::{HostError, every_session};
 use conversation_model::schema::SessionId;
+use conversation_ui::ConversationView;
 use futures::FutureExt as _;
 use futures::future::LocalBoxFuture;
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
+use ui::Entity;
 use ui::component::WindowExt as _;
 use ui::prelude::*;
 use ui::{App, AsyncApp, SharedString, Task, WeakEntity, Window};
@@ -69,10 +71,38 @@ async fn shown(
             && !deleted.contains(id)
     });
     let roots: Vec<SessionId> = roots.map(|entry| entry.id.clone()).collect();
-    Ok(Places::new(&roots, &sessions))
+    let mut places = Places::new(&roots, &sessions);
+    let open = shell.read_with(cx, |shell, cx| {
+        let shown = shell.threads.iter().map(|(id, view)| {
+            let path = view.read(cx).shown_path()?;
+            Some((SessionId(id.to_string()), path))
+        });
+        shown.flatten().collect::<Vec<_>>()
+    });
+    for (root, path) in open.unwrap_or_default() {
+        places.show(&root, path, &sessions);
+    }
+    Ok(places)
 }
 
 impl ChatShell {
+    /// Read the words again when another version of a chat is put on show:
+    /// those found are the ones it shows.
+    pub(super) fn find_the_version_shown(
+        &mut self,
+        thread: &Entity<ConversationView>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut before = None;
+        let shown = cx.observe(thread, move |this, thread, cx| {
+            let path = thread.read(cx).shown_path();
+            if path.is_some() && std::mem::replace(&mut before, path.clone()) != path {
+                this.read_words(cx);
+            }
+        });
+        self._subscriptions.push(shown);
+    }
+
     /// Read what was said since the last time, soon.
     pub(super) fn read_words(&mut self, cx: &mut Context<Self>) {
         let (Some(backend), Some(kept)) = (&self.backend, &mut self.kept) else {

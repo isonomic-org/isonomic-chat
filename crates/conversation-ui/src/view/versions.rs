@@ -132,6 +132,23 @@ impl ConversationView {
         session.filter(|_| self.loaded)
     }
 
+    /// The sessions of the version on show, from the first, each with the
+    /// `seq` it ends at (`None` for the last), as [`Path::sessions`] has
+    /// them; `None` until that is known.
+    pub fn shown_path(&self) -> Option<Vec<(SessionId, Option<Seq>)>> {
+        let last = self.shown_session()?;
+        let left = self
+            .slots
+            .iter()
+            .map(|at| &at.slot)
+            .filter(|s| s.current > 0);
+        let mut path: Vec<_> = left
+            .map(|slot| (slot.parent.clone(), Some(slot.seq)))
+            .collect();
+        path.push((last, None));
+        Some(path)
+    }
+
     /// Load the conversation again after a failure.
     pub fn retry_load(&mut self, cx: &mut Context<Self>) {
         if let Some(start) = self.load_failed.take() {
