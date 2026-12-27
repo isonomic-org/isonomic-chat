@@ -194,7 +194,7 @@ impl ConversationHost for ScriptedHost {
 
     fn rename(&self, session: &SessionId, title: String) -> HostFuture<()> {
         let session = session.clone();
-        self.call(move |inner| {
+        self.held_write(move |inner| {
             inner.write()?;
             inner.session(&session)?.titled = true;
             inner.emit(&session, None, None, title_event(title, TitleSource::User));
@@ -216,7 +216,7 @@ impl ConversationHost for ScriptedHost {
 
     fn archive(&self, session: &SessionId, archived: bool) -> HostFuture<()> {
         let session = session.clone();
-        self.call(move |inner| {
+        self.held_write(move |inner| {
             inner.write()?;
             inner.session(&session)?.archived = archived;
             Ok(())

@@ -42,4 +42,11 @@ impl ConversationView {
             .focus_handle(cx)
             .contains_focused(window, cx)
     }
+
+    /// Whether the person has scrolled away from the newest row.
+    #[cfg(feature = "test-support")]
+    #[doc(hidden)]
+    pub fn is_scrolled_up(&self, cx: &ui::App) -> bool {
+        self.scroller.read(cx).is_scrolled_up()
+    }
 }

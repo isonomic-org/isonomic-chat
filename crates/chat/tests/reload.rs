@@ -270,3 +270,66 @@ fn a_store_that_cannot_be_read_keeps_the_pins_shown(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(pinned(&shell, cx, &lisbon));
 }
+
+/// CH05.5: a first list still on its way after a few seconds is said, and
+/// the note goes once it comes.
+#[ui::test]
+fn a_slow_first_list_is_said(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    chat(&host, "First");
+    host.hold_lists();
+    let (_, shell) = open(cx, host.clone());
+    cx.run_until_parked();
+    let slow = |cx: &mut TestAppContext| shell.read_with(cx, |shell, _| shell.list_is_slow());
+    assert!(!slow(cx), "not at once");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(4));
+    cx.run_until_parked();
+    assert!(slow(cx));
+    // Asking again keeps the note: the first wait still counts.
+    shell.update(cx, |shell, cx| shell.reload(cx));
+    cx.run_until_parked();
+    assert!(slow(cx), "a retry does not hide it");
+    host.release_lists();
+    cx.run_until_parked();
+    assert!(!slow(cx));
+    assert_eq!(listed(&shell, cx).len(), 1);
+}
+
+/// CH01.14: a change still being written after a few seconds is said, a
+/// reload meanwhile keeps the note, and it goes once the engine answers.
+#[ui::test]
+fn a_slow_change_is_said(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    let first = chat(&host, "First");
+    let second = chat(&host, "Second");
+    let (window, shell) = open(cx, host.clone());
+    cx.run_until_parked();
+    host.hold_next_write();
+    cx.update_window(window.into(), |_, window, cx| {
+        shell.update(cx, |shell, cx| shell.delete_session(&first, window, cx));
+    })
+    .expect("the window is open");
+    cx.run_until_parked();
+    let slow = |cx: &mut TestAppContext| shell.read_with(cx, |shell, _| shell.save_is_slow());
+    assert!(!slow(cx), "not at once");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(4));
+    cx.run_until_parked();
+    assert!(slow(cx));
+    // A list read again meanwhile does not hide it.
+    shell.update(cx, |shell, cx| shell.reload(cx));
+    cx.run_until_parked();
+    assert!(slow(cx), "a reload does not hide it");
+    // Nor does another change made while it waits.
+    cx.update_window(window.into(), |_, window, cx| {
+        shell.update(cx, |shell, cx| shell.delete_session(&second, window, cx));
+    })
+    .expect("the window is open");
+    cx.run_until_parked();
+    assert!(slow(cx), "a second change does not hide it");
+    host.release_write();
+    cx.run_until_parked();
+    assert!(!slow(cx));
+    assert!(shell.read_with(cx, |shell, _| shell.save_error().is_none()));
+}

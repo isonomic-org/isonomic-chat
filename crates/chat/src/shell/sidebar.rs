@@ -212,8 +212,17 @@ fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -
         .children(list)
         .children(
             shell
+                .list_is_slow()
+                .then(|| note("chats-slow", copy::LIST_SLOW.into())),
+        )
+        .children(
+            shell
                 .save_error()
                 .map(|_| note("save-failed", copy::SAVE_FAILED.into())),
+        )
+        .children(
+            (shell.save_is_slow() && shell.save_error().is_none())
+                .then(|| note("save-slow", copy::SAVE_SLOW.into())),
         )
         .child(settings.render("chat-foot", window, cx))
 }

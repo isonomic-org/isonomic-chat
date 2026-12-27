@@ -114,6 +114,7 @@ impl ChatShell {
         then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
+        self.watch_save(cx);
         self.saving += 1;
         self.write_begins();
         cx.spawn(async move |this, cx| {

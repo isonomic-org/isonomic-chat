@@ -442,3 +442,32 @@ fn a_deleted_chat_takes_its_words_and_files_along(cx: &mut TestAppContext) {
         let _ = std::fs::remove_file(path);
     }
 }
+
+/// #213: a message that waited comes into view when it goes, as one sent
+/// at once does.
+#[ui::test]
+fn one_that_waited_comes_into_view_when_it_goes(cx: &mut TestAppContext) {
+    let h = Opened::new(cx);
+    h.host
+        .script(ScriptedReply::text("A line.\n\n".repeat(120)));
+    h.write(cx, "One");
+    cx.simulate_keystrokes(h.window.into(), "enter");
+    h.settle(cx);
+    h.enter(cx, "Two");
+    assert_eq!(h.words(cx), ["Two"]);
+    h.host.pump(100);
+    h.settle(cx);
+    let chat = h.chat(cx);
+    let thread = h
+        .shell
+        .read_with(cx, |shell, _| shell.thread(&chat).cloned());
+    let thread = thread.expect("the open chat");
+    thread.update(cx, |view, cx| view.scroll_to_row(0, cx));
+    h.settle(cx);
+    let up = |cx: &mut TestAppContext| thread.read_with(cx, |view, cx| view.is_scrolled_up(cx));
+    assert!(up(cx), "read from the start");
+    assert_eq!(h.prompts(cx), ["One"], "the first still writes");
+    h.finish(cx);
+    assert_eq!(h.prompts(cx), ["One", "Two"]);
+    assert!(!up(cx), "the one that waited is in sight");
+}

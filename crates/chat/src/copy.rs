@@ -109,7 +109,9 @@ pub fn delete_all_body(count: usize) -> String {
 }
 pub const LIST_FAILED: &str = "Chats couldn't load.";
 pub const TRY_AGAIN: &str = "Try again";
-pub const SAVE_FAILED: &str = "A change couldn't be saved.";
+pub const SAVE_FAILED: &str = "A change may not have been saved. The list shows what was kept.";
+pub const LIST_SLOW: &str = "Chats are taking a while to load. Chat keeps trying.";
+pub const SAVE_SLOW: &str = "Saving a change is taking a while\u{2026}";
 
 /// When a file could not be written where the person asked.
 pub const FILE_NOT_SAVED: &str = "The file couldn't be saved there.";
