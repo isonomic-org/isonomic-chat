@@ -233,11 +233,12 @@ fn a_refused_answer_keeps_the_decisions_made(cx: &mut TestAppContext) {
     h.send(cx, "Ask me");
     h.host
         .refuse_next_answer(HostError::new("unavailable", "The engine is stopping."));
-    h.press(cx, "Copy");
-    h.press(cx, "Not yet");
+    // The kit names each button with its decision.
+    h.press(cx, "Copy: Copy the notes?");
+    h.press(cx, "Not yet: Tell the team?");
     assert!(h.returned().is_empty(), "refused");
     h.says(cx, Some("Your answer wasn't sent. The engine is stopping."));
-    h.press(cx, "Not yet");
+    h.press(cx, "Not yet: Tell the team?");
     assert_eq!(
         h.returned(),
         [json(

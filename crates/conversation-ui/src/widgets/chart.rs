@@ -8,7 +8,7 @@ use conversation_model::schema::Value;
 use serde::Deserialize;
 use ui::component::chart::{AreaChart, BarChart, LineChart};
 use ui::prelude::*;
-use ui::{AnyElement, App, SharedString, div};
+use ui::{AnyElement, App, ElementId, SharedString, div};
 
 use super::{BindError, WidgetBinding, WidgetContext, WidgetProps, parse, titled};
 use crate::metrics::widget_chart_height;
@@ -112,9 +112,12 @@ impl WidgetBinding for Chart {
         let name = props.series.clone().unwrap_or_default();
         let points = props.points.clone();
         let appear = !cx.replayed;
+        // The kit gives a chart's id to two of its elements, so the widget's
+        // own id goes on the frame around it (isonomic-ui-kit#750).
+        let chart_id = ElementId::NamedChild(cx.id.clone().into(), "chart".into());
         let chart = match props.kind {
             ChartKind::Bar => BarChart::new(points)
-                .id(cx.id.clone())
+                .id(chart_id.clone())
                 .band(|p: &Point| SharedString::from(p.label.clone()))
                 .value(|p: &Point| p.value)
                 .name(name)
@@ -124,7 +127,7 @@ impl WidgetBinding for Chart {
                 .interactive(true)
                 .into_any_element(),
             ChartKind::Line => LineChart::new(points)
-                .id(cx.id.clone())
+                .id(chart_id.clone())
                 .x(|p: &Point| SharedString::from(p.label.clone()))
                 .y(|p: &Point| p.value)
                 .name(name)
@@ -134,7 +137,7 @@ impl WidgetBinding for Chart {
                 .interactive(true)
                 .into_any_element(),
             ChartKind::Area => AreaChart::new(points)
-                .id(cx.id.clone())
+                .id(chart_id.clone())
                 .x(|p: &Point| SharedString::from(p.label.clone()))
                 .y(|p: &Point| p.value)
                 .name(name)
@@ -145,6 +148,7 @@ impl WidgetBinding for Chart {
                 .into_any_element(),
         };
         let body = div()
+            .id(cx.id.clone())
             .w_full()
             .h(widget_chart_height())
             .child(chart)

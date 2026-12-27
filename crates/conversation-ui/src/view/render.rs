@@ -286,7 +286,11 @@ impl Render for ConversationView {
             .on_mouse_up(
                 ui::MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
-                    if this.focus.is_focused(window) && !this.read_only {
+                    // The kit's list takes a click on a row with nothing
+                    // focusable in it, for Page Up and Page Down.
+                    let list = this.scroller.read(cx).focus_handle().clone();
+                    let away = this.focus.is_focused(window) || list.is_focused(window);
+                    if away && !this.read_only {
                         this.focus_composer(window, cx);
                     }
                 }),
