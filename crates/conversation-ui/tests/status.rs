@@ -61,12 +61,14 @@ fn the_bar_offers_what_each_state_allows(cx: &mut TestAppContext) {
     let host = ScriptedHost::new();
     let view = view(cx, &host, None);
 
-    // While a reply is written: Stop.
+    // While a reply is merely written, no bar: the composer has Stop
+    // (CHAT-06).
     host.script(ScriptedReply::text("One two three four five six"));
     act(cx, &view, |view, cx| view.send("Count".into(), cx));
     host.pump(2);
     cx.run_until_parked();
-    assert_eq!(buttons(cx, &view), [Stop]);
+    assert!(buttons(cx, &view).is_empty());
+    assert_eq!(cx.update(|cx| view.read(cx).status_message()), None);
 
     // Stopped: Dismiss, Retry, Resume.
     act(cx, &view, |view, cx| view.stop(cx));

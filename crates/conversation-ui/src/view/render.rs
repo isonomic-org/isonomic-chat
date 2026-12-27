@@ -70,13 +70,16 @@ impl ConversationView {
             return Some((RunStatus::Reconnecting, copy.retrying.clone(), Vec::new()));
         }
         if turn.state.is_open() {
-            // Waiting for the person still runs: Stop ends the turn.
+            // Merely working shows no bar: the composer's own Stop ends the
+            // turn, and the reply shows its progress (CHAT-06). Waiting for
+            // the person still runs, and the composer sends then, so the bar
+            // holds Stop.
             let words = if turn.pending_approval().is_some() {
                 copy.waiting_approval.clone()
             } else if turn.open_ask().is_some() {
                 copy.waiting_answer.clone()
             } else {
-                copy.working.clone()
+                return None;
             };
             // A gate drawn outside the dock gets a way to it.
             let mut buttons = vec![StatusButton::Stop];
