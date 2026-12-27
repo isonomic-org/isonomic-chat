@@ -164,10 +164,7 @@ fn picker(
     let mut picker = ModelPicker::new("model-picker")
         .align_end(true)
         .w(metrics::model_picker_width())
-        .header(copy::MODEL)
-        // The kit's tile letter fails contrast on the active row
-        // (isonomic-ui-kit #745); back to the kit's tile once fixed.
-        .tile(false);
+        .header(copy::MODEL);
     // A provider can list hundreds, and the menu does not scroll (O35): typing
     // narrows it.
     if catalog.options().len() > metrics::PICKER_SEARCH_FROM {

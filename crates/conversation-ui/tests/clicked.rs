@@ -61,3 +61,17 @@ fn a_view_only_read_keeps_the_keyboard_from_its_composer(cx: &mut TestAppContext
     h.update(cx, |view, cx| view.set_read_only(true, cx));
     assert!(!click_at(&h, cx, AWAY));
 }
+
+/// Beside a turn, on its row but off its text, is away too.
+#[ui::test]
+fn a_click_beside_a_turn_gives_the_composer_the_keyboard(cx: &mut TestAppContext) {
+    let h = answered(cx);
+    let beside = h.frame(cx, |window, _| {
+        let texts = ui::base::test_support::texts(window).into_iter();
+        let mut reply = texts.filter(|text| text.text().contains("seven hills"));
+        let bounds = reply.next().expect("the reply is drawn").bounds();
+        let edge = window.viewport_size().width;
+        (f32::from(edge) - 12., f32::from(bounds.center().y))
+    });
+    assert!(click_at(&h, cx, beside));
+}

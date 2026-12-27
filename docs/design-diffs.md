@@ -107,7 +107,7 @@ The rows marked Superseded follow Chat Figma 0.1 now (design QA CHAT-01, CHAT-02
 | --- | --- | --- | --- |
 | M1 | Menu 380 wide | Same | Fixed |
 | M2 | Menu header "Model" | Same | Fixed |
-| M3 | Trigger is the model's name only | Isonomic UI's trigger as it comes; rows have no tile until the kit's tile letter meets contrast (isonomic-ui-kit #745) | Superseded |
+| M3 | Trigger is the model's name only | Isonomic UI's trigger and rows as they come, tile included | Superseded |
 | M4 | Trailing check slot; chosen row filled | Isonomic UI's picker rows as they come (CHAT-29) | Superseded |
 | M5 | Rows 8 / 10 padding, 12 gap | Isonomic UI's row padding and gap (CHAT-29) | Superseded |
 | M6 | No footer | Isonomic UI's footer as it comes (CHAT-29) | Superseded |
