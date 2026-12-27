@@ -351,7 +351,7 @@ impl ConversationView {
             .w_full()
             .flex()
             .justify_center()
-            .px_8()
+            .px(metrics::column_inset())
             .py_2()
             .border_b_1()
             .border_color(theme.border)

@@ -221,7 +221,7 @@ impl Render for ConversationView {
                     .w_full()
                     .flex()
                     .justify_center()
-                    .px_8()
+                    .px(metrics::column_inset())
                     .when(index == 0, |this| this.pt_8())
                     .map(|this| if last { this.pb_8() } else { this.pb_6() })
                     .map(|this| match spot.as_ref().filter(|_| last) {
@@ -294,7 +294,7 @@ impl Render for ConversationView {
                     .min_h_0()
                     .items_center()
                     .gap_2()
-                    .px_8()
+                    .px(metrics::column_inset())
                     .children(status.map(crate::status::render))
                     // An open question sits above the composer. One too tall
                     // for the window scrolls; the composer keeps its place.
@@ -310,8 +310,10 @@ impl Render for ConversationView {
                                 div()
                                     .id("ask-scroll")
                                     .overflow_y_scroll()
-                                    .mx_neg_6()
-                                    .px_6()
+                                    // Room for the card's shadow, inside the
+                                    // column's inset.
+                                    .mx(-metrics::column_inset())
+                                    .px(metrics::column_inset())
                                     .mt_neg_2()
                                     .pt_2()
                                     .mb_neg_6()
