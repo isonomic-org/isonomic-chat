@@ -125,7 +125,7 @@ fn a_chat_from_start_to_end_without_a_mouse(cx: &mut TestAppContext) {
     assert_eq!(chat.reads(cx).last().expect("a turn").1, "Still here.");
 
     // Search for the other one.
-    press(&chat, cx, &format!("{}-k", held()));
+    press(&chat, cx, &format!("{}-shift-k", held()));
     chat.act(cx, |window, cx| window.input("Another", cx));
     press(&chat, cx, "enter");
     let found = chat.facts(cx).chat.expect("a chat");

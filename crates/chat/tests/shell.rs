@@ -178,9 +178,16 @@ fn the_sidebar_closes_and_opens_from_the_keyboard(cx: &mut TestAppContext) {
 #[ui::test]
 fn search_opens_from_the_keyboard_and_enter_opens_the_match(cx: &mut TestAppContext) {
     let (window, shell) = open(cx);
+    // Mod-K is the window's own search (Desktop #288): Chat leaves it be.
     with_window(cx, window, |window, cx| {
         window.render_frame(cx);
         window.press(&format!("{MOD}-k"), cx);
+    });
+    cx.run_until_parked();
+    assert!(!cx.update(|cx| shell.read(cx).is_searching()));
+    with_window(cx, window, |window, cx| {
+        window.render_frame(cx);
+        window.press(&format!("{MOD}-shift-k"), cx);
     });
     cx.run_until_parked();
     assert!(cx.update(|cx| shell.read(cx).is_searching()));
