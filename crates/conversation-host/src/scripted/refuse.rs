@@ -52,14 +52,22 @@ impl ScriptedHost {
         if !std::mem::take(&mut inner.hold_write) {
             return futures::future::ready(answer).boxed_local();
         }
-        let (gate, released) = futures::channel::oneshot::channel();
+        let (gate, late) = held(answer);
         inner.held_write = Some(gate);
-        async move {
-            let _ = released.await;
-            answer
-        }
-        .boxed_local()
+        late
     }
+}
+
+/// `answer`, delivered only once its gate is opened, as a slow host's is.
+pub(super) fn held<T: 'static>(
+    answer: Result<T, HostError>,
+) -> (futures::channel::oneshot::Sender<()>, HostFuture<T>) {
+    let (gate, released) = futures::channel::oneshot::channel();
+    let late = async move {
+        let _ = released.await;
+        answer
+    };
+    (gate, late.boxed_local())
 }
 
 impl ScriptedHost {
