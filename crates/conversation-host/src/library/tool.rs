@@ -52,17 +52,31 @@ impl AppTool for Reader {
     }
 }
 
+/// Why nothing can be read, for a chat outside any project.
+const NO_PLACE: &str = "This conversation is in no project, so no files are kept for it.";
+/// The same, for a project without files.
+const NO_FILES: &str = "This conversation's project keeps no files.";
+/// What a model is told with either: a file attached to a message is not
+/// kept, so it must not offer to read the rest of one that was cut.
+const ATTACHED: &str = "A file attached to a message is not kept: only what the message holds \
+     was sent, and the rest of a cut one cannot be read. Say so rather than guess at it.";
+
+fn sent_only(why: &str) -> HostError {
+    HostError::new(NOT_FOUND, format!("{why} {ATTACHED}"))
+}
+
 async fn read(library: &Library, session: SessionId, call: &ToolUse) -> Result<String, HostError> {
     let count = |key: &str, none: usize| {
         let given = number(call, key)?;
         Ok(given.map_or(none, |n| usize::try_from(n).unwrap_or(usize::MAX)))
     };
     let (from, lines) = (count("from_line", 1)?, count("lines", usize::MAX)?);
-    let none = || HostError::new(NOT_FOUND, "No files are kept for this conversation.");
-    let place = (library.place_of)(session).await?.ok_or_else(none)?;
+    let place = (library.place_of)(session)
+        .await?
+        .ok_or_else(|| sent_only(NO_PLACE))?;
     let files = named_files(&*library.store, &place).await?;
     if files.is_empty() {
-        return Err(none());
+        return Err(sent_only(NO_FILES));
     }
     let ended = |of: usize| HostError::new(BAD_INPUT, format!("It ends at line {of}."));
     let asked = call.input_text_field("name").unwrap_or_default().trim();
