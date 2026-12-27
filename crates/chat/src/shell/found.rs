@@ -193,10 +193,7 @@ impl ChatShell {
     ) {
         self.open_session(id.clone(), window, cx);
         if let Some(thread) = self.threads.get(&id).cloned() {
-            thread.update(cx, |view, cx| {
-                view.go_to_turn(turn, cx);
-                view.focus_composer(window, cx);
-            });
+            thread.update(cx, |view, cx| view.go_to_turn(turn, cx));
         }
     }
 

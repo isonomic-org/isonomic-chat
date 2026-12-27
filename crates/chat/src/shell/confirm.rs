@@ -64,10 +64,11 @@ impl ChatShell {
                         .ok();
                     true
                 })
-                .on_close(move |_, _, cx| {
+                .on_close(move |_, window, cx| {
                     cleared
                         .update(cx, |shell, cx| {
                             shell.confirming = None;
+                            shell.keyboard_back(window, cx);
                             cx.notify();
                         })
                         .ok();
@@ -106,10 +107,11 @@ impl ChatShell {
                         .ok();
                     true
                 })
-                .on_close(move |_, _, cx| {
+                .on_close(move |_, window, cx| {
                     cleared
                         .update(cx, |shell, cx| {
                             shell.confirming_all = false;
+                            shell.keyboard_back(window, cx);
                             cx.notify();
                         })
                         .ok();
@@ -123,6 +125,15 @@ impl ChatShell {
     pub(super) fn focus_back(&self, window: &mut Window, cx: &mut Context<Self>) {
         let back = self.focus_handle.clone();
         window.defer(cx, move |window, cx| window.focus(&back, cx));
+    }
+
+    /// A dialog closed: the letters typed next go to the composer on
+    /// screen, not to the button it was asked from (CH11.5).
+    fn keyboard_back(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let shell = cx.entity().downgrade();
+        window.defer(cx, move |window, cx| {
+            let _ = shell.update(cx, |shell, cx| shell.take_keyboard(window, cx));
+        });
     }
 
     /// Whether the dialog is asking about deleting every chat.

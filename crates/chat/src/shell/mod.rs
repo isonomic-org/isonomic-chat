@@ -307,7 +307,7 @@ impl ChatShell {
         cx.notify();
     }
 
-    /// Opens a chat from the sidebar.
+    /// Opens a chat, with the keyboard in its composer.
     pub fn open_session(&mut self, id: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         if !self.sessions.iter().any(|session| session.id == id) {
             return;
@@ -319,6 +319,8 @@ impl ChatShell {
         self.composer.update(cx, |composer, cx| {
             composer.set_placeholder(copy::COMPOSER_THREAD, window, cx)
         });
+        // What the person types next goes to it (CH11.6).
+        self.take_keyboard(window, cx);
         cx.notify();
     }
 
@@ -375,7 +377,6 @@ impl ChatShell {
             self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
         }
         thread.update(cx, |thread, cx| thread.send_prompt(prompt, cx));
-        thread.update(cx, |thread, cx| thread.focus_composer(window, cx));
         self.open_session(id, window, cx);
     }
 
