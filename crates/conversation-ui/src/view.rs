@@ -114,6 +114,9 @@ pub struct ConversationView {
     forking: bool,
     /// Whether the last turn was open when the turns last changed.
     turn_open: bool,
+    /// Why the last send was refused, by the host's code, until a turn
+    /// goes through.
+    refused_for: Option<String>,
     /// The turns with more than one version, in order.
     slots: Vec<SlotAt>,
     /// Each session shown, with the index of its first own turn.
@@ -250,6 +253,7 @@ impl ConversationView {
             stopped_early: std::rc::Weak::new(),
             forking: false,
             turn_open: false,
+            refused_for: None,
             loaded: true,
             _load: None,
             slots: Vec::new(),
@@ -344,9 +348,19 @@ impl ConversationView {
         let open = state.as_ref().is_some_and(TurnState::is_open);
         if let Some(state) = state.filter(|_| std::mem::replace(&mut self.turn_open, open) && !open)
         {
+            if state == TurnState::Done {
+                self.refused_for = None;
+            }
             let title = self.title.clone().map(SharedString::from);
             cx.emit(ConversationEvent::TurnEnded(state, title));
         }
+    }
+
+    /// The host's code for why the last send was refused, until a turn
+    /// goes through: `remote_disabled` while the person keeps every model
+    /// on this device.
+    pub fn refused_for(&self) -> Option<&str> {
+        self.refused_for.as_deref()
     }
 
     /// The rows from `first` on changed, or are new.

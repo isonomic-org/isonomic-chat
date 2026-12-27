@@ -220,3 +220,29 @@ fn a_key_goes_back_to_the_end_of_a_chat_scrolled_up(cx: &mut TestAppContext) {
     run.act(cx, |window, cx| window.press("enter", cx));
     assert_eq!(there(&run, cx), None);
 }
+
+/// QA #254: with "Only this device" on, a refused hosted send turns the note
+/// from where a message goes to why it can't go; one that goes through again
+/// turns it back.
+#[ui::test]
+fn only_this_device_says_hosted_models_are_off(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    models(&host, Availability::Installed, true);
+    let run = Run::start(cx, &host, &store);
+    run.click(cx, (ElementId::from("model-picker"), "trigger"));
+    run.act(cx, |window, cx| {
+        window.click(row_id("model-picker", "acme/big"), cx)
+    });
+    let off = "Remote models are turned off on this computer.";
+    host.refuse_next_send(HostError::new("remote_disabled", off));
+    run.ask(cx, "Hi");
+    run.answered(cx);
+    let note = says(&run, cx, "disclaimer").unwrap_or_default();
+    assert!(note.starts_with(copy::HOSTED_OFF), "{note}");
+
+    host.script(ScriptedReply::text("Hello."));
+    run.ask(cx, "Again");
+    run.answered(cx);
+    let note = says(&run, cx, "disclaimer").unwrap_or_default();
+    assert!(note.contains("Your message is sent to acme"), "{note}");
+}

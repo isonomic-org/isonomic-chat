@@ -14,6 +14,9 @@ use ui::prelude::*;
 use ui::{Entity, SharedString, Window};
 
 use super::ChatShell;
+
+/// The host's code for a send refused while "Only this device" is on.
+const REMOTE_OFF: &str = "remote_disabled";
 use crate::demo::SessionSummary;
 use crate::{copy, metrics};
 
@@ -136,8 +139,25 @@ impl ChatShell {
     /// That a model runs at a provider, and where what is written goes.
     pub(crate) fn hosted_note(&self, model: &str) -> Option<SharedString> {
         let option = self.catalog.as_ref()?.get(model)?;
-        let note = || copy::hosted_note(option.provider()).into();
+        let note = || match self.remote_off {
+            true => copy::HOSTED_OFF.into(),
+            false => copy::hosted_note(option.provider()).into(),
+        };
         option.remote.then(note)
+    }
+
+    /// Hear from a chat when hosted models are refused, or go through
+    /// again, so the note under each composer says so.
+    fn hear_remote(&mut self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        let mut before = false;
+        let heard = cx.observe(thread, move |this, thread, cx| {
+            let off = thread.read(cx).refused_for() == Some(REMOTE_OFF);
+            if std::mem::replace(&mut before, off) != off {
+                this.remote_off = off;
+                cx.notify();
+            }
+        });
+        self._subscriptions.push(heard);
     }
 
     /// Where a model runs, as the disclaimer says it: here, or the hosted
@@ -301,6 +321,7 @@ impl ChatShell {
         let local = Rc::new(std::cell::RefCell::new(id));
         self.mark_from(local.clone(), thread, cx);
         self.find_the_version_shown(thread, cx);
+        self.hear_remote(thread, cx);
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();
             match event {

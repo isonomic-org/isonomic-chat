@@ -129,6 +129,8 @@ pub struct ChatShell {
     catalog: Option<conversation_model::ModelCatalog>,
     install_asked: Option<SharedString>,
     models_failed: bool,
+    /// Remote models refused a send: "Only this device" is on.
+    remote_off: bool,
     /// A listing of the models is on its way.
     models_loading: bool,
     /// When the last listing of the models ended.
@@ -214,6 +216,7 @@ impl ChatShell {
             catalog: None,
             install_asked: None,
             models_failed: false,
+            remote_off: false,
             models_loading: false,
             models_listed_at: None,
             _models_due: None,

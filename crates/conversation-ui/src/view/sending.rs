@@ -425,6 +425,7 @@ impl ConversationView {
             .turns()
             .last()
             .is_some_and(|turn| turn.state == conversation_model::TurnState::Sending);
+        self.refused_for = Some(error.code.clone());
         let message = match error.code.as_str() {
             "capability_denied" if self.session().is_none() => self.copy.model_denied.to_string(),
             "unknown_model" => self.copy.model_unknown.to_string(),
