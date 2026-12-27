@@ -227,14 +227,17 @@ fn surfaces(
     let detail = controls
         .on_detail
         .filter(|_| registry.offers(ToolSurface::Detail, tool));
-    // An open detail has the kit's own close, so the row offers no other.
-    let detail = detail.filter(|_| controls.opened != Some(&tool.call));
     if let Some(on_detail) = detail.cloned() {
+        let label = if controls.opened == Some(&tool.call) {
+            copy.close_detail.clone()
+        } else {
+            copy.open_detail.clone()
+        };
         let call = tool.call.clone();
         let button = Button::new(detail_button_id(&tool.call))
             .ghost()
             .small()
-            .label(copy.open_detail.clone())
+            .label(label)
             .on_click(move |_, window, cx| on_detail(call.clone(), window, cx));
         elements.push(div().w_full().flex().child(button).into_any_element());
     }
