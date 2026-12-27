@@ -92,6 +92,8 @@ pub(crate) fn prompt(
         approval.summary.clone(),
     )
     .risk(risk(approval))
+    // A view only read shows what was asked, without buttons.
+    .read_only(on_decide.is_none())
     .scopes(scopes(approval.remember.as_ref()))
     .default_scope(PermissionScope::Once)
     // Held at undecided, or the prompt would say it was allowed as soon as
