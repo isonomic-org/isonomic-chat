@@ -83,7 +83,8 @@ impl ChatShell {
                 .id("second_pane_detail")
                 .test_support()
                 .size_full()
-                .p_4()
+                // A kit panel brings its own header and margins: no card in a card.
+                .when(!headed, |detail| detail.p_4())
                 .overflow_y_scroll()
                 .child(element)
                 .into_any_element(),
