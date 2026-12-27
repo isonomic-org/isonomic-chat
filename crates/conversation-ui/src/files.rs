@@ -22,6 +22,8 @@ mod copy;
 mod drafted;
 mod keep;
 mod sent;
+#[cfg(test)]
+mod tests;
 mod troubles;
 pub use copy::FilesCopy;
 use keep::{keep, one_line};
@@ -220,23 +222,28 @@ impl Attachments {
             prompt: None,
         });
         cx.spawn(async move |this, cx| {
-            let asked = asked.await;
-            let _ = this.update(cx, |this, cx| match asked {
-                Ok(Ok(Some(paths))) => this.add(paths, cx),
-                // Put away without a choice.
-                Ok(Ok(None)) => {}
-                // No window opened, as on a Linux session without a portal.
-                _ => this.not_chosen(cx),
-            });
+            let asked = asked.await.ok();
+            let _ = this.update(cx, |this, cx| this.answered(asked, cx));
         })
         .detach();
     }
 
-    /// No window to choose files in opened: say so above the field, with
-    /// where else they can go, until put away.
-    pub fn not_chosen(&mut self, cx: &mut Context<Self>) {
-        self.unchosen = true;
-        self.changed(cx);
+    /// What the window for choosing files gave back; `None` when it went
+    /// away without an answer. A window that opened, chosen from or put
+    /// away, ends any word that none could open.
+    fn answered(
+        &mut self,
+        asked: Option<ui::Result<Option<Vec<PathBuf>>>>,
+        cx: &mut Context<Self>,
+    ) {
+        let opened = matches!(asked, Some(Ok(_)));
+        if self.unchosen == opened {
+            self.unchosen = !opened;
+            self.changed(cx);
+        }
+        if let Some(Ok(Some(paths))) = asked {
+            self.add(paths, cx);
+        }
     }
 
     /// Add these files, and begin to read them.

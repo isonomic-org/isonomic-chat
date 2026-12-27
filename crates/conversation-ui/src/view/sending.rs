@@ -125,7 +125,8 @@ impl ConversationView {
         let Some(files) = self.files.clone() else {
             return;
         };
-        if self.read_only {
+        // As the composer does: none while it is shut or only read.
+        if self.read_only || self.input_state() == conversation_model::InputState::Closed {
             return;
         }
         let paths = paths.paths().to_vec();

@@ -67,6 +67,7 @@ fn words() -> FilesCopy {
     FilesCopy {
         too_many: copy::TOO_MANY_FILES.into(),
         folder: copy::NO_FOLDERS.into(),
+        no_chooser: copy::NO_CHOOSER.into(),
         ..FilesCopy::default()
     }
 }
