@@ -23,6 +23,12 @@ pub(crate) fn column_width() -> Pixels {
     px(720.)
 }
 
+/// The room on each side of the column, the composer's too, in a pane too
+/// narrow for its widest: 16, so a 752 pane holds the 720 column.
+pub fn column_inset() -> Pixels {
+    px(16.)
+}
+
 /// How far below the top of the conversation a gate the person asked to
 /// see comes to rest.
 pub(crate) fn gate_margin() -> Pixels {

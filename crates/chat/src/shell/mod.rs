@@ -562,7 +562,7 @@ impl ChatShell {
                     .w_full()
                     .items_center()
                     .gap_2()
-                    .px_6()
+                    .px(conversation_ui::column_inset())
                     .pb_3()
                     .child(self.composer.clone())
                     .child(self.disclaimer(cx)),
