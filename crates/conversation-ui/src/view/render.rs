@@ -218,9 +218,29 @@ impl Render for ConversationView {
                     |_, cx| cx.focus_handle().tab_stop(false),
                 );
                 controls.prompt_focus = Some(focus.read(cx).clone());
+                // The kit's list gives each row its own focus, so a click
+                // beside a turn would rest there: the row gives it on to the
+                // composer, as a click elsewhere away from text does (CH01.5).
+                let row = window.use_keyed_state(
+                    ElementId::NamedInteger("turn-row".into(), index as u64),
+                    cx,
+                    |_, cx| cx.focus_handle().tab_stop(false),
+                );
+                let row = row.read(cx).clone();
+                let away = {
+                    let row = row.clone();
+                    let view = view.clone();
+                    move |_: &ui::MouseUpEvent, window: &mut Window, cx: &mut App| {
+                        if row.is_focused(window) {
+                            let _ = view.update(cx, |view, cx| view.leave_to_composer(window, cx));
+                        }
+                    }
+                };
                 // The column: centred, at most 720 wide, 32 above the first
                 // turn and below the last, 24 between turns.
                 div()
+                    .track_focus(&row)
+                    .on_mouse_up(ui::MouseButton::Left, away)
                     .w_full()
                     .flex()
                     .justify_center()
@@ -286,12 +306,11 @@ impl Render for ConversationView {
             .on_mouse_up(
                 ui::MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
-                    // The kit's list takes a click on a row with nothing
-                    // focusable in it, for Page Up and Page Down.
+                    // The kit's list takes a click on it, for Page Up and
+                    // Page Down.
                     let list = this.scroller.read(cx).focus_handle().clone();
-                    let away = this.focus.is_focused(window) || list.is_focused(window);
-                    if away && !this.read_only {
-                        this.focus_composer(window, cx);
+                    if this.focus.is_focused(window) || list.is_focused(window) {
+                        this.leave_to_composer(window, cx);
                     }
                 }),
             )
