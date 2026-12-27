@@ -7,10 +7,9 @@
 
 use ui::Role;
 use ui::component::button::{Button, ButtonVariants as _};
-use ui::component::empty::{
-    Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
-};
-use ui::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex, v_flex};
+use ui::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use ui::extra::card::Card;
+use ui::extra::empty_state_panel::{EmptyReason, EmptyStatePanel};
 use ui::extra::model_picker::{ModelOption as PickerOption, ModelPicker};
 use ui::prelude::*;
 use ui::{AnyElement, App, Entity, SharedString, TestSupportExt as _, Window, div, px};
@@ -215,17 +214,25 @@ fn picker(
         .into_any_element()
 }
 
-/// Home when no chat model can answer: in place of a composer that cannot
-/// reply, the card that offers to install one.
+/// Home when no chat model can answer: the greeting, and in place of a
+/// composer that cannot reply, the card that offers to install one (CH-12).
 pub(crate) fn render_install(
+    shell: &ChatShell,
     model: &conversation_model::ModelOption,
     cx: &mut Context<ChatShell>,
 ) -> AnyElement {
-    lifted("home-install", install_card(model, cx))
+    let column = v_flex()
+        .w_full()
+        .items_center()
+        .gap(metrics::greeting_gap())
+        .child(greeting(shell.part_of_day(cx), !shell.is_live(), cx))
+        .child(install_card(model, cx));
+    lifted("home-install", column)
 }
 
-/// An empty state whose one button asks the window to install the
-/// recommended model.
+/// The kit's card at the column's width, holding its empty state panel
+/// whose one button asks the window to install the recommended model, and
+/// under it where that model runs.
 pub(crate) fn install_card(
     model: &conversation_model::ModelOption,
     cx: &mut Context<ChatShell>,
@@ -240,44 +247,32 @@ pub(crate) fn install_card(
     } else {
         copy::install_model(&model.name)
     };
-    // Design 0.2 `EmptyState`: 360 wide, 28 / 24 padding, 8 gap.
-    Empty::new()
-        .w(metrics::empty_width())
-        .gap_2()
-        .py(metrics::empty_padding_y())
-        .px_6()
-        .header(
-            EmptyHeader::new()
-                .max_w(metrics::empty_text_width())
-                .media(
-                    EmptyMedia::new()
-                        .with_variant(EmptyMediaVariant::Icon)
-                        .size(metrics::empty_tile())
-                        .child(Icon::new(icons::greeting()).size(metrics::empty_icon())),
-                )
-                .title(EmptyTitle::new().child(copy::NO_MODEL_TITLE))
-                .description(EmptyDescription::new().child(copy::NO_MODEL)),
-        )
-        .content(
-            EmptyContent::new()
-                .gap_3()
-                .child(
-                    Button::new("install-model")
-                        .primary()
-                        .icon(icons::install())
-                        .label(label)
-                        .disabled(downloading)
-                        .on_click(cx.listener(move |shell, _, _, cx| {
-                            shell.install_model(&id, cx);
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_center()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(copy::LOCAL_MODEL),
-                ),
+    let shell = cx.entity().downgrade();
+    let panel = EmptyStatePanel::new(
+        "install-model",
+        EmptyReason::Fresh,
+        copy::NO_MODEL_TITLE,
+        copy::NO_MODEL,
+    )
+    .bare(true)
+    .busy(downloading)
+    .primary(label, move |_, cx| {
+        let _ = shell.update(cx, |shell, cx| {
+            shell.install_model(&id, cx);
+            cx.notify();
+        });
+    });
+    v_flex()
+        .w_full()
+        .max_w(metrics::content_max_width())
+        .items_center()
+        .gap(metrics::under_composer_gap())
+        .child(Card::new("install-card").w_full().child(panel))
+        .child(
+            div()
+                .text_xs()
+                .text_center()
+                .text_color(cx.theme().muted_foreground)
+                .child(copy::LOCAL_MODEL),
         )
 }

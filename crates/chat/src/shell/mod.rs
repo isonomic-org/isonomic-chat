@@ -274,7 +274,7 @@ impl ChatShell {
         cx.notify();
     }
 
-    fn part_of_day(&self, cx: &App) -> DayPart {
+    pub(crate) fn part_of_day(&self, cx: &App) -> DayPart {
         self.day_part
             .unwrap_or_else(|| DayPart::from_hour(crate::clock::hour(cx)))
     }
@@ -481,7 +481,7 @@ impl ChatShell {
         }
         match self.route {
             Route::Home => match self.missing_model().cloned() {
-                Some(model) => home::render_install(&model, cx),
+                Some(model) => home::render_install(self, &model, cx),
                 None => home::render(
                     self,
                     self.part_of_day(cx),

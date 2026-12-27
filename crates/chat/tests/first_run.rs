@@ -62,14 +62,20 @@ fn the_first_answer_comes_without_the_mouse(cx: &mut TestAppContext) {
         install_model: Some(Rc::new(asked)),
     };
     let run = Run::start_on(cx, &host, backend);
+    // The install button, which the kit's panel names after itself.
+    let install = || (ElementId::from("install-model"), "primary");
     let there = |run: &Run, cx: &mut TestAppContext| {
-        run.shows(cx, |id| id == "install-model" || id == "composer")
+        let composer = !run.shows(cx, |id| id == "composer").is_empty();
+        let button = run.act(cx, |window, _| window.try_find(install()).is_some());
+        (button, composer)
     };
-    assert_eq!(there(&run, cx), [ElementId::from("install-model")]);
+    assert_eq!(there(&run, cx), (true, false));
+    // CH-12: the greeting stays above the card.
+    assert!(!run.shows(cx, |id| id == "greeting").is_empty());
     // Tab reaches the button, and Enter asks for the model.
     for _ in 0..30 {
         run.act(cx, |window, cx| window.press("tab", cx));
-        let on = run.act(cx, |window, _| window.find("install-model").focused());
+        let on = run.act(cx, |window, _| window.find(install()).focused());
         if on == Some(true) {
             break;
         }
@@ -80,7 +86,7 @@ fn the_first_answer_comes_without_the_mouse(cx: &mut TestAppContext) {
         cx.run_until_parked();
     };
     poll(cx);
-    assert_eq!(there(&run, cx), [ElementId::from("install-model")]);
+    assert_eq!(there(&run, cx), (true, false));
 
     // It is here: the person writes and sends, and has pressed no more.
     models(&host, Availability::Installed, false);

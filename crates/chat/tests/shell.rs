@@ -455,7 +455,7 @@ fn with_no_model_installed_home_asks_the_window_to_install_the_recommended_one(
             Some("large")
         );
         window.render_frame(cx);
-        window.click("install-model", cx);
+        window.click((ui::ElementId::from("install-model"), "primary"), cx);
     });
     assert_eq!(*asked.borrow(), ["large"]);
     cx.update(|cx| {
@@ -472,7 +472,7 @@ fn with_no_model_installed_home_asks_the_window_to_install_the_recommended_one(
     // still there to be pressed again.
     with_window(cx, window, |window, cx| {
         window.render_frame(cx);
-        window.click("install-model", cx);
+        window.click((ui::ElementId::from("install-model"), "primary"), cx);
     });
     assert_eq!(*asked.borrow(), ["large", "large"]);
 }
