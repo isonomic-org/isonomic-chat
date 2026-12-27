@@ -8,6 +8,10 @@
 pub const LOCAL_BUDGET: usize = 6_000;
 /// What they share on a hosted model: about 60,000 tokens.
 pub const HOSTED_BUDGET: usize = 240_000;
+/// The most characters a message's own words hold. With its files' texts
+/// they fit the 1 MiB the engine takes in one request; the composer holds
+/// send past it, and keeps the words.
+pub const WORDS_MOST: usize = 200_000;
 
 /// How much of a text was kept, from its start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -38,6 +38,7 @@ impl Composer {
         let field = cx.new(|cx| {
             let mut field = PromptComposer::new(copy::COMPOSER_HOME, window, cx);
             field.set_dictation(false, cx);
+            field.set_max_chars(Some(conversation_host::files::WORDS_MOST), cx);
             // Until files have somewhere to be kept.
             field.set_attach(false, cx);
             // The composer never turns blue; it holds the

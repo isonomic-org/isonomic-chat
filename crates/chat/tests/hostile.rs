@@ -191,10 +191,10 @@ fn a_token_reaches_no_log(cx: &mut TestAppContext) {
     assert!(told.is_empty(), "{told:#?}");
 }
 
-/// B07: a paste past what the engine takes is refused in words, and the
-/// chat goes on.
+/// B07 and QA #230: a paste past what the engine takes in one message is
+/// held in the composer, never sent, with its words kept; the chat goes on.
 #[ui::test]
-fn a_paste_too_large_to_send_is_refused_and_kept(cx: &mut TestAppContext) {
+fn a_paste_too_large_to_send_is_held_and_kept(cx: &mut TestAppContext) {
     let (host, store) = setup(cx);
     let chat = Run::start(cx, &host, &store);
     host.script(ScriptedReply::text("Yes."));
@@ -202,16 +202,15 @@ fn a_paste_too_large_to_send_is_refused_and_kept(cx: &mut TestAppContext) {
     chat.answered(cx);
 
     let large = "All of the notes from March. ".repeat(1024 * 1024 / 29);
-    let refusal = "The request is too large to send.";
-    host.refuse_next_send(HostError::new("too_large", refusal));
+    assert!(large.chars().count() > conversation_host::files::WORDS_MOST);
     chat.write(cx);
     cx.write_to_clipboard(ui::ClipboardItem::new_string(large.clone()));
+    let (paste, all) = if cfg!(target_os = "macos") {
+        ("cmd-v", "cmd-a")
+    } else {
+        ("ctrl-v", "ctrl-a")
+    };
     chat.act(cx, |window, cx| {
-        let paste = if cfg!(target_os = "macos") {
-            "cmd-v"
-        } else {
-            "ctrl-v"
-        };
         window.press(paste, cx);
         window.press("enter", cx);
     });
@@ -221,27 +220,24 @@ fn a_paste_too_large_to_send_is_refused_and_kept(cx: &mut TestAppContext) {
         cx.update(|cx| {
             let shell = chat.shell.read(cx);
             let id = shell.facts(cx).chat.expect("a chat");
-            let thread = shell
-                .thread(&id)
-                .expect("its conversation")
-                .read(cx)
-                .thread();
+            let view = shell.thread(&id).expect("its conversation").read(cx);
+            let thread = view.thread();
             let last = thread.turns().last().expect("a turn");
-            (last.prompt.len(), last.state.clone())
+            let held = view.composer_text(cx).len();
+            (thread.turns().len(), last.state.clone(), held)
         })
     };
-    let (kept, refused) = state(cx);
-    assert_eq!(
-        kept,
-        large.trim_end().len(),
-        "the person's words are still there"
-    );
-    assert!(
-        matches!(&refused, TurnState::Rejected(why) if why.contains(refusal)),
-        "{refused:?}"
-    );
+    let (turns, _, held) = state(cx);
+    assert_eq!(turns, 1, "nothing more went to the engine");
+    assert_eq!(held, large.len(), "the person's words are still there");
+
+    chat.act(cx, |window, cx| {
+        window.press(all, cx);
+        window.press("backspace", cx);
+    });
     host.script(ScriptedReply::text("Still here."));
     chat.ask(cx, "And now?");
     chat.answered(cx);
-    assert_eq!(state(cx).1, TurnState::Done);
+    let (turns, last, _) = state(cx);
+    assert_eq!((turns, last), (2, TurnState::Done));
 }
