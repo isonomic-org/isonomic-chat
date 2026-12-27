@@ -162,7 +162,7 @@ impl ChatShell {
     fn hosted_went_through(&mut self, id: &SharedString, cx: &mut Context<Self>) {
         let chat = self.sessions.iter().find(|chat| chat.id == *id);
         let model = chat.and_then(|chat| chat.model.as_deref());
-        let hosted = model.is_some_and(|model| self.hosted_note(model).is_some());
+        let hosted = self.is_hosted(model);
         if self.remote_off && hosted {
             self.remote_off = false;
             cx.notify();
