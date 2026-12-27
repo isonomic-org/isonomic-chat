@@ -48,9 +48,23 @@ pub(crate) fn content_max_width() -> Pixels {
     px(720.)
 }
 
-/// Home's bottom padding, which lifts its column above true centre.
-pub(crate) fn home_lift() -> Pixels {
-    px(140.)
+/// How much of the height home's column leaves sits above it (Chat Figma
+/// 0.1, CH-01: 229 above and 379 below).
+pub(crate) const HOME_ABOVE: f32 = 229. / 608.;
+
+/// From the greeting to the composer (CH-01: 28).
+pub(crate) fn greeting_gap() -> Pixels {
+    px(28.)
+}
+
+/// From the composer to the row under it (CH-01: 10).
+pub(crate) fn under_composer_gap() -> Pixels {
+    px(10.)
+}
+
+/// The greeting's sparkle (CH-01: 28).
+pub(crate) fn greeting_icon() -> Pixels {
+    px(28.)
 }
 
 /// A session row's status dot.

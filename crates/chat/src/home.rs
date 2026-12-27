@@ -13,7 +13,7 @@ use ui::component::empty::{
 use ui::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use ui::extra::model_picker::{ModelOption as PickerOption, ModelPicker};
 use ui::prelude::*;
-use ui::{AnyElement, App, Entity, SharedString, TestSupportExt as _, Window, div, rems};
+use ui::{AnyElement, App, Entity, SharedString, TestSupportExt as _, Window, div, px};
 
 use crate::composer::Composer;
 use crate::copy::{self, DayPart};
@@ -28,9 +28,13 @@ pub(crate) fn greeting(part: DayPart, examples: bool, cx: &App) -> impl IntoElem
         .role(Role::Heading)
         .aria_label(words.clone())
         .test_support()
-        .gap_3p5()
+        .gap_3()
         .items_center()
-        .child(Icon::new(icons::greeting()).size(rems(2.)))
+        .child(
+            Icon::new(icons::greeting())
+                .size(metrics::greeting_icon())
+                .text_color(cx.theme().muted_foreground),
+        )
         .child(
             // The theme's sans at the design's 34 / 42, regular: the serif is
             // for long-form reading only (the brand rule).
@@ -50,22 +54,40 @@ pub(crate) fn render(
     _: &mut Window,
     cx: &mut Context<ChatShell>,
 ) -> AnyElement {
-    v_flex()
-        .id("home")
-        .size_full()
+    let column = v_flex()
+        .w_full()
         .items_center()
-        .justify_center()
-        .gap_5()
-        .px_4()
-        .pb(metrics::home_lift())
+        .gap(metrics::greeting_gap())
         .child(greeting(part, !shell.is_live(), cx))
         .child(
-            div()
+            v_flex()
                 .w_full()
-                .max_w(metrics::content_max_width())
-                .child(composer.clone()),
-        )
-        .child(composer_footer(shell, cx))
+                .items_center()
+                .gap(metrics::under_composer_gap())
+                .child(
+                    div()
+                        .w_full()
+                        .max_w(metrics::content_max_width())
+                        .child(composer.clone()),
+                )
+                .child(composer_footer(shell, cx)),
+        );
+    lifted("home", column)
+}
+
+/// Home's column, in the pane where the design puts it: as far down the
+/// space it leaves as Chat Figma 0.1 has it, at any height.
+fn lifted(id: &'static str, column: impl IntoElement) -> AnyElement {
+    let room = |share: f32| div().flex_basis(px(0.)).flex_grow(share).flex_shrink_0();
+    v_flex()
+        .id(id)
+        .size_full()
+        .items_center()
+        .px(conversation_ui::column_inset())
+        .child(room(metrics::HOME_ABOVE))
+        .child(column)
+        .child(room(1. - metrics::HOME_ABOVE))
+        .test_support()
         .into_any_element()
 }
 
@@ -77,6 +99,7 @@ pub(crate) fn composer_footer(
 ) -> impl IntoElement + use<> {
     h_flex()
         .id("composer-footer")
+        .test_support()
         .w_full()
         .max_w(metrics::content_max_width())
         .h(metrics::footer_height())
@@ -198,15 +221,7 @@ pub(crate) fn render_install(
     model: &conversation_model::ModelOption,
     cx: &mut Context<ChatShell>,
 ) -> AnyElement {
-    v_flex()
-        .id("home-install")
-        .size_full()
-        .items_center()
-        .justify_center()
-        .px_4()
-        .pb(metrics::home_lift())
-        .child(install_card(model, cx))
-        .into_any_element()
+    lifted("home-install", install_card(model, cx))
 }
 
 /// An empty state whose one button asks the window to install the
