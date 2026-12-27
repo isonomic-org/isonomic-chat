@@ -14,9 +14,6 @@ use ui::prelude::*;
 use ui::{Entity, SharedString, Window};
 
 use super::ChatShell;
-
-/// The host's code for a send refused while "Only this device" is on.
-const REMOTE_OFF: &str = "remote_disabled";
 use crate::demo::SessionSummary;
 use crate::{copy, metrics};
 
@@ -146,18 +143,28 @@ impl ChatShell {
         option.remote.then(note)
     }
 
-    /// Hear from a chat when hosted models are refused, or go through
-    /// again, so the note under each composer says so.
+    /// Hear from a chat when hosted models are refused, so the note under
+    /// each composer says so.
     fn hear_remote(&mut self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
-        let mut before = false;
-        let heard = cx.observe(thread, move |this, thread, cx| {
-            let off = thread.read(cx).refused_for() == Some(REMOTE_OFF);
-            if std::mem::replace(&mut before, off) != off {
-                this.remote_off = off;
+        let mut heard = thread.read(cx).remote_refusals();
+        let observed = cx.observe(thread, move |this, thread, cx| {
+            let now = thread.read(cx).remote_refusals();
+            if std::mem::replace(&mut heard, now) < now && !this.remote_off {
+                this.remote_off = true;
                 cx.notify();
             }
         });
-        self._subscriptions.push(heard);
+        self._subscriptions.push(observed);
+    }
+
+    /// A reply from a hosted model went through: they are on again.
+    fn hosted_went_through(&mut self, thread: &Entity<ConversationView>, cx: &mut Context<Self>) {
+        let model = thread.read(cx).model();
+        let hosted = model.is_some_and(|model| self.hosted_note(model).is_some());
+        if self.remote_off && hosted {
+            self.remote_off = false;
+            cx.notify();
+        }
     }
 
     /// Where a model runs, as the disclaimer says it: here, or the hosted
@@ -324,6 +331,9 @@ impl ChatShell {
         self.hear_remote(thread, cx);
         let subscription = cx.subscribe(thread, move |this, thread, event, cx| {
             let current = local.borrow().clone();
+            if let ConversationEvent::TurnEnded(TurnState::Done, _) = event {
+                this.hosted_went_through(&thread, cx);
+            }
             match event {
                 ConversationEvent::TitleChanged(title) => {
                     this.retitle(&current, title);

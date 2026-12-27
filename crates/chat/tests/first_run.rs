@@ -229,10 +229,16 @@ fn only_this_device_says_hosted_models_are_off(cx: &mut TestAppContext) {
     let (host, store) = run::setup(cx);
     models(&host, Availability::Installed, true);
     let run = Run::start(cx, &host, &store);
-    run.click(cx, (ElementId::from("model-picker"), "trigger"));
-    run.act(cx, |window, cx| {
-        window.click(row_id("model-picker", "acme/big"), cx)
-    });
+    // A new chat on `model`: what its note says.
+    let pick = |run: &Run, cx: &mut TestAppContext, model: &str| {
+        run.click(cx, "chat-new");
+        run.click(cx, (ElementId::from("model-picker"), "trigger"));
+        run.act(cx, |window, cx| {
+            window.click(row_id("model-picker", model), cx)
+        });
+        says(run, cx, "hosted-note").unwrap_or_default()
+    };
+    pick(&run, cx, "acme/big");
     let off = "Remote models are turned off on this computer.";
     host.refuse_next_send(HostError::new("remote_disabled", off));
     run.ask(cx, "Hi");
@@ -240,9 +246,16 @@ fn only_this_device_says_hosted_models_are_off(cx: &mut TestAppContext) {
     let note = says(&run, cx, "disclaimer").unwrap_or_default();
     assert!(note.starts_with(copy::HOSTED_OFF), "{note}");
 
+    // A reply from a model here says nothing about hosted ones.
+    pick(&run, cx, "small");
+    host.script(ScriptedReply::text("Here."));
+    run.ask(cx, "Here");
+    run.answered(cx);
+    assert_eq!(pick(&run, cx, "acme/big"), copy::HOSTED_OFF);
+
     host.script(ScriptedReply::text("Hello."));
     run.ask(cx, "Again");
     run.answered(cx);
-    let note = says(&run, cx, "disclaimer").unwrap_or_default();
+    let note = pick(&run, cx, "acme/big");
     assert!(note.contains("Your message is sent to acme"), "{note}");
 }
