@@ -6,6 +6,7 @@
 //! fail instead of hanging.
 
 use conversation_host::{ConversationHost, NewSession, UpdateStream};
+use conversation_model::schema::runtime::RETRY_WAIT_MAX_MS;
 use conversation_model::schema::{Block, SessionEvent, SessionId};
 use conversation_model::{Thread, TurnState};
 use conversation_sdk::SdkHost;
@@ -178,6 +179,31 @@ impl Rig {
         within(30, self.sdk.send(session, text(prompt)))
             .await
             .expect("send");
+        until(30, thread, updates, |t| over(t, index)).await;
+    }
+
+    /// The same for a turn whose model request fails in passing `waits`
+    /// times: the host waits on the test engine's clock before each retry,
+    /// so the clock is moved past the longest wait each time.
+    pub async fn retried_turn(
+        &self,
+        session: &SessionId,
+        thread: &mut Thread,
+        updates: &mut UpdateStream,
+        prompt: &str,
+        waits: usize,
+    ) {
+        let index = thread.turns().len();
+        within(30, self.sdk.send(session, text(prompt)))
+            .await
+            .expect("send");
+        let retrying = |t: &Thread| t.turns().get(index).is_some_and(|t| t.retrying.is_some());
+        for _ in 0..waits {
+            until(30, thread, updates, |t| retrying(t) || over(t, index)).await;
+            self.agents().advance(RETRY_WAIT_MAX_MS);
+            // The retry runs and its outcome arrives before the next wait.
+            settle(200, thread, updates).await;
+        }
         until(30, thread, updates, |t| over(t, index)).await;
     }
 

@@ -201,9 +201,12 @@ fn a_model_that_only_calls_tools_is_stopped_and_bad_calls_are_answered() {
         );
 
         // More tool steps than the preset allows in one turn.
+        // Each a different call: the host stops a model that makes the very
+        // same call over and over.
         rig.agents().with(|memory| {
-            for _ in 0..24 {
-                memory.model.calls(&[("now", "{}")]);
+            for n in 0..24 {
+                let input = format!(r#"{{"action":"add","item":"Step {n}"}}"#);
+                memory.model.calls(&[("todo", &input)]);
             }
         });
         rig.turn(&session, &mut thread, &mut updates, "Keep going")

@@ -55,7 +55,8 @@ async fn failing_rounds(rig: &Rig, rounds: usize) {
             model(vec![busy()]);
             model(vec![busy()]);
             rig.agents().reply(&format!("Answer {round}"));
-            rig.turn(&session, &mut thread, &mut updates, "Two").await;
+            rig.retried_turn(&session, &mut thread, &mut updates, "Two", 2)
+                .await;
             let turn = thread.turns().last().expect("a turn");
             assert_eq!(turn.state, TurnState::Done);
             assert_eq!(turn.reply(), format!("Answer {round}"));
@@ -63,7 +64,8 @@ async fn failing_rounds(rig: &Rig, rounds: usize) {
             for _ in 0..3 {
                 model(vec![busy()]);
             }
-            rig.turn(&session, &mut thread, &mut updates, "Three").await;
+            rig.retried_turn(&session, &mut thread, &mut updates, "Three", 2)
+                .await;
             assert!(matches!(last_state(&thread), Some(TurnState::Failed(_))));
             // It fails after it started writing: what it wrote is kept.
             model(vec![
@@ -77,7 +79,8 @@ async fn failing_rounds(rig: &Rig, rounds: usize) {
             // Its stream ends with no end: asked again, it answers.
             model(vec![Ok(ModelChunk::Text("Cut".into()))]);
             rig.agents().reply("Whole.");
-            rig.turn(&session, &mut thread, &mut updates, "Five").await;
+            rig.retried_turn(&session, &mut thread, &mut updates, "Five", 1)
+                .await;
             let turn = thread.turns().last().expect("a turn");
             assert_eq!(turn.state, TurnState::Done);
             assert_eq!(turn.reply(), "Whole.");

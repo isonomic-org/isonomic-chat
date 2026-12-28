@@ -8,6 +8,7 @@ use crate::rig::*;
 use conversation_host::{ConversationHost, SessionQuery};
 use conversation_model::TurnState;
 use conversation_model::schema::Block;
+use isonomic_testkit::varied_text;
 
 #[test]
 fn long_messages_arrive_whole_and_one_too_long_for_the_model_fails_alone() {
@@ -48,7 +49,8 @@ fn long_replies_and_long_tool_results_arrive_whole() {
     };
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        let long = "b".repeat(700_000);
+        // Never repeating, since the host stops a reply that repeats itself.
+        let long = varied_text(700_000);
         rig.agents().with(|memory| {
             memory.model.text(&long);
             memory.model.text("A long reply");

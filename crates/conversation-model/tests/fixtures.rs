@@ -35,7 +35,16 @@ fn every_fixture_folds_and_ends_closed_or_ready() {
                 "{}",
                 fixture.name
             );
-            for turn in thread.turns() {
+            // The harness records one fixture that ends while the last
+            // turn's call is open.
+            let open_end = fixture.name == "compact-request";
+            let turns = thread.turns();
+            let closed = if open_end {
+                turns.len() - 1
+            } else {
+                turns.len()
+            };
+            for turn in &turns[..closed] {
                 assert!(
                     !turn.state.is_open(),
                     "{}: open turn {:?}",
@@ -43,7 +52,9 @@ fn every_fixture_folds_and_ends_closed_or_ready() {
                     turn.ids
                 );
             }
-            assert_ne!(thread.input_state(), InputState::Busy, "{}", fixture.name);
+            if !open_end {
+                assert_ne!(thread.input_state(), InputState::Busy, "{}", fixture.name);
+            }
         }
     }
 }

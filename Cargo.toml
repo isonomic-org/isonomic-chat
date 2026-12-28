@@ -33,10 +33,10 @@ markdown = "1.0.0"
 # The session event schema and its recorded fixtures, at the commit
 # isonomic-sdk pins: one copy of the harness, the kit's and the test
 # engine's. CI fetches it with the shared workflow's `harness` input.
-harness-core = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-host = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-testkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-core = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-host = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-testkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
 # Isonomic UI and its extra components come through the SDK
 # (isonomic_app::ui, isonomic_app::extra). Its pin is UI_REF here while it
 # is ahead of the SDK's UI_REF (docs/requests.md O27), the SDK's after.

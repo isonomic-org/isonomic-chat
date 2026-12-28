@@ -199,6 +199,8 @@ impl ConversationHost for FakeHost {
             model: request.model,
             limits: None,
             components: None,
+            outside_frame: false,
+            policy: None,
         });
         inner.emit_in(&id, None, None, start);
         ready(Ok(id))

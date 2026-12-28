@@ -15,7 +15,7 @@ use conversation_sdk::SdkHost;
 use futures::StreamExt as _;
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_proto::{Capabilities, Manifest};
-use isonomic_testkit::TestEngine;
+use isonomic_testkit::{TestEngine, varied_text};
 
 fn manifest() -> Manifest {
     Manifest {
@@ -79,7 +79,7 @@ async fn a_permanent_gap_is_passed_over_and_the_stream_goes_on() {
         .unwrap();
 
     // A reply over the frame limit: its `assistant` event is never sent.
-    engine.agents().reply(&"b".repeat(1_100_000));
+    engine.agents().reply(&varied_text(1_100_000));
     agents.send_text(&session, "Hi").await.unwrap();
     let (first, gaps) = to_turn_end(&mut updates).await;
     let log = engine.agents().log(&session);

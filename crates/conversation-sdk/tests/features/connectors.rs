@@ -8,7 +8,8 @@
 //! operation.
 //!
 //! The in-memory engine offers no connections to its session host, so
-//! there a client tool with the same input stands in for the row; the
+//! there a client tool with the same input stands in for the row (under
+//! its own name, since the engine keeps `connection_read` for itself); the
 //! calls themselves run only on a real engine, against every connection it
 //! lists as ready, or those named in `ISONOMIC_FEATURE_CONNECTORS`.
 
@@ -83,11 +84,11 @@ fn a_call_through_a_connection_names_it_and_its_operation() {
     }
     rig.run(async {
         let (session, mut thread, mut updates) = rig.open().await;
-        rig.offer(&session, "connection_read", false).await;
+        rig.offer(&session, "stand_in_read", false).await;
         rig.script(|memory| {
             let input =
                 r#"{"connection":"Calendar","operation":"list_events","input":{"day":"today"}}"#;
-            memory.model.calls(&[("connection_read", input)]);
+            memory.model.calls(&[("stand_in_read", input)]);
             memory.model.text("You have two meetings.");
         });
         within(rig.wait(), rig.sdk.send(&session, text("What's on today?")))
