@@ -14,12 +14,12 @@ serde_json.workspace = true
 # The engine's own loop, tools and preset at the kit's revision of the
 # event schema, so a prompt meets what it would meet in a real session.
 # (`harness-log` in the workspace is at the SDK's revision.)
-harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-loop = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-preset = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-skills = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-toolkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
-harness-tools = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "beefcdaa307e5efe2dd3bc5c8de37084f3010b19" }
+harness-log = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-loop = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-preset = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-skills = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-toolkit = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
+harness-tools = { git = "https://github.com/isonomic-org/isonomic-harness.git", rev = "73a470b1453bb49efd22a7f367d3f75ae0c4630b" }
 
 [lints]
 workspace = true

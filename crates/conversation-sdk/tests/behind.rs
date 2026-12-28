@@ -15,7 +15,7 @@ use futures::StreamExt as _;
 use isonomic_client::{SessionStream, SessionUpdate};
 use isonomic_proto::manifest::AgentsAccess;
 use isonomic_proto::{Capabilities, Manifest};
-use isonomic_testkit::TestEngine;
+use isonomic_testkit::{TestEngine, varied_text};
 
 /// About 50 KB a turn: well over what the SDK keeps for one stream.
 const TURNS: usize = 150;
@@ -66,7 +66,7 @@ async fn an_unread_stream_reads_on_after_it_overflows_and_misses_nothing() {
     // Read as it comes, this one never fills; it paces the turns.
     let mut paced = agents.subscribe(&session, 0).await.unwrap();
 
-    let reply = "word ".repeat(10_000);
+    let reply = varied_text(50_000);
     for _ in 0..TURNS {
         engine.agents().reply(&reply);
         agents.send_text(&session, "Go on.").await.unwrap();

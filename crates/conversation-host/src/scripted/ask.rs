@@ -207,6 +207,7 @@ impl Inner {
                 scope: DeciderScope::App,
                 app: None,
             },
+            reason: None,
         });
         self.emit(id, Some(&turn), Some(&step), answered);
         let result = result(&waiting.call, &waiting.tool, None);

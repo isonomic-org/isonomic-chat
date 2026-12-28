@@ -151,6 +151,8 @@ pub fn play(
         model: None,
         limits: None,
         components: Some(offered),
+        outside_frame: false,
+        policy: None,
     };
     let (session, _) = Session::create(cfg, id.clone(), start, START);
     let mut p = Player {
@@ -304,6 +306,7 @@ impl Player<'_> {
                         text: None,
                         skipped,
                         by: person(),
+                        reason: None,
                     }));
                 }
                 Event::ApprovalRequest(r) => {

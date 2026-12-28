@@ -83,6 +83,7 @@ pub(super) fn compacted(through_seq: Seq, note: &str) -> Event {
         summary: Some(Summary {
             text: note.to_owned(),
             turns: Vec::new(),
+            carry: Vec::new(),
         }),
         tokens_before: 0,
         tokens_after: 0,

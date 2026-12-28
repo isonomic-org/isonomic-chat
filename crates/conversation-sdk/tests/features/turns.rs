@@ -7,6 +7,7 @@
 use crate::backend::Rig;
 use crate::steps::*;
 use conversation_host::ConversationHost;
+use conversation_model::schema::runtime::RETRY_WAIT_FIRST_MS;
 use conversation_model::{InputState, Thread, TurnState, Update};
 use futures::StreamExt as _;
 use harness_host::ModelChunk;
@@ -258,7 +259,7 @@ fn reasoning_is_kept_apart_from_the_answer_and_timed() {
 #[test]
 fn refusals_and_model_errors_end_the_turn_and_the_thread_goes_on() {
     let rig = Rig::new();
-    let Some(_) = rig.agents() else {
+    let Some(engine) = rig.agents() else {
         crate::skip!("refusals and model errors need a scripted model");
     };
     let busy = || {
@@ -306,9 +307,18 @@ fn refusals_and_model_errors_end_the_turn_and_the_thread_goes_on() {
         assert_eq!(turn.state, TurnState::Failed("The model failed.".into()));
         assert_eq!(turn.error_code.as_deref(), Some("model.bad"));
         assert!(turn.state.can_retry());
-        // A passing error is retried: the person sees only the answer.
-        rig.turn(&session, &mut thread, &mut updates, "Once more")
-            .await;
+        // A passing error is retried: the person sees only the answer. The
+        // host waits before it asks again, on the test engine's own clock.
+        let index = thread.turns().len();
+        within(rig.wait(), rig.sdk.send(&session, text("Once more")))
+            .await
+            .expect("send");
+        rig.until(&mut thread, &mut updates, |t| {
+            t.turns().get(index).is_some_and(|t| t.retrying.is_some())
+        })
+        .await;
+        engine.advance(RETRY_WAIT_FIRST_MS);
+        rig.finish(&session, &mut thread, &mut updates, index).await;
         let turn = thread.turns().last().expect("a turn");
         assert_eq!(
             (turn.state.clone(), turn.reply()),

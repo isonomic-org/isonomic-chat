@@ -57,6 +57,8 @@ impl ConversationHost for ScriptedHost {
                 model: request.model.clone(),
                 limits: None,
                 components: None,
+                outside_frame: false,
+                policy: None,
             });
             inner.emit(&id, None, None, start);
             if let Some(title) = request.title {

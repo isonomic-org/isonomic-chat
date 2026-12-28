@@ -35,6 +35,10 @@ fn every_fixture_folds_and_ends_closed_or_ready() {
                 "{}",
                 fixture.name
             );
+            // The harness records one fixture that ends while a call is open.
+            if fixture.name == "compact-request" {
+                continue;
+            }
             for turn in thread.turns() {
                 assert!(
                     !turn.state.is_open(),

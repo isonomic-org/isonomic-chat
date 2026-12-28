@@ -36,24 +36,17 @@ fn boot(store: &Arc<MemoryStore>) -> Boot {
     let clock = Arc::new(ManualClock::new(1_794_646_800_000));
     let spawner = Arc::new(MemorySpawner::new(clock.clone()));
     let model = Arc::new(ScriptedModel::default());
-    let deps = Deps {
-        store: store.clone(),
-        model: model.clone(),
-        clients: Arc::new(MemoryClients::default()),
-        scopes: Arc::new(MemoryScopes::default()),
-        blobs: Arc::new(MemoryBlobs::default()),
-        spawner: spawner.clone(),
+    let deps = Deps::new(
+        store.clone(),
+        model.clone(),
+        Arc::new(MemoryClients::default()),
+        Arc::new(MemoryScopes::default()),
+        Arc::new(MemoryBlobs::default()),
+        spawner.clone(),
         clock,
-        executor: Arc::new(InProcessExecutor::new(spawner.clone())),
-        locale: Arc::new(FixedLocale),
-        grants: None,
-        files: None,
-        skills: None,
-        web: harness_host::WebDeps::default(),
-        exec: None,
-        kits: Default::default(),
-        presets: Arc::new(harness_host::MemoryPresets::default()),
-    };
+        Arc::new(InProcessExecutor::new(spawner.clone())),
+        Arc::new(FixedLocale),
+    );
     Boot {
         host: Host::new(deps, memory_config()),
         spawner,

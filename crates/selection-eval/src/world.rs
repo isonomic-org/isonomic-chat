@@ -13,7 +13,7 @@ use harness_skills::catalog::Selection;
 use harness_skills::{MemorySkills, Root, SkillKit, SkillStore};
 use harness_toolkit::files::{FileSystem, MemoryFs};
 use harness_toolkit::services::{Connection, Connections, Operation, ServiceError};
-use harness_toolkit::{AskUser, FilesKit, FixedZone, Now, PlanTool, Todo, connected};
+use harness_toolkit::{AskUser, ConnectorsKit, FilesKit, FixedZone, Now, PlanTool, Todo};
 use harness_tools::{Kit, Tool, ToolCtx, ToolDone, ToolOutput};
 use std::pin::pin;
 use std::sync::Arc;
@@ -37,10 +37,9 @@ struct Apps(Vec<App>);
 
 impl Connections for Apps {
     fn list(&self, _: &AppId) -> BoxFuture<'_, Vec<Connection>> {
-        let one = |a: &App| Connection {
-            handle: a.name.to_lowercase(),
-            label: a.name.clone(),
-            operations: a.can.iter().map(|c| c.name.clone()).collect(),
+        let one = |a: &App| {
+            let can: Vec<&str> = a.can.iter().map(|c| c.name.as_str()).collect();
+            Connection::new(&a.name.to_lowercase(), &a.name, &can)
         };
         ready(self.0.iter().map(one).collect())
     }
@@ -103,7 +102,8 @@ impl World {
             Arc::new(Now::new(zone)),
         ];
         if !context.apps.is_empty() {
-            tools.extend(connected(Arc::new(Apps(context.apps.clone()))));
+            let kit = ConnectorsKit::new(Arc::new(Apps(context.apps.clone())));
+            tools.extend(Kit::tools(&*kit, &app, session, &SessionClass::Interactive));
         }
         let mut kits = Vec::new();
         if context.folder {
@@ -113,7 +113,7 @@ impl World {
                 fs.put("f1", &f.path, &f.text);
             }
             let kit = FilesKit::new(Arc::new(fs) as Arc<dyn FileSystem>);
-            tools.extend(kit.tools(&app, session, &SessionClass::Interactive));
+            tools.extend(Kit::tools(&*kit, &app, session, &SessionClass::Interactive));
             kits.push("files".to_owned());
         }
         let mut skills = None;
@@ -189,5 +189,7 @@ pub fn call_context(session: &SessionId, call: &ToolCall, now: Millis) -> ToolCt
         now,
         child: None,
         result_cap: Some(RESULT_CAP),
+        turn: None,
+        asker: None,
     }
 }

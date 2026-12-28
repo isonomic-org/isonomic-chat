@@ -321,15 +321,20 @@ impl Stage<'_> {
         let mut unnamed = 0;
         let mut round = false;
         for _ in 0..tabs {
+            self.scene
+                .cx
+                .update_window(self.scene.handle, |_, window, cx| window.press("tab", cx))
+                .expect("the window is open");
+            // A list may scroll to the next stop and hand focus on a frame later.
+            self.scene.cx.run_until_parked();
             let (focus, element) = self
                 .scene
                 .cx
                 .update_window(self.scene.handle, |_, window, cx| {
-                    window.press("tab", cx);
+                    window.render_frame(cx);
                     (window.focused(cx), looks::focused(window))
                 })
                 .expect("the window is open");
-            self.scene.cx.run_until_parked();
             let Some(focus) = focus else { continue };
             if seen.last() == Some(&focus) && seen.len() > 1 {
                 self.wrong
