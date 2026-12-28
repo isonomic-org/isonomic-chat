@@ -6,6 +6,7 @@
 
 use crate::rig::*;
 use conversation_host::ConversationHost;
+use conversation_model::schema::runtime::INBOX_MAX;
 use conversation_model::schema::{Basis, Decision, ToolOutcome};
 use conversation_model::{InputState, TurnState};
 
@@ -74,7 +75,8 @@ fn a_stop_while_a_call_waits_denies_it_and_queued_messages_follow_in_order() {
             .map(|a| a.id.clone())
             .expect("an approval waits");
 
-        let queued = scaled(50);
+        // As many as the host takes behind a running turn.
+        let queued = scaled(50).min(INBOX_MAX);
         for n in 0..queued {
             within(30, rig.sdk.send(&session, text(&format!("Queued {n}"))))
                 .await

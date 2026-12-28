@@ -9,11 +9,13 @@ use crate::rig::*;
 use conversation_host::{ConversationHost, ForkAt};
 use conversation_model::schema::ForkReason;
 use futures::StreamExt as _;
+use isonomic_testkit::varied_text;
 use std::time::Duration;
 
-/// A long text: twenty thousand bytes.
+/// A long text: twenty thousand bytes that never repeat, since the host
+/// stops a reply that repeats itself.
 fn long() -> String {
-    "memory ".repeat(2_858)
+    varied_text(20_000)
 }
 
 /// `count` sessions, each with one turn of a long prompt and a long reply,
