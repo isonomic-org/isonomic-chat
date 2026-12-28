@@ -151,7 +151,8 @@ pub fn play(
         model: None,
         limits: None,
         components: Some(offered),
-        outside_frame: false,
+        // As in a real session, where the host sets it.
+        outside_frame: true,
         policy: None,
     };
     let (session, _) = Session::create(cfg, id.clone(), start, START);

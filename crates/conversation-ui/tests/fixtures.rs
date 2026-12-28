@@ -100,11 +100,13 @@ fn every_fixture_opens_whole(cx: &mut TestAppContext) {
             frame(cx, window);
             let shown = cx.update(|cx| summary(&view.read(cx).thread()));
             assert!(!shown.is_empty(), "{}: nothing shown", fixture.name);
-            // The harness records one fixture that ends while a call is open.
+            // The harness records one fixture that ends while the last
+            // turn's call is open.
+            let mut turns = cx.update(|cx| view.read(cx).thread().turns().to_vec());
             if fixture.name == "compact-request" {
-                continue;
+                turns.pop();
             }
-            for turn in cx.update(|cx| view.read(cx).thread().turns().to_vec()) {
+            for turn in turns {
                 assert!(!turn.state.is_open(), "{}: an open turn", fixture.name);
             }
         }
