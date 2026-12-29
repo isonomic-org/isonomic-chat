@@ -29,6 +29,7 @@ mod gallery {
     use conversation_host::{ConversationHost, FixtureHost};
     use conversation_model::schema::SessionId;
     use conversation_ui::{ConversationCopy, ConversationView};
+    use conversation_model::{AskState, Thread};
     use harness_testkit::fixtures;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
@@ -72,6 +73,9 @@ mod gallery {
                 let host = FixtureHost::new(&fixture.events);
                 for session in host.sessions() {
                     let name = format!("{}-{}", fixture.name, session.as_str());
+                    if fixture.name == "asks" || fixture.name == "approval" {
+                        written += ask_states(&mut cx, &host, &session, &dir, &name);
+                    }
                     let whole = open(&mut cx, &host, &session);
                     settle(&mut cx, whole);
                     assert_eq!(cx.update(|cx| cx.theme().is_dark()), mode.is_dark());
@@ -105,6 +109,50 @@ mod gallery {
             }
         }
         println!("gallery: {written} images in {}", out.display());
+    }
+
+    /// The midpoint can miss every open card. Stop at the first recorded
+    /// occurrence of each shape and state without submitting an answer.
+    fn ask_states(
+        cx: &mut HeadlessAppContext,
+        host: &FixtureHost,
+        session: &SessionId,
+        dir: &Path,
+        name: &str,
+    ) -> usize {
+        let events = host.events(session);
+        let mut seen = std::collections::BTreeSet::new();
+        for end in 1..=events.len() {
+            let prefix = &events[..end];
+            let thread = Thread::from_events(prefix);
+            let Some(turn) = thread.turns().last() else {
+                continue;
+            };
+            for ask in &turn.asks {
+                let state = match &ask.state {
+                    AskState::Open => "open",
+                    AskState::Given(_) => "answered",
+                    _ => continue,
+                };
+                let tool = ask.tool.as_deref().unwrap_or("ask_user");
+                let key = format!("{name}-{tool}-{state}");
+                if !seen.insert(key.clone()) {
+                    continue;
+                }
+
+                let snapshot = FixtureHost::new(prefix);
+                let whole = open(cx, &snapshot, session);
+                shoot(cx, whole, dir, &key);
+
+                let replay = FixtureHost::new(prefix);
+                replay.replay();
+                let handle = open(cx, &replay, session);
+                replay.finish();
+                cx.run_until_parked();
+                shoot(cx, handle, dir, &format!("{key}-replay"));
+            }
+        }
+        seen.len() * 2
     }
 
     /// How many updates replay sends for a session: its events plus one
