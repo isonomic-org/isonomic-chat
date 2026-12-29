@@ -79,3 +79,24 @@ pub(crate) fn render(status: Status) -> AnyElement {
         .max_w(metrics::column_width())
         .into_any_element()
 }
+
+/// A question takes over the composer, even if an approval is pending too.
+pub(crate) fn waiting_buttons(pointed: bool, question: bool) -> Vec<StatusButton> {
+    let mut buttons = Vec::new();
+    if pointed {
+        buttons.push(StatusButton::Show);
+    }
+    if question {
+        buttons.push(StatusButton::Stop);
+    }
+    buttons
+}
+
+#[test]
+fn an_open_question_keeps_stop_alongside_the_approval_pointer() {
+    use StatusButton::{Show, Stop};
+    assert_eq!(waiting_buttons(true, true), [Show, Stop]);
+    assert_eq!(waiting_buttons(false, true), [Stop]);
+    assert_eq!(waiting_buttons(true, false), [Show]);
+    assert!(waiting_buttons(false, false).is_empty());
+}

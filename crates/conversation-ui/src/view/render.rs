@@ -70,16 +70,15 @@ impl ConversationView {
             return Some((RunStatus::Reconnecting, copy.retrying.clone(), Vec::new()));
         }
         if turn.state.is_open() {
-            // The approval card owns the decision. Point to it when it
-            // is outside the dock. Questions still offer Stop here.
-            let (words, buttons) = if turn.pending_approval().is_some() {
-                let show = self.pointed_gate().map(|_| StatusButton::Show);
-                (copy.waiting_approval.clone(), show.into_iter().collect())
-            } else if turn.open_ask().is_some() {
-                (copy.waiting_answer.clone(), vec![StatusButton::Stop])
+            let question = turn.open_ask().is_some();
+            let words = if turn.pending_approval().is_some() {
+                copy.waiting_approval.clone()
+            } else if question {
+                copy.waiting_answer.clone()
             } else {
                 return None;
             };
+            let buttons = crate::status::waiting_buttons(self.pointed_gate().is_some(), question);
             return Some((RunStatus::Running, words, buttons));
         }
         let message = ending(turn, copy)?;
