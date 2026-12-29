@@ -115,7 +115,7 @@ pub(crate) fn editor_height(window: Pixels) -> Pixels {
 }
 
 /// How many previews in one conversation draw their view live at once;
-/// the others offer to show theirs.
+/// the others offer to show theirs. Maps of places count among them.
 pub(crate) const LIVE_PREVIEWS: usize = 4;
 
 /// How many lines of a file's text show before the rest is asked for.
@@ -131,6 +131,36 @@ pub(crate) fn mark_time() -> Duration {
 pub(crate) fn troubles_height() -> Pixels {
     px(148.)
 }
+
+/// How tall a map of places is drawn, at full column width.
+pub(crate) fn map_height() -> Pixels {
+    px(320.)
+}
+
+/// Room left around the places when the map first shows them, in pixels.
+pub(crate) const MAP_FIT_PADDING: f64 = 40.0;
+
+/// The closest the map first zooms in, so one place still shows its
+/// surroundings.
+pub(crate) const MAP_FIT_MAX_ZOOM: f64 = 14.0;
+
+/// The radius of a place's dot, in pixels.
+pub(crate) const MAP_PLACE_RADIUS: f64 = 6.0;
+
+/// The ring around a place's dot and the halo around its name, in pixels.
+pub(crate) const MAP_PLACE_STROKE: f64 = 2.0;
+
+/// The width of a line among the places, in pixels.
+pub(crate) const MAP_LINE_WIDTH: f64 = 3.0;
+
+/// How strongly an area among the places is filled.
+pub(crate) const MAP_AREA_OPACITY: f64 = 0.2;
+
+/// The size of a place's name, in pixels.
+pub(crate) const MAP_LABEL_SIZE: f64 = 12.0;
+
+/// How far under its dot a place's name sits, in ems.
+pub(crate) const MAP_LABEL_OFFSET: f64 = 0.8;
 
 #[cfg(test)]
 mod tests {

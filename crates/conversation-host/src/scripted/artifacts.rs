@@ -7,10 +7,10 @@
 
 use super::{Inner, ScriptedHost};
 use crate::{HostError, HostFuture};
-use conversation_model::VIEW_MEDIA_TYPE;
 use conversation_model::schema::{
     ArtifactEvent, ArtifactId, ArtifactOp, BlobId, CallId, Event, SessionId, StepId, TurnId,
 };
+use conversation_model::{PLACES_MEDIA_TYPE, VIEW_MEDIA_TYPE};
 use futures::{FutureExt as _, future};
 
 /// A document a scripted call writes.
@@ -34,6 +34,16 @@ impl ScriptedArtifact {
             title: title.into(),
             media_type: VIEW_MEDIA_TYPE.into(),
             body: source.into().into_bytes(),
+        }
+    }
+
+    /// New places: a GeoJSON document.
+    pub fn places(title: impl Into<String>, geojson: impl Into<String>) -> Self {
+        Self {
+            id: None,
+            title: title.into(),
+            media_type: PLACES_MEDIA_TYPE.into(),
+            body: geojson.into().into_bytes(),
         }
     }
 
