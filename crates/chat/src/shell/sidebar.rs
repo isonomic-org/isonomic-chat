@@ -4,8 +4,7 @@
 //! The sidebar, in the first panel beside the conversation: Search, then
 //! the nav (New chat, Projects, Artifacts), then the Pinned and Recents
 //! groups of chats, the newest of them first, and the archived ones behind
-//! the last row; Settings at the foot, until the window's own Settings
-//! shows Chat's page. Every row is the kit's, at its defaults. Closed, it leaves
+//! the last row. Standalone shells also show Settings at the foot. Every row is the kit's, at its defaults. Closed, it leaves
 //! the panel to the conversation; the toggle leads the conversation's header.
 
 use ui::component::alert::Alert;
@@ -174,7 +173,7 @@ fn row_menu(
 }
 
 /// The foot of the sidebar: a failed list or a failed write, in words,
-/// then Settings. An empty list shows nothing under the nav.
+/// then Settings outside the host window. An empty list shows nothing under the nav.
 fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -> impl IntoElement {
     let muted = cx.theme().muted_foreground;
     let note = |id: &'static str, text: SharedString| {
@@ -230,7 +229,9 @@ fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -
             (shell.save_is_slow() && shell.save_error().is_none())
                 .then(|| note("save-slow", copy::SAVE_SLOW.into())),
         )
-        .child(settings.render("chat-foot", window, cx))
+        .when(!shell.window_settings, |foot| {
+            foot.child(settings.render("chat-foot", window, cx))
+        })
 }
 
 /// A row the keyboard reaches: Tab stops on it, Up and Down move along.

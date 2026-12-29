@@ -138,6 +138,7 @@ impl isonomic_app::App for Chat {
         };
         let shell = app.new(|shell_cx| {
             let mut shell = ChatShell::new(Some(backend), window, shell_cx);
+            shell.window_settings = true;
             shell.set_presets(presets, told, shell_cx);
             shell.set_files(Rc::new(SdkFiles::new(cx.client().blobs())), shell_cx);
             shell.on_waiting(attention(cx.clone()), shell_cx);
