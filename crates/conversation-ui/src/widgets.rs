@@ -361,6 +361,7 @@ impl Shelf {
                         .contained()
                         .selectable(true),
                     )
+                    .test_support()
                     .into_any_element(),
             )
         });

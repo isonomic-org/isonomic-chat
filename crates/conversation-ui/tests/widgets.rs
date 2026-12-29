@@ -276,6 +276,21 @@ fn a_sort_is_the_views_own_and_flips_on_the_same_column(cx: &mut TestAppContext)
     assert_eq!(host.events(&host.sessions()[0]).len(), logged);
 }
 
+fn assert_original_fallback(cx: &mut TestAppContext, window: WindowHandle<Root>) {
+    let id = ElementId::Name("fallback-cal_0005".into());
+    assert!(finds(cx, window, id.clone()));
+    cx.update_window(window.into(), |_, window, _| {
+        let text = ui::base::test_support::texts(window)
+            .into_iter()
+            .filter(|part| part.path().contains(&id))
+            .map(|part| part.text().to_owned())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("Lisbon 774 mm, Porto 1,254 mm."), "{text:?}");
+    })
+    .expect("the window is open");
+}
+
 #[ui::test]
 fn an_uncorrected_table_shows_only_its_text_after_the_turn(cx: &mut TestAppContext) {
     use conversation_model::schema::Event;
@@ -291,11 +306,7 @@ fn an_uncorrected_table_shows_only_its_text_after_the_turn(cx: &mut TestAppConte
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert!(finds(
-        cx,
-        window,
-        ElementId::Name("fallback-cal_0005".into())
-    ));
+    assert_original_fallback(cx, window);
     assert!(!finds(cx, window, widget_id(&CallId::new("cal_0005"))));
     assert!(!finds(
         cx,
@@ -323,11 +334,7 @@ fn a_different_table_does_not_hide_the_first_tables_text(cx: &mut TestAppContext
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert!(finds(
-        cx,
-        window,
-        ElementId::Name("fallback-cal_0005".into())
-    ));
+    assert_original_fallback(cx, window);
     assert!(finds(cx, window, widget_id(&CallId::new("cal_0006"))));
 }
 
@@ -344,9 +351,5 @@ fn an_unsuccessful_correction_keeps_the_original_text(cx: &mut TestAppContext) {
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert!(finds(
-        cx,
-        window,
-        ElementId::Name("fallback-cal_0005".into())
-    ));
+    assert_original_fallback(cx, window);
 }
