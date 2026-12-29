@@ -36,18 +36,22 @@ fn is_initialism(word: &str) -> bool {
 }
 
 /// The words of a name: split at anything not a letter or digit, and
-/// where a small letter or digit meets a capital (`listFiles`).
+/// at case boundaries (`listFiles`, `HTTPServer`).
 fn words(name: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word = String::new();
     let mut last: Option<char> = None;
-    for c in name.chars() {
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
         if !c.is_alphanumeric() {
             words.extend((!word.is_empty()).then(|| std::mem::take(&mut word)));
             last = None;
             continue;
         }
-        let turns = c.is_uppercase() && last.is_some_and(|l| l.is_lowercase() || l.is_numeric());
+        // Keep the last capital with the word it starts, as in URL + Path.
+        let starts_word = chars.peek().is_some_and(|next| next.is_lowercase());
+        let turns = c.is_uppercase()
+            && last.is_some_and(|l| l.is_lowercase() || l.is_numeric() || starts_word);
         if turns && !word.is_empty() {
             words.push(std::mem::take(&mut word));
         }
@@ -73,8 +77,10 @@ mod tests {
         assert_eq!(label("open_URL"), "Open URL");
         assert_eq!(phrase("create_task"), "create task");
         assert_eq!(phrase("fetchURL"), "fetch URL");
-        // Capitals run together stay one word.
-        assert_eq!(phrase("HTTPServer"), "httpserver");
+        assert_eq!(phrase("HTTPServer"), "HTTP server");
+        assert_eq!(label("fetchURLPath"), "Fetch URL path");
+        assert_eq!(label("API_key"), "API key");
+        assert_eq!(phrase("listS3Buckets"), "list S3 buckets");
     }
 
     #[test]
