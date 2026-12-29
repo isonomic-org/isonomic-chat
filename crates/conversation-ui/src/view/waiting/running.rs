@@ -66,6 +66,9 @@ impl ConversationView {
 
     /// The reply that ran has ended.
     pub(in crate::view) fn reply_ended(&mut self, cx: &mut Context<Self>) {
+        if self.thread.borrow().input_state() == conversation_model::InputState::Closed {
+            return;
+        }
         let ended = {
             let thread = self.thread.borrow();
             thread.turns().last().map(|turn| turn.state.clone())

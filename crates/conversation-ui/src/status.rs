@@ -29,6 +29,8 @@ pub enum StatusButton {
     Retry,
     /// Send a failed prompt again.
     TryAgain,
+    /// Open a new conversation with a choice of models. Nothing is sent.
+    NewChat,
     /// Carry on with a reply that stopped or was cut short.
     Continue,
     /// Bring the approval a reply waits on into sight.

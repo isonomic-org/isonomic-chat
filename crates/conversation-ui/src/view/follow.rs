@@ -155,6 +155,13 @@ impl ConversationView {
                 thread.apply(update);
             }
         }
+        self.deciding.retain(|id| {
+            self.thread
+                .borrow()
+                .turns()
+                .last()
+                .is_some_and(|turn| turn.approvals.iter().any(|a| &a.id == id && a.is_pending()))
+        });
         if self.queued.is_some() {
             self.flush_queued(cx);
         }

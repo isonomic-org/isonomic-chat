@@ -472,7 +472,7 @@ impl ChatShell {
         self.budget_files(cx);
         if matches!(
             self.route,
-            Route::Home | Route::Settings | Route::Project(_)
+            Route::Home | Route::Settings | Route::Project(_) | Route::Session(_)
         ) {
             self.refresh_models(cx);
         }

@@ -320,6 +320,18 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        let shell = cx.weak_entity();
+        thread.update(cx, |view, _| {
+            view.on_new_chat(move |window, cx| {
+                let shell = shell.clone();
+                window.defer(cx, move |window, cx| {
+                    let _ = shell.update(cx, |shell, cx| {
+                        shell.reload_models(cx);
+                        shell.new_chat(window, cx);
+                    });
+                });
+            });
+        });
         self.dress(thread, cx);
         self.give_thread_files(thread, cx);
         // The kit's ask cards and Chat's own tools. An ask left open when

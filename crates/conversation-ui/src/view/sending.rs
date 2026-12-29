@@ -28,6 +28,7 @@ const NOT_TAKEN: &[&str] = &[
     "invalid_input",
     "missing_user_action",
     "model_unavailable",
+    "session_failed",
     "too_large",
     "unencodable",
     "unknown_blob",
@@ -53,6 +54,9 @@ fn same(one: &Option<Opening>, other: &Option<Opening>) -> bool {
         _ => false,
     }
 }
+
+pub(super) const NO_CONTINUE: &str =
+    "This model can’t continue a partial reply. Send a follow-up message instead.";
 
 impl ConversationView {
     /// Let the first message of this new conversation carry one more file.
@@ -190,7 +194,7 @@ impl ConversationView {
             self.thread.borrow_mut().drop_send();
             self.reply_runs(false);
             self.rows_changed(cx);
-            self.notice = Some(error.message.clone().into());
+            self.notice = Some(crate::turn::failure(&error.message, &self.copy.failed));
         } else if let Some(handed) = handed {
             self.take_back(handed);
         }
@@ -415,12 +419,17 @@ impl ConversationView {
                     if this.loads != loads {
                         return;
                     }
-                    // A refused continue is shown on the turn, never dropped.
-                    this.thread
-                        .borrow_mut()
-                        .fail_continue(error.message.clone());
+                    let message = if error
+                        .message
+                        .ends_with("The model cannot continue a reply.")
+                    {
+                        NO_CONTINUE.to_owned()
+                    } else {
+                        error.message
+                    };
+                    this.thread.borrow_mut().fail_continue(message.clone());
                     this.rows_changed(cx);
-                    cx.emit(ConversationEvent::HostError(error.message.into()));
+                    cx.emit(ConversationEvent::HostError(message.into()));
                 });
             }
         });
@@ -448,16 +457,25 @@ impl ConversationView {
         }
         let message = match error.code.as_str() {
             "capability_denied" if self.session().is_none() => self.copy.model_denied.to_string(),
+            "session_failed" => self.copy.closed.to_string(),
             "unknown_model" => self.copy.model_unknown.to_string(),
             "model_unavailable" => {
-                if let Some(model) = self.model() {
+                if let Some(model) = self
+                    .began_on()
+                    .or_else(|| self.model().filter(|_| self.session().is_none()))
+                {
                     cx.emit(ConversationEvent::ModelUnavailable(model.to_owned().into()));
                 }
                 self.copy.model_unavailable.to_string()
             }
-            _ => error.message.clone(),
+            _ => crate::turn::failure(&error.message, &self.copy.failed).to_string(),
         };
-        if pending {
+        if error.code == "session_failed" {
+            self.thread.borrow_mut().fail_session(&message);
+            self.ask_none_next();
+            self.reply_runs(false);
+            self.rows_changed(cx);
+        } else if pending {
             self.thread.borrow_mut().fail_send(message.clone());
             self.rows_changed(cx);
         }

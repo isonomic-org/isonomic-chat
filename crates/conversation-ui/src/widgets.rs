@@ -320,6 +320,28 @@ impl Shelf {
         copy: &ConversationCopy,
         app: &App,
     ) -> Vec<AnyElement> {
+        let uncorrected = turn.tools.iter().enumerate().filter_map(|(index, call)| {
+            if turn.state.is_open()
+                || !call.is_display()
+                || call.display != Some(DisplayOutcome::Retry)
+                || call.outcome.is_none()
+                || turn.tools[index + 1..]
+                    .iter()
+                    .any(|next| next.tool == call.tool)
+            {
+                return None;
+            }
+            let text = fallback_text(&call.input)?;
+            if turn.reply().contains(&text) {
+                return None;
+            }
+            Some(
+                TextView::markdown(widget_id(&call.call), text)
+                    .contained()
+                    .selectable(true)
+                    .into_any_element(),
+            )
+        });
         turn.widgets()
             .filter_map(|call| {
                 let on_sort = self.on_sort.clone().map(|on_sort| {
@@ -341,6 +363,7 @@ impl Shelf {
                 };
                 self.registry.render(call, &cx, app)
             })
+            .chain(uncorrected)
             .chain(turn.writing().filter_map(|writing| {
                 let cx = WidgetContext {
                     id: widget_id(&writing.call),

@@ -32,7 +32,14 @@ impl ConversationView {
         let Some(session) = self.session().filter(|_| !self.read_only) else {
             return;
         };
-        if self.deciding.contains(&approval) {
+        let pending = self.thread.borrow().turns().last().is_some_and(|turn| {
+            turn.state.is_open()
+                && turn
+                    .approvals
+                    .iter()
+                    .any(|a| a.id == approval && a.is_pending())
+        });
+        if !pending || self.deciding.contains(&approval) {
             return;
         }
         let decision = match decision {
@@ -51,8 +58,10 @@ impl ConversationView {
         self.spawn_request(cx, async move |this, cx| {
             let result = request.await;
             let _ = this.update(cx, |this, cx| {
-                this.deciding.retain(|id| id != &approval);
+                // Success can arrive before the durable decision. Keep the
+                // button disabled until that event replaces the prompt.
                 if let Err(error) = result {
+                    this.deciding.retain(|id| id != &approval);
                     if this.loads == loads {
                         let reason = crate::inference::fill(
                             &this.copy.answer_refused,

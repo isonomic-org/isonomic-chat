@@ -90,6 +90,7 @@ pub struct ConversationView {
     catalog: ModelCatalog,
     catalog_loaded: bool,
     model_menu: bool,
+    new_chat: Option<crate::status::OnClick>,
     wanted: Option<String>,
     /// The model the session was made with, if this view made it with one.
     began_on: Option<String>,
@@ -239,6 +240,7 @@ impl ConversationView {
             catalog: ModelCatalog::default(),
             catalog_loaded: false,
             model_menu: true,
+            new_chat: None,
             wanted: None,
             began_on: None,
             _models: None,

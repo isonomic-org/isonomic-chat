@@ -210,6 +210,7 @@ impl Thread {
             Update::Event(event) => self.apply_event(event),
             Update::Delta(delta) => self.apply_delta(delta),
             Update::Ended => {
+                self.fail_running_turn(None);
                 self.closed = true;
                 self.revision += 1;
             }

@@ -101,6 +101,8 @@ fn call(tool: &str, input: &str, display: Option<DisplayOutcome>) -> ToolUse {
 fn bad_data_the_schema_let_through_shows_the_fallback_text() {
     let registry = WidgetRegistry::standard();
     let cases = [
+        // A table with no rows must keep its alternative text.
+        ("show_table", r#"{"fallback_text":"No rows supplied"}"#),
         // A row short of a cell.
         (
             "show_table",

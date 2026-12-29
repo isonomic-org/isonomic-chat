@@ -199,3 +199,30 @@ fn a_failed_session_preserves_a_finished_reply() {
     assert_eq!(thread.turns()[0].revision, revision);
     assert_eq!(thread.turns()[0].state, TurnState::Done);
 }
+
+#[test]
+fn closure_before_confirmation_keeps_the_prompt_without_replaying_it() {
+    let mut thread = Thread::new();
+    thread.begin_send("Keep this message");
+    thread.apply(&Update::Ended);
+    thread.apply(&Update::Ended);
+    assert_eq!(thread.input_state(), InputState::Closed);
+    assert_eq!(thread.turns().len(), 1);
+    assert_eq!(thread.turns()[0].prompt, "Keep this message");
+    assert!(matches!(thread.turns()[0].state, TurnState::Failed(_)));
+}
+
+#[test]
+fn a_refusal_without_an_event_stops_the_turn_without_moving_the_cursor() {
+    let events = first_session(&fixtures::chat_basic().events);
+    let start = nth(&events, "turn.start", 0);
+    let mut thread = Thread::from_events(&events[..=start]);
+    let cursor = thread.last_seq();
+    thread.fail_session("The reply could not be saved.");
+    assert_eq!(thread.last_seq(), cursor);
+    assert_eq!(thread.input_state(), InputState::Closed);
+    assert!(matches!(thread.turns()[0].state, TurnState::Failed(_)));
+    thread.apply_event(&failed_session(&events[start]));
+    assert_eq!(thread.turns().len(), 1);
+    assert_eq!(thread.last_seq(), cursor + 1);
+}

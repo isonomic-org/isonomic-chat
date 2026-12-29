@@ -10,6 +10,12 @@ use ui::extra::prompt_composer::ComposerChoice;
 use ui::prelude::*;
 
 impl ConversationView {
+    /// Offer the host’s model picker after a model disappears or a
+    /// conversation closes. The previous conversation stays intact.
+    pub fn on_new_chat(&mut self, open: impl Fn(&mut ui::Window, &mut ui::App) + 'static) {
+        self.new_chat = Some(Box::new(open));
+    }
+
     /// The models on offer, in order.
     pub fn catalog(&self) -> &ModelCatalog {
         &self.catalog

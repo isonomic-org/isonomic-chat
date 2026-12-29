@@ -10,11 +10,20 @@ use crate::schema::{Block, Cause, Event, Seq, SessionEvent, StepId};
 use crate::turn::TurnState;
 
 impl Thread {
+    /// A definitive session refusal may arrive before its log entry.
+    /// Close without advancing the durable cursor or replaying the prompt.
+    pub fn fail_session(&mut self, reason: &str) {
+        self.closed = true;
+        self.awaiting_client = false;
+        self.revision += 1;
+        self.fail_running_turn(Some(reason));
+    }
+
     /// A failed session can leave the last turn without a turn.end.
-    /// Leave unconfirmed sends to the sender and keep any explicit result.
+    /// Keep the prompt and any explicit result. Never resend on closure.
     pub(super) fn fail_running_turn(&mut self, reason: Option<&str>) {
         if let Some(turn) = self.turns.last_mut()
-            && turn.state == TurnState::Running
+            && turn.state.is_open()
         {
             let reason = reason
                 .filter(|text| !text.trim().is_empty())

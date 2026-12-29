@@ -23,6 +23,7 @@ type Answer = oneshot::Sender<Result<(), HostError>>;
 /// Holds each registration until the test answers it.
 #[derive(Clone, Default)]
 struct Held {
+    offered: Rc<RefCell<Vec<usize>>>,
     waiting: Rc<RefCell<Vec<Answer>>>,
     sent: Rc<RefCell<Vec<&'static str>>>,
 }
@@ -43,7 +44,8 @@ impl Held {
 }
 
 impl ClientChannel for Held {
-    fn register(&self, _: &SessionId, _: Vec<ToolSpec>) -> HostFuture<()> {
+    fn register(&self, _: &SessionId, specs: Vec<ToolSpec>) -> HostFuture<()> {
+        self.offered.borrow_mut().push(specs.len());
         let (send, receive) = oneshot::channel();
         self.waiting.borrow_mut().push(send);
         async move { receive.await.unwrap_or(Ok(())) }.boxed_local()
@@ -177,6 +179,10 @@ fn a_session_rests_while_its_tools_are_still_being_offered() {
 struct Idle;
 
 impl AppTool for Idle {
+    fn available(&self, session: &SessionId) -> LocalBoxFuture<'static, bool> {
+        futures::future::ready(session.as_str() != "no_files").boxed_local()
+    }
+
     fn spec(&self) -> ToolSpec {
         ask_tool_spec(&ASK_SPECS[0])
     }
@@ -184,4 +190,14 @@ impl AppTool for Idle {
     fn run(&self, _: &SessionId, _: &ToolUse) -> LocalBoxFuture<'static, ClientOutcome> {
         futures::future::pending().boxed_local()
     }
+}
+
+#[test]
+fn a_missing_resource_hides_only_its_tool_in_that_session() {
+    let held = Held::default();
+    let (desk, _work) = desk(&held);
+    desk.add_tools([Rc::new(Idle) as Rc<dyn AppTool>]);
+    desk.open(&SessionId::new("no_files"));
+    desk.open(&SessionId::new("with_files"));
+    assert_eq!(*held.offered.borrow(), [1, 2]);
 }

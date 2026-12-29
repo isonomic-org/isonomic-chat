@@ -37,6 +37,22 @@ impl AppTool for Reader {
         }
     }
 
+    fn available(&self, session: &SessionId) -> LocalBoxFuture<'static, bool> {
+        let library = self.library.clone();
+        let place = (library.place_of)(session.clone());
+        async move {
+            let Ok(Some(place)) = place.await else {
+                return false;
+            };
+            library
+                .store
+                .files(&place)
+                .await
+                .is_ok_and(|files| !files.is_empty())
+        }
+        .boxed_local()
+    }
+
     fn runs_again(&self) -> bool {
         true
     }
