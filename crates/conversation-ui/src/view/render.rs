@@ -48,7 +48,9 @@ impl ConversationView {
         let thread = self.thread.borrow();
         if thread.input_state() == InputState::Closed {
             let message = match thread.turns().last().map(|turn| &turn.state) {
-                Some(TurnState::Failed(reason)) => crate::turn::failure(reason, &copy.closed),
+                Some(TurnState::Failed(reason)) => {
+                    crate::turn::session_failure(reason, &copy.closed)
+                }
                 _ => copy.closed.clone(),
             };
             let buttons = self

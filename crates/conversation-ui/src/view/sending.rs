@@ -194,7 +194,7 @@ impl ConversationView {
             self.thread.borrow_mut().drop_send();
             self.reply_runs(false);
             self.rows_changed(cx);
-            self.notice = Some(crate::turn::failure(&error.message, &self.copy.failed));
+            self.notice = queued_notice(&error, &self.copy.failed);
         } else if let Some(handed) = handed {
             self.take_back(handed);
         }
@@ -485,4 +485,15 @@ impl ConversationView {
         }
         cx.emit(ConversationEvent::HostError(message.into()));
     }
+}
+
+fn queued_notice(error: &HostError, fallback: &ui::SharedString) -> Option<ui::SharedString> {
+    // Let the closed status and its new-chat action remain visible.
+    (error.code != "session_failed").then(|| crate::turn::failure(&error.message, fallback))
+}
+
+#[test]
+fn a_closed_queue_does_not_override_the_session_status() {
+    let error = HostError::new("session_failed", "private details");
+    assert!(queued_notice(&error, &"Failed".into()).is_none());
 }

@@ -324,9 +324,8 @@ pub(crate) fn ending(turn: &Turn, copy: &ConversationCopy) -> Option<SharedStrin
         TurnState::Truncated => Some(copy.truncated.clone()),
         TurnState::Done if says_nothing(turn) => Some(copy.empty_reply.clone()),
         TurnState::Limited => Some(copy.limited.clone()),
-        TurnState::Failed(message) | TurnState::Rejected(message) => {
-            Some(failure(message, &copy.failed))
-        }
+        TurnState::Failed(message) => Some(session_failure(message, &copy.failed)),
+        TurnState::Rejected(message) => Some(failure(message, &copy.failed)),
         _ => None,
     }
 }
@@ -354,6 +353,14 @@ pub(crate) const PROVIDER_DOWN: &str =
     "The model didn’t respond. Check your connection or choose another model in New chat.";
 
 pub(crate) fn failure(message: &str, fallback: &SharedString) -> SharedString {
+    mapped_failure(message, || or(message, fallback))
+}
+
+pub(crate) fn session_failure(message: &str, fallback: &SharedString) -> SharedString {
+    mapped_failure(message, || fallback.clone())
+}
+
+fn mapped_failure(message: &str, unknown: impl FnOnce() -> SharedString) -> SharedString {
     let lower = message.to_ascii_lowercase();
     if lower.contains("no space left") || lower.contains("disk is full") {
         "There’s no room to save this reply. Free up space before sending again.".into()
@@ -369,7 +376,7 @@ pub(crate) fn failure(message: &str, fallback: &SharedString) -> SharedString {
     } else if lower.contains("protocol error") || lower.contains("stream ended") {
         "The reply was interrupted. Check your connection and try again.".into()
     } else {
-        or(message, fallback)
+        unknown()
     }
 }
 
@@ -436,6 +443,16 @@ pub(crate) fn ended(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{ended, failure, shown};
+
+    #[test]
+    fn unknown_session_diagnostics_use_the_supplied_copy() {
+        for label in ["Closed", "Failed"] {
+            assert_eq!(
+                super::session_failure("unknown /private/detail", &label.into()).as_str(),
+                label
+            );
+        }
+    }
 
     #[test]
     fn internal_failures_keep_diagnostics_out_of_the_reply() {
