@@ -125,6 +125,18 @@ fn words_are_counted_and_gone_through_by_key_and_by_button(cx: &mut TestAppConte
     });
 }
 
+#[ui::test]
+fn closing_from_the_toolbar_returns_typing_to_the_composer(cx: &mut TestAppContext) {
+    let h = Opened::new(cx);
+    h.fill(cx);
+    h.open(cx);
+    h.act(cx, |window, cx| window.click("find-close", cx));
+    assert!(!h.view.read_with(cx, |view, _| view.is_finding()));
+    h.act(cx, |window, cx| window.input("Continue", cx));
+    let draft = h.view.read_with(cx, |view, cx| view.composer_text(cx));
+    assert_eq!(draft, "Continue");
+}
+
 /// chat.find-none, chat.find-close
 #[ui::test]
 fn nothing_found_is_said_and_escape_gives_the_composer_the_keyboard(cx: &mut TestAppContext) {

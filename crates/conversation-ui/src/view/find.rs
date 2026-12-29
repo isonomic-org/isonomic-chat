@@ -11,6 +11,7 @@ use conversation_host::found::{folded, said, within, words};
 use conversation_model::schema::TurnId;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::input::{Input, InputEvent, InputState};
+use ui::component::toolbar::Toolbar;
 use ui::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex};
 use ui::prelude::*;
 use ui::{AnyElement, App, Entity, Hsla, KeyDownEvent, SharedString, Subscription, Task};
@@ -297,7 +298,6 @@ impl ConversationView {
         let button = |id: &'static str, icon: IconName, name: &SharedString| {
             Button::new(id)
                 .ghost()
-                .small()
                 .icon(icon)
                 .tooltip(name.clone())
                 .accessibility_label(name.clone())
@@ -317,13 +317,10 @@ impl ConversationView {
             .id("find-field")
             .small()
             .aria_label(copy.placeholder.clone());
-        let row = h_flex()
-            .id("find-bar")
-            .w_full()
-            .max_w(metrics::column_width())
-            .gap_1()
-            .child(div().flex_1().min_w_0().child(field))
-            .children(status)
+        // Keep the text field outside the toolbar's arrow-key navigation.
+        let controls = Toolbar::new("find-controls")
+            .small()
+            .p_0()
             .child(
                 button("find-previous", IconName::ChevronUp, &copy.previous)
                     .disabled(none)
@@ -337,7 +334,15 @@ impl ConversationView {
             .child(
                 button("find-close", IconName::Close, &copy.close)
                     .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
-            )
+            );
+        let row = h_flex()
+            .id("find-bar")
+            .w_full()
+            .max_w(metrics::column_width())
+            .gap_1()
+            .child(div().flex_1().min_w_0().child(field))
+            .children(status)
+            .child(controls)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
