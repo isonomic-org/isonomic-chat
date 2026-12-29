@@ -165,6 +165,39 @@ fn a_kit_approval_asks_with_the_permission_prompt(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn plain_enter_leaves_a_command_undecided(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let command = ScriptedTool::new(
+        "run_command",
+        serde_json::from_str(r#"{"command":"make test","path":"Design"}"#).expect("command"),
+        "Done.",
+    )
+    .asking("Run make test")
+    .kit(ScriptedKit {
+        scope: "Design".into(),
+        preview: vec![("Command".into(), "make test".into())],
+        reversible: false,
+        remember: None,
+    });
+    h.host
+        .script(ScriptedReply::text("Done.").with_tool(command));
+    h.send(cx, "Check the project.");
+    let id = h.last(cx).pending_approval().expect("it asks").id.clone();
+    assert!(h.shows(cx, permission_prompt_id(&id)));
+    cx.update_window(h.window.into(), |_, window, cx| {
+        h.view.update(cx, |view, cx| view.show_gate(window, cx));
+        window.render_frame(cx);
+        window.press("tab", cx);
+        window.press("enter", cx);
+    })
+    .expect("the window is open");
+    h.settle(cx);
+    assert!(h.host.remembered().is_empty());
+    assert_eq!(h.last(cx).pending_approval().map(|a| &a.id), Some(&id));
+    assert!(h.shows(cx, permission_prompt_id(&id)));
+}
+
+#[ui::test]
 fn an_allow_for_this_chat_is_remembered_and_the_row_says_so(cx: &mut TestAppContext) {
     let h = open(cx);
     h.host.script(
