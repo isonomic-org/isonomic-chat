@@ -276,6 +276,9 @@ impl Thread {
             }
             Event::SessionStatus(status) => {
                 self.closed = status.status == Status::Failed;
+                if self.closed {
+                    self.fail_running_turn(status.reason.as_deref());
+                }
                 self.awaiting_client = status.status == Status::AwaitingClient;
             }
             Event::Title(title) => self.title = Some(title.title.clone()),
@@ -374,12 +377,7 @@ impl Thread {
                     let state = self.end_state(&end.stop, message);
                     let turn = &mut self.turns[index];
                     turn.error_code = end.error.as_ref().map(|e| e.code.clone());
-                    turn.live.clear();
-                    turn.live_reasoning.clear();
-                    turn.writing.clear();
-                    turn.retrying = None;
-                    turn.continuing = false;
-                    turn.state = state;
+                    turn.finish(state);
                     self.touch(index);
                 }
                 self.last_stop = None;

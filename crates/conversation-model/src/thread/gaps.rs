@@ -10,6 +10,20 @@ use crate::schema::{Block, Cause, Event, Seq, SessionEvent, StepId};
 use crate::turn::TurnState;
 
 impl Thread {
+    /// A failed session can leave the last turn without a turn.end.
+    /// Leave unconfirmed sends to the sender and keep any explicit result.
+    pub(super) fn fail_running_turn(&mut self, reason: Option<&str>) {
+        if let Some(turn) = self.turns.last_mut()
+            && turn.state == TurnState::Running
+        {
+            let reason = reason
+                .filter(|text| !text.trim().is_empty())
+                .unwrap_or("The session failed.");
+            turn.finish(TurnState::Failed(reason.to_owned()));
+            self.touch_last();
+        }
+    }
+
     /// The events before `next` were passed over. The turn open at that
     /// point (if any) is marked incomplete, and following again starts after
     /// the gap rather than meet it again. A prompt just sent is open too, so
@@ -67,12 +81,7 @@ impl Thread {
             return;
         };
         if turn.incomplete && turn.state == TurnState::Running && !turn.ids.is_empty() {
-            turn.live.clear();
-            turn.live_reasoning.clear();
-            turn.writing.clear();
-            turn.retrying = None;
-            turn.continuing = false;
-            turn.state = TurnState::Done;
+            turn.finish(TurnState::Done);
             self.touch_last();
         }
     }

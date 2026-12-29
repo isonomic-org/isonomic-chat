@@ -160,3 +160,42 @@ fn a_gap_already_read_past_changes_nothing() {
     thread.apply(&Update::Gap { after: 1, next: 3 });
     assert_eq!(thread, before);
 }
+
+fn failed_session(after: &SessionEvent) -> SessionEvent {
+    serde_json::from_value(serde_json::json!({
+        "session": after.session,
+        "seq": after.seq + 1,
+        "at": after.at,
+        "type": "session.status",
+        "status": "failed",
+        "reason": "Could not save the reply."
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_failed_session_ends_a_running_turn_without_a_turn_end() {
+    let events = first_session(&fixtures::chat_basic().events);
+    let start = nth(&events, "turn.start", 0);
+    let mut thread = Thread::from_events(&events[..=start]);
+    let revision = thread.turns()[0].revision;
+    thread.apply_event(&failed_session(&events[start]));
+    assert_eq!(thread.input_state(), InputState::Closed);
+    assert!(thread.turns()[0].revision > revision);
+    assert_eq!(
+        thread.turns()[0].state,
+        TurnState::Failed("Could not save the reply.".to_owned())
+    );
+}
+
+#[test]
+fn a_failed_session_preserves_a_finished_reply() {
+    let events = first_session(&fixtures::chat_basic().events);
+    let end = nth(&events, "turn.end", 0);
+    let mut thread = Thread::from_events(&events[..=end]);
+    let revision = thread.turns()[0].revision;
+    thread.apply_event(&failed_session(&events[end]));
+    assert_eq!(thread.input_state(), InputState::Closed);
+    assert_eq!(thread.turns()[0].revision, revision);
+    assert_eq!(thread.turns()[0].state, TurnState::Done);
+}

@@ -122,6 +122,16 @@ pub struct Turn {
 }
 
 impl Turn {
+    /// Drop transient output when the turn ends, keeping committed replies.
+    pub(crate) fn finish(&mut self, state: TurnState) {
+        self.live.clear();
+        self.live_reasoning.clear();
+        self.writing.clear();
+        self.retrying = None;
+        self.continuing = false;
+        self.state = state;
+    }
+
     /// Whether the person sent anything: words, or files alone.
     pub fn has_prompt(&self) -> bool {
         !self.prompt.is_empty() || !self.files.is_empty()
