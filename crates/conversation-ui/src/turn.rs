@@ -447,7 +447,7 @@ mod tests {
             "No space left on device",
         ] {
             let text = failure(reason, &"Failed".into());
-            assert_ne!(&*text, reason);
+            assert_ne!(text.as_str(), reason);
             assert!(!text.contains('/'));
         }
     }

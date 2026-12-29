@@ -53,8 +53,9 @@ impl ConversationView {
             };
             let buttons = self
                 .new_chat
-                .iter()
+                .as_ref()
                 .map(|_| StatusButton::NewChat)
+                .into_iter()
                 .collect();
             return Some((RunStatus::Closed, message, buttons));
         } else if self.reconnecting {
@@ -116,12 +117,7 @@ impl ConversationView {
             }
             TurnState::Truncated | TurnState::Limited => RunStatus::CutShort,
             _ => {
-                if self.new_chat.is_some()
-                    && (message == copy.model_unknown
-                        || message == copy.model_unavailable
-                        || &*message == crate::turn::MISSING_MODEL
-                        || &*message == crate::turn::PROVIDER_DOWN)
-                {
+                if self.offer_model_choice(&message) {
                     buttons.push(StatusButton::NewChat);
                 } else if can_retry {
                     buttons.push(StatusButton::TryAgain);

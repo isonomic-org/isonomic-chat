@@ -275,3 +275,31 @@ fn a_sort_is_the_views_own_and_flips_on_the_same_column(cx: &mut TestAppContext)
     // Nothing went to the host.
     assert_eq!(host.events(&host.sessions()[0]).len(), logged);
 }
+
+#[ui::test]
+fn an_uncorrected_table_shows_only_its_text_after_the_turn(cx: &mut TestAppContext) {
+    use conversation_model::schema::Event;
+    let mut events = fixtures::display().events;
+    // Leave the failed call in the turn, without the corrected table.
+    events.retain(|event| match &event.event {
+        Event::ToolCall(call) => call.call.as_str() != "cal_0006",
+        Event::ToolResult(result) => result.call.as_str() != "cal_0006",
+        _ => true,
+    });
+    for (index, event) in events.iter_mut().enumerate() {
+        event.seq = (index + 1) as _;
+    }
+    let host = FixtureHost::new(&events);
+    let (window, _) = open(cx, &host);
+    assert!(finds(
+        cx,
+        window,
+        ElementId::Name("fallback-cal_0005".into())
+    ));
+    assert!(!finds(cx, window, widget_id(&CallId::new("cal_0005"))));
+    assert!(!finds(
+        cx,
+        window,
+        ElementId::Name("fallback-cal_0007".into())
+    ));
+}

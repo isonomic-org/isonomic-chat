@@ -16,6 +16,14 @@ impl ConversationView {
         self.new_chat = Some(Box::new(open));
     }
 
+    pub(super) fn offer_model_choice(&self, message: &str) -> bool {
+        self.new_chat.is_some()
+            && (message == self.copy.model_unknown.as_str()
+                || message == self.copy.model_unavailable.as_str()
+                || message == crate::turn::MISSING_MODEL
+                || message == crate::turn::PROVIDER_DOWN)
+    }
+
     /// The models on offer, in order.
     pub fn catalog(&self) -> &ModelCatalog {
         &self.catalog

@@ -336,9 +336,18 @@ impl Shelf {
                 return None;
             }
             Some(
-                TextView::markdown(widget_id(&call.call), text)
-                    .contained()
-                    .selectable(true)
+                div()
+                    .id(ElementId::Name(
+                        format!("fallback-{}", call.call.as_str()).into(),
+                    ))
+                    .child(
+                        TextView::markdown(
+                            ElementId::Name(format!("alternative-{}", call.call.as_str()).into()),
+                            text,
+                        )
+                        .contained()
+                        .selectable(true),
+                    )
                     .into_any_element(),
             )
         });
