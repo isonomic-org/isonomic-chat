@@ -28,6 +28,14 @@ const SECOND_PANE: f32 = 300.;
 
 /// The shell on the static example chats, in a window this wide.
 fn open(cx: &mut TestAppContext, width: f32) -> (WindowHandle<Root>, Entity<ChatShell>) {
+    open_with(cx, width, None)
+}
+
+fn open_with(
+    cx: &mut TestAppContext,
+    width: f32,
+    backend: Option<isonomic_chat::Backend>,
+) -> (WindowHandle<Root>, Entity<ChatShell>) {
     cx.update(|cx| {
         ui::init(cx);
         isonomic_chat::init(cx);
@@ -43,7 +51,7 @@ fn open(cx: &mut TestAppContext, width: f32) -> (WindowHandle<Root>, Entity<Chat
             },
             cx,
             |window, cx| {
-                let shell = cx.new(|cx| ChatShell::new(None, window, cx));
+                let shell = cx.new(|cx| ChatShell::new(backend, window, cx));
                 let focus = shell.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
                 shell
@@ -134,6 +142,36 @@ fn a_macs_1024_window_keeps_the_sidebar_and_the_whole_column(cx: &mut TestAppCon
             window.within("home").find("composer").bounds().size.width,
             px(720.)
         );
+    });
+}
+
+#[ui::test]
+fn an_open_chat_keeps_the_whole_composer_at_1024(cx: &mut TestAppContext) {
+    use conversation_host::{ScriptedHost, ScriptedReply};
+    use std::rc::Rc;
+
+    let host = ScriptedHost::new();
+    host.script(ScriptedReply::text("Four"));
+    let backend = isonomic_chat::Backend {
+        host: Rc::new(host),
+        store: Rc::new(isonomic_chat::store::MemoryStore::default()),
+        install_model: None,
+    };
+    let (window, shell) = open_with(cx, 1024., Some(backend));
+    with_window(cx, window, |window, cx| {
+        shell.update(cx, |shell, cx| shell.set_draft("Two plus two?", window, cx));
+        window.render_frame(cx);
+        window.press("enter", cx);
+    });
+    cx.run_until_parked();
+    with_window(cx, window, |window, cx| {
+        assert!(matches!(shell.read(cx).route(), Route::Session(_)));
+        assert!(shell.read(cx).sidebar_open());
+        let pane = bounds(window, "conversation_pane");
+        let composer = bounds(window, "composer");
+        assert_eq!(composer.size.width, px(720.));
+        assert_eq!(composer.left() - pane.left(), px(8.));
+        assert_eq!(pane.right() - composer.right(), px(8.));
     });
 }
 
