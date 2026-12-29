@@ -75,6 +75,10 @@ fn the_frame_is_one_panel_with_its_header_until_the_second_pane_opens(cx: &mut T
         ] {
             assert!(window.try_find(id).is_some(), "{id} is drawn");
         }
+        let new_chat = window.find("chat-new").bounds();
+        let projects = window.find("chat-projects").bounds();
+        assert_eq!(new_chat.size.height, px(30.));
+        assert_eq!(projects.top(), new_chat.bottom());
         // The window draws its rail and top bar; Chat draws neither.
         assert!(window.try_find("chat_rail").is_none());
         assert!(window.try_find("chat_title_bar").is_none());
