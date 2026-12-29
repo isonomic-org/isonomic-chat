@@ -10,6 +10,7 @@
 
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::key_hint::KeyHint;
 use ui::component::menu::DropdownMenu as _;
 use ui::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
@@ -30,11 +31,15 @@ pub(super) fn render(
 ) -> impl IntoElement {
     // New chat stays selected on home, under the palette too.
     let home = shell.route() == &Route::Home;
+    let shortcut = KeyHint::binding_for_action(&SearchChats, Some(crate::KEY_CONTEXT), window);
     let nav = SidebarMenu::new()
         .child(
             row(copy::SEARCH)
                 .id("chat-search")
                 .icon(icons::search())
+                .when_some(shortcut, |row, key| {
+                    row.suffix(move |_, _| key.clone().appearance(false))
+                })
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx)),
         )
         .child(
