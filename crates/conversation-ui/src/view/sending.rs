@@ -419,6 +419,10 @@ impl ConversationView {
                     if this.loads != loads {
                         return;
                     }
+                    if error.code == "session_failed" {
+                        this.refused(error, cx);
+                        return;
+                    }
                     let message = if error
                         .message
                         .ends_with("The model cannot continue a reply.")

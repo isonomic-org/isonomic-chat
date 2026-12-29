@@ -325,14 +325,27 @@ impl Shelf {
                 || !call.is_display()
                 || call.display != Some(DisplayOutcome::Retry)
                 || call.outcome.is_none()
-                || turn.tools[index + 1..]
-                    .iter()
-                    .any(|next| next.tool == call.tool)
             {
                 return None;
             }
             let text = fallback_text(&call.input)?;
-            if turn.reply().contains(&text) {
+            // The tool name alone cannot identify a correction. Suppress
+            // only content that a later completed card already represents.
+            if turn.reply().contains(&text)
+                || turn.tools[index + 1..].iter().any(|next| {
+                    next.tool == call.tool
+                        && next.is_display()
+                        && matches!(
+                            next.outcome,
+                            Some(conversation_model::schema::ToolOutcome::Ok)
+                        )
+                        && fallback_text(&next.input).as_deref() == Some(text.as_str())
+                        && matches!(
+                            self.registry.resolve(next),
+                            Shown::Widget(_) | Shown::Fallback(_)
+                        )
+                })
+            {
                 return None;
             }
             Some(
