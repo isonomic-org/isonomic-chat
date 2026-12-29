@@ -76,6 +76,7 @@ fn the_panels_sit_inside_the_window_with_their_headers_in_them(cx: &mut TestAppC
     with_window(cx, window, |window, cx| {
         let panel = bounds(window, "chat_panel");
         let header = bounds(window, "chat_header");
+        assert_eq!(header.size.height, px(52.));
         let conversation = bounds(window, "conversation_pane");
         // The window's top bar sits above; the gap runs round the rest.
         assert_eq!(panel.left(), px(GAP));
@@ -91,6 +92,7 @@ fn the_panels_sit_inside_the_window_with_their_headers_in_them(cx: &mut TestAppC
     with_window(cx, window, |window, _| {
         let first = bounds(window, "chat_panel");
         let header = bounds(window, "second_pane_header");
+        assert_eq!(header.size.height, px(52.));
         let second = bounds(window, "second_pane");
         assert_eq!(header.size.width, px(SECOND_PANE));
         assert_eq!(header.left(), first.right() + px(GAP));
