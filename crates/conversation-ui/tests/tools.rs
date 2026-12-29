@@ -170,8 +170,7 @@ fn an_action_waits_for_allow_then_runs(cx: &mut TestAppContext) {
         .script(ScriptedReply::text("Booked it.").with_tool(act_call()));
     h.send(cx, "Add a task to book the room");
 
-    // The turn waits: the card shows, Stop still does, nothing more is
-    // written.
+    // The turn waits for the decision on the card.
     let turn = h.last(cx);
     assert!(turn.state.is_open());
     assert_eq!(turn.reply(), "");
@@ -180,7 +179,7 @@ fn an_action_waits_for_allow_then_runs(cx: &mut TestAppContext) {
         cx.update(|cx| h.view.read(cx).input_state()),
         InputState::Busy
     );
-    assert!(h.stop_shown(cx));
+    assert!(!h.stop_shown(cx));
     assert!(h.shows(cx, button(&approval.id, "approve")));
     assert!(h.shows(cx, button(&approval.id, "deny")));
     assert!(h.shows(cx, row(&turn.tools[0].call)));

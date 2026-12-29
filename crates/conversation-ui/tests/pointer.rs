@@ -64,6 +64,7 @@ fn the_dock_points_to_a_gate_scrolled_out_of_sight(cx: &mut TestAppContext) {
     let allow = part(approval_card_id(&approval), "approve");
     assert!(!in_sight(&h, cx, allow.clone()), "still in sight");
     let show = show_button(&h, cx).expect("the pointer");
+    assert!(cx.update(|cx| h.view.read(cx).status_button(StatusButton::Stop).is_none()));
     h.click(cx, show);
     assert!(in_sight(&h, cx, allow), "the gate is in sight");
     assert!(
