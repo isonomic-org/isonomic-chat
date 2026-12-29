@@ -275,7 +275,13 @@ fn row(
     let status = status(tool.outcome.as_ref(), open);
     let summary = match (&tool.outcome, target.connection) {
         (None, _) if waiting => Some(copy.tool_waiting.clone()),
-        (Some(ToolOutcome::Denied), _) => Some(copy.tool_denied.clone()),
+        (Some(ToolOutcome::Denied), _) => {
+            // Keep the target in the accessible name alongside the outcome.
+            Some(match bound.as_ref().and_then(|row| row.target.as_ref()) {
+                Some(target) => format!("{target} · {}", copy.tool_denied).into(),
+                None => copy.tool_denied.clone(),
+            })
+        }
         (Some(ToolOutcome::Ok), _) if allowed.is_some() => allowed.clone(),
         (Some(ToolOutcome::Cancelled), _) => Some(copy.tool_stopped.clone()),
         (Some(ToolOutcome::Timeout), _) => Some(copy.tool_timed_out.clone()),
