@@ -416,7 +416,7 @@ fn the_map_takes_the_light_or_dark_theme(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn plain_wheel_scrolls_the_thread_and_control_wheel_zooms_the_map(cx: &mut TestAppContext) {
+fn plain_wheel_scrolls_the_thread_and_modified_wheel_zooms_the_map(cx: &mut TestAppContext) {
     use ui::{Modifiers, ScrollDelta, ScrollEvent, VisualTestContext, point};
 
     let host = ScriptedHost::new();
@@ -459,8 +459,16 @@ fn plain_wheel_scrolls_the_thread_and_control_wheel_zooms_the_map(cx: &mut TestA
         ..Default::default()
     }));
     h.settle(cx);
+    let step = ui::wheel_zoom_delta(100., false);
+    assert_eq!(zoom(cx), initial + step, "Control-wheel zooms once");
+    assert_eq!(bounds(cx).origin.y, before.origin.y);
+    visual.simulate_event(wheel(Modifiers {
+        platform: true,
+        ..Default::default()
+    }));
+    h.settle(cx);
     let zoomed = zoom(cx);
-    assert_ne!(zoomed, initial, "Control-wheel zooms the map at {before:?}");
+    assert_eq!(zoomed, initial + 2. * step, "Command-wheel zooms once");
     assert_eq!(bounds(cx).origin.y, before.origin.y);
 
     visual.simulate_event(wheel(Modifiers::default()));

@@ -13,6 +13,7 @@
 //! document's, with the word Map before the title.
 
 mod style;
+mod wheel;
 
 use crate::ConversationCopy;
 use crate::metrics;
@@ -293,7 +294,15 @@ impl Render for MapFrame {
             .rounded(theme.radius)
             .bg(theme.background)
             .child(header)
-            .child(div().id("map-view").test_support().w_full().child(view))
+            .child(
+                div()
+                    .id("map-view")
+                    .test_support()
+                    .relative()
+                    .w_full()
+                    .child(wheel::capture(self.map.clone()))
+                    .child(view),
+            )
             .children(status)
     }
 }

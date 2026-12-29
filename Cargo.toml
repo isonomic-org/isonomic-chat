@@ -67,6 +67,7 @@ flate2 = "1.1"
 # a thread. It takes Isonomic UI by git: see the patch below.
 views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1.0.0-rc.6" }
 isonomic-maps = { git = "ssh://git@github.com/isonomic-org/isonomic-maps.git", rev = "0d0fa163ef48d65135dda2f32d6ceeba2c4942d0", default-features = false, features = ["ui"] }
+isonomic-maps-core = { git = "ssh://git@github.com/isonomic-org/isonomic-maps.git", rev = "0d0fa163ef48d65135dda2f32d6ceeba2c4942d0" }
 
 # Isonomic UI's copy of GPUI's macros, which resolve GPUI paths through the
 # facade, and its copy of GPUI, which wraps right-to-left paragraphs in

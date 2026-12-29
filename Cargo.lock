@@ -8600,6 +8600,7 @@ version = "0.0.1"
 dependencies = [
  "isonomic-app",
  "isonomic-maps",
+ "isonomic-maps-core",
  "isonomic-ui",
  "views-gpui",
 ]

@@ -33,3 +33,6 @@ pub use views_gpui as views;
 /// The map engine: the map entity, its view element, styles built in code
 /// and GeoJSON data.
 pub use isonomic_maps as maps;
+
+/// Wheel units and zoom response shared with the map view.
+pub use isonomic_maps_core::{LINES_PER_NOTCH, wheel_zoom_delta};
