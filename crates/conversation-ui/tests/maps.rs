@@ -445,26 +445,29 @@ fn plain_wheel_scrolls_the_thread_and_control_wheel_zooms_the_map(cx: &mut TestA
     let before = bounds(cx);
     let initial = zoom(cx);
     let delta = ScrollDelta::Pixels(point(px(0.), px(100.)));
-    cx.update_window(h.window.into(), |_, window, cx| {
-        window.scroll("map-view", delta, cx)
-    })
-    .unwrap();
+    // Zoom before moving the thread so the pointer stays over the visible map.
+    let mut visual = VisualTestContext::from_window(h.window.into(), cx);
+    let wheel = |modifiers| ScrollEvent {
+        position: before.center(),
+        delta,
+        modifiers,
+        ..Default::default()
+    };
+    visual.simulate_mouse_move(before.center(), None, Modifiers::default());
+    visual.simulate_event(wheel(Modifiers {
+        control: true,
+        ..Default::default()
+    }));
     h.settle(cx);
-    let after = bounds(cx);
+    let zoomed = zoom(cx);
+    assert_ne!(zoomed, initial, "Control-wheel zooms the map at {before:?}");
+    assert_eq!(bounds(cx).origin.y, before.origin.y);
+
+    visual.simulate_event(wheel(Modifiers::default()));
+    h.settle(cx);
     assert!(
-        after.origin.y > before.origin.y,
+        bounds(cx).origin.y > before.origin.y,
         "the thread moved toward older turns"
     );
-    assert_eq!(zoom(cx), initial);
-
-    VisualTestContext::from_window(h.window.into(), cx).simulate_event(ScrollEvent {
-        position: after.center(),
-        delta,
-        modifiers: Modifiers {
-            control: true,
-            ..Default::default()
-        },
-        ..Default::default()
-    });
-    assert_ne!(zoom(cx), initial);
+    assert_eq!(zoom(cx), zoomed);
 }
