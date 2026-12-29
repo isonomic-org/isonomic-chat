@@ -17,6 +17,7 @@ mod style;
 use crate::ConversationCopy;
 use crate::metrics;
 use std::rc::Rc;
+use ui::component::label::Label;
 use ui::component::{ActiveTheme as _, h_flex, v_flex};
 use ui::maps::{Camera, Controls, Corner, GeoJson, LngLat, LngLatBounds, Map, MapEvent};
 use ui::maps::{MapOptions, MapView, PLACES_SOURCE, Place, PointerEvent, Popup, SourceConfig};
@@ -271,9 +272,9 @@ impl Render for MapFrame {
                         .id("map-selection")
                         .test_support()
                         .font_weight(ui::FontWeight::SEMIBOLD)
-                        .child(place.name.clone()),
+                        .child(Label::new(place.name.clone())),
                 )
-                .children(place.detail.clone())
+                .children(place.detail.clone().map(Label::new))
                 .on_close(move |_, cx| {
                     frame.update(cx, |frame, cx| {
                         frame.selected = None;
