@@ -28,8 +28,8 @@ fn main() {
 mod gallery {
     use conversation_host::{ConversationHost, FixtureHost};
     use conversation_model::schema::SessionId;
-    use conversation_ui::{ConversationCopy, ConversationView};
     use conversation_model::{AskState, Thread};
+    use conversation_ui::{ConversationCopy, ConversationView};
     use harness_testkit::fixtures;
     use std::path::{Path, PathBuf};
     use std::rc::Rc;
@@ -131,11 +131,20 @@ mod gallery {
             for ask in &turn.asks {
                 let state = match &ask.state {
                     AskState::Open => "open",
-                    AskState::Given(_) => "answered",
-                    _ => continue,
+                    AskState::Given(_) | AskState::Answered { .. } => "answered",
+                    AskState::Unanswered => continue,
                 };
-                let tool = ask.tool.as_deref().unwrap_or("ask_user");
-                let key = format!("{name}-{tool}-{state}");
+                let shape = match ask.tool.as_deref() {
+                    Some(tool) => tool,
+                    None if ask.choices.is_empty() => "ask_user-text",
+                    None => match (ask.multiple, ask.free_text) {
+                        (false, false) => "ask_user-single",
+                        (false, true) => "ask_user-single-text",
+                        (true, false) => "ask_user-multiple",
+                        (true, true) => "ask_user-multiple-text",
+                    },
+                };
+                let key = format!("{name}-{shape}-{state}");
                 if !seen.insert(key.clone()) {
                     continue;
                 }
