@@ -219,7 +219,6 @@ impl ChatShell {
             true => (copy::INSTRUCTIONS_NONE.to_owned(), copy::ADD),
             false => (told.to_owned(), copy::EDIT),
         };
-        let quiet = cx.theme().muted_foreground;
         let cut = !local_reads_all(project);
         let refused = !project.archived && self.project_refused(&project.id);
         v_flex()
@@ -249,13 +248,7 @@ impl ChatShell {
             .children(
                 files.map(|files| v_flex().gap_2().child(files).child(Separator::horizontal())),
             )
-            .child(
-                div()
-                    .px_2()
-                    .text_sm()
-                    .text_color(quiet)
-                    .child(copy::PRIVATE),
-            )
+            .child(Alert::info("project-private", copy::PRIVATE))
             .into_any_element()
     }
 }
