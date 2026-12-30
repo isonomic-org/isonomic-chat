@@ -96,7 +96,15 @@ fn the_model_is_told_of_no_component_the_engine_does_not_list() {
     assert_eq!(sdk.offer("show_metrics"), Offer::Always);
     let text = catalog(&sdk);
     assert!(!text.contains("find_widget"), "{text}");
-    assert!(!text.contains("ask_review:"), "{text}");
+    assert!(!text.contains("ask_review"), "{text}");
+    assert!(text.contains("show the draft and ask for feedback in plain text"));
+    assert!(text.contains("wait for the person’s response before using the draft"));
+    assert!(text.len() <= conversation_model::COMPONENTS_LIMIT);
+    for entry in CATALOG {
+        if sdk.offer(entry.id) == Offer::Always {
+            assert!(text.contains(&format!("- {}:", entry.id)), "{}", entry.id);
+        }
+    }
 }
 
 /// A preset that finds `show_cards`, which the engine's own does not list.
