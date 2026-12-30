@@ -269,3 +269,16 @@ fn its_key_opens_and_closes_the_second_pane(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| assert!(!shell.read(cx).second_pane_open()));
 }
+
+#[ui::test]
+fn home_opens_projects_below_the_composer_without_a_sidebar(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx, 900.);
+    with_window(cx, window, |window, cx| {
+        assert!(window.try_find("chat-projects").is_none());
+        let footer = bounds(window, "composer-footer");
+        let project = bounds(window, "home-project");
+        assert!(footer.contains(&project.center()));
+        window.click("home-project", cx);
+    });
+    cx.update(|cx| assert_eq!(shell.read(cx).route(), &Route::Projects));
+}

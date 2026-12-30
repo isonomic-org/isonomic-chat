@@ -323,6 +323,8 @@ pub fn title_from(text: &str, max: usize) -> String {
 }
 
 /// The sidebar entry and header title of the coordinator's screen.
+pub const PROJECT: &str = "Project";
+/// The list of projects.
 pub const PROJECTS: &str = "Projects";
 /// The sidebar entry and header title of the settings screen.
 pub const SETTINGS: &str = "Settings";
