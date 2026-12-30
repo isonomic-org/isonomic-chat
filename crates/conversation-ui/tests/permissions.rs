@@ -183,6 +183,7 @@ fn plain_enter_leaves_a_command_undecided(cx: &mut TestAppContext) {
         .script(ScriptedReply::text("Done.").with_tool(command));
     h.send(cx, "Check the project.");
     let id = h.last(cx).pending_approval().expect("it asks").id.clone();
+    assert!(h.shows(cx, (permission_prompt_id(&id), "preview").into()));
     assert!(h.shows(cx, permission_prompt_id(&id)));
     cx.update_window(h.window.into(), |_, window, cx| {
         h.view.update(cx, |view, cx| view.show_gate(window, cx));

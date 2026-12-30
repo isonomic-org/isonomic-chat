@@ -12,7 +12,7 @@ use conversation_model::{Thread, ToolUse};
 use conversation_ui::{ConversationCopy, ConversationView, ToolRegistry, tool_row_id};
 use harness_testkit::fixtures;
 use std::rc::Rc;
-use ui::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
     AppContext as _, Bounds, ElementId, TestAppContext, WindowBounds, WindowOptions, px, size,
 };
@@ -156,7 +156,7 @@ fn a_denied_save_announces_the_skill_and_outcome(cx: &mut TestAppContext) {
     let head = ElementId::NamedChild(tool_row_id(&CallId::new("cal_0008")).into(), "head".into());
     cx.update_window(window, |_, window, cx| {
         for _ in 0..window.elements().len() {
-            window.press("tab", cx);
+            window.focus_next(cx);
             window.render_frame(cx);
             if window.find(head.clone()).focused() == Some(true) {
                 break;

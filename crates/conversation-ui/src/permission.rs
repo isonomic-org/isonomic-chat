@@ -182,6 +182,14 @@ mod tests {
         assert_eq!(scopes(None), [PermissionScope::Once]);
         assert_eq!(scopes(Some(&Remember::Once)), [PermissionScope::Once]);
         assert_eq!(
+            scopes(Some(&Remember::Always)),
+            [
+                PermissionScope::Once,
+                PermissionScope::Chat,
+                PermissionScope::Always
+            ]
+        );
+        assert_eq!(
             scopes(Some(&Remember::Session)),
             [PermissionScope::Once, PermissionScope::Chat]
         );
