@@ -8,6 +8,7 @@
 
 use conversation_model::schema::{Decision, Effect, Remember};
 use conversation_model::{Approval, ToolUse};
+use ui::component::IconName;
 use ui::extra::inline_diff_review::InlineDiffReview;
 use ui::extra::permission_prompt::{
     PermissionDecision, PermissionItem, PermissionPreview, PermissionPrompt, PermissionRisk,
@@ -79,6 +80,30 @@ pub fn permission_prompt_id(approval: &conversation_model::schema::ApprovalId) -
     ElementId::Name(format!("permission-{}", approval.as_str()).into())
 }
 
+/// Only the built-in move uses these two path arguments. A connected
+/// operation can have the same name with a different meaning.
+pub(crate) fn move_paths(tool: &ToolUse) -> Option<(&str, &str)> {
+    if tool.tool != "move_path"
+        || tool.kind != conversation_model::schema::ToolKind::Engine
+        || !matches!(&tool.input, conversation_model::schema::Value::Object(fields) if fields.len() == 2)
+    {
+        return None;
+    }
+    let from = tool.input_text_field("from")?;
+    let to = tool.input_text_field("to")?;
+    (!from.trim().is_empty() && !to.trim().is_empty() && from != to).then_some((from, to))
+}
+
+/// Keep the host's preview authoritative. Never fill in a missing or
+/// redacted path from the call, even if the other endpoint is visible.
+fn path_label<'a>(paths: Option<(&str, &str)>, label: &'a str, value: &str) -> &'a str {
+    match (paths, label) {
+        (Some((from, _)), "Path") if value == from => "From",
+        (Some((_, to)), "Path") if value == to => "To",
+        _ => label,
+    }
+}
+
 /// The prompt for a tool kit's approval.
 pub(crate) fn prompt(
     tool: Option<&ToolUse>,
@@ -101,6 +126,10 @@ pub(crate) fn prompt(
     .decision(None)
     // No key allows by default, whatever the risk.
     .deliberate_allow(true);
+    let paths = tool.and_then(move_paths);
+    if paths.is_some() {
+        prompt = prompt.target_icon(IconName::Folder);
+    }
     if let Some(scope) = &approval.scope {
         prompt = prompt.target(scope.label.clone());
     }
@@ -126,11 +155,11 @@ pub(crate) fn prompt(
                 .position(|item| item.value.contains('\n') || item.value.chars().count() > 48)
         });
     for (index, item) in approval.preview.iter().enumerate() {
+        let label = path_label(paths, &item.label, &item.value).to_owned();
         if preview == Some(index) {
-            prompt = prompt
-                .preview(PermissionPreview::new(item.value.clone()).title(item.label.clone()));
+            prompt = prompt.preview(PermissionPreview::new(item.value.clone()).title(label));
         } else {
-            prompt = prompt.item(PermissionItem::new(item.label.clone()).meta(item.value.clone()));
+            prompt = prompt.item(PermissionItem::new(label).meta(item.value.clone()));
         }
     }
     if let (Some((find, replace)), None) = (edit, preview) {
@@ -167,6 +196,16 @@ pub(crate) fn decided(approval: &Approval, copy: &ConversationCopy) -> Option<Sh
 mod tests {
     use super::*;
     use std::time::Instant;
+
+    #[test]
+    fn move_preview_only_names_exact_disclosed_endpoints() {
+        let paths = Some(("Notes/a", "Notes/b"));
+        assert_eq!(path_label(paths, "Path", "Notes/a"), "From");
+        assert_eq!(path_label(paths, "Path", "Notes/b"), "To");
+        assert_eq!(path_label(paths, "Path", "Notes/…"), "Path");
+        assert_eq!(path_label(paths, "Overwrite", "Notes/b"), "Overwrite");
+        assert_eq!(path_label(None, "Path", "Notes/a"), "Path");
+    }
 
     fn said(allow: bool, scope: PermissionScope) -> PermissionDecision {
         PermissionDecision {
