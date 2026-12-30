@@ -173,7 +173,9 @@ impl ChatShell {
     /// note. Nothing while the catalog doesn't know the model, so the line
     /// never claims a chat stays here when it might not.
     pub(crate) fn place_note(&self, model: &str) -> Option<SharedString> {
-        self.catalog.as_ref()?.get(model)?;
+        if !self.catalog.as_ref()?.get(model)?.availability.can_answer() {
+            return None;
+        }
         Some(
             self.hosted_note(model)
                 .unwrap_or_else(|| copy::RUNS_HERE.into()),
@@ -393,7 +395,15 @@ impl ChatShell {
                 ConversationEvent::DetailChanged => this.detail_changed(&thread, cx),
                 // Downloads belong to the window: ask it to offer this one.
                 ConversationEvent::ModelUnavailable(model) => {
-                    this.install_model(model, cx);
+                    // A disconnected provider cannot be installed locally.
+                    if this
+                        .catalog()
+                        .and_then(|c| c.get(model))
+                        .is_some_and(|m| !m.remote)
+                    {
+                        this.install_model(model, cx);
+                    }
+                    this.reload_models(cx);
                 }
                 // A deleted chat the host never named has nothing to archive.
                 ConversationEvent::HostError(_) => {

@@ -9,7 +9,7 @@ use super::ChatShell;
 use crate::metrics;
 
 impl ChatShell {
-    /// List the models again when home or the settings are drawn and the list
+    /// List the models again when home, a project, a chat or settings are drawn and the list
     /// is no longer fresh, so a provider the person connected (or removed) in
     /// the window shows without a restart. The SDK has no models watch. A list
     /// still fresh is looked at again when it no longer is. The list on screen
@@ -53,8 +53,9 @@ impl ChatShell {
                 {
                     this.catalog = Some(listed);
                     this.watch_models(cx);
-                    cx.notify();
                 }
+                // Even an unchanged or failed listing needs another freshness timer.
+                cx.notify();
             });
         }));
     }
@@ -65,18 +66,20 @@ impl ChatShell {
         self.models_listed_at = Some(cx.background_executor().now());
     }
 
-    /// The model home shows and the next chat runs on: the picked one while
-    /// it is listed, else the one the catalog would choose. A pick whose
-    /// provider was removed no longer stands. Before the first list, the
-    /// pick as it is.
+    /// Prefer a working replacement for an uninstalled model. Keep an
+    /// explicit local pick if the only alternative is sending online:
+    /// leaving it unset would let the conversation choose a hosted model.
     pub fn model_for_new_chat(&self) -> Option<String> {
-        let Some(catalog) = self.catalog.as_ref().filter(|c| !c.options().is_empty()) else {
+        let Some(catalog) = &self.catalog else {
             return self.model.clone();
         };
-        self.model
-            .as_deref()
-            .and_then(|id| catalog.get(id))
-            .or_else(|| catalog.choose(None))
-            .map(|option| option.id.clone())
+        let picked = self.model.as_deref().and_then(|id| catalog.get(id));
+        let next = catalog.choose(self.model.as_deref());
+        if let Some(local) = picked.filter(|option| !option.remote)
+            && next.is_none_or(|option| option.remote)
+        {
+            return Some(local.id.clone());
+        }
+        next.map(|option| option.id.clone())
     }
 }

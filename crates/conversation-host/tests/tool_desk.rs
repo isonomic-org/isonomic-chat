@@ -201,3 +201,35 @@ fn a_missing_resource_hides_only_its_tool_in_that_session() {
     desk.open(&SessionId::new("with_files"));
     assert_eq!(*held.offered.borrow(), [1, 2]);
 }
+
+#[test]
+fn the_project_reader_needs_kept_files_in_this_sessions_project() {
+    use conversation_host::library::{Library, LibraryFile, LibraryStore, MemoryLibrary};
+    use conversation_model::schema::BlobId;
+
+    let store = Rc::new(MemoryLibrary::default());
+    let library = Library::new(
+        store.clone(),
+        Rc::new(|id| {
+            let project = (id.as_str() != "outside").then(|| id.as_str().to_owned());
+            futures::future::ready(Ok(project)).boxed_local()
+        }),
+    );
+    let held = Held::default();
+    let (desk, _work) = desk(&held);
+    desk.add_tools([library.reader("read_project_file", "Read a project file")]);
+    let file = LibraryFile {
+        file: BlobId::new("csv"),
+        name: "data.csv".into(),
+        media_type: "text/csv".into(),
+        bytes: 2,
+        text_bytes: 2,
+        cut: None,
+    };
+    futures::executor::block_on(store.add("kept", &file, "id")).unwrap();
+    for session in ["outside", "empty", "kept"] {
+        desk.open(&SessionId::new(session));
+    }
+    // The question tool stays available everywhere.
+    assert_eq!(*held.offered.borrow(), [1, 1, 2]);
+}

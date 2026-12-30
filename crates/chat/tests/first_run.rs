@@ -266,3 +266,77 @@ fn only_this_device_says_hosted_models_are_off(cx: &mut TestAppContext) {
     let note = pick(&run, cx, "acme/big");
     assert!(note.contains("Your message is sent to acme"), "{note}");
 }
+
+#[ui::test]
+fn an_open_chat_drops_a_removed_provider_after_an_unchanged_refresh(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    models(&host, Availability::Installed, true);
+    let run = Run::start(cx, &host, &store);
+    run.shell
+        .update(cx, |shell, cx| shell.pick_model("acme/big".into(), cx));
+    host.script(ScriptedReply::text("Hello."));
+    run.ask(cx, "Hi");
+    run.answered(cx);
+    let refresh = |cx: &mut TestAppContext| {
+        cx.executor().advance_clock(Duration::from_secs(6));
+        cx.run_until_parked();
+    };
+    refresh(cx);
+    assert!(says(&run, cx, "disclaimer").is_some_and(|note| note.contains("acme")));
+    models(&host, Availability::Installed, false);
+    refresh(cx);
+    assert_eq!(
+        says(&run, cx, "disclaimer").as_deref(),
+        Some(copy::DISCLAIMER)
+    );
+    assert_eq!(
+        run.shell
+            .read_with(cx, |shell, _| shell.model_for_new_chat())
+            .as_deref(),
+        Some("small")
+    );
+}
+
+#[ui::test]
+fn a_removed_local_pick_does_not_send_the_next_chat_online(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    models(&host, Availability::NotInstalled, true);
+    let run = Run::start(cx, &host, &store);
+    run.shell.update(cx, |shell, cx| {
+        shell.pick_model("small".into(), cx);
+        assert_eq!(shell.model_for_new_chat().as_deref(), Some("small"));
+        shell.choose_model("acme/big".into(), cx);
+        assert_eq!(shell.model_for_new_chat().as_deref(), Some("acme/big"));
+    });
+}
+
+#[ui::test]
+fn a_removed_model_yields_to_a_working_local_choice(cx: &mut TestAppContext) {
+    let (host, store) = run::setup(cx);
+    models(&host, Availability::Installed, true);
+    let run = Run::start(cx, &host, &store);
+    let mut catalog = run
+        .shell
+        .read_with(cx, |shell, _| shell.catalog().unwrap().clone());
+    catalog.set_availability("small", Availability::NotInstalled);
+    host.set_models(catalog);
+    run.shell.update(cx, |shell, cx| {
+        shell.pick_model("small".into(), cx);
+        shell.reload_models(cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        run.shell
+            .read_with(cx, |shell, _| shell.model_for_new_chat())
+            .as_deref(),
+        Some("other")
+    );
+    host.set_models(ModelCatalog::default());
+    run.shell.update(cx, |shell, cx| shell.reload_models(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        run.shell
+            .read_with(cx, |shell, _| shell.model_for_new_chat()),
+        None
+    );
+}
