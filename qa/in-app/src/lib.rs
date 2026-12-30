@@ -6,6 +6,7 @@
 //! same steps run headless in `crates/chat/tests/flow.rs`.
 
 mod chats;
+mod launch;
 pub mod usage;
 
 use std::path::{Path, PathBuf};
@@ -72,24 +73,7 @@ impl Computer {
         println!("the app after {:.1} s", chat.app.started_in.as_secs_f64());
         // A hosted machine's screen is small: the window would open cut off.
         chat.call(json!({"call": "window", "size": [1280, 800]}))?;
-        self.within(&mut chat, |chat| {
-            chat.shows(json!("rail-com.isonomic.chat"), SOON)?;
-            // A press while the window still settles may not be taken: a
-            // person presses again.
-            let (mut presses, mut last) = (0, None::<Instant>);
-            until("Chat's message box", SOON, || {
-                if last.is_none_or(|at| at.elapsed() > PRESS_AGAIN) {
-                    chat.click(json!("rail-com.isonomic.chat"))?;
-                    (presses, last) = (presses + 1, Some(Instant::now()));
-                }
-                chat.has(message_box())
-            })?;
-            if presses > 1 {
-                println!("Chat opened only at press {presses}");
-            }
-            // No model, no sending.
-            chat.shows(json!("model-picker-trigger"), SOON)
-        })?;
+        self.within(&mut chat, Chat::open_chat_app)?;
         Ok(chat)
     }
 
