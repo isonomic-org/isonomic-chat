@@ -6,7 +6,7 @@
 //! input; anything unclear is no answer.
 
 use super::ConversationView;
-use conversation_model::schema::QuestionId;
+use conversation_model::schema::{ErrorInfo, QuestionId, ask::validate_answer};
 use conversation_model::{Ask, Reply};
 use std::rc::Rc;
 use ui::component::alert::Alert;
@@ -75,7 +75,19 @@ impl ConversationView {
         // An ask tool's answer is its call's result; a question's goes
         // through `questions.answer`.
         let request = match (&ask.tool, &ask.call, reply.envelope()) {
-            (Some(_), Some(call), Some(answer)) => self.host.answer_call(&session, call, answer),
+            (Some(tool), Some(call), Some(answer)) => {
+                // The engine records the result as sent. Check it before
+                // requesting an action token or forwarding any values.
+                if validate_answer(tool, &answer).is_ok() {
+                    self.host.answer_call(&session, call, answer)
+                } else {
+                    let error = ErrorInfo::new(
+                        "ask.unreadable",
+                        "The answer could not be read; ask in words.",
+                    );
+                    self.host.tool_result(&session, call, Err(error))
+                }
+            }
             (Some(_), _, _) => return,
             (None, _, _) => self.host.answer(&session, &ask.id, reply),
         };
