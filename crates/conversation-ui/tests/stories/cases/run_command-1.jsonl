@@ -1,0 +1,2 @@
+{"id":"au.run_command.val.01","title":"A completed command shows its result and a denied command offers none","see":"conversation-ui/tests/bindings.rs::recorded_changes_and_commands_draw_their_results"}
+{"id":"au.run_command.deny.01","title":"Plain Enter leaves the command preview awaiting approval and remembers no decision","see":"conversation-ui/tests/permissions.rs::plain_enter_leaves_a_command_undecided"}
