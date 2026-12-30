@@ -155,8 +155,11 @@ fn a_denied_save_announces_the_skill_and_outcome(cx: &mut TestAppContext) {
     let window = open_rows(cx, FixtureHost::new(&fixtures::skills_basic().events));
     let head = ElementId::NamedChild(tool_row_id(&CallId::new("cal_0008")).into(), "head".into());
     cx.update_window(window, |_, window, cx| {
+        // Give the window a focused control so the root receives Tab.
+        window.focus_next(cx);
+        window.render_frame(cx);
         for _ in 0..window.elements().len() {
-            window.focus_next(cx);
+            window.press("tab", cx);
             window.render_frame(cx);
             if window.find(head.clone()).focused() == Some(true) {
                 break;
