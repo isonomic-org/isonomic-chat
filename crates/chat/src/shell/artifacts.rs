@@ -52,6 +52,8 @@ pub(super) struct Page {
     search: Option<Entity<InputState>>,
     /// How many tiles are drawn.
     tiles: usize,
+    /// Last column count measured in the library pane.
+    columns: u16,
     /// The one open beside the list, as it was when it was opened: it can
     /// leave the list while the person writes in it.
     open: Option<KeptArtifact>,
