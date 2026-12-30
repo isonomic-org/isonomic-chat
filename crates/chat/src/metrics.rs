@@ -223,6 +223,21 @@ pub(crate) fn project_card_width() -> Pixels {
     px(309.)
 }
 
+/// Four 266-wide artifact tiles at the widest library size.
+pub(crate) fn artifacts_width() -> Pixels {
+    px(266.) * 4. + artifact_gap() * 3.
+}
+
+pub(crate) fn artifact_gap() -> Pixels {
+    px(14.)
+}
+
+/// Keep a partial row aligned with the full rows above it.
+pub(crate) fn artifact_columns(width: Pixels) -> u16 {
+    let gap = artifact_gap();
+    ((width + gap) / (px(240.) + gap)).floor().clamp(1., 4.) as u16
+}
+
 /// How many artifacts are drawn at first, and how many Show more adds.
 pub(crate) const TILES: usize = 48;
 

@@ -81,7 +81,7 @@ impl ChatShell {
         let screen = v_flex()
             .id("artifacts")
             .w_full()
-            .max_w(metrics::projects_width())
+            .max_w(metrics::artifacts_width())
             .gap_4();
         if self.artifacts.failed {
             let failed = states::failed(
@@ -143,6 +143,24 @@ impl ChatShell {
         let more = shown.len() > self.artifacts.tiles;
         let tiles = shown.iter().take(self.artifacts.tiles);
         let tiles: Vec<_> = tiles.map(|listed| self.tile(listed, cx)).collect();
+        // Measure the grid itself: both the rail and the detail pane can
+        // change its width without a window resize.
+        let columns = self.artifacts.columns.max(1);
+        let grid = div()
+            .grid()
+            .grid_cols(columns)
+            .w_full()
+            .gap(metrics::artifact_gap())
+            .children(tiles);
+        let resize = cx.processor(|shell, bounds: Vec<ui::Bounds<ui::Pixels>>, _, cx| {
+            if let Some(grid) = bounds.first() {
+                let next = metrics::artifact_columns(grid.size.width);
+                if next != shell.artifacts.columns {
+                    shell.artifacts.columns = next;
+                    cx.notify();
+                }
+            }
+        });
         screen
             .child(bar)
             .child(h_flex().w_full().child(tabs))
@@ -150,14 +168,7 @@ impl ChatShell {
                 this.child(Alert::info("artifacts-trash-note", copy::TRASH_NOTE))
             })
             .children(empty)
-            .child(
-                h_flex()
-                    .w_full()
-                    .flex_wrap()
-                    .items_stretch()
-                    .gap_4()
-                    .children(tiles),
-            )
+            .child(div().w_full().on_children_prepainted(resize).child(grid))
             .when(more, |this| {
                 this.child(
                     h_flex().child(
@@ -199,7 +210,8 @@ impl ChatShell {
             .children(lines);
         let open = self.open_artifact_id() == Some(&artifact.id);
         Card::new(SharedString::from(format!("artifact-tile-{id}")))
-            .w(metrics::project_card_width())
+            .w_full()
+            .min_w_0()
             .when(open, |card| card.bg(picked))
             .header(
                 CardHeader::new()

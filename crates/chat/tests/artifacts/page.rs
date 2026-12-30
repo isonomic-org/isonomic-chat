@@ -257,3 +257,59 @@ fn five_hundred_are_drawn_a_part_at_a_time(cx: &mut TestAppContext) {
     chat.click(cx, "artifacts-more");
     assert!(chat.sees(cx, "artifact-tile-a451"));
 }
+
+#[ui::test]
+fn artifact_tiles_share_the_library_width_as_the_pane_changes(cx: &mut TestAppContext) {
+    use ui::{px, size};
+
+    let (host, store) = start(cx);
+    for id in ["a", "b", "c", "d", "e"] {
+        keep(&store, id, ArtifactKind::Document, "Launch plan", "s1");
+    }
+    let chat = Opened::new(cx, &host, &store);
+    chat.on_shell(cx, |shell, _, cx| shell.open_artifacts(cx));
+    let check = |cx: &mut TestAppContext, open: bool, columns: usize| {
+        chat.act(cx, |window, _| {
+            assert_eq!(window.try_find("second_pane_detail").is_some(), open);
+            let left = window.find("artifacts-search-field").bounds().origin.x;
+            let right = window.find("artifact-new").bounds().right();
+            let mut tiles = ["a", "b", "c", "d", "e"].map(|id| {
+                window
+                    .find(SharedString::from(format!("artifact-tile-{id}")))
+                    .bounds()
+            });
+            tiles.sort_by_key(|tile| (tile.origin.y, tile.origin.x));
+            let width = tiles[0].size.width;
+            let row = tiles
+                .iter()
+                .take_while(|tile| tile.origin.y == tiles[0].origin.y)
+                .count();
+            println!(
+                "panel={open} library={:?} columns={row} tile={width:?}",
+                right - left
+            );
+            assert_eq!(row, columns);
+            assert!((tiles[row - 1].right() - right).abs() <= px(1.));
+            for (i, tile) in tiles.iter().enumerate() {
+                assert!((tile.size.width - width).abs() <= px(1.));
+                assert!((tile.origin.x - tiles[i % row].origin.x).abs() <= px(1.));
+                if i % row == 0 {
+                    assert!((tile.origin.x - left).abs() <= px(1.));
+                } else {
+                    assert!((tile.origin.x - tiles[i - 1].right() - px(14.)).abs() <= px(1.));
+                }
+            }
+        });
+    };
+    check(cx, false, 4);
+    chat.click(cx, "artifact-tile-a");
+    check(cx, true, 2);
+    cx.simulate_window_resize(chat.window.into(), size(px(1320.), px(900.)));
+    check(cx, true, 1);
+    cx.simulate_window_resize(chat.window.into(), size(px(1440.), px(900.)));
+    check(cx, true, 2);
+    chat.on_shell(cx, |shell, _, cx| shell.set_second_pane_open(false, cx));
+    check(cx, false, 4);
+    cx.simulate_window_resize(chat.window.into(), size(px(1100.), px(900.)));
+    check(cx, false, 3);
+}
