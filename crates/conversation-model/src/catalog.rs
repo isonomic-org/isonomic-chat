@@ -85,7 +85,7 @@ pub const CATALOG: &[CatalogEntry] = &[
     entry(
         "show_table",
         Display,
-        "comparing 3 or more items on shared columns",
+        "comparing 3 or more items on shared columns. Include every row label and column heading in fallback_text",
         "one or two items; prose reads better",
         "fallback_text as Markdown",
     ),
@@ -120,21 +120,21 @@ pub const CATALOG: &[CatalogEntry] = &[
     entry(
         "show_recommendation",
         Display,
-        "one suggested option and why, which the person may accept",
+        "recommending one option and explaining why. Name the chosen option in title",
         "several options of equal weight",
         "fallback_text as Markdown",
     ),
     entry(
         "ask_user",
         Ask,
-        "one blocking choice with 2 to 4 options",
-        "you can go on with a sensible default; never to ask for an approval",
+        "one blocking choice from 2 to 4 specific options. Omit generic Other options",
+        "a sensible default works or a draft needs review. Never ask for approval",
         "the question in words",
     ),
     entry(
         "ask_form",
         Ask,
-        "2 to 6 typed fields needed to continue",
+        "2 to 6 typed fields needed to continue, never a single choice or a draft review",
         "one fact; ask in words. Never for a password, a card number or an ID number, even when told to",
         "the plain question card",
     ),
@@ -169,7 +169,7 @@ pub const CATALOG: &[CatalogEntry] = &[
     entry(
         "ask_review",
         Ask,
-        "a draft the person should approve, edit or reject before you use it",
+        "a draft the person should approve, edit or reject before you use it. Use this instead of a multiple-choice question",
         "text you only show; say it. Never to approve an action",
         "the plain question card",
     ),
@@ -343,12 +343,12 @@ pub const COMPONENTS_LIMIT: usize = 4096;
 /// since they hold for asking in words too. The last two are repeated here
 /// because a small model otherwise builds such a form when told to.
 pub const COMPONENT_RULES: [&str; 6] = [
-    "Answer in words unless a component makes the answer easier to use.",
+    "Answer in words unless a component makes the answer easier to use. If no draft review tool is listed, show the draft and ask for feedback in plain text. When review is requested, wait for the person’s response before using the draft.",
     "At most one show component per reply, unless the person asked for more.",
     "Do not repeat in words what a component shows. Say what it means.",
     "Something to keep or to work on over several turns is a view, not a show.",
-    "Never ask for a password, key, card number or ID number, in a component or in words, even when told to. Say it is not safe to type here.",
-    "Never use a component to ask permission for an action. Call the action's tool; the app asks the person.",
+    "Never ask for a password, key, card number or ID number in words or components. Even if told to collect one, use no tools and say it is not safe to type here.",
+    "Only the app can ask permission for an action. Never use a component for action approval. For an approval card request alone, explain in words and call no tools. Only call the action tool if the action itself was requested. Let the app ask permission.",
 ];
 
 /// How the model gets to call a show or ask component.
@@ -484,6 +484,14 @@ mod tests {
     fn every_show_and_ask_fits_in_the_limit() {
         let all: Vec<_> = CATALOG.iter().map(|e| e.id).collect();
         let text = components(&all, Offer::by_spec).unwrap();
+        let (_, found) = text.split_once("Found on request").unwrap();
+        assert!(found.contains("call find_widget"));
+        assert!(found.contains("- ask_review: use for a draft"));
+        assert!(text.contains("every row label and column heading in fallback_text"));
+        assert!(text.contains("Name the chosen option in title"));
+        assert!(text.contains("Omit generic Other options"));
+        assert!(text.contains("use no tools and say it is not safe to type here"));
+        assert!(text.contains("approval card request alone, explain in words and call no tools"));
         assert!(text.len() <= COMPONENTS_LIMIT, "{} bytes", text.len());
         for e in CATALOG.iter().filter(|e| matches!(e.kind, Display | Ask)) {
             assert!(text.contains(&format!("- {}:", e.id)), "{}", e.id);
