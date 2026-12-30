@@ -12,7 +12,7 @@ use ui::prelude::*;
 impl ConversationView {
     /// Offer the host’s model picker after a model disappears or a
     /// conversation closes. The previous conversation stays intact.
-    pub fn on_new_chat(&mut self, open: impl Fn(&mut ui::Window, &mut ui::App) + 'static) {
+    pub fn on_new_conversation(&mut self, open: impl Fn(&mut ui::Window, &mut ui::App) + 'static) {
         self.new_chat = Some(Box::new(open));
     }
 

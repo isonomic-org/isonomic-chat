@@ -330,7 +330,7 @@ impl ChatShell {
     ) {
         let shell = cx.weak_entity();
         thread.update(cx, |view, _| {
-            view.on_new_chat(move |window, cx| {
+            view.on_new_conversation(move |window, cx| {
                 let shell = shell.clone();
                 window.defer(cx, move |window, cx| {
                     let _ = shell.update(cx, |shell, cx| {

@@ -609,7 +609,7 @@ fn an_unavailable_model_offers_a_fresh_choice_without_sending(cx: &mut TestAppCo
     let signal = opened.clone();
     cx.update(|cx| {
         h.view.update(cx, |view, _| {
-            view.on_new_chat(move |_, _| signal.set(true));
+            view.on_new_conversation(move |_, _| signal.set(true));
         });
     });
     h.host.refuse_create(conversation_host::HostError::new(
