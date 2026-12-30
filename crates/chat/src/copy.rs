@@ -322,7 +322,7 @@ pub fn title_from(text: &str, max: usize) -> String {
     format!("{cut}…")
 }
 
-/// The sidebar entry and header title of the coordinator's screen.
+/// The shortcut below the home composer.
 pub const PROJECT: &str = "Project";
 /// The list of projects.
 pub const PROJECTS: &str = "Projects";
