@@ -114,13 +114,45 @@ fn a_recommendation_never_grants_a_hosted_reader_access(cx: &mut TestAppContext)
     h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
     ask(&h, cx);
     assert_eq!(host.created()[0].model.as_deref(), Some("far"));
-    denied(&h.turns(cx)[0]);
+    let first = &h.turns(cx)[0];
+    denied(first);
+    assert_eq!(first.files[0].name, "Files in Acme");
+    let list = first.files[0].text.as_deref().unwrap();
+    assert!(list.contains("sample.txt (1 KB of text)"));
+    assert!(!list.contains("read_project_file"));
 
     // A later choice applies only to the next chat.
     h.act(cx, |shell, _, cx| shell.choose_model("far".into(), cx));
     ask(&h, cx);
     denied(&h.turns(cx)[1]);
     h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    ask(&h, cx);
+    let turn = &h.turns(cx)[0];
+    assert!(turn.files[0].text.as_deref().unwrap().contains(BODY));
+    assert!(turn.tools[0].output.contains(BODY));
+}
+
+#[ui::test]
+fn clicking_the_only_hosted_recommendation_grants_both_file_paths(cx: &mut TestAppContext) {
+    use ui::extra::model_picker::row_id;
+
+    let host = ScriptedHost::new();
+    hosted_only(&host, "far");
+    let h = Opened::new(cx, &host);
+    let project = sample(&h, cx, "clicked");
+    h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    for id in [
+        (ui::ElementId::from("model-picker"), "trigger").into(),
+        row_id("model-picker", "far"),
+    ] {
+        cx.update_window(h.window.into(), |_, window, cx| window.click(id, cx))
+            .unwrap();
+        h.settle(cx);
+    }
+    cx.update_window(h.window.into(), |_, window, cx| {
+        window.within("composer").click("input-state", cx)
+    })
+    .unwrap();
     ask(&h, cx);
     let turn = &h.turns(cx)[0];
     assert!(turn.files[0].text.as_deref().unwrap().contains(BODY));

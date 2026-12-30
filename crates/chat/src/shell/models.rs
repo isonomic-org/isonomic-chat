@@ -66,6 +66,20 @@ impl ChatShell {
         self.models_listed_at = Some(cx.background_executor().now());
     }
 
+    /// The picker ignores a click on its current value and defaults to the
+    /// first row if uncontrolled. Leave hosted suggestions visibly unchosen
+    /// until the person selects one, even in a single-model catalog.
+    pub(crate) fn picker_selection(&self) -> Option<String> {
+        let mut id = self.model_for_new_chat()?;
+        if self.is_hosted(Some(&id)) && self.hosted_pick.as_ref() != Some(&id) {
+            id.clear();
+            while self.catalog()?.get(&id).is_some() {
+                id.push('_');
+            }
+        }
+        Some(id)
+    }
+
     /// A missing pick may have been local. Only substitute another local
     /// model in that case, even when a hosted model is recommended. Keep
     /// the original ID if none can answer so the preset cannot take over.

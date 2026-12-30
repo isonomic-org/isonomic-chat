@@ -37,7 +37,7 @@ impl Render for ModelSlot {
         let shell = shell.read(cx);
         match shell.catalog().filter(|c| !c.options().is_empty()) {
             Some(catalog) if !shell.models_failed() => {
-                picker(catalog, shell.model_for_new_chat(), self.shell.clone())
+                picker(catalog, shell.picker_selection(), self.shell.clone())
             }
             _ => div().into_any_element(),
         }
