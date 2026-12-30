@@ -10,9 +10,18 @@ set -euo pipefail
 library="$1/crates/library"
 mkdir -p "$2"
 
-model="$(cat "$library/models.json" "$library"/models/*.json | jq -ers '
-  [.. | objects | select(.sha256? and .file_name? and (.capabilities? // [] | index("chat")))]
-  | sort_by(.size_bytes)[1] | "\(.source_url) \(.sha256) \(.file_name)"')"
+shopt -s nullglob
+files=("$library/models.json" "$library"/models/*.json "$library"/catalogue/models/*.json)
+model="$(jq -ers '
+  [.[].models[] | select(.id and ((.jobs // []) | index("chat"))) | .id] as $chat
+  | [.[].models[]
+     | select(.draft != true and .sha256 and .file_name and .size_bytes)
+     | select(.source_url | strings | test("^https://[^[:space:]]+$"))
+     | .family as $family
+     | select(((.capabilities // []) | index("chat")) or ($chat | index($family)))]
+  | sort_by(.size_bytes, .id)[1] // error("Need two downloadable chat models")
+  | "\(.source_url) \(.sha256) \(.file_name)"' \
+  "${files[@]}")"
 read -r url sha name <<<"$model"
 file="$2/$name"
 whole() { echo "$sha  $file" | shasum -a 256 -c - > /dev/null 2>&1; }
