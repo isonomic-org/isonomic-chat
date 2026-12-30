@@ -73,8 +73,7 @@ pub(crate) fn render(
     lifted("home", column)
 }
 
-/// Home's column, in the pane where the design puts it: as far down the
-/// space it leaves as Chat Figma 0.1 has it, at any height.
+/// Keep the same share of spare space above the home column at every height.
 fn lifted(id: &'static str, column: impl IntoElement) -> AnyElement {
     let room = |share: f32| div().flex_basis(px(0.)).flex_grow(share).flex_shrink_0();
     v_flex()
