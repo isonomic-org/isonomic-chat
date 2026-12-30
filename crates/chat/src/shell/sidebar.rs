@@ -4,19 +4,19 @@
 //! The sidebar, in the first panel beside the conversation: Search, then
 //! the nav (New chat, Projects, Artifacts), then the Pinned and Recents
 //! groups of chats, the newest of them first, and the archived ones behind
-//! the last row; Settings at the foot, until the window's own Settings
-//! shows Chat's page. Every row is the kit's, at its defaults. Closed, it leaves
+//! the last row. Standalone shells also show Settings at the foot. Every row is the kit's, at its defaults. Closed, it leaves
 //! the panel to the conversation; the toggle leads the conversation's header.
 
 use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
+use ui::component::key_hint::KeyHint;
 use ui::component::menu::DropdownMenu as _;
 use ui::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
-use ui::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use ui::component::{Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
-use ui::{Entity, SharedString, Window, div};
+use ui::{Entity, SharedString, Window};
 
 use super::chat_menu::{ChatMenu, Opener};
 use super::{ChatShell, Route, marks};
@@ -30,11 +30,15 @@ pub(super) fn render(
 ) -> impl IntoElement {
     // New chat stays selected on home, under the palette too.
     let home = shell.route() == &Route::Home;
+    let shortcut = KeyHint::binding_for_action(&SearchChats, Some(crate::KEY_CONTEXT), window);
     let nav = SidebarMenu::new()
         .child(
             row(copy::SEARCH)
                 .id("chat-search")
                 .icon(icons::search())
+                .when_some(shortcut, |row, key| {
+                    row.suffix(move |_, _| key.clone().appearance(false))
+                })
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(SearchChats), cx)),
         )
         .child(
@@ -169,18 +173,8 @@ fn row_menu(
 }
 
 /// The foot of the sidebar: a failed list or a failed write, in words,
-/// then Settings. An empty list shows nothing under the nav.
+/// then Settings outside the host window. An empty list shows nothing under the nav.
 fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -> impl IntoElement {
-    let muted = cx.theme().muted_foreground;
-    let note = |id: &'static str, text: SharedString| {
-        div()
-            .id(id)
-            .px_2()
-            .py_1()
-            .text_sm()
-            .text_color(muted)
-            .child(text)
-    };
     let list = shell.load_error().map(|error| {
         v_flex()
             .gap_2()
@@ -214,18 +208,20 @@ fn status(shell: &ChatShell, window: &mut Window, cx: &mut Context<ChatShell>) -
         .children(
             shell
                 .list_is_slow()
-                .then(|| note("chats-slow", copy::LIST_SLOW.into())),
+                .then(|| Alert::info("chats-slow", copy::LIST_SLOW)),
         )
         .children(
             shell
                 .save_error()
-                .map(|_| note("save-failed", copy::SAVE_FAILED.into())),
+                .map(|_| Alert::error("save-failed", copy::SAVE_FAILED)),
         )
         .children(
             (shell.save_is_slow() && shell.save_error().is_none())
-                .then(|| note("save-slow", copy::SAVE_SLOW.into())),
+                .then(|| Alert::info("save-slow", copy::SAVE_SLOW)),
         )
-        .child(settings.render("chat-foot", window, cx))
+        .when(!shell.window_settings, |foot| {
+            foot.child(settings.render("chat-foot", window, cx))
+        })
 }
 
 /// A row the keyboard reaches: Tab stops on it, Up and Down move along.

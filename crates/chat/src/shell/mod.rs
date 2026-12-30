@@ -93,6 +93,8 @@ pub struct ChatShell {
     sessions: Vec<SessionSummary>,
     next_id: usize,
     sidebar_collapsed: bool,
+    /// The host window already exposes Chat in its Settings.
+    pub(crate) window_settings: bool,
     /// Whether the second pane is open.
     second_pane: bool,
     search: Option<search::Search>,
@@ -193,6 +195,7 @@ impl ChatShell {
             sessions,
             next_id: 1,
             sidebar_collapsed: false,
+            window_settings: false,
             second_pane: false,
             search: None,
             confirming: None,

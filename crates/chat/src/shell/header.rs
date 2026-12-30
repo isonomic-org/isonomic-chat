@@ -26,8 +26,7 @@ pub(super) fn conversation(shell: &ChatShell, cx: &mut Context<ChatShell>) -> im
     } else {
         copy::EXPAND_SIDEBAR
     };
-    let header = AppBar::new("chat_header")
-        .bordered(false)
+    let header = AppBar::pane("chat_header")
         .navigation(
             Button::new("sidebar-toggle")
                 .ghost()
@@ -59,8 +58,8 @@ pub(super) fn conversation(shell: &ChatShell, cx: &mut Context<ChatShell>) -> im
 /// The second pane's header: its name, if what it shows has one, and the
 /// button that closes the pane.
 pub(super) fn second_pane(name: Option<&'static str>) -> impl IntoElement {
-    AppBar::new("second_pane_header")
-        .bordered(false)
+    AppBar::pane("second_pane_header")
+        .strong_title(true)
         .when_some(name, AppBar::title)
         .action(
             AppBarAction::new("second-pane-close", copy::CLOSE_SECOND_PANE)

@@ -5,6 +5,7 @@
 //! each artifact with how it begins. The trash is the last tab.
 
 use conversation_host::kept::{ArtifactKind, ListedArtifact};
+use ui::component::alert::Alert;
 use ui::component::button::{Button, ButtonVariants as _};
 use ui::component::input::{Input, InputEvent, InputState};
 use ui::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -118,7 +119,6 @@ impl ChatShell {
             .child(div().w(metrics::search_width()).child(field))
             .child(div().flex_1())
             .child(new_button("artifact-new", cx));
-        let quiet = cx.theme().muted_foreground;
         let shown = self.shown_artifacts(cx);
         let searching = !search.read(cx).value().trim().is_empty();
         let empty = match (shown.is_empty(), tab) {
@@ -140,14 +140,15 @@ impl ChatShell {
             )),
         };
         let trashed = !shown.is_empty() && tab == ArtifactTab::Trash;
-        let note = trashed.then_some(copy::TRASH_NOTE);
         let more = shown.len() > self.artifacts.tiles;
         let tiles = shown.iter().take(self.artifacts.tiles);
         let tiles: Vec<_> = tiles.map(|listed| self.tile(listed, cx)).collect();
         screen
             .child(bar)
             .child(h_flex().w_full().child(tabs))
-            .children(note.map(|note| div().text_color(quiet).child(note)))
+            .when(trashed, |this| {
+                this.child(Alert::info("artifacts-trash-note", copy::TRASH_NOTE))
+            })
             .children(empty)
             .child(
                 h_flex()

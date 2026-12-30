@@ -28,6 +28,14 @@ const SECOND_PANE: f32 = 300.;
 
 /// The shell on the static example chats, in a window this wide.
 fn open(cx: &mut TestAppContext, width: f32) -> (WindowHandle<Root>, Entity<ChatShell>) {
+    open_with(cx, width, None)
+}
+
+fn open_with(
+    cx: &mut TestAppContext,
+    width: f32,
+    backend: Option<isonomic_chat::Backend>,
+) -> (WindowHandle<Root>, Entity<ChatShell>) {
     cx.update(|cx| {
         ui::init(cx);
         isonomic_chat::init(cx);
@@ -43,7 +51,7 @@ fn open(cx: &mut TestAppContext, width: f32) -> (WindowHandle<Root>, Entity<Chat
             },
             cx,
             |window, cx| {
-                let shell = cx.new(|cx| ChatShell::new(None, window, cx));
+                let shell = cx.new(|cx| ChatShell::new(backend, window, cx));
                 let focus = shell.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
                 shell
@@ -76,6 +84,7 @@ fn the_panels_sit_inside_the_window_with_their_headers_in_them(cx: &mut TestAppC
     with_window(cx, window, |window, cx| {
         let panel = bounds(window, "chat_panel");
         let header = bounds(window, "chat_header");
+        assert_eq!(header.size.height, px(52.));
         let conversation = bounds(window, "conversation_pane");
         // The window's top bar sits above; the gap runs round the rest.
         assert_eq!(panel.left(), px(GAP));
@@ -91,6 +100,7 @@ fn the_panels_sit_inside_the_window_with_their_headers_in_them(cx: &mut TestAppC
     with_window(cx, window, |window, _| {
         let first = bounds(window, "chat_panel");
         let header = bounds(window, "second_pane_header");
+        assert_eq!(header.size.height, px(52.));
         let second = bounds(window, "second_pane");
         assert_eq!(header.size.width, px(SECOND_PANE));
         assert_eq!(header.left(), first.right() + px(GAP));
@@ -134,6 +144,36 @@ fn a_macs_1024_window_keeps_the_sidebar_and_the_whole_column(cx: &mut TestAppCon
             window.within("home").find("composer").bounds().size.width,
             px(720.)
         );
+    });
+}
+
+#[ui::test]
+fn an_open_chat_keeps_the_whole_composer_at_1024(cx: &mut TestAppContext) {
+    use conversation_host::{ScriptedHost, ScriptedReply};
+    use std::rc::Rc;
+
+    let host = ScriptedHost::new();
+    host.script(ScriptedReply::text("Four"));
+    let backend = isonomic_chat::Backend {
+        host: Rc::new(host),
+        store: Rc::new(isonomic_chat::store::MemoryStore::default()),
+        install_model: None,
+    };
+    let (window, shell) = open_with(cx, 1024., Some(backend));
+    with_window(cx, window, |window, cx| {
+        shell.update(cx, |shell, cx| shell.set_draft("Two plus two?", window, cx));
+        window.render_frame(cx);
+        window.press("enter", cx);
+    });
+    cx.run_until_parked();
+    with_window(cx, window, |window, cx| {
+        assert!(matches!(shell.read(cx).route(), Route::Session(_)));
+        assert!(shell.read(cx).sidebar_open());
+        let pane = bounds(window, "conversation_pane");
+        let composer = bounds(window, "composer");
+        assert_eq!(composer.size.width, px(720.));
+        assert_eq!(composer.left() - pane.left(), px(8.));
+        assert_eq!(pane.right() - composer.right(), px(8.));
     });
 }
 
@@ -228,4 +268,17 @@ fn its_key_opens_and_closes_the_second_pane(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     cx.update(|cx| assert!(!shell.read(cx).second_pane_open()));
+}
+
+#[ui::test]
+fn home_opens_projects_below_the_composer_without_a_sidebar(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx, 900.);
+    with_window(cx, window, |window, cx| {
+        assert!(window.try_find("chat-projects").is_none());
+        let footer = bounds(window, "composer-footer");
+        let project = bounds(window, "home-project");
+        assert!(footer.contains(&project.center()));
+        window.click("home-project", cx);
+    });
+    cx.update(|cx| assert_eq!(shell.read(cx).route(), &Route::Projects));
 }

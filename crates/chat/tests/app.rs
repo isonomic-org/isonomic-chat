@@ -437,6 +437,21 @@ fn every_icon_chat_draws_is_in_the_icon_catalog() {
 }
 
 #[ui::test]
+fn the_window_owns_settings_while_the_chat_sidebar_is_visible(cx: &mut TestAppContext) {
+    let host = TestHost::new();
+    support::name_engine_models(&host);
+    let (open, shell) = mount(cx, &host);
+    shell.update(cx, |shell, cx| shell.set_sidebar_open(true, cx));
+    cx.run_until_parked();
+    cx.update_window(open.window.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("chat-search").is_some());
+        assert!(window.try_find("chat-settings").is_none());
+    })
+    .unwrap();
+}
+
+#[ui::test]
 fn chat_leaves_the_windows_header_to_the_window(cx: &mut TestAppContext) {
     let host = TestHost::new();
     support::name_engine_models(&host);

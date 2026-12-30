@@ -15,7 +15,7 @@ use ui::{AnyElement, App, Entity, TestSupportExt as _, Window, div, px};
 
 use crate::composer::Composer;
 use crate::copy::{self, DayPart};
-use crate::{ChatShell, demo, icons, metrics};
+use crate::{ChatShell, Route, demo, icons, metrics};
 use conversation_model::Availability;
 
 /// The greeting row: the sparkle and a time-of-day greeting.
@@ -73,8 +73,7 @@ pub(crate) fn render(
     lifted("home", column)
 }
 
-/// Home's column, in the pane where the design puts it: as far down the
-/// space it leaves as Chat Figma 0.1 has it, at any height.
+/// Keep the same share of spare space above the home column at every height.
 fn lifted(id: &'static str, column: impl IntoElement) -> AnyElement {
     let room = |share: f32| div().flex_basis(px(0.)).flex_grow(share).flex_shrink_0();
     v_flex()
@@ -103,7 +102,18 @@ pub(crate) fn composer_footer(
         .h(metrics::footer_height())
         .px_2()
         .gap_3()
-        .justify_end()
+        .when(matches!(shell.route(), Route::Home), |row| {
+            row.child(
+                Button::new("home-project")
+                    .ghost()
+                    .small()
+                    .icon(icons::project())
+                    .label(copy::PROJECT)
+                    .accessibility_label(copy::PROJECTS)
+                    .on_click(cx.listener(|shell, _, _, cx| shell.open_projects(cx))),
+            )
+        })
+        .child(div().flex_1())
         .children(hosted_note(shell, cx))
         .children(footer(shell, cx))
 }

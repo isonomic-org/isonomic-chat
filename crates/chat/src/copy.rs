@@ -196,7 +196,7 @@ pub fn install_model(name: &str) -> String {
 /// Said when a link names a chat that was deleted.
 pub const CHAT_GONE: &str = "This chat isn't here any more.";
 
-pub const THREAD_PENDING: &str = "This example chat has no conversation behind it.";
+pub const THREAD_PENDING: &str = "No messages in this example chat.";
 
 /// Chat's words for the kit's conversation view.
 pub fn conversation() -> conversation_ui::ConversationCopy {
@@ -322,7 +322,9 @@ pub fn title_from(text: &str, max: usize) -> String {
     format!("{cut}…")
 }
 
-/// The sidebar entry and header title of the coordinator's screen.
+/// The shortcut below the home composer.
+pub const PROJECT: &str = "Project";
+/// The list of projects.
 pub const PROJECTS: &str = "Projects";
 /// The sidebar entry and header title of the settings screen.
 pub const SETTINGS: &str = "Settings";
