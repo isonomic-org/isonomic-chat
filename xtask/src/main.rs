@@ -42,15 +42,12 @@ const CHAT_FORBIDDEN: &[(&str, &str)] = &[
     ("AskState", "interprets ask state"),
 ];
 
-/// Whether `code` uses `pattern` as a name of its own, not as the tail of a
-/// longer one (`InputEvent::` is not `Event::`).
+/// Match whole identifiers while allowing punctuation such as `Event::`.
 fn uses(code: &str, pattern: &str) -> bool {
-    code.match_indices(pattern).any(|(at, _)| {
-        !pattern.starts_with(|c: char| c.is_alphanumeric())
-            || !code[..at]
-                .chars()
-                .next_back()
-                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    let ident = |c: char| c.is_alphanumeric() || c == '_';
+    code.match_indices(pattern).any(|(at, matched)| {
+        (!pattern.starts_with(ident) || !code[..at].ends_with(ident))
+            && (!pattern.ends_with(ident) || !code[at + matched.len()..].starts_with(ident))
     })
 }
 
@@ -251,6 +248,8 @@ mod tests {
             "desk.set_asks(conversation_ui::ask_tool_specs());",
             "if view.open_ask().is_some() {",
             "let x: TaskAskBinding = LocalAskRegistry::new();",
+            "let h = ask_card_height();",
+            "let stats = AskRegistryStats::default();",
             "self.show_ask_card(); // AskCard and AskContext",
         ] {
             assert!(chat_violations(line).next().is_none(), "{line}");

@@ -349,6 +349,49 @@ fn an_input_it_cannot_read_still_asks_in_words(cx: &mut TestAppContext) {
     );
 }
 
+#[ui::test]
+fn an_unreadable_answer_returns_an_error_without_values_or_a_token(cx: &mut TestAppContext) {
+    use conversation_model::NoAnswer;
+    use conversation_model::schema::{Block, Event, ToolOutcome};
+
+    let h = open(cx);
+    let (tool, input) = PICKS[1];
+    h.host.script(
+        ScriptedReply::text("Ask in words.").with_tool(ScriptedTool::ask_tool(tool, json(input))),
+    );
+    h.send(cx, "Ask me");
+    let ask = cx
+        .update(|cx| h.view.read(cx).open_ask())
+        .expect("open slot");
+    assert_eq!(ask.tool.as_deref(), Some("ask_time_slot"));
+    // Both a typed value and plain text leave the answer ambiguous.
+    h.answer(
+        cx,
+        Reply::Given(json(r#"{"start_minutes":570,"text":"tomorrow at nine"}"#)),
+    );
+
+    assert!(h.returned().is_empty());
+    assert!(h.host.answer_tokens().is_empty());
+    let events = h.host.events(&h.host.sessions()[0]);
+    let mut results = events.iter().filter_map(|event| match &event.event {
+        Event::ToolResult(result) if Some(&result.call) == ask.call.as_ref() => Some(result),
+        _ => None,
+    });
+    let result = results.next().expect("the call received an error");
+    assert!(results.next().is_none());
+    assert_eq!(result.outcome, ToolOutcome::Error);
+    let error = result.error.as_ref().expect("ask error");
+    assert_eq!(error.code, "ask.unreadable");
+    assert_eq!(
+        result.content,
+        [Block::text("The answer could not be read; ask in words.")]
+    );
+    let turns = h.turns(cx);
+    let closed = &turns[0].asks[0];
+    assert_eq!(closed.state, AskState::Unanswered);
+    assert_eq!(closed.no_answer, Some(NoAnswer::Withdrawn));
+}
+
 /// The inputs these tests ask with, and the answers they send, are ones
 /// the engine's own ask specs take.
 #[test]
