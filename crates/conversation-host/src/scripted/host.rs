@@ -226,7 +226,10 @@ impl ConversationHost for ScriptedHost {
     }
 
     fn models(&self) -> HostFuture<ModelCatalog> {
-        self.call(|inner| Ok(inner.models.clone()))
+        self.call(|inner| match inner.refuse_models.take() {
+            Some(error) => Err(error),
+            None => Ok(inner.models.clone()),
+        })
     }
 
     fn availability(&self, model: &str) -> HostFuture<Availability> {

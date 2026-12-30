@@ -89,6 +89,7 @@ struct Session {
 #[derive(Default)]
 struct Inner {
     models: ModelCatalog,
+    refuse_models: Option<HostError>,
     created: Vec<NewSession>,
     /// Whether a new session takes the components text.
     takes_components: bool,

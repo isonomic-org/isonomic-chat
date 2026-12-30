@@ -464,3 +464,6 @@ fn a_chat_in_no_project_is_told_its_attachments_are_all_it_has(cx: &mut TestAppC
         "{told}"
     );
 }
+
+#[path = "project_files/routing.rs"]
+mod routing;

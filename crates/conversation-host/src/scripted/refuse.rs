@@ -8,6 +8,11 @@ use crate::{HostError, HostFuture};
 use futures::FutureExt as _;
 
 impl ScriptedHost {
+    /// Fail the next catalog read without changing the models on offer.
+    pub fn refuse_next_models(&self, error: HostError) {
+        self.inner.borrow_mut().refuse_models = Some(error);
+    }
+
     /// The next rename, archive or fork fails with `error`, as a host that
     /// cannot write would; the one after goes through.
     pub fn refuse_next_write(&self, error: HostError) {

@@ -66,19 +66,24 @@ impl ChatShell {
         self.models_listed_at = Some(cx.background_executor().now());
     }
 
-    /// Prefer a working replacement for an uninstalled model. Keep an
-    /// explicit local pick if the only alternative is sending online:
-    /// leaving it unset would let the conversation choose a hosted model.
+    /// A missing pick may have been local. Only substitute another local
+    /// model in that case, even when a hosted model is recommended. Keep
+    /// the original ID if none can answer so the preset cannot take over.
     pub fn model_for_new_chat(&self) -> Option<String> {
         let Some(catalog) = &self.catalog else {
             return self.model.clone();
         };
-        let picked = self.model.as_deref().and_then(|id| catalog.get(id));
-        let next = catalog.choose(self.model.as_deref());
-        if let Some(local) = picked.filter(|option| !option.remote)
+        let picked = self.model.as_deref();
+        let next = catalog.choose(picked);
+        if let Some(id) = picked
+            && catalog.get(id).is_none_or(|option| !option.remote)
             && next.is_none_or(|option| option.remote)
         {
-            return Some(local.id.clone());
+            let local = catalog
+                .options()
+                .iter()
+                .find(|option| !option.remote && option.availability.can_answer());
+            return Some(local.map_or_else(|| id.to_owned(), |option| option.id.clone()));
         }
         next.map(|option| option.id.clone())
     }

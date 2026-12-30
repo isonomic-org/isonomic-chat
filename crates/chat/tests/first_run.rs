@@ -337,6 +337,6 @@ fn a_removed_model_yields_to_a_working_local_choice(cx: &mut TestAppContext) {
     assert_eq!(
         run.shell
             .read_with(cx, |shell, _| shell.model_for_new_chat()),
-        None
+        Some("small".into())
     );
 }
