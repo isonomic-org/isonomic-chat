@@ -22,6 +22,7 @@ use ui::prelude::*;
 use ui::{Entity, SharedString, Subscription, Task};
 
 use super::found::Words;
+use super::project_access::ProjectAccess;
 use super::projects::files::{READ_PROJECT_FILE, reader};
 use super::{ChatShell, Route};
 use crate::store::projects::ProjectStore;
@@ -34,6 +35,7 @@ const CATCH_UP_MS: u64 = 86_400_000;
 /// The desk and the shelf, for as long as the shell lives.
 pub(super) struct Kept {
     desk: SessionTools,
+    pub(super) access: ProjectAccess,
     shelf: Entity<ArtifactShelf>,
     artifacts: Artifacts,
     rows: ToolRegistry,
@@ -55,7 +57,12 @@ impl Kept {
         let artifacts = Artifacts::new(backend.store.artifacts(), reach);
         desk.set_asks(conversation_ui::ask_tool_specs());
         desk.add_tools(artifacts.tools());
-        let project_of = project_of(backend.host.clone(), backend.store.projects());
+        let access = ProjectAccess::default();
+        let project_of = project_of(
+            backend.host.clone(),
+            backend.store.projects(),
+            access.clone(),
+        );
         desk.add_tools([reader(backend.store.projects().files(), project_of)]);
         let _heard = ChatShell::hear_of_artifacts(&artifacts, cx);
         let shelf = cx.new(|cx| ArtifactShelf::new(artifacts.clone(), ShelfCopy::default(), cx));
@@ -70,6 +77,7 @@ impl Kept {
         let words = Words::new(Texts::new(backend.host.clone(), backend.store.texts()));
         Self {
             words,
+            access,
             desk,
             rows: ArtifactShelf::rows(&shelf, rows, cx),
             caught_up: false,
@@ -182,16 +190,35 @@ fn placed(chats: &BTreeMap<String, String>, versions: &[SessionId]) -> Option<St
 }
 
 /// The project a chat is in now, by any of its versions.
-fn project_of(host: Rc<dyn ConversationHost>, projects: Rc<dyn ProjectStore>) -> PlaceOf {
+fn project_of(
+    host: Rc<dyn ConversationHost>,
+    projects: Rc<dyn ProjectStore>,
+    access: ProjectAccess,
+) -> PlaceOf {
     Rc::new(move |session| {
         let (host, projects) = (host.clone(), projects.clone());
+        let route = access.route(session.as_str(), false);
         async move {
             let chats = projects.chats().await?;
-            if let Some(project) = chats.get(session.as_str()) {
-                return Ok(Some(project.clone()));
+            let project = match chats.get(session.as_str()) {
+                Some(project) => Some(project.clone()),
+                None => {
+                    let sessions = every_session(&*host).await?;
+                    placed(&chats, &origins(&sessions, &session))
+                }
+            };
+            if project.is_some() {
+                if let Some(route) = route
+                    && route.current(&*host).await
+                {
+                    return Ok(project);
+                }
+                return Err(conversation_host::HostError::new(
+                    "permission_denied",
+                    "Choose a model and start a new chat to read project files.",
+                ));
             }
-            let sessions = every_session(&*host).await?;
-            Ok(placed(&chats, &origins(&sessions, &session)))
+            Ok(None)
         }
         .boxed_local()
     })

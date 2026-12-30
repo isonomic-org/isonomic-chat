@@ -320,6 +320,51 @@ impl Shelf {
         copy: &ConversationCopy,
         app: &App,
     ) -> Vec<AnyElement> {
+        let uncorrected = turn.tools.iter().enumerate().filter_map(|(index, call)| {
+            if turn.state.is_open()
+                || !call.is_display()
+                || call.display != Some(DisplayOutcome::Retry)
+                || call.outcome.is_none()
+            {
+                return None;
+            }
+            let text = fallback_text(&call.input)?;
+            // The tool name alone cannot identify a correction. Suppress
+            // only content that a later completed card already represents.
+            if turn.reply().contains(&text)
+                || turn.tools[index + 1..].iter().any(|next| {
+                    next.tool == call.tool
+                        && next.is_display()
+                        && matches!(
+                            next.outcome,
+                            Some(conversation_model::schema::ToolOutcome::Ok)
+                        )
+                        && fallback_text(&next.input).as_deref() == Some(text.as_str())
+                        && matches!(
+                            self.registry.resolve(next),
+                            Shown::Widget(_) | Shown::Fallback(_)
+                        )
+                })
+            {
+                return None;
+            }
+            Some(
+                div()
+                    .id(ElementId::Name(
+                        format!("fallback-{}", call.call.as_str()).into(),
+                    ))
+                    .child(
+                        TextView::markdown(
+                            ElementId::Name(format!("alternative-{}", call.call.as_str()).into()),
+                            text,
+                        )
+                        .contained()
+                        .selectable(true),
+                    )
+                    .test_support()
+                    .into_any_element(),
+            )
+        });
         turn.widgets()
             .filter_map(|call| {
                 let on_sort = self.on_sort.clone().map(|on_sort| {
@@ -341,6 +386,7 @@ impl Shelf {
                 };
                 self.registry.render(call, &cx, app)
             })
+            .chain(uncorrected)
             .chain(turn.writing().filter_map(|writing| {
                 let cx = WidgetContext {
                     id: widget_id(&writing.call),

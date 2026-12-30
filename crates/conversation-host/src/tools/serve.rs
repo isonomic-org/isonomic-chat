@@ -56,7 +56,7 @@ impl SessionTools {
     /// registration is on its way at a time, so the last set is the one
     /// that stays; a try that only waits for its turn gives way to this.
     pub(super) fn offer(&self, id: &SessionId, tries: u32) {
-        let (specs, this) = {
+        let (specs, tools, this) = {
             let mut state = self.0.state.borrow_mut();
             let specs = state.offer();
             let Some(session) = state.sessions.get_mut(id) else {
@@ -74,9 +74,23 @@ impl SessionTools {
             session.registering = true;
             session.offered = true;
             session.offers += 1;
-            (specs, session.offers)
+            let this = session.offers;
+            (specs, state.tools.clone(), this)
         };
-        let mut request = self.0.channel.register(id, specs);
+        let channel = self.0.channel.clone();
+        let session = id.clone();
+        let mut request = async move {
+            // Ask specs precede the app tools and are always offered.
+            let mut offered = specs;
+            let offset = offered.len() - tools.len();
+            for (index, tool) in tools.iter().enumerate().rev() {
+                if !tool.available(&session).await {
+                    offered.remove(offset + index);
+                }
+            }
+            channel.register(&session, offered).await
+        }
+        .boxed_local();
         // Polled at once: on its way before this returns.
         let answer = request.as_mut().now_or_never();
         if matches!(answer, Some(Ok(()))) {

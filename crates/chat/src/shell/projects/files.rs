@@ -7,8 +7,8 @@
 
 use conversation_host::files::Cut;
 use conversation_host::library::{
-    HOSTED_OPENING, Library, LibraryFile, LibraryStore, PlaceOf, free_name, going, named_files,
-    opening,
+    HOSTED_OPENING, Library, LibraryFile, LibraryStore, PlaceOf, free_name, going, metadata_only,
+    named_files, opening,
 };
 use conversation_host::{AppTool, FileStore, HostError};
 use conversation_model::Prompt;
@@ -254,9 +254,7 @@ impl ChatShell {
         };
         thread.update(cx, |thread, _| thread.set_opening(None));
         if let Some(project) = project {
-            let open = self.sessions.iter().find(|session| session.id == chat);
-            let model = open.and_then(|session| session.model.clone());
-            self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
+            self.give_project_files(&thread, project, &prompt, chat, cx);
         }
     }
 
@@ -266,7 +264,7 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         project: &str,
         prompt: &Prompt,
-        model: Option<&str>,
+        chat: &str,
         cx: &mut Context<Self>,
     ) {
         let (Some(backend), Some(blobs)) = (&self.backend, &self.files) else {
@@ -274,10 +272,12 @@ impl ChatShell {
         };
         let texts = prompt.files.iter().filter_map(|file| file.text.as_ref());
         let taken = prompt.text.len() + texts.map(String::len).sum::<usize>();
-        let room = match self.is_hosted(model) {
-            true => HOSTED_OPENING.min(MESSAGE.saturating_sub(taken)),
-            false => 0,
-        };
+        let route = self
+            .kept
+            .as_ref()
+            .and_then(|kept| kept.access.route(chat, self.unnamed.contains(chat)));
+        let host = backend.host.clone();
+        let budget = HOSTED_OPENING.min(MESSAGE.saturating_sub(taken));
         let name = self.projects.get(project).map(|project| &project.name);
         let name = copy::files_in(name.map_or("", String::as_str));
         let (store, blobs) = (backend.store.projects().files(), blobs.clone());
@@ -285,8 +285,15 @@ impl ChatShell {
         let asked = move || {
             let (store, blobs) = (store.clone(), blobs.clone());
             let (project, name) = (project.clone(), name.clone());
+            let (route, host) = (route.clone(), host.clone());
             async move {
-                let text = opening(&*store, &project, room, READ_PROJECT_FILE).await?;
+                let text = match route {
+                    Some(route) if route.current(&*host).await => {
+                        let room = if route.hosted { budget } else { 0 };
+                        opening(&*store, &project, room, READ_PROJECT_FILE).await?
+                    }
+                    _ => metadata_only(&*store, &project).await?,
+                };
                 let Some(text) = text else {
                     return Ok(None);
                 };
@@ -312,7 +319,8 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let adding = self.adding_files(&project.id, cx)?;
-        let hosted = self.is_hosted(self.model_for_new_chat().as_deref());
+        let route = self.project_route().map(|route| route.hosted);
+        let hosted = route == Some(true);
         let kept = self.project_files(&project.id);
         let quiet = cx.theme().muted_foreground;
         let goes = going(kept, if hosted { HOSTED_OPENING } else { 0 });
@@ -349,10 +357,11 @@ impl ChatShell {
                 row.secondary(copy::FILE_READING)
             })
             .collect();
-        let about = match (kept.len(), hosted) {
+        let about = match (kept.len(), route) {
             (0, _) => None,
-            (_, true) => Some(copy::FILES_HOSTED),
-            (_, false) => Some(copy::FILES_LOCAL),
+            (_, Some(true)) => Some(copy::FILES_HOSTED),
+            (_, Some(false)) => Some(copy::FILES_LOCAL),
+            (_, None) => Some(copy::FILES_METADATA),
         };
         let count = copy::files(kept.len());
         let (pick, drop) = (adding.clone(), adding.clone());

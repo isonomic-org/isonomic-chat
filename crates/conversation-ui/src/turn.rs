@@ -324,9 +324,8 @@ pub(crate) fn ending(turn: &Turn, copy: &ConversationCopy) -> Option<SharedStrin
         TurnState::Truncated => Some(copy.truncated.clone()),
         TurnState::Done if says_nothing(turn) => Some(copy.empty_reply.clone()),
         TurnState::Limited => Some(copy.limited.clone()),
-        TurnState::Failed(message) | TurnState::Rejected(message) => {
-            Some(or(message, &copy.failed))
-        }
+        TurnState::Failed(message) => Some(session_failure(message, &copy.failed)),
+        TurnState::Rejected(message) => Some(failure(message, &copy.failed)),
         _ => None,
     }
 }
@@ -346,6 +345,39 @@ fn note(
         .children(icon.map(|icon| Icon::new(icon).small().text_color(color)))
         .child(text.clone())
         .note(text)
+}
+
+pub(crate) const MISSING_MODEL: &str =
+    "This model is unavailable. Choose another in New chat or install one in Settings.";
+pub(crate) const PROVIDER_DOWN: &str =
+    "The model didn’t respond. Check your connection or choose another model in New chat.";
+
+pub(crate) fn failure(message: &str, fallback: &SharedString) -> SharedString {
+    mapped_failure(message, || or(message, fallback))
+}
+
+pub(crate) fn session_failure(message: &str, fallback: &SharedString) -> SharedString {
+    mapped_failure(message, || fallback.clone())
+}
+
+fn mapped_failure(message: &str, unknown: impl FnOnce() -> SharedString) -> SharedString {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("no space left") || lower.contains("disk is full") {
+        "There’s no room to save this reply. Free up space before sending again.".into()
+    } else if lower.contains("session failed and takes no more input") {
+        "This conversation can’t accept messages. Start a new chat.".into()
+    } else if lower.contains("no chat model")
+        || lower.contains("is not installed")
+        || lower.contains("is not available on this computer")
+    {
+        MISSING_MODEL.into()
+    } else if lower.contains("provider unavailable") {
+        PROVIDER_DOWN.into()
+    } else if lower.contains("protocol error") || lower.contains("stream ended") {
+        "The reply was interrupted. Check your connection and try again.".into()
+    } else {
+        unknown()
+    }
 }
 
 fn or(message: &str, fallback: &SharedString) -> SharedString {
@@ -410,7 +442,32 @@ pub(crate) fn ended(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ended, shown};
+    use super::{ended, failure, shown};
+
+    #[test]
+    fn unknown_session_diagnostics_use_the_supplied_copy() {
+        for label in ["Closed", "Failed"] {
+            assert_eq!(
+                super::session_failure("unknown /private/detail", &label.into()).as_str(),
+                label
+            );
+        }
+    }
+
+    #[test]
+    fn internal_failures_keep_diagnostics_out_of_the_reply() {
+        for reason in [
+            "protocol error: stream ended before its closing frame",
+            "provider unavailable: /private/details",
+            "no chat model is installed",
+            "The model secret/id is not available on this computer.",
+            "No space left on device",
+        ] {
+            let text = failure(reason, &"Failed".into());
+            assert_ne!(text.as_str(), reason);
+            assert!(!text.contains('/'));
+        }
+    }
 
     #[test]
     fn a_number_alone_is_words_and_no_empty_list() {

@@ -10,20 +10,31 @@ use ui::extra::prompt_composer::ComposerChoice;
 use ui::prelude::*;
 
 impl ConversationView {
+    /// Offer the host’s model picker after a model disappears or a
+    /// conversation closes. The previous conversation stays intact.
+    pub fn on_new_conversation(&mut self, open: impl Fn(&mut ui::Window, &mut ui::App) + 'static) {
+        self.new_chat = Some(Box::new(open));
+    }
+
+    pub(super) fn offer_model_choice(&self, message: &str) -> bool {
+        self.new_chat.is_some()
+            && (message == self.copy.model_unknown.as_str()
+                || message == self.copy.model_unavailable.as_str()
+                || message == crate::turn::MISSING_MODEL
+                || message == crate::turn::PROVIDER_DOWN)
+    }
+
     /// The models on offer, in order.
     pub fn catalog(&self) -> &ModelCatalog {
         &self.catalog
     }
 
-    /// The model a new session runs on: the picked one if the host listed
-    /// it, else the one the catalog would choose, else the preset's.
+    /// Keep an explicit route through catalog changes and retries. If the
+    /// model is gone, let creation report that instead of changing providers.
     pub fn model(&self) -> Option<&str> {
-        match self.wanted.as_deref() {
-            // Until the catalog arrives, a pick the app made stands; once it
-            // has, only a listed model does.
-            Some(id) if !self.catalog_loaded || self.catalog.get(id).is_some() => Some(id),
-            _ => self.catalog.choose(None).map(|o| o.id.as_str()),
-        }
+        self.wanted
+            .as_deref()
+            .or_else(|| self.catalog.choose(None).map(|o| o.id.as_str()))
     }
 
     /// The model the session was made with, which may not be the one that
@@ -43,11 +54,10 @@ impl ConversationView {
     pub(super) fn load_models(&mut self, cx: &mut Context<Self>) {
         let request = self.host.models();
         self._models = Some(cx.spawn(async move |this, cx| {
-            // No catalog is not an error: the preset's model is used.
+            // Without a catalog only an unpicked session uses the preset.
             let catalog = request.await.unwrap_or_default();
             let _ = this.update(cx, |this, cx| {
                 this.catalog = catalog;
-                this.catalog_loaded = true;
                 this.show_models(cx);
             });
         }));

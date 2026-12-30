@@ -173,7 +173,9 @@ impl ChatShell {
     /// note. Nothing while the catalog doesn't know the model, so the line
     /// never claims a chat stays here when it might not.
     pub(crate) fn place_note(&self, model: &str) -> Option<SharedString> {
-        self.catalog.as_ref()?.get(model)?;
+        if !self.catalog.as_ref()?.get(model)?.availability.can_answer() {
+            return None;
+        }
         Some(
             self.hosted_note(model)
                 .unwrap_or_else(|| copy::RUNS_HERE.into()),
@@ -194,6 +196,7 @@ impl ChatShell {
 
     /// Pick the model new chats run on.
     pub fn pick_model(&mut self, model: String, cx: &mut Context<Self>) {
+        self.hosted_pick = self.is_hosted(Some(&model)).then(|| model.clone());
         self.model = Some(model);
         cx.notify();
     }
@@ -307,6 +310,11 @@ impl ChatShell {
         });
         self.watch(id.clone(), &thread, cx);
         self.keep_unsent(&thread, window, cx);
+        if let Some(route) = self.project_route()
+            && let Some(kept) = &mut self.kept
+        {
+            kept.access.begin(&id, route);
+        }
         self.unnamed.insert(id.clone());
         self.threads.insert(id, thread.clone());
         thread
@@ -320,6 +328,18 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         cx: &mut Context<Self>,
     ) {
+        let shell = cx.weak_entity();
+        thread.update(cx, |view, _| {
+            view.on_new_conversation(move |window, cx| {
+                let shell = shell.clone();
+                window.defer(cx, move |window, cx| {
+                    let _ = shell.update(cx, |shell, cx| {
+                        shell.reload_models(cx);
+                        shell.new_chat(window, cx);
+                    });
+                });
+            });
+        });
         self.dress(thread, cx);
         self.give_thread_files(thread, cx);
         // The kit's ask cards and Chat's own tools. An ask left open when
@@ -343,6 +363,10 @@ impl ChatShell {
                 ConversationEvent::SessionStarted(session) => {
                     let named = SharedString::from(session.0.clone());
                     this.unnamed.remove(&current);
+                    if let Some(kept) = &mut this.kept {
+                        kept.access
+                            .started(&current, &named, thread.read(cx).began_on());
+                    }
                     *local.borrow_mut() = named.clone();
                     if this.leaving.remove(&current).is_some() {
                         this.projects.leave(&current);
@@ -381,7 +405,15 @@ impl ChatShell {
                 ConversationEvent::DetailChanged => this.detail_changed(&thread, cx),
                 // Downloads belong to the window: ask it to offer this one.
                 ConversationEvent::ModelUnavailable(model) => {
-                    this.install_model(model, cx);
+                    // A disconnected provider cannot be installed locally.
+                    if this
+                        .catalog()
+                        .and_then(|c| c.get(model))
+                        .is_some_and(|m| !m.remote)
+                    {
+                        this.install_model(model, cx);
+                    }
+                    this.reload_models(cx);
                 }
                 // A deleted chat the host never named has nothing to archive.
                 ConversationEvent::HostError(_) => {

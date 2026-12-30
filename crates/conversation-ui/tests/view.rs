@@ -574,3 +574,52 @@ fn a_compaction_during_a_send_divides_before_the_new_prompt(cx: &mut TestAppCont
         assert!(turns[1].divider_after.is_none());
     });
 }
+
+#[ui::test]
+fn unsupported_continuation_preserves_text_and_stops_offering_it(cx: &mut TestAppContext) {
+    let h = open(cx);
+    h.host
+        .script(ScriptedReply::text("One two three.").cut_after(2));
+    h.send(cx, "Count");
+    h.host.finish();
+    cx.run_until_parked();
+    h.host.refuse_resume(conversation_host::HostError::new(
+        "continue_refused",
+        "The model cannot continue a reply.",
+    ));
+    h.frame(cx, |window, cx| {
+        window.click(button(&h.view, cx, StatusButton::Continue), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(h.last(cx), ("One two ".into(), TurnState::Truncated));
+    cx.update(|cx| {
+        assert!(
+            h.view
+                .read(cx)
+                .status_button(StatusButton::Continue)
+                .is_none()
+        )
+    });
+}
+
+#[ui::test]
+fn an_unavailable_model_offers_a_fresh_choice_without_sending(cx: &mut TestAppContext) {
+    let h = open_with_models(cx, catalog());
+    let opened = Rc::new(std::cell::Cell::new(false));
+    let signal = opened.clone();
+    cx.update(|cx| {
+        h.view.update(cx, |view, _| {
+            view.on_new_conversation(move |_, _| signal.set(true));
+        });
+    });
+    h.host.refuse_create(conversation_host::HostError::new(
+        "unknown_model",
+        "Unavailable",
+    ));
+    h.send(cx, "Hello");
+    h.frame(cx, |window, cx| {
+        window.click(button(&h.view, cx, StatusButton::NewChat), cx)
+    });
+    assert!(opened.get());
+    assert!(h.host.sessions().is_empty());
+}

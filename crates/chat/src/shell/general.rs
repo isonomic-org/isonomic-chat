@@ -83,6 +83,9 @@ impl ChatShell {
                     let moved = model == moving || DEFAULT_MODEL.failed(cx).is_some();
                     let stays = moving.is_some() && moved && shell.model != *moving;
                     let picked = shell.model.take().filter(|_| stays);
+                    if !stays {
+                        shell.hosted_pick = None;
+                    }
                     shell.model = picked.or_else(|| model.clone());
                     cx.notify();
                 });

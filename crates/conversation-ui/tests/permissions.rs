@@ -349,3 +349,17 @@ fn the_write_fixture_names_each_change() {
             .any(|a| a.remembered == Some(Remember::Session))
     );
 }
+
+#[ui::test]
+fn the_default_allow_does_not_grant_the_next_write(cx: &mut TestAppContext) {
+    let h = open(cx);
+    for _ in 0..2 {
+        h.host
+            .script(ScriptedReply::text("Saved.").with_tool(edit(Some(Remember::Session), true)));
+        h.send(cx, "Update the brief.");
+        assert!(h.last(cx).pending_approval().is_some());
+        h.press(cx, "Allow this once");
+        assert_eq!(h.last(cx).state, TurnState::Done);
+    }
+    assert_eq!(h.host.remembered(), [None, None]);
+}

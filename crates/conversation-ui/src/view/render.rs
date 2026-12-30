@@ -47,7 +47,19 @@ impl ConversationView {
         }
         let thread = self.thread.borrow();
         if thread.input_state() == InputState::Closed {
-            return Some((RunStatus::Closed, copy.closed.clone(), Vec::new()));
+            let message = match thread.turns().last().map(|turn| &turn.state) {
+                Some(TurnState::Failed(reason)) => {
+                    crate::turn::session_failure(reason, &copy.closed)
+                }
+                _ => copy.closed.clone(),
+            };
+            let buttons = self
+                .new_chat
+                .as_ref()
+                .map(|_| StatusButton::NewChat)
+                .into_iter()
+                .collect();
+            return Some((RunStatus::Closed, message, buttons));
         } else if self.reconnecting {
             return Some((
                 RunStatus::Reconnecting,
@@ -82,7 +94,8 @@ impl ConversationView {
             return Some((RunStatus::Running, words, buttons));
         }
         let message = ending(turn, copy)?;
-        let can_continue = thread.input_state().can_continue();
+        let can_continue = thread.input_state().can_continue()
+            && turn.refusal.as_deref() != Some(super::sending::NO_CONTINUE);
         let can_retry = turn.state.can_retry()
             && turn.has_prompt()
             && turn.error_code.as_deref() != Some(conversation_model::TOO_LARGE);
@@ -99,7 +112,9 @@ impl ConversationView {
             }
             TurnState::Truncated | TurnState::Limited => RunStatus::CutShort,
             _ => {
-                if can_retry {
+                if self.offer_model_choice(&message) {
+                    buttons.push(StatusButton::NewChat);
+                } else if can_retry {
                     buttons.push(StatusButton::TryAgain);
                 }
                 RunStatus::Failed
@@ -148,6 +163,7 @@ impl ConversationView {
             .map(|which| {
                 let view = view.clone();
                 let label = match which {
+                    StatusButton::NewChat => "New chat".into(),
                     StatusButton::Dismiss => self.copy.dismiss.clone(),
                     StatusButton::Retry => self.copy.retry.clone(),
                     StatusButton::TryAgain | StatusButton::Reload => self.copy.try_again.clone(),
@@ -158,6 +174,11 @@ impl ConversationView {
                 };
                 let click = Box::new(move |window: &mut Window, cx: &mut App| {
                     let _ = view.update(cx, |view, cx| match which {
+                        StatusButton::NewChat => {
+                            if let Some(open) = &view.new_chat {
+                                open(window, cx);
+                            }
+                        }
                         StatusButton::Dismiss => view.dismiss_status(cx),
                         StatusButton::Retry => view.regenerate(index, cx),
                         StatusButton::TryAgain => view.retry(cx),

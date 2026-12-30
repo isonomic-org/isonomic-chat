@@ -37,6 +37,7 @@ struct Late {
     hold_create: Rc<Cell<bool>>,
     refuse_create: Rc<Cell<bool>>,
     no_stop: Rc<Cell<bool>>,
+    closed_on_resume: Rc<Cell<bool>>,
     gates: Rc<RefCell<Vec<oneshot::Sender<()>>>>,
     sent: Rc<RefCell<Vec<SessionId>>>,
 }
@@ -88,6 +89,9 @@ impl ConversationHost for Late {
     fn resume(&self, session: &SessionId) -> HostFuture<()> {
         if self.hold.get() {
             return self.refused();
+        }
+        if self.closed_on_resume.get() {
+            return Box::pin(async { Err(HostError::new("session_failed", "private details")) });
         }
         self.host.resume(session)
     }
@@ -495,4 +499,23 @@ fn a_reply_refused_after_another_load_began_leaves_the_question_open(cx: &mut Te
     late.host.finish();
     cx.run_until_parked();
     assert_eq!(last(cx, &view), Some(("Pear.".to_owned(), TurnState::Done)));
+}
+
+#[ui::test]
+fn a_terminal_continue_refusal_closes_the_session(cx: &mut TestAppContext) {
+    let (late, view) = versions_then(cx, ScriptedReply::text("Pear and plum.").cut_after(1));
+    let events = listen(cx, &view);
+    late.closed_on_resume.set(true);
+    act(cx, &view, |view, cx| view.resume(cx));
+    assert_eq!(
+        cx.update(|cx| view.read(cx).input_state()),
+        conversation_model::InputState::Closed
+    );
+    let events = events.borrow();
+    let mut errors = events.iter().filter_map(|event| match event {
+        ConversationEvent::HostError(message) => Some(message),
+        _ => None,
+    });
+    assert_eq!(errors.next(), Some(&ConversationCopy::default().closed));
+    assert!(errors.next().is_none());
 }

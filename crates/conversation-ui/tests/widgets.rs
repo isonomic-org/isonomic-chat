@@ -101,6 +101,8 @@ fn call(tool: &str, input: &str, display: Option<DisplayOutcome>) -> ToolUse {
 fn bad_data_the_schema_let_through_shows_the_fallback_text() {
     let registry = WidgetRegistry::standard();
     let cases = [
+        // A table with no rows must keep its alternative text.
+        ("show_table", r#"{"fallback_text":"No rows supplied"}"#),
         // A row short of a cell.
         (
             "show_table",
@@ -272,4 +274,82 @@ fn a_sort_is_the_views_own_and_flips_on_the_same_column(cx: &mut TestAppContext)
     cx.run_until_parked();
     // Nothing went to the host.
     assert_eq!(host.events(&host.sessions()[0]).len(), logged);
+}
+
+fn assert_original_fallback(cx: &mut TestAppContext, window: WindowHandle<Root>) {
+    let id = ElementId::Name("fallback-cal_0005".into());
+    assert!(finds(cx, window, id.clone()));
+    cx.update_window(window.into(), |_, window, _| {
+        let text = ui::base::test_support::texts(window)
+            .into_iter()
+            .filter(|part| part.path().contains(&id))
+            .map(|part| part.text().to_owned())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(text.contains("Lisbon 774 mm, Porto 1,254 mm."), "{text:?}");
+    })
+    .expect("the window is open");
+}
+
+#[ui::test]
+fn an_uncorrected_table_shows_only_its_text_after_the_turn(cx: &mut TestAppContext) {
+    use conversation_model::schema::Event;
+    let mut events = fixtures::display().events;
+    // Leave the failed call in the turn, without the corrected table.
+    events.retain(|event| match &event.event {
+        Event::ToolCall(call) => call.call.as_str() != "cal_0006",
+        Event::ToolResult(result) => result.call.as_str() != "cal_0006",
+        _ => true,
+    });
+    for (index, event) in events.iter_mut().enumerate() {
+        event.seq = (index + 1) as _;
+    }
+    let host = FixtureHost::new(&events);
+    let (window, _) = open(cx, &host);
+    assert_original_fallback(cx, window);
+    assert!(!finds(cx, window, widget_id(&CallId::new("cal_0005"))));
+    assert!(!finds(
+        cx,
+        window,
+        ElementId::Name("fallback-cal_0007".into())
+    ));
+}
+
+#[ui::test]
+fn a_different_table_does_not_hide_the_first_tables_text(cx: &mut TestAppContext) {
+    use conversation_model::schema::Event;
+    let mut events = fixtures::display().events;
+    for event in &mut events {
+        if let Event::ToolCall(call) = &mut event.event
+            && call.call.as_str() == "cal_0006"
+        {
+            let Value::Object(fields) = &mut call.input else {
+                panic!("expected table input")
+            };
+            fields.insert(
+                "fallback_text".into(),
+                Value::String("Another table".into()),
+            );
+        }
+    }
+    let host = FixtureHost::new(&events);
+    let (window, _) = open(cx, &host);
+    assert_original_fallback(cx, window);
+    assert!(finds(cx, window, widget_id(&CallId::new("cal_0006"))));
+}
+
+#[ui::test]
+fn an_unsuccessful_correction_keeps_the_original_text(cx: &mut TestAppContext) {
+    use conversation_model::schema::Event;
+    let mut events = fixtures::display().events;
+    for event in &mut events {
+        if let Event::ToolResult(result) = &mut event.event
+            && result.call.as_str() == "cal_0006"
+        {
+            result.outcome = ToolOutcome::Cancelled;
+        }
+    }
+    let host = FixtureHost::new(&events);
+    let (window, _) = open(cx, &host);
+    assert_original_fallback(cx, window);
 }

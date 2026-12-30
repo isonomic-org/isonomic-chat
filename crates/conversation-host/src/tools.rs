@@ -53,6 +53,11 @@ pub trait AppTool {
     /// host's policy asks for none. So a tool that only reads what the app
     /// itself keeps declares none.
     fn spec(&self) -> ToolSpec;
+    /// Whether to advertise this tool in this session. Calls still check
+    /// their own access because a session can move after registration.
+    fn available(&self, _session: &SessionId) -> LocalBoxFuture<'static, bool> {
+        futures::future::ready(true).boxed_local()
+    }
     /// Run one call of `session`. A call left without an answer when the
     /// app stopped runs again at the next start, so a tool that writes keys
     /// what it writes on [`ToolUse::call`].

@@ -70,14 +70,15 @@ pub const ADD: &str = "Add";
 pub const FILES: &str = "Files";
 pub fn files(count: usize) -> String {
     match count {
-        0 => "Keep files here for every chat to read.".to_owned(),
+        0 => "Keep files here for project chats.".to_owned(),
         1 => "1 file".to_owned(),
         n => format!("{n} files"),
     }
 }
 /// What becomes of them, on a model of each kind.
-pub const FILES_LOCAL: &str = "New chats know these by name. The model reads one when it needs it.";
-pub const FILES_HOSTED: &str = "Sent to the hosted model with a new chat's first message.";
+pub const FILES_LOCAL: &str = "The local model sees the project name, file names and text sizes. It can read files when needed.";
+pub const FILES_HOSTED: &str = "The hosted model gets the project name, file names, text sizes and any text that fits in the first message. It can read the rest when needed.";
+pub const FILES_METADATA: &str = "The first message can share the project name, file names and text sizes with a hosted model. Choose a model before starting a chat to allow it to read file contents.";
 /// One too large for that beside the others.
 pub const FILE_LATER: &str = "Read when needed";
 pub const FILE_READING: &str = "Reading\u{2026}";

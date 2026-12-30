@@ -22,6 +22,7 @@ mod links;
 mod marks;
 mod models;
 mod panes;
+mod project_access;
 mod projects;
 mod reads;
 mod rename;
@@ -129,6 +130,7 @@ pub struct ChatShell {
     /// How many times a chat was pinned or unpinned here.
     pin_changes: u64,
     model: Option<String>,
+    hosted_pick: Option<String>,
     catalog: Option<conversation_model::ModelCatalog>,
     install_asked: Option<SharedString>,
     models_failed: bool,
@@ -218,6 +220,7 @@ impl ChatShell {
             saving: 0,
             pin_changes: 0,
             model: None,
+            hosted_pick: None,
             catalog: None,
             install_asked: None,
             models_failed: false,
@@ -385,8 +388,7 @@ impl ChatShell {
         }
         let thread = self.new_thread(id.clone(), backend.host, preset, window, cx);
         if let Some(project) = &project {
-            let model = self.model_for_new_chat();
-            self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
+            self.give_project_files(&thread, project, &prompt, &id, cx);
         }
         thread.update(cx, |thread, cx| thread.send_prompt(prompt, cx));
         self.open_session(id, window, cx);
@@ -475,7 +477,7 @@ impl ChatShell {
         self.budget_files(cx);
         if matches!(
             self.route,
-            Route::Home | Route::Settings | Route::Project(_)
+            Route::Home | Route::Settings | Route::Project(_) | Route::Session(_)
         ) {
             self.refresh_models(cx);
         }

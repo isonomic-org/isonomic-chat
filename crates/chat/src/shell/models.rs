@@ -9,7 +9,7 @@ use super::ChatShell;
 use crate::metrics;
 
 impl ChatShell {
-    /// List the models again when home or the settings are drawn and the list
+    /// List the models again when home, a project, a chat or settings are drawn and the list
     /// is no longer fresh, so a provider the person connected (or removed) in
     /// the window shows without a restart. The SDK has no models watch. A list
     /// still fresh is looked at again when it no longer is. The list on screen
@@ -53,8 +53,9 @@ impl ChatShell {
                 {
                     this.catalog = Some(listed);
                     this.watch_models(cx);
-                    cx.notify();
                 }
+                // Even an unchanged or failed listing needs another freshness timer.
+                cx.notify();
             });
         }));
     }
@@ -65,18 +66,39 @@ impl ChatShell {
         self.models_listed_at = Some(cx.background_executor().now());
     }
 
-    /// The model home shows and the next chat runs on: the picked one while
-    /// it is listed, else the one the catalog would choose. A pick whose
-    /// provider was removed no longer stands. Before the first list, the
-    /// pick as it is.
+    /// The picker ignores a click on its current value and defaults to the
+    /// first row if uncontrolled. Leave hosted suggestions visibly unchosen
+    /// until the person selects one, even in a single-model catalog.
+    pub(crate) fn picker_selection(&self) -> Option<String> {
+        let mut id = self.model_for_new_chat()?;
+        if self.is_hosted(Some(&id)) && self.hosted_pick.as_ref() != Some(&id) {
+            id.clear();
+            while self.catalog()?.get(&id).is_some() {
+                id.push('_');
+            }
+        }
+        Some(id)
+    }
+
+    /// A missing pick may have been local. Only substitute another local
+    /// model in that case, even when a hosted model is recommended. Keep
+    /// the original ID if none can answer so the preset cannot take over.
     pub fn model_for_new_chat(&self) -> Option<String> {
-        let Some(catalog) = self.catalog.as_ref().filter(|c| !c.options().is_empty()) else {
+        let Some(catalog) = &self.catalog else {
             return self.model.clone();
         };
-        self.model
-            .as_deref()
-            .and_then(|id| catalog.get(id))
-            .or_else(|| catalog.choose(None))
-            .map(|option| option.id.clone())
+        let picked = self.model.as_deref();
+        let next = catalog.choose(picked);
+        if let Some(id) = picked
+            && catalog.get(id).is_none_or(|option| !option.remote)
+            && next.is_none_or(|option| option.remote)
+        {
+            let local = catalog
+                .options()
+                .iter()
+                .find(|option| !option.remote && option.availability.can_answer());
+            return Some(local.map_or_else(|| id.to_owned(), |option| option.id.clone()));
+        }
+        next.map(|option| option.id.clone())
     }
 }
