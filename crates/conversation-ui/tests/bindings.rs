@@ -203,3 +203,32 @@ fn open_rows(cx: &mut TestAppContext, host: FixtureHost) -> ui::AnyWindowHandle 
     .expect("the window is open");
     window
 }
+
+#[ui::test]
+fn recorded_changes_and_commands_draw_their_results(cx: &mut TestAppContext) {
+    use conversation_ui::ToolSurface;
+    let registry = ToolRegistry::standard();
+    let copy = ConversationCopy::default();
+    cx.update(ui::init);
+    for (fixture, name) in [
+        (fixtures::kits_files_write(), "edit_file"),
+        (fixtures::kits_shell(), "run_command"),
+    ] {
+        let thread = Thread::from_events(&fixture.events);
+        let mut call = thread
+            .turns()
+            .iter()
+            .flat_map(|turn| &turn.tools)
+            .find(|tool| tool.tool == name && tool.outcome == Some(ToolOutcome::Ok))
+            .expect("a completed call")
+            .clone();
+        assert!(
+            cx.update(|cx| registry
+                .surface(ToolSurface::Result, &call, &copy, cx)
+                .is_some()),
+            "{name}"
+        );
+        call.outcome = Some(ToolOutcome::Denied);
+        assert!(!registry.offers(ToolSurface::Result, &call));
+    }
+}

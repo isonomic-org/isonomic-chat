@@ -178,4 +178,31 @@ impl ToolBinding for Change {
         };
         row(label, target)
     }
+
+    fn offers(&self, surface: ToolSurface, call: &ToolUse) -> bool {
+        surface == ToolSurface::Result
+            && matches!(self.name, "write_file" | "edit_file")
+            && super::results::diff(call).is_some()
+    }
+
+    fn surface(
+        &self,
+        surface: ToolSurface,
+        call: &ToolUse,
+        cx: &SurfaceContext,
+        _: &ui::App,
+    ) -> Option<ui::AnyElement> {
+        use ui::IntoElement as _;
+        if !self.offers(surface, call) {
+            return None;
+        }
+        let text = super::results::diff(call)?.collect::<Vec<_>>().join("\n");
+        Some(
+            ui::extra::code_block::CodeBlock::new(cx.id.clone(), text)
+                .language("diff")
+                .fold_after(16)
+                .copyable(true)
+                .into_any_element(),
+        )
+    }
 }

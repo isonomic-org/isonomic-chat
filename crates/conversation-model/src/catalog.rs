@@ -223,6 +223,13 @@ pub const CATALOG: &[CatalogEntry] = &[
         "a generic tool row",
     ),
     entry(
+        "run_command",
+        ToolRow,
+        "showing a command and its output",
+        "a file operation has a dedicated tool",
+        "a generic tool row",
+    ),
+    entry(
         "skill_view",
         ToolRow,
         "loading a skill before a task it fits",
