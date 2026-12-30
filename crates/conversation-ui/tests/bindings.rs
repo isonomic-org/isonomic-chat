@@ -12,7 +12,7 @@ use conversation_model::{Thread, ToolUse};
 use conversation_ui::{ConversationCopy, ConversationView, ToolRegistry, tool_row_id};
 use harness_testkit::fixtures;
 use std::rc::Rc;
-use ui::test::TestWindowExt as _;
+use ui::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _};
 use ui::{
     AppContext as _, Bounds, ElementId, TestAppContext, WindowBounds, WindowOptions, px, size,
 };
@@ -154,8 +154,16 @@ fn every_call_shows_a_row_a_keyboard_reaches(cx: &mut TestAppContext) {
 fn a_denied_save_announces_the_skill_and_outcome(cx: &mut TestAppContext) {
     let window = open_rows(cx, FixtureHost::new(&fixtures::skills_basic().events));
     let head = ElementId::NamedChild(tool_row_id(&CallId::new("cal_0008")).into(), "head".into());
-    cx.update_window(window, |_, window, _| {
+    cx.update_window(window, |_, window, cx| {
+        for _ in 0..window.elements().len() {
+            window.press("tab", cx);
+            window.render_frame(cx);
+            if window.find(head.clone()).focused() == Some(true) {
+                break;
+            }
+        }
         let row = window.find(head);
+        assert_eq!(row.focused(), Some(true));
         let label = row.label().expect("a spoken label");
         assert!(label.contains("Save skill"), "{label}");
         assert!(label.contains("plan-release"), "{label}");

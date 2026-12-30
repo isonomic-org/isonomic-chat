@@ -110,18 +110,30 @@ pub(crate) fn prompt(
         let replace = tool.input_text_field("replace")?;
         Some((find.to_owned(), replace.to_owned()))
     });
-    let mut previewed = false;
-    for item in &approval.preview {
-        let long = item.value.contains('\n') || item.value.chars().count() > 48;
-        if !previewed && long {
+    // Even a short command can overflow a narrow row. Give the command
+    // the wrapped preview before considering other long fields.
+    let command = tool
+        .filter(|tool| tool.tool == "run_command")
+        .and_then(|tool| tool.input_text_field("command"));
+    let preview = approval
+        .preview
+        .iter()
+        .position(|item| command == Some(item.value.as_str()))
+        .or_else(|| {
+            approval
+                .preview
+                .iter()
+                .position(|item| item.value.contains('\n') || item.value.chars().count() > 48)
+        });
+    for (index, item) in approval.preview.iter().enumerate() {
+        if preview == Some(index) {
             prompt = prompt
                 .preview(PermissionPreview::new(item.value.clone()).title(item.label.clone()));
-            previewed = true;
         } else {
             prompt = prompt.item(PermissionItem::new(item.label.clone()).meta(item.value.clone()));
         }
     }
-    if let (Some((find, replace)), false) = (edit, previewed) {
+    if let (Some((find, replace)), None) = (edit, preview) {
         let diff = InlineDiffReview::new(
             ElementId::Name(format!("permission-diff-{}", approval.id.as_str()).into()),
             find,

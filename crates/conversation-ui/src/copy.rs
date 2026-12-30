@@ -289,7 +289,7 @@ impl Default for ConversationCopy {
             approval_lone: "Allow this action?".into(),
             approval_app: "App".into(),
             approval_tool: "Action".into(),
-            allow: "Allow".into(),
+            allow: "Allow once".into(),
             deny: "Deny".into(),
             model_denied: "This app isn't allowed to use that model.".into(),
             model_unknown: "That model isn't available any more. Pick another.".into(),
