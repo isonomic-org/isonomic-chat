@@ -196,6 +196,7 @@ impl ChatShell {
 
     /// Pick the model new chats run on.
     pub fn pick_model(&mut self, model: String, cx: &mut Context<Self>) {
+        self.hosted_pick = self.is_hosted(Some(&model)).then(|| model.clone());
         self.model = Some(model);
         cx.notify();
     }
@@ -309,6 +310,11 @@ impl ChatShell {
         });
         self.watch(id.clone(), &thread, cx);
         self.keep_unsent(&thread, window, cx);
+        if let Some(route) = self.project_route()
+            && let Some(kept) = &mut self.kept
+        {
+            kept.access.begin(&id, route);
+        }
         self.unnamed.insert(id.clone());
         self.threads.insert(id, thread.clone());
         thread
@@ -357,6 +363,10 @@ impl ChatShell {
                 ConversationEvent::SessionStarted(session) => {
                     let named = SharedString::from(session.0.clone());
                     this.unnamed.remove(&current);
+                    if let Some(kept) = &mut this.kept {
+                        kept.access
+                            .started(&current, &named, thread.read(cx).began_on());
+                    }
                     *local.borrow_mut() = named.clone();
                     if this.leaving.remove(&current).is_some() {
                         this.projects.leave(&current);

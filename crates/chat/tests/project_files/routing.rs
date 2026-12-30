@@ -64,3 +64,135 @@ fn check_project_route(cx: &mut TestAppContext, fail: bool) {
     assert_eq!(host.created()[2].model.as_deref(), Some("far"));
     assert!(hosted.files[0].text.as_deref().unwrap().contains(marker));
 }
+
+fn hosted_only(host: &ScriptedHost, id: &str) {
+    let option = ModelOption {
+        id: id.into(),
+        name: "Hosted".into(),
+        remote: true,
+        availability: Availability::Installed,
+    };
+    host.set_models(ModelCatalog::new(vec![option], Some(id.into())));
+}
+
+const BODY: &str = "Synthetic file body 731";
+
+fn sample(h: &Opened, cx: &mut TestAppContext, folder_name: &str) -> String {
+    let project = h.project(cx);
+    h.add(cx, &project, folder(folder_name, &[("sample.txt", BODY)]));
+    project
+}
+
+fn ask(h: &Opened, cx: &mut TestAppContext) {
+    let call = ScriptedTool::ask_tool("read_project_file", input(&[("name", "sample.txt")]));
+    h.host.script(ScriptedReply::text("Done.").with_tool(call));
+    cx.simulate_input(h.window.into(), "Read the sample");
+    cx.simulate_keystrokes(h.window.into(), "enter");
+    h.settle(cx);
+}
+
+fn denied(turn: &Turn) {
+    assert!(
+        turn.files
+            .iter()
+            .all(|file| !file.text.as_deref().unwrap_or_default().contains(BODY))
+    );
+    assert_eq!(turn.tools.len(), 1);
+    assert!(
+        turn.tools[0].output.contains("Choose a model"),
+        "{:?}",
+        turn.tools
+    );
+}
+
+#[ui::test]
+fn a_recommendation_never_grants_a_hosted_reader_access(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    hosted_only(&host, "far");
+    let h = Opened::new(cx, &host);
+    let project = sample(&h, cx, "recommended");
+    h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    ask(&h, cx);
+    assert_eq!(host.created()[0].model.as_deref(), Some("far"));
+    denied(&h.turns(cx)[0]);
+
+    // A later choice applies only to the next chat.
+    h.act(cx, |shell, _, cx| shell.choose_model("far".into(), cx));
+    ask(&h, cx);
+    denied(&h.turns(cx)[1]);
+    h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    ask(&h, cx);
+    let turn = &h.turns(cx)[0];
+    assert!(turn.files[0].text.as_deref().unwrap().contains(BODY));
+    assert!(turn.tools[0].output.contains(BODY));
+}
+
+#[ui::test]
+fn a_retry_after_moving_does_not_use_a_later_hosted_pick(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    hosted_only(&host, "far");
+    let h = Opened::new(cx, &host);
+    let project = sample(&h, cx, "retry-choice");
+    h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    host.refuse_create(HostError::new("busy", "Try again"));
+    ask(&h, cx);
+    h.act(cx, |shell, _, cx| shell.choose_model("far".into(), cx));
+    move_to(&h, cx, None);
+    move_to(&h, cx, Some(&project));
+    denied(&retry(&h, cx));
+    assert_eq!(host.created().len(), 2);
+}
+
+#[ui::test]
+fn a_local_route_cannot_turn_into_a_hosted_grant(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    models(&host);
+    let h = Opened::new(cx, &host);
+    let project = sample(&h, cx, "changed");
+    h.act(cx, |shell, _, cx| {
+        shell.choose_model("near".into(), cx);
+        shell.open_project(&project, cx);
+    });
+    ask(&h, cx);
+    assert!(h.turns(cx)[0].tools[0].output.contains(BODY));
+    hosted_only(&host, "near");
+    ask(&h, cx);
+    denied(&h.turns(cx)[1]);
+    h.act(cx, |shell, _, cx| shell.reload_models(cx));
+    h.act(cx, |shell, _, cx| shell.open_project(&project, cx));
+    ask(&h, cx);
+    denied(&h.turns(cx)[0]);
+}
+
+#[ui::test]
+fn a_previous_session_does_not_inherit_a_new_windows_pick(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    hosted_only(&host, "far");
+    let h = Opened::new(cx, &host);
+    let project = sample(&h, cx, "restored");
+    h.begin(cx, &project);
+    let id = h.act(cx, |shell, _, _| shell.sessions()[0].id.clone());
+    let other = Opened::on(cx, &host, &h.store, h.blobs.clone());
+    other.act(cx, |shell, window, cx| {
+        shell.choose_model("far".into(), cx);
+        shell.open_session(id, window, cx);
+    });
+    ask(&other, cx);
+    denied(&other.turns(cx)[1]);
+}
+
+#[ui::test]
+fn retry_rechecks_the_hosted_route_before_attaching_text(cx: &mut TestAppContext) {
+    let host = ScriptedHost::new();
+    hosted_only(&host, "far");
+    let h = Opened::new(cx, &host);
+    let project = sample(&h, cx, "removed-host");
+    h.act(cx, |shell, _, cx| {
+        shell.choose_model("far".into(), cx);
+        shell.open_project(&project, cx);
+    });
+    host.refuse_next_send(HostError::new("busy", "Try again"));
+    ask(&h, cx);
+    hosted_only(&host, "other");
+    denied(&retry(&h, cx));
+}

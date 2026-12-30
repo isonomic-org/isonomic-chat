@@ -254,9 +254,7 @@ impl ChatShell {
         };
         thread.update(cx, |thread, _| thread.set_opening(None));
         if let Some(project) = project {
-            let open = self.sessions.iter().find(|session| session.id == chat);
-            let model = open.and_then(|session| session.model.clone());
-            self.give_project_files(&thread, project, &prompt, model.as_deref(), cx);
+            self.give_project_files(&thread, project, &prompt, chat, cx);
         }
     }
 
@@ -266,7 +264,7 @@ impl ChatShell {
         thread: &Entity<ConversationView>,
         project: &str,
         prompt: &Prompt,
-        model: Option<&str>,
+        chat: &str,
         cx: &mut Context<Self>,
     ) {
         let (Some(backend), Some(blobs)) = (&self.backend, &self.files) else {
@@ -274,10 +272,13 @@ impl ChatShell {
         };
         let texts = prompt.files.iter().filter_map(|file| file.text.as_ref());
         let taken = prompt.text.len() + texts.map(String::len).sum::<usize>();
-        let room = match self.is_hosted(model) {
-            true => HOSTED_OPENING.min(MESSAGE.saturating_sub(taken)),
-            false => 0,
-        };
+        let route = self
+            .kept
+            .as_ref()
+            .and_then(|kept| kept.access.route(chat, self.unnamed.contains(chat)))
+            .filter(|route| route.hosted);
+        let host = backend.host.clone();
+        let budget = HOSTED_OPENING.min(MESSAGE.saturating_sub(taken));
         let name = self.projects.get(project).map(|project| &project.name);
         let name = copy::files_in(name.map_or("", String::as_str));
         let (store, blobs) = (backend.store.projects().files(), blobs.clone());
@@ -285,7 +286,12 @@ impl ChatShell {
         let asked = move || {
             let (store, blobs) = (store.clone(), blobs.clone());
             let (project, name) = (project.clone(), name.clone());
+            let (route, host) = (route.clone(), host.clone());
             async move {
+                let room = match route {
+                    Some(route) if route.current(&*host).await => budget,
+                    _ => 0,
+                };
                 let text = opening(&*store, &project, room, READ_PROJECT_FILE).await?;
                 let Some(text) = text else {
                     return Ok(None);
@@ -312,7 +318,7 @@ impl ChatShell {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let adding = self.adding_files(&project.id, cx)?;
-        let hosted = self.is_hosted(self.model_for_new_chat().as_deref());
+        let hosted = self.project_route().is_some_and(|route| route.hosted);
         let kept = self.project_files(&project.id);
         let quiet = cx.theme().muted_foreground;
         let goes = going(kept, if hosted { HOSTED_OPENING } else { 0 });

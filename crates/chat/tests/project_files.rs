@@ -328,7 +328,10 @@ fn sixty_files_at_once_are_kept(cx: &mut TestAppContext) {
 
 #[ui::test]
 fn one_name_kept_by_two_windows_is_two_files(cx: &mut TestAppContext) {
-    let h = Opened::new(cx, &ScriptedHost::new());
+    let host = ScriptedHost::new();
+    models(&host);
+    let h = Opened::new(cx, &host);
+    h.act(cx, |shell, _, cx| shell.pick_model("near".into(), cx));
     let project = h.project(cx);
     let other = Opened::on(cx, &h.host, &h.store, h.blobs.clone());
     other.act(cx, |shell, _, cx| shell.open_project(&project, cx));
