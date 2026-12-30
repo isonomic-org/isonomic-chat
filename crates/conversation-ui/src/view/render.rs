@@ -70,22 +70,15 @@ impl ConversationView {
             return Some((RunStatus::Reconnecting, copy.retrying.clone(), Vec::new()));
         }
         if turn.state.is_open() {
-            // Merely working shows no bar: the composer's own Stop ends the
-            // turn, and the reply shows its progress (CHAT-06). Waiting for
-            // the person still runs, and the composer sends then, so the bar
-            // holds Stop.
+            let question = turn.open_ask().is_some();
             let words = if turn.pending_approval().is_some() {
                 copy.waiting_approval.clone()
-            } else if turn.open_ask().is_some() {
+            } else if question {
                 copy.waiting_answer.clone()
             } else {
                 return None;
             };
-            // A gate drawn outside the dock gets a way to it.
-            let mut buttons = vec![StatusButton::Stop];
-            if self.pointed_gate().is_some() {
-                buttons.insert(0, StatusButton::Show);
-            }
+            let buttons = crate::status::waiting_buttons(self.pointed_gate().is_some(), question);
             return Some((RunStatus::Running, words, buttons));
         }
         let message = ending(turn, copy)?;

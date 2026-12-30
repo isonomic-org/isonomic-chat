@@ -6,7 +6,7 @@
 //!
 //! - **Boundary:** no kit crate (`crates/conversation-*`) depends on the
 //!   chat crate, and the chat crate never folds events, matches on event
-//!   variants, renders a tool call or decides an approval.
+//!   variants, renders a tool call, decides an approval or renders an ask.
 //! - **Product terms:** the kit's public names carry no product terms, so
 //!   the kit moves to its own repository as a directory copy.
 //! - **Verdicts:** every attack in `qa/break-it.yaml` has a verdict with its
@@ -33,17 +33,21 @@ const CHAT_FORBIDDEN: &[(&str, &str)] = &[
     (".decide(", "decides an approval"),
     ("WidgetBinding", "binds a display widget"),
     ("DisplayOutcome", "decides how a display widget shows"),
+    ("AskRegistry", "registers ask bindings"),
+    ("AskBinding", "binds an ask"),
+    ("AskContext", "builds an ask context"),
+    ("AskCard", "renders an ask"),
+    ("ask_card", "renders an ask"),
+    ("AskChoice", "interprets ask choices"),
+    ("AskState", "interprets ask state"),
 ];
 
-/// Whether `code` uses `pattern` as a name of its own, not as the tail of a
-/// longer one (`InputEvent::` is not `Event::`).
+/// Match whole identifiers while allowing punctuation such as `Event::`.
 fn uses(code: &str, pattern: &str) -> bool {
-    code.match_indices(pattern).any(|(at, _)| {
-        !pattern.starts_with(|c: char| c.is_alphanumeric())
-            || !code[..at]
-                .chars()
-                .next_back()
-                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    let ident = |c: char| c.is_alphanumeric() || c == '_';
+    code.match_indices(pattern).any(|(at, matched)| {
+        (!pattern.starts_with(ident) || !code[..at].ends_with(ident))
+            && (!pattern.ends_with(ident) || !code[at + matched.len()..].starts_with(ident))
     })
 }
 
@@ -83,7 +87,14 @@ fn kit_crates(root: &Path) -> Vec<PathBuf> {
     crates
 }
 
-/// Every dependency table entry of a manifest that names the chat crate.
+fn chat_violations(line: &str) -> impl Iterator<Item = (&'static str, &'static str)> + '_ {
+    let code = line.split("//").next().unwrap_or_default();
+    CHAT_FORBIDDEN
+        .iter()
+        .copied()
+        .filter(move |(pattern, _)| uses(code, pattern))
+}
+
 fn boundary(root: &Path) -> Vec<String> {
     let mut problems = Vec::new();
     for krate in kit_crates(root) {
@@ -103,15 +114,12 @@ fn boundary(root: &Path) -> Vec<String> {
     for file in files {
         let text = fs::read_to_string(&file).expect("read a source file");
         for (number, line) in text.lines().enumerate() {
-            let code = line.split("//").next().unwrap_or_default();
-            for (pattern, why) in CHAT_FORBIDDEN {
-                if uses(code, pattern) {
-                    problems.push(format!(
-                        "{}:{}: Chat {why} (`{pattern}`); that is the kit's job",
-                        file.display(),
-                        number + 1
-                    ));
-                }
+            for (pattern, why) in chat_violations(line) {
+                problems.push(format!(
+                    "{}:{}: Chat {why} (`{pattern}`); that is the kit's job",
+                    file.display(),
+                    number + 1
+                ));
             }
         }
     }
@@ -214,6 +222,38 @@ mod tests {
         assert!(uses("match e { Event::Title(_) => 1 }", "Event::"));
         assert!(!uses("InputEvent::Blur => 1", "Event::"));
         assert!(uses("host.decide(a, b)", ".decide("));
+    }
+
+    #[test]
+    fn ask_bindings_and_cards_belong_to_the_kit() {
+        for (line, name) in [
+            ("let r = ui::AskRegistry::standard();", "AskRegistry"),
+            ("impl AskBinding for Custom {}", "AskBinding"),
+            ("fn draw(cx: &AskContext) {}", "AskContext"),
+            ("use conversation_ui::AskCard;", "AskCard"),
+            ("view.ask_card(cx)", "ask_card"),
+            ("let choices: Vec<AskChoice>;", "AskChoice"),
+            ("match AskState::Open {}", "AskState"),
+        ] {
+            assert_eq!(
+                chat_violations(line).map(|v| v.0).collect::<Vec<_>>(),
+                [name]
+            );
+        }
+    }
+
+    #[test]
+    fn chat_can_wire_asks_and_check_layout() {
+        for line in [
+            "desk.set_asks(conversation_ui::ask_tool_specs());",
+            "if view.open_ask().is_some() {",
+            "let x: TaskAskBinding = LocalAskRegistry::new();",
+            "let h = ask_card_height();",
+            "let stats = AskRegistryStats::default();",
+            "self.show_ask_card(); // AskCard and AskContext",
+        ] {
+            assert!(chat_violations(line).next().is_none(), "{line}");
+        }
     }
 
     #[test]

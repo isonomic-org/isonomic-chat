@@ -131,6 +131,7 @@
 - {"id": "component.edit_file", "design": "agent-work-and-side-panel"}
 - {"id": "component.move_path", "design": "agent-work-and-side-panel"}
 - {"id": "component.trash_path", "design": "agent-work-and-side-panel"}
+- {"id": "component.run_command", "design": "agent-work-and-side-panel"}
 - {"id": "component.skill_view", "design": "agent-work-and-side-panel"}
 - {"id": "component.skill_search", "design": "agent-work-and-side-panel"}
 - {"id": "component.skill_save", "design": "agent-work-and-side-panel"}

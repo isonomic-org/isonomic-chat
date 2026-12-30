@@ -12,7 +12,7 @@ use conversation_model::{Thread, ToolUse};
 use conversation_ui::{ConversationCopy, ConversationView, ToolRegistry, tool_row_id};
 use harness_testkit::fixtures;
 use std::rc::Rc;
-use ui::test::TestWindowExt as _;
+use ui::test::{TestQueryExt as _, TestWindowExt as _};
 use ui::{
     AppContext as _, Bounds, ElementId, TestAppContext, WindowBounds, WindowOptions, px, size,
 };
@@ -139,8 +139,43 @@ fn a_tool_it_does_not_know_keeps_the_generic_row() {
 
 #[ui::test]
 fn every_call_shows_a_row_a_keyboard_reaches(cx: &mut TestAppContext) {
-    let fixture = fixtures::kits_files_read();
-    let host = FixtureHost::new(&fixture.events);
+    let window = open_rows(cx, FixtureHost::new(&fixtures::kits_files_read().events));
+    for n in 1..=10 {
+        let call = CallId::new(format!("cal_{n:04}"));
+        let head = ElementId::NamedChild(tool_row_id(&call).into(), "head".into());
+        let found = cx
+            .update_window(window, |_, window, _| window.try_find(head).is_some())
+            .expect("the window is open");
+        assert!(found, "no row for {}", call.as_str());
+    }
+}
+
+#[ui::test]
+fn a_denied_save_announces_the_skill_and_outcome(cx: &mut TestAppContext) {
+    let window = open_rows(cx, FixtureHost::new(&fixtures::skills_basic().events));
+    let head = ElementId::NamedChild(tool_row_id(&CallId::new("cal_0008")).into(), "head".into());
+    cx.update_window(window, |_, window, cx| {
+        // Give the window a focused control so the root receives Tab.
+        window.focus_next(cx);
+        window.render_frame(cx);
+        for _ in 0..window.elements().len() {
+            window.press("tab", cx);
+            window.render_frame(cx);
+            if window.find(head.clone()).focused() == Some(true) {
+                break;
+            }
+        }
+        let row = window.find(head);
+        assert_eq!(row.focused(), Some(true));
+        let label = row.label().expect("a spoken label");
+        assert!(label.contains("Save skill"), "{label}");
+        assert!(label.contains("plan-release"), "{label}");
+        assert!(label.contains("Denied"), "{label}");
+    })
+    .expect("the window is open");
+}
+
+fn open_rows(cx: &mut TestAppContext, host: FixtureHost) -> ui::AnyWindowHandle {
     let session = host.sessions()[0].clone();
     let shared: Rc<dyn ConversationHost> = Rc::new(host.clone());
     cx.update(ui::init);
@@ -164,16 +199,39 @@ fn every_call_shows_a_row_a_keyboard_reaches(cx: &mut TestAppContext) {
         window
     });
     cx.run_until_parked();
-    for n in 1..=10 {
-        let call = CallId::new(format!("cal_{n:04}"));
-        let head = ElementId::NamedChild(tool_row_id(&call).into(), "head".into());
-        let found = cx
-            .update_window(window, |_, window, cx| {
-                window.render_frame(cx);
-                window.render_frame(cx);
-                window.try_find(head).is_some()
-            })
-            .expect("the window is open");
-        assert!(found, "no row for {}", call.as_str());
+    cx.update_window(window, |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+    })
+    .expect("the window is open");
+    window
+}
+
+#[ui::test]
+fn recorded_changes_and_commands_draw_their_results(cx: &mut TestAppContext) {
+    use conversation_ui::ToolSurface;
+    let registry = ToolRegistry::standard();
+    let copy = ConversationCopy::default();
+    cx.update(ui::init);
+    for (fixture, name) in [
+        (fixtures::kits_files_write(), "edit_file"),
+        (fixtures::kits_shell(), "run_command"),
+    ] {
+        let thread = Thread::from_events(&fixture.events);
+        let mut call = thread
+            .turns()
+            .iter()
+            .flat_map(|turn| &turn.tools)
+            .find(|tool| tool.tool == name && tool.outcome == Some(ToolOutcome::Ok))
+            .expect("a completed call")
+            .clone();
+        assert!(
+            cx.update(|cx| registry
+                .surface(ToolSurface::Result, &call, &copy, cx)
+                .is_some()),
+            "{name}"
+        );
+        call.outcome = Some(ToolOutcome::Denied);
+        assert!(!registry.offers(ToolSurface::Result, &call));
     }
 }

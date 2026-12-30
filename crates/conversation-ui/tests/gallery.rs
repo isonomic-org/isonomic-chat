@@ -28,6 +28,7 @@ fn main() {
 mod gallery {
     use conversation_host::{ConversationHost, FixtureHost};
     use conversation_model::schema::SessionId;
+    use conversation_model::{Ask, AskState, Thread};
     use conversation_ui::{ConversationCopy, ConversationView};
     use harness_testkit::fixtures;
     use std::path::{Path, PathBuf};
@@ -38,8 +39,8 @@ mod gallery {
     use ui::component::{ActiveTheme as _, Theme, ThemeMode};
     use ui::test::TestWindowExt as _;
     use ui::{
-        AnyWindowHandle, AppContext as _, Bounds, HeadlessAppContext, WindowBounds, WindowOptions,
-        px, size,
+        AnyWindowHandle, AppContext as _, Bounds, Entity, HeadlessAppContext, WindowBounds,
+        WindowOptions, px, size,
     };
 
     const WIDTH: f32 = 960.;
@@ -72,7 +73,10 @@ mod gallery {
                 let host = FixtureHost::new(&fixture.events);
                 for session in host.sessions() {
                     let name = format!("{}-{}", fixture.name, session.as_str());
-                    let whole = open(&mut cx, &host, &session);
+                    if fixture.name == "asks" || fixture.name == "approval" {
+                        written += ask_states(&mut cx, &host, &session, &dir, &name);
+                    }
+                    let (whole, _) = open(&mut cx, &host, &session);
                     settle(&mut cx, whole);
                     assert_eq!(cx.update(|cx| cx.theme().is_dark()), mode.is_dark());
                     shoot(&mut cx, whole, &dir, &name);
@@ -80,7 +84,7 @@ mod gallery {
 
                     let replay = FixtureHost::new(&fixture.events);
                     replay.replay();
-                    let handle = open(&mut cx, &replay, &session);
+                    let (handle, _) = open(&mut cx, &replay, &session);
                     let total = replay_len(&replay, &session);
                     let step = if fixture.events.len() > 2_000 {
                         LONG_STEP
@@ -105,6 +109,78 @@ mod gallery {
             }
         }
         println!("gallery: {written} images in {}", out.display());
+    }
+
+    /// The midpoint can miss every open card. Stop at the first recorded
+    /// occurrence of each shape and state without submitting an answer.
+    fn ask_states(
+        cx: &mut HeadlessAppContext,
+        host: &FixtureHost,
+        session: &SessionId,
+        dir: &Path,
+        name: &str,
+    ) -> usize {
+        let events = host.events(session);
+        let mut seen = std::collections::BTreeSet::new();
+        for end in 1..=events.len() {
+            let prefix = &events[..end];
+            let thread = Thread::from_events(prefix);
+            let Some(turn) = thread.turns().last() else {
+                continue;
+            };
+            // Queued questions already exist in the transcript. Only the
+            // first open one has a card, so leave the others unseen.
+            let active = turn.open_ask();
+            for ask in &turn.asks {
+                let state = match &ask.state {
+                    AskState::Open if active.is_some_and(|a| a.id == ask.id) => "open",
+                    AskState::Open => continue,
+                    AskState::Given(_) | AskState::Answered { .. } => "answered",
+                    AskState::Unanswered => continue,
+                };
+                let shape = match ask.tool.as_deref() {
+                    Some(tool) => tool,
+                    None if ask.choices.is_empty() => "ask_user-text",
+                    None => match (ask.multiple, ask.free_text) {
+                        (false, false) => "ask_user-single",
+                        (false, true) => "ask_user-single-text",
+                        (true, false) => "ask_user-multiple",
+                        (true, true) => "ask_user-multiple-text",
+                    },
+                };
+                let key = format!("{name}-{shape}-{state}");
+                if !seen.insert(key.clone()) {
+                    continue;
+                }
+
+                let snapshot = FixtureHost::new(prefix);
+                let (whole, view) = open(cx, &snapshot, session);
+                check_open_card(cx, &view, ask, &key);
+                shoot(cx, whole, dir, &key);
+
+                let replay = FixtureHost::new(prefix);
+                replay.replay();
+                let (handle, view) = open(cx, &replay, session);
+                replay.finish();
+                cx.run_until_parked();
+                let replay_key = format!("{key}-replay");
+                check_open_card(cx, &view, ask, &replay_key);
+                shoot(cx, handle, dir, &replay_key);
+            }
+        }
+        seen.len() * 2
+    }
+
+    fn check_open_card(
+        cx: &mut HeadlessAppContext,
+        view: &Entity<ConversationView>,
+        ask: &Ask,
+        key: &str,
+    ) {
+        if ask.is_open() {
+            let shown = cx.update(|cx| view.read(cx).open_ask());
+            assert_eq!(shown.as_ref().map(|a| &a.id), Some(&ask.id), "{key}");
+        }
     }
 
     /// How many updates replay sends for a session: its events plus one
@@ -135,10 +211,10 @@ mod gallery {
         cx: &mut HeadlessAppContext,
         host: &FixtureHost,
         session: &SessionId,
-    ) -> AnyWindowHandle {
+    ) -> (AnyWindowHandle, Entity<ConversationView>) {
         let shared: Rc<dyn ConversationHost> = Rc::new(host.clone());
         let session = session.clone();
-        let (handle, _) = cx
+        let (handle, view) = cx
             .update(|cx| {
                 ui::open_window(
                     WindowOptions {
@@ -166,7 +242,7 @@ mod gallery {
             })
             .expect("open the headless window");
         cx.run_until_parked();
-        handle
+        (handle, view)
     }
 
     fn frame(cx: &mut HeadlessAppContext, handle: AnyWindowHandle) {

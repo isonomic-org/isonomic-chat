@@ -1,6 +1,6 @@
 # Component stories
 
-Every case of every entry in the component catalog (`conversation_model::CATALOG`), told as a short story and played on each pull request with no model. 1,409 stories, about 20 seconds. 59 of them are of sessions recorded from a real model.
+Every case of every entry in the component catalog (`conversation_model::CATALOG`), told as a short story and played on each pull request with no model. 1,411 stories, about 20 seconds. 59 of them are of sessions recorded from a real model.
 
 ```
 cargo test -p conversation-ui --all-features --test stories
@@ -34,7 +34,7 @@ Each story is exactly one of:
 | Field | Means | Stories |
 | --- | --- | --- |
 | `do` | Its steps are played here | 1,253 |
-| `see` | A test elsewhere proves it; that the test exists is checked | 70 |
+| `see` | A test elsewhere proves it; that the test exists is checked | 72 |
 | `not_here` | Why it cannot be tested without a model, an engine or a person | 86 |
 
 A `gap` beside `do` names something known not to work. The story is played and has to fail; once it holds, the run says to take the mark off. Beside it `issue` says where it is on file, as `repository#number`; a gap without one fails the run.

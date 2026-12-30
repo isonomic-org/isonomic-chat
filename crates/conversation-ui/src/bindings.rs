@@ -13,6 +13,7 @@
 //! unless a binding draws them.
 
 mod files;
+mod results;
 mod skills;
 
 use conversation_model::{Placement, ToolUse};
@@ -120,12 +121,13 @@ impl ToolRegistry {
         Self::default()
     }
 
-    /// The built-in tool kits: the files kit's tools and skills.
+    /// The built-in tool kits: files, commands and skills.
     pub fn standard() -> Self {
         files::bindings()
             .into_iter()
             .chain(skills::bindings())
             .fold(Self::empty(), |registry, binding| registry.with_rc(binding))
+            .with(results::Command)
     }
 
     /// Add a binding, or replace the one with its name.
