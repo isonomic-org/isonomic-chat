@@ -386,6 +386,9 @@ pub(crate) fn card(
         on_decide,
         busy,
     );
+    if crate::permission::move_paths(tool).is_some() {
+        card = card.icon(ui::component::IconName::Folder);
+    }
     if let Some(connection) = target.connection {
         card = card.detail(copy.approval_app.clone(), connection);
     }
