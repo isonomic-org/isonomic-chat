@@ -256,6 +256,19 @@ fn fallback_text(input: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// An incidental match inside a word or number (such as 6 in 60%) does
+/// not mean the reply already gave the person the missing card's text.
+fn repeats_fallback(reply: &str, text: &str) -> bool {
+    reply.match_indices(text).any(|(start, matched)| {
+        let end = start + matched.len();
+        let starts_inside = matched.starts_with(char::is_alphanumeric)
+            && reply[..start].ends_with(char::is_alphanumeric);
+        let ends_inside = matched.ends_with(char::is_alphanumeric)
+            && reply[end..].starts_with(char::is_alphanumeric);
+        !starts_inside && !ends_inside
+    })
+}
+
 /// Read an input into a binding's own type.
 pub(crate) fn parse<T: DeserializeOwned>(input: &Value) -> Result<T, BindError> {
     serde_json::to_value(input)
@@ -331,7 +344,7 @@ impl Shelf {
             let text = fallback_text(&call.input)?;
             // The tool name alone cannot identify a correction. Suppress
             // only content that a later completed card already represents.
-            if turn.reply().contains(&text)
+            if repeats_fallback(&turn.reply(), &text)
                 || turn.tools[index + 1..].iter().any(|next| {
                     next.tool == call.tool
                         && next.is_display()

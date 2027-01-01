@@ -276,7 +276,7 @@ fn a_sort_is_the_views_own_and_flips_on_the_same_column(cx: &mut TestAppContext)
     assert_eq!(host.events(&host.sessions()[0]).len(), logged);
 }
 
-fn assert_original_fallback(cx: &mut TestAppContext, window: WindowHandle<Root>) {
+fn assert_table_fallback(cx: &mut TestAppContext, window: WindowHandle<Root>, expected: &str) {
     let id = ElementId::Name("fallback-cal_0005".into());
     assert!(finds(cx, window, id.clone()));
     cx.update_window(window.into(), |_, window, _| {
@@ -286,7 +286,7 @@ fn assert_original_fallback(cx: &mut TestAppContext, window: WindowHandle<Root>)
             .map(|part| part.text().to_owned())
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(text.contains("Lisbon 774 mm, Porto 1,254 mm."), "{text:?}");
+        assert!(text.contains(expected), "{text:?}");
     })
     .expect("the window is open");
 }
@@ -306,7 +306,7 @@ fn an_uncorrected_table_shows_only_its_text_after_the_turn(cx: &mut TestAppConte
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert_original_fallback(cx, window);
+    assert_table_fallback(cx, window, "Lisbon 774 mm, Porto 1,254 mm.");
     assert!(!finds(cx, window, widget_id(&CallId::new("cal_0005"))));
     assert!(!finds(
         cx,
@@ -334,7 +334,7 @@ fn a_different_table_does_not_hide_the_first_tables_text(cx: &mut TestAppContext
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert_original_fallback(cx, window);
+    assert_table_fallback(cx, window, "Lisbon 774 mm, Porto 1,254 mm.");
     assert!(finds(cx, window, widget_id(&CallId::new("cal_0006"))));
 }
 
@@ -351,5 +351,31 @@ fn an_unsuccessful_correction_keeps_the_original_text(cx: &mut TestAppContext) {
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert_original_fallback(cx, window);
+    assert_table_fallback(cx, window, "Lisbon 774 mm, Porto 1,254 mm.");
+}
+
+#[ui::test]
+fn a_partial_number_in_the_reply_does_not_replace_a_missing_table(cx: &mut TestAppContext) {
+    use conversation_model::schema::Event;
+    let mut events = fixtures::display().events;
+    // The reply says "about 60% more". Only the second fallback is present.
+    for event in &mut events {
+        if let Event::ToolCall(call) = &mut event.event {
+            let text = match call.call.as_str() {
+                "cal_0005" => "6",
+                "cal_0007" => "60%",
+                _ => continue,
+            };
+            call.input =
+                Value::Object([("fallback_text".into(), Value::String(text.into()))].into());
+        }
+    }
+    let host = FixtureHost::new(&events);
+    let (window, _) = open(cx, &host);
+    assert_table_fallback(cx, window, "6");
+    assert!(!finds(
+        cx,
+        window,
+        ElementId::Name("fallback-cal_0007".into())
+    ));
 }
