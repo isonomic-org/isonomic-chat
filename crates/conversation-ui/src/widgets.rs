@@ -256,6 +256,36 @@ fn fallback_text(input: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// An incidental match inside a word or number (such as 6 in 60%) does
+/// not mean the reply already gave the person the missing card's text.
+fn repeats_fallback(reply: &str, text: &str) -> bool {
+    reply.match_indices(text).any(|(start, matched)| {
+        let end = start + matched.len();
+        !inside_value(&reply[..start], &reply[start..])
+            && !inside_value(&reply[..end], &reply[end..])
+    })
+}
+
+/// A decimal or grouping separator between digits belongs to the number.
+fn inside_value(before: &str, after: &str) -> bool {
+    let mut left = before.chars().rev();
+    let mut right = after.chars();
+    let (Some(last), Some(first)) = (left.next(), right.next()) else {
+        return false;
+    };
+    let continues_number = |digit: char, separator, next: Option<char>| {
+        digit.is_numeric()
+            && matches!(
+                separator,
+                '.' | ',' | '\u{066b}' | '\u{066c}' | '\u{00a0}' | '\u{202f}'
+            )
+            && next.is_some_and(char::is_numeric)
+    };
+    (last.is_alphanumeric() && first.is_alphanumeric())
+        || continues_number(last, first, right.next())
+        || continues_number(first, last, left.next())
+}
+
 /// Read an input into a binding's own type.
 pub(crate) fn parse<T: DeserializeOwned>(input: &Value) -> Result<T, BindError> {
     serde_json::to_value(input)
@@ -331,7 +361,7 @@ impl Shelf {
             let text = fallback_text(&call.input)?;
             // The tool name alone cannot identify a correction. Suppress
             // only content that a later completed card already represents.
-            if turn.reply().contains(&text)
+            if repeats_fallback(&turn.reply(), &text)
                 || turn.tools[index + 1..].iter().any(|next| {
                     next.tool == call.tool
                         && next.is_display()
