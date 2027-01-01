@@ -72,6 +72,7 @@ views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1
 # reading order. The UI workspace applies the same patches. An app that builds
 # Chat needs both lines too: a dependency's patches do not reach it.
 [patch.crates-io]
+xim-ctext = { path = "../isonomic-ui/vendor/xim-ctext" }
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
 
