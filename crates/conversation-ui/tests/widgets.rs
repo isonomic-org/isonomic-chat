@@ -356,14 +356,43 @@ fn an_unsuccessful_correction_keeps_the_original_text(cx: &mut TestAppContext) {
 
 #[ui::test]
 fn a_partial_number_in_the_reply_does_not_replace_a_missing_table(cx: &mut TestAppContext) {
-    use conversation_model::schema::Event;
+    assert_partial_number_fallback(cx, "Porto gets about 60% more rain.", "6", "60%");
+}
+
+#[ui::test]
+fn a_decimal_in_the_reply_does_not_replace_a_missing_table(cx: &mut TestAppContext) {
+    assert_partial_number_fallback(cx, "It measured 6.5 mm.", "6", "6.5 mm");
+}
+
+#[ui::test]
+fn a_grouped_number_in_the_reply_does_not_replace_a_missing_table(cx: &mut TestAppContext) {
+    assert_partial_number_fallback(cx, "It measured 1,254 mm.", "254 mm", "1,254 mm");
+}
+
+fn assert_partial_number_fallback(
+    cx: &mut TestAppContext,
+    reply_text: &str,
+    partial: &str,
+    whole: &str,
+) {
+    use conversation_model::schema::{Block, Event};
     let mut events = fixtures::display().events;
-    // The reply says "about 60% more". Only the second fallback is present.
+    let reply = events
+        .iter_mut()
+        .rev()
+        .find_map(|event| match &mut event.event {
+            Event::Assistant(reply) => Some(reply),
+            _ => None,
+        })
+        .expect("the display fixture has a final reply");
+    reply.content = vec![Block::text(reply_text.to_owned())];
+    reply.stream.clear();
+
     for event in &mut events {
         if let Event::ToolCall(call) = &mut event.event {
             let text = match call.call.as_str() {
-                "cal_0005" => "6",
-                "cal_0007" => "60%",
+                "cal_0005" => partial,
+                "cal_0007" => whole,
                 _ => continue,
             };
             call.input =
@@ -372,7 +401,7 @@ fn a_partial_number_in_the_reply_does_not_replace_a_missing_table(cx: &mut TestA
     }
     let host = FixtureHost::new(&events);
     let (window, _) = open(cx, &host);
-    assert_table_fallback(cx, window, "6");
+    assert_table_fallback(cx, window, partial);
     assert!(!finds(
         cx,
         window,

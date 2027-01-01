@@ -261,12 +261,29 @@ fn fallback_text(input: &Value) -> Option<String> {
 fn repeats_fallback(reply: &str, text: &str) -> bool {
     reply.match_indices(text).any(|(start, matched)| {
         let end = start + matched.len();
-        let starts_inside = matched.starts_with(char::is_alphanumeric)
-            && reply[..start].ends_with(char::is_alphanumeric);
-        let ends_inside = matched.ends_with(char::is_alphanumeric)
-            && reply[end..].starts_with(char::is_alphanumeric);
-        !starts_inside && !ends_inside
+        !inside_value(&reply[..start], &reply[start..])
+            && !inside_value(&reply[..end], &reply[end..])
     })
+}
+
+/// A decimal or grouping separator between digits belongs to the number.
+fn inside_value(before: &str, after: &str) -> bool {
+    let mut left = before.chars().rev();
+    let mut right = after.chars();
+    let (Some(last), Some(first)) = (left.next(), right.next()) else {
+        return false;
+    };
+    let continues_number = |digit: char, separator, next: Option<char>| {
+        digit.is_numeric()
+            && matches!(
+                separator,
+                '.' | ',' | '\u{066b}' | '\u{066c}' | '\u{00a0}' | '\u{202f}'
+            )
+            && next.is_some_and(char::is_numeric)
+    };
+    (last.is_alphanumeric() && first.is_alphanumeric())
+        || continues_number(last, first, right.next())
+        || continues_number(first, last, left.next())
 }
 
 /// Read an input into a binding's own type.
