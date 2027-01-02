@@ -52,8 +52,8 @@ isonomic-testkit = { path = "../isonomic-sdk/crates/testkit" }
 # patch below.
 isonomic-ui = { path = "../isonomic-ui/crates/ui", default-features = false, features = ["bidi-direction"] }
 # The editor engine. It takes Isonomic UI by git: see the patch below.
-# Release 1.0.0 (untagged at the time of the pin: the release commit).
-isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "df84658bd725d5c35c03cb18d0a1a3c474192194" }
+# Editor 1.1 shares the same Isonomic UI as the window.
+isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "2a88d7212affc409ccf24002a3e4d9da697c4309" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # An app's presets are derived from the engine's, keeping its text as is.
@@ -72,6 +72,7 @@ views-gpui = { git = "https://github.com/isonomic-org/isonomic-views", tag = "v1
 # reading order. The UI workspace applies the same patches. An app that builds
 # Chat needs both lines too: a dependency's patches do not reach it.
 [patch.crates-io]
+xim-ctext = { path = "../isonomic-ui/vendor/xim-ctext" }
 gpui-pre-macros = { path = "../isonomic-ui/vendor/gpui-pre-macros" }
 gpui-pre = { path = "../isonomic-ui/vendor/gpui-pre" }
 

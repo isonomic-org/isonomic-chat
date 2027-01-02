@@ -615,6 +615,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bincode"
+version = "1.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f45e9417d87227c7a56d22e471c6206462cba514c7590c09aff4cf6d1ddcad"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "bit-set"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3"
+dependencies = [
+ "bit-vec 0.8.0",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -631,6 +649,12 @@ checksum = "56d87354e4229f54a44f7bf2435906a4656dba36026ab6eaca629a2c436a691c"
 dependencies = [
  "bit-vec 0.10.2",
 ]
+
+[[package]]
+name = "bit-vec"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
 
 [[package]]
 name = "bit-vec"
@@ -1698,8 +1722,8 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor-blocks"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "editor-commands",
  "editor-formats",
@@ -1709,16 +1733,16 @@ dependencies = [
 
 [[package]]
 name = "editor-commands"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "editor-model",
 ]
 
 [[package]]
 name = "editor-formats"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "editor-model",
  "serde_json",
@@ -1726,30 +1750,32 @@ dependencies = [
 
 [[package]]
 name = "editor-gpui"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-model",
  "editor-store",
- "ui 1.0.0",
+ "ui 1.1.0",
+ "unicode-segmentation",
 ]
 
 [[package]]
 name = "editor-model"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "serde",
+ "unicode-bidi",
  "unicode-segmentation",
 ]
 
 [[package]]
 name = "editor-store"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "editor-model",
  "loro",
@@ -2003,6 +2029,17 @@ dependencies = [
  "rayon-core",
  "smallvec",
  "zune-inflate",
+]
+
+[[package]]
+name = "fancy-regex"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "998b056554fbe42e03ae0e152895cd1a7e1002aec800fdc6635d20270260c46f"
+dependencies = [
+ "bit-set 0.8.0",
+ "regex-automata",
+ "regex-syntax",
 ]
 
 [[package]]
@@ -4191,15 +4228,16 @@ dependencies = [
 
 [[package]]
 name = "isonomic-editor"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-gpui",
  "editor-model",
- "ui 1.0.0",
+ "editor-store",
+ "ui 1.1.0",
 ]
 
 [[package]]
@@ -4342,7 +4380,9 @@ dependencies = [
  "similar",
  "smallvec",
  "smol",
+ "syntect",
  "tracing",
+ "two-face",
  "unicode-segmentation",
  "unicode-width",
  "uuid",
@@ -7774,6 +7814,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "syntect"
+version = "5.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "656b45c05d95a5704399aeef6bd0ddec7b2b3531b7c9e900abbf7c4d2190c925"
+dependencies = [
+ "bincode",
+ "fancy-regex",
+ "flate2",
+ "fnv",
+ "once_cell",
+ "regex-syntax",
+ "serde",
+ "serde_derive",
+ "thiserror 2.0.21",
+ "walkdir",
+]
+
+[[package]]
 name = "sys-locale"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8327,6 +8385,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "two-face"
+version = "0.4.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39e51b6e60e545cfdae5a4639ff423818f52372211a8d9a3e892b4b0761f76b2"
+dependencies = [
+ "serde",
+ "serde_derive",
+ "syntect",
+]
+
+[[package]]
 name = "twox-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8374,8 +8443,8 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0"
-source = "git+https://github.com/isonomic-org/isonomic-editor?rev=df84658bd725d5c35c03cb18d0a1a3c474192194#df84658bd725d5c35c03cb18d0a1a3c474192194"
+version = "1.1.0"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=2a88d7212affc409ccf24002a3e4d9da697c4309#2a88d7212affc409ccf24002a3e4d9da697c4309"
 dependencies = [
  "isonomic-ui",
 ]
@@ -9896,8 +9965,6 @@ checksum = "163b33ed8786455e2fa5d72f554057ce3f3182425434f756cd39c99839d88e23"
 [[package]]
 name = "xim-ctext"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ac61a7062c40f3c37b6e82eeeef835d5cc7824b632a72784a89b3963c33284c"
 dependencies = [
  "encoding_rs",
 ]
