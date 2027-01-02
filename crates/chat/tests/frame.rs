@@ -282,3 +282,63 @@ fn home_opens_projects_below_the_composer_without_a_sidebar(cx: &mut TestAppCont
     });
     cx.update(|cx| assert_eq!(shell.read(cx).route(), &Route::Projects));
 }
+
+// The sidebar owns its descendants' paths but has no standalone test snapshot.
+#[ui::test]
+fn scaled_sidebar(cx: &mut TestAppContext) {
+    let (window, shell) = open(cx, 1440.);
+    for rem in [16., 24., 16.] {
+        cx.update(|cx| ui::component::Theme::update(cx, |theme| theme.font_size = px(rem)));
+        cx.run_until_parked();
+        with_window(cx, window, |window, cx| {
+            assert_eq!(window.rem_size(), px(rem));
+            assert!(shell.read(cx).sidebar_open());
+            assert_eq!(shell.read(cx).route(), &Route::Home);
+            assert!(!shell.read(cx).is_searching());
+            let panel = window.find("chat_panel").bounds();
+            let mut chat = window.within("chat_panel");
+            let mut sidebar = chat.within("chat_sidebar");
+            let session = sidebar.within("content").find("chat-row-s1").bounds();
+            assert_eq!(session.left(), panel.left() + px(6.));
+            assert_eq!(session.size.width, px(259.));
+            let header = sidebar.within("header");
+            let mut top = panel.top() + px(rem * 0.75);
+            for id in ["chat-search", "chat-new", "chat-projects", "chat-artifacts"] {
+                let row = header.find(id);
+                assert!(row.visible(), "{id} must be visible at {rem}");
+                let rect = row.bounds();
+                assert_eq!(rect.left(), session.left(), "{id} left at {rem}");
+                assert_eq!(rect.right(), session.right(), "{id} right at {rem}");
+                assert_eq!(rect.top(), top, "{id} top at {rem}");
+                assert_eq!(rect.size.height, px(30.), "{id} height at {rem}");
+                top = rect.bottom();
+            }
+            assert_eq!(header.find("chat-new").selected(), Some(true));
+        });
+
+        // Each click starts from the previous verified route. A click on an
+        // already selected row would not prove the trailing area responded.
+        for (id, route, searching) in [
+            ("chat-projects", Route::Projects, false),
+            ("chat-new", Route::Home, false),
+            ("chat-search", Route::Home, true),
+        ] {
+            with_window(cx, window, |window, cx| {
+                assert!(!shell.read(cx).is_searching());
+                window
+                    .within("chat_panel")
+                    .within("chat_sidebar")
+                    .within("header")
+                    .click_at(id, ui::point(px(250.), px(15.)), cx);
+            });
+            cx.run_until_parked();
+            cx.update(|cx| {
+                assert_eq!(shell.read(cx).route(), &route, "{id} at {rem}");
+                assert_eq!(shell.read(cx).is_searching(), searching, "{id} at {rem}");
+            });
+        }
+        with_window(cx, window, |window, cx| window.press("escape", cx));
+        cx.run_until_parked();
+        cx.update(|cx| assert!(!shell.read(cx).is_searching()));
+    }
+}

@@ -16,7 +16,7 @@ use ui::component::sidebar::{
 };
 use ui::component::{Sizable as _, h_flex, v_flex};
 use ui::prelude::*;
-use ui::{Entity, SharedString, Window};
+use ui::{Edges, Entity, SharedString, Window, px};
 
 use super::chat_menu::{ChatMenu, Opener};
 use super::{ChatShell, Route, marks};
@@ -32,6 +32,7 @@ pub(super) fn render(
     let home = shell.route() == &Route::Home;
     let shortcut = KeyHint::binding_for_action(&SearchChats, Some(crate::KEY_CONTEXT), window);
     let nav = SidebarMenu::new()
+        .w_full()
         .child(
             row(copy::SEARCH)
                 .id("chat-search")
@@ -67,6 +68,13 @@ pub(super) fn render(
         .collapsible(SidebarCollapsible::None)
         .w(metrics::sidebar_width())
         .h_full()
+        // Match the chat list's side insets while keeping the header's top spacing.
+        .header_padding(Edges {
+            top: window.rem_size() * 0.75,
+            right: px(6.),
+            bottom: px(0.),
+            left: px(6.),
+        })
         .header(nav.render("chat-nav", window, cx));
     let (pinned, recents): (Vec<_>, Vec<_>) =
         shell.sessions().iter().partition(|session| session.pinned);
