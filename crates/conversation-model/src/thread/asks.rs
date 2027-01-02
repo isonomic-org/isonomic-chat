@@ -5,7 +5,9 @@
 
 use crate::asks::ASK_TOOLS;
 use crate::asks::{Ask, AskChoice, AskState, NoAnswer};
-use crate::schema::{Block, Event, QuestionId, SessionEvent, ToolKind, ToolOutcome, Value};
+use crate::schema::{
+    AnswerReason, Block, Event, QuestionId, SessionEvent, ToolKind, ToolOutcome, Value,
+};
 use crate::turn::Turn;
 
 /// Fold a question or answer event into its turn. Returns whether the turn
@@ -50,7 +52,11 @@ pub(super) fn fold(turn: &mut Turn, event: &SessionEvent) -> bool {
             // Deny-safe: a skip, or an answer with nothing in it, is no
             // answer.
             (ask.state, ask.no_answer) = if answer.skipped {
-                (AskState::Unanswered, Some(NoAnswer::Skipped))
+                let why = match &answer.reason {
+                    Some(AnswerReason::MovedOn) => NoAnswer::MovedOn,
+                    _ => NoAnswer::Skipped,
+                };
+                (AskState::Unanswered, Some(why))
             } else if empty {
                 (AskState::Unanswered, Some(NoAnswer::Withdrawn))
             } else {

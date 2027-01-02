@@ -409,7 +409,11 @@ fn tool(call: &Json) -> Result<ScriptedTool, String> {
     if let Some(kit) = how.get("kit") {
         tool = tool.kit(ScriptedKit {
             scope: kit["scope"].as_str().unwrap_or("Notes").into(),
-            preview: serde_json::from_value(kit["preview"].clone()).unwrap_or_default(),
+            preview: match kit.get("preview") {
+                Some(items) => serde_json::from_value(full(items))
+                    .map_err(|e| format!("invalid kit preview: {e}"))?,
+                None => Vec::new(),
+            },
             reversible: kit["reversible"] != Json::Bool(false),
             remember: match kit["remember"].as_str() {
                 Some("session") => Some(Remember::Session),
@@ -444,4 +448,21 @@ fn tool(call: &Json) -> Result<ScriptedTool, String> {
         tool = tool.streamed_as(&pieces);
     }
     Ok(tool)
+}
+
+#[test]
+fn a_preview_expands_short_forms_and_rejects_bad_pairs() {
+    let call = |kit: Json| tool(&serde_json::json!(["run", "write_file", {}, {"kit": kit}]));
+    let kit = serde_json::json!({"preview": [["Text", {"$x": [3000, "word\n"]}]]});
+    let preview = call(kit).unwrap().kit.unwrap().preview;
+    assert_eq!(preview, vec![("Text".to_owned(), "word\n".repeat(3000))]);
+    assert!(
+        call(serde_json::json!({}))
+            .unwrap()
+            .kit
+            .unwrap()
+            .preview
+            .is_empty()
+    );
+    assert!(call(serde_json::json!({"preview": [["Text", 7]]})).is_err());
 }

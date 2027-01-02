@@ -103,3 +103,71 @@ fn each_ask_is_frozen_with_why_it_ended() {
         }
     }
 }
+
+#[test]
+fn only_an_explicit_reason_on_a_skip_means_the_person_moved_on() {
+    use conversation_model::InstanceState;
+    use conversation_model::schema::{AnswerReason, Event};
+
+    for (skipped, reason, keep_choice, expected) in [
+        (true, None, false, InstanceState::Skipped),
+        (
+            true,
+            Some(AnswerReason::Other("later".into())),
+            false,
+            InstanceState::Skipped,
+        ),
+        (
+            false,
+            Some(AnswerReason::MovedOn),
+            false,
+            InstanceState::Withdrawn,
+        ),
+        (
+            false,
+            Some(AnswerReason::MovedOn),
+            true,
+            InstanceState::Answered,
+        ),
+        (
+            true,
+            Some(AnswerReason::MovedOn),
+            false,
+            InstanceState::MovedOn,
+        ),
+        (
+            true,
+            Some(AnswerReason::MovedOn),
+            true,
+            InstanceState::MovedOn,
+        ),
+    ] {
+        let mut events = fixtures::approval().events;
+        let answer = events
+            .iter_mut()
+            .find_map(|event| match &mut event.event {
+                Event::Answer(answer) => Some(answer),
+                _ => None,
+            })
+            .expect("the fixture's answer");
+        if !keep_choice {
+            answer.selected.clear();
+        }
+        answer.skipped = skipped;
+        answer.reason = reason;
+        let id = answer.question.clone();
+        let thread = Thread::from_events(&events);
+        let ask = thread
+            .turns()
+            .iter()
+            .flat_map(|turn| &turn.asks)
+            .find(|ask| ask.id == id)
+            .expect("the question");
+        assert_eq!(ask.instance(true), expected);
+        assert_eq!(ask.instance(false), expected);
+        assert!(expected.is_frozen() && !expected.takes_input());
+        if skipped {
+            assert_eq!(ask.state, AskState::Unanswered);
+        }
+    }
+}

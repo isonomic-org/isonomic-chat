@@ -52,7 +52,6 @@ A recording is a log from the test's `logs` folder without its `system` events, 
 | Stories | What is wrong | Issue |
 | --- | --- | --- |
 | `ask_user.deny.02` | The log says only that a question was skipped, so one the person wrote past reads as skipped after it settles | isonomic-harness#172 |
-| `permission_prompt.val.03` | Allow can be pressed before the end of a long preview was seen | isonomic-ui-kit#624 |
 
 `show_recommendation` also takes an `action`, the words for its button, which the card does not use: the button says Accept and the title. No story asks for it yet.
 
