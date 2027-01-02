@@ -12,6 +12,8 @@ Runs of Chat in the desktop app's check build: its real window, its real engine 
 
 `.github/workflows/in-app.yml` plays them every night on free Macs, Apple silicon and Intel, with this repository's own commit in the app; `long-session.yml` plays the session of about five hours every week, and it can be started by hand. A pull request plays ten minutes of it. When the app does not build with this commit (another SDK or Isonomic UI, or a change the app has not followed yet), the Chat it pins is played instead; the run's summary says which it was (`app.sh`). A failed run leaves a picture of the window, its element tree and the logs in the run's artifact.
 
+If Desktop asks for permission to open Chat, the run fails and saves the window's picture and element tree. The run never answers this request. A run with Desktop's pinned Chat covers only that checkout. If the built checkouts differ from the selected Chat, Desktop or UI revisions, the run stops before playback.
+
 ## Known faults
 
 A run that meets one goes on and says so in its log, since neither loses anything the person wrote:
