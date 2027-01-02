@@ -6,7 +6,7 @@
 //! input; anything unclear is no answer.
 
 use super::ConversationView;
-use conversation_model::schema::{ErrorInfo, QuestionId, ask::validate_answer};
+use conversation_model::schema::{ErrorInfo, QuestionId, SessionId, ask::validate_answer};
 use conversation_model::{Ask, Reply};
 use std::rc::Rc;
 use ui::component::alert::Alert;
@@ -19,9 +19,25 @@ use ui::{AnyElement, Entity, SharedString, Subscription, TestSupportExt as _, Wi
 /// did not go.
 pub const ASK_REFUSED_ID: &str = "ask-refused";
 
+/// One card in one load of a session. Replacing even a card for the
+/// same question invalidates callbacks that belonged to its predecessor.
+struct AskTarget {
+    session: SessionId,
+    load: u64,
+    id: QuestionId,
+}
+
+impl AskTarget {
+    fn matches(&self, view: &ConversationView, ask: &Ask) -> bool {
+        self.load == view.loads
+            && view.session().as_ref() == Some(&self.session)
+            && self.id == ask.id
+    }
+}
+
 /// The card showing an open ask.
 pub(super) struct AskCard {
-    pub(super) id: QuestionId,
+    target: Rc<AskTarget>,
     pub(super) card: Card,
     /// The words last entered in a question card's field, which it lets go
     /// of as it reports them.
@@ -156,6 +172,16 @@ impl ConversationView {
         }
     }
 
+    /// Check both the mounted card and the live thread. A new question
+    /// can arrive before the old card has been redrawn.
+    fn current_card(&self, target: &Rc<AskTarget>) -> Option<Ask> {
+        let card = self.ask_card.as_ref()?;
+        if !Rc::ptr_eq(&card.target, target) || !self.may_answer() {
+            return None;
+        }
+        self.open_ask().filter(|ask| target.matches(self, ask))
+    }
+
     /// The card for the open ask: made when it opens, gone when it is
     /// answered. Its binding's card where one can read the ask and its
     /// place is the dock; else the question card, which takes the person's
@@ -175,24 +201,38 @@ impl ConversationView {
         if self.answering.contains(&ask.id) {
             return None;
         }
-        if self.ask_card.as_ref().is_none_or(|card| card.id != ask.id) {
+        if self
+            .ask_card
+            .as_ref()
+            .is_none_or(|card| !card.target.matches(self, &ask))
+        {
+            let target = Rc::new(AskTarget {
+                session: self.session()?,
+                load: self.loads,
+                id: ask.id.clone(),
+            });
             self.ask_card = Some(match self.bound(&ask) {
                 Some(binding) => {
                     let view = cx.weak_entity();
+                    let mounted = target.clone();
                     let context = crate::AskContext {
                         on_answer: Rc::new(move |reply, _: &mut Window, cx: &mut ui::App| {
-                            let _ = view.update(cx, |view, cx| view.answer(reply, cx));
+                            let _ = view.update(cx, |view, cx| {
+                                if view.current_card(&mounted).is_some() {
+                                    view.answer(reply, cx);
+                                }
+                            });
                         }),
                         copy: self.copy.clone(),
                     };
                     AskCard {
-                        id: ask.id.clone(),
+                        target,
                         card: Card::Bound(binding.open(&ask, &context, window, cx)),
                         words: None,
                         _events: None,
                     }
                 }
-                None => self.question_card(&ask, window, cx),
+                None => self.question_card(&ask, target, window, cx),
             });
         }
         let card = match &self.ask_card.as_ref()?.card {
@@ -227,13 +267,19 @@ impl ConversationView {
         let Some(shown) = self.ask_card.take() else {
             return;
         };
+        let Some(ask) = self
+            .open_ask()
+            .filter(|ask| shown.target.matches(self, ask))
+        else {
+            return;
+        };
         let stays = match &shown.card {
             Card::Bound(card) => card.reopen(cx),
-            Card::Question(card) => self.open_ask().is_some_and(|ask| {
+            Card::Question(card) => {
                 let question = super::plain::question(&ask, shown.words.as_ref(), &self.copy);
                 card.update(cx, |card, cx| card.update(question, cx));
-                ask.id == shown.id
-            }),
+                true
+            }
         };
         self.ask_card = stays.then_some(shown);
         cx.notify();
@@ -258,17 +304,24 @@ impl ConversationView {
             .filter(|card| bound == Some(matches!(card.card, Card::Bound(_))));
     }
 
-    fn question_card(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) -> AskCard {
+    fn question_card(
+        &mut self,
+        ask: &Ask,
+        target: Rc<AskTarget>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AskCard {
         let question = super::plain::question(ask, None, &self.copy);
         let card = cx.new(|cx| QuestionCard::new(window, cx).questions([question]));
+        let mounted = target.clone();
         let events = cx.subscribe_in(&card, window, move |this, _, event, _, cx| {
             if let QuestionCardEvent::Answered { answer, .. } = event {
-                let ask = this.open_ask();
+                let Some(ask) = this.current_card(&mounted) else {
+                    return;
+                };
                 let kept = this.ask_card.as_mut().map(|card| &mut card.words);
-                match ask.and_then(|ask| {
-                    let answer = super::plain::said(&ask, answer, kept);
-                    super::plain::reply_for(&ask, &answer)
-                }) {
+                let answer = super::plain::said(&ask, answer, kept);
+                match super::plain::reply_for(&ask, &answer) {
                     Some(reply) => this.answer(reply, cx),
                     // Not a clear answer: nothing is sent, and the card
                     // asks again.
@@ -278,7 +331,7 @@ impl ConversationView {
             // "Not now" folds the card and sends nothing.
         });
         AskCard {
-            id: ask.id.clone(),
+            target,
             card: Card::Question(card),
             words: None,
             _events: Some(events),

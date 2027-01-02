@@ -425,3 +425,95 @@ fn the_inputs_and_answers_here_follow_the_engines_ask_specs() {
         assert_eq!(validate_answer(tool, &json(answer)), Ok(()), "{tool}");
     }
 }
+
+/// Keep the real form and its handler so that a late event from a
+/// discarded card can be delivered after another card takes its place.
+#[derive(Clone, Default)]
+struct FormProbe(Rc<std::cell::RefCell<Vec<conversation_ui::AnswerHandler>>>);
+
+impl conversation_ui::AskBinding for FormProbe {
+    fn name(&self) -> &'static str {
+        "ask_form"
+    }
+
+    fn reads(&self, _: &Value) -> bool {
+        true
+    }
+
+    fn open(
+        &self,
+        ask: &conversation_model::Ask,
+        context: &conversation_ui::AskContext,
+        window: &mut ui::Window,
+        cx: &mut ui::App,
+    ) -> conversation_ui::AskCard {
+        self.0.borrow_mut().push(context.on_answer.clone());
+        conversation_ui::AskRegistry::standard()
+            .binding(ask)
+            .expect("the standard form binding")
+            .open(ask, context, window, cx)
+    }
+}
+
+impl FormProbe {
+    fn install(&self, h: &Harness, cx: &mut TestAppContext) {
+        let registry = conversation_ui::AskRegistry::standard().with(self.clone());
+        cx.update(|cx| {
+            h.view
+                .update(cx, |view, cx| view.set_ask_registry(registry, cx))
+        });
+        h.settle(cx);
+    }
+
+    fn press(&self, h: &Harness, cx: &mut TestAppContext, index: usize, reply: Reply) {
+        let answer = self.0.borrow()[index].clone();
+        cx.update_window(h.window.into(), |_, window, cx| answer(reply, window, cx))
+            .expect("the window is open");
+        h.settle(cx);
+    }
+}
+
+#[ui::test]
+fn a_late_form_press_cannot_answer_the_next_question(cx: &mut TestAppContext) {
+    let h = open(cx);
+    let forms = FormProbe::default();
+    forms.install(&h, cx);
+    let ask = |city| {
+        h.host.script(
+            ScriptedReply::text(city).with_tool(ScriptedTool::ask_tool("ask_form", json(FORM))),
+        );
+    };
+    ask("First trip.");
+    h.send(cx, "First trip");
+    assert!(h.card_shows(cx));
+    let first = Reply::Given(json(r#"{"city":"Lisbon"}"#));
+    forms.press(&h, cx, 0, first.clone());
+    assert_eq!(h.returned().len(), 1);
+
+    ask("Second trip.");
+    h.send(cx, "Second trip");
+    assert!(h.card_shows(cx));
+    forms.press(&h, cx, 0, first);
+    assert_eq!(
+        h.host.answers().len(),
+        1,
+        "a duplicate cannot answer a new ask"
+    );
+    assert!(h.card_shows(cx));
+
+    // Remount the same ask. Even a delayed Skip from the old card
+    // must leave the new card open with no answer sent.
+    forms.install(&h, cx);
+    forms.press(&h, cx, 1, Reply::Skipped);
+    assert_eq!(h.host.answers().len(), 1);
+    assert!(h.card_shows(cx));
+    forms.press(&h, cx, 2, Reply::Given(json(r#"{"city":"Porto"}"#)));
+    assert_eq!(
+        h.returned(),
+        [
+            json(r#"{"answered":true,"values":{"city":"Lisbon"}}"#),
+            json(r#"{"answered":true,"values":{"city":"Porto"}}"#),
+        ]
+    );
+    assert!(!h.card_shows(cx));
+}
