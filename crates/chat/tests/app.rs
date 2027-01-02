@@ -472,3 +472,39 @@ fn chat_leaves_the_windows_header_to_the_window(cx: &mut TestAppContext) {
         host.shell_headers()
     );
 }
+
+#[ui::test]
+fn mounted_downloads_ask_the_window_once_with_the_shown_bytes(cx: &mut TestAppContext) {
+    let host = TestHost::new();
+    let (_open, shell) = mount(cx, &host);
+    let shelf = shell.read_with(cx, |shell, _| shell.shelf().expect("shelf").clone());
+    assert!(host.requests().is_empty());
+    for (index, (name, kind, text)) in [
+        ("Plan.md", "text/markdown", "# Café\n"),
+        ("Grid.CSV", "text/csv", "date,value\r\n1,2\r\n"),
+        ("Page.html", "text/html", "<p>Research</p>"),
+        ("Source.rs", "text/plain", "fn example() {}\n"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        shelf.update(cx, |_, cx| {
+            cx.emit(conversation_ui::ShelfEvent::Save {
+                file_name: name.into(),
+                text: text.into(),
+            })
+        });
+        cx.run_until_parked();
+        let requests = host.requests();
+        assert_eq!(requests.len(), index + 1);
+        assert_eq!(requests[index].0, APP_ID);
+        assert_eq!(
+            requests[index].1,
+            isonomic_app::WindowRequest::SaveFile(isonomic_app::SaveFile {
+                name: name.into(),
+                content_type: kind.into(),
+                data: text.as_bytes().to_vec(),
+            })
+        );
+    }
+}

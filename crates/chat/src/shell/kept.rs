@@ -137,6 +137,24 @@ impl ChatShell {
         text: SharedString,
         cx: &mut Context<Self>,
     ) {
+        // In Desktop the window owns the picker, write and outcome. A
+        // refusal must not open a second picker or bypass the size limit.
+        if let Some(window) = &self.save_window {
+            if text.len() > isonomic_app::MAX_OPENED_FILE
+                || !window.request(isonomic_app::WindowRequest::SaveFile(
+                    isonomic_app::SaveFile {
+                        content_type: media_type(&name).into(),
+                        name: name.to_string(),
+                        data: text.as_bytes().to_vec(),
+                    },
+                ))
+            {
+                self.save_error = Some(copy::FILE_NOT_SAVED.into());
+                cx.notify();
+            }
+            return;
+        }
+        // Standalone shells have no Desktop to take a file request.
         let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
         let home = home.map(PathBuf::from).unwrap_or_default();
         let asked = cx.prompt_for_new_path(&home, Some(&name));
@@ -160,6 +178,22 @@ impl ChatShell {
             this.save_error = Some(copy::FILE_NOT_SAVED.into());
             cx.notify();
         });
+    }
+}
+
+/// Exports are UTF-8. Keep unfamiliar code extensions as plain text.
+fn media_type(name: &str) -> &'static str {
+    let extension = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase());
+    match extension.as_deref() {
+        Some("md") => "text/markdown",
+        Some("csv") => "text/csv",
+        Some("html") => "text/html",
+        Some("json") => "application/json",
+        Some("css") => "text/css",
+        Some("js") => "text/javascript",
+        _ => "text/plain",
     }
 }
 

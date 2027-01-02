@@ -96,6 +96,8 @@ pub struct ChatShell {
     sidebar_collapsed: bool,
     /// The host window already exposes Chat in its Settings.
     pub(crate) window_settings: bool,
+    /// The host handles exports for mounted Chat.
+    pub(crate) save_window: Option<isonomic_app::AppContext>,
     /// Whether the second pane is open.
     second_pane: bool,
     search: Option<search::Search>,
@@ -198,6 +200,7 @@ impl ChatShell {
             next_id: 1,
             sidebar_collapsed: false,
             window_settings: false,
+            save_window: None,
             second_pane: false,
             search: None,
             confirming: None,
