@@ -81,6 +81,7 @@ impl AskBinding for Amount {
         );
         let label = SharedString::from(input.label.clone());
         let again = stepper.clone();
+        let decimals = input.decimals;
         AskCard::new(move |_, _| {
             let (sent, skip, value) = (on_answer.clone(), on_answer.clone(), stepper.clone());
             let send_button = Button::new(send_id.clone())
@@ -88,7 +89,7 @@ impl AskBinding for Amount {
                 .label(copy.send_answer.clone())
                 .on_click(move |_, window, cx| {
                     let amount = value.read(cx).value();
-                    let values = Value::object([("value", Value::from(amount))]);
+                    let values = Value::object([("value", number(amount, decimals))]);
                     send(&sent, Reply::Given(values), window, cx);
                 });
             let skip_button = Button::new(skip_id.clone())
@@ -118,9 +119,20 @@ impl AskBinding for Amount {
     }
 }
 
+/// The amount as it goes back: a whole number when the ask takes no
+/// decimals, so `{"value":100}` and not `{"value":100.0}`.
+fn number(amount: f64, decimals: u8) -> Value {
+    if decimals == 0 && amount.fract() == 0.0 && amount.abs() < 2f64.powi(53) {
+        // Exact: a whole number this small fits an i64 without loss.
+        Value::from(amount as i64)
+    } else {
+        Value::from(amount)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::read;
+    use super::{number, read};
     use conversation_model::schema::Value;
 
     fn input(min: f64, max: f64, step: f64) -> Value {
@@ -141,5 +153,16 @@ mod tests {
         assert!(read(&input(10.0, 5.0, 1.0)).is_none());
         assert!(read(&input(0.0, 5.0, 0.0)).is_none());
         assert!(read(&Value::Null).is_none());
+    }
+
+    #[test]
+    fn no_decimals_sends_a_whole_number() {
+        assert_eq!(number(100.0, 0), Value::from(100i64));
+        assert_eq!(number(-25.0, 0), Value::from(-25i64));
+        assert_eq!(number(12.5, 0), Value::from(12.5));
+        assert_eq!(number(12.5, 1), Value::from(12.5));
+        let limit = 2f64.powi(53);
+        assert_eq!(number(limit, 0), Value::from(limit));
+        assert_eq!(number(100.0, 2), Value::from(100.0));
     }
 }

@@ -306,7 +306,7 @@ fn an_amount_refused_as_skipped_can_still_be_changed(cx: &mut TestAppContext) {
     h.settle(cx);
     assert_eq!(
         h.returned(),
-        [json(r#"{"answered":true,"values":{"value":150.0}}"#)]
+        [json(r#"{"answered":true,"values":{"value":150}}"#)]
     );
 }
 

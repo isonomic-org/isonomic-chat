@@ -147,7 +147,7 @@ fn an_amount_goes_back_only_when_sent_and_then_is_frozen(cx: &mut TestAppContext
     h.click(cx, part(ask.id.as_str(), "send"));
     assert_eq!(
         h.returned(),
-        [json(r#"{"answered":true,"values":{"value":100.0}}"#)]
+        [json(r#"{"answered":true,"values":{"value":100}}"#)]
     );
     let turn = h.turns(cx).pop().expect("a turn");
     let frozen = turn.asks[0].instance(turn.state.is_open());
@@ -185,6 +185,7 @@ fn the_amount_input_and_answers_follow_the_engines_spec() {
     use conversation_model::schema::ask::{validate, validate_answer};
     assert_eq!(validate("ask_amount", &json(AMOUNT)), Ok(()));
     for answer in [
+        r#"{"answered":true,"values":{"value":100}}"#,
         r#"{"answered":true,"values":{"value":100.0}}"#,
         r#"{"answered":false,"reason":"skipped"}"#,
     ] {
